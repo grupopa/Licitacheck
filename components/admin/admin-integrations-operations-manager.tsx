@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { AdminMetricCard } from "@/components/workspace/ops-components";
+import { maskCnpj } from "@/lib/cnpj";
 
 type IntegrationSnapshot = {
   billingProvider: "asaas" | "stripe";
@@ -443,7 +444,7 @@ export function AdminIntegrationsOperationsManager({
               ) : (
                 digestRecipientOptions.map((recipient) => (
                   <option key={recipient.userId} value={recipient.userId}>
-                    {recipient.userName} | {recipient.recipientEmail} | {recipient.cnpj}
+                    {recipient.userName} | {recipient.recipientEmail} | {maskCnpj(recipient.cnpj)}
                   </option>
                 ))
               )}
@@ -461,7 +462,7 @@ export function AdminIntegrationsOperationsManager({
         <div className="mt-3 rounded-xl border border-border/80 bg-card px-3 py-3 text-sm text-muted-foreground">
           {selectedDigestRecipient ? (
             <p>
-              Conta: {selectedDigestRecipient.userEmail} | Destino: {selectedDigestRecipient.recipientEmail} | CNPJ: {selectedDigestRecipient.cnpj} | Ultimo envio:{" "}
+              Conta: {selectedDigestRecipient.userEmail} | Destino: {selectedDigestRecipient.recipientEmail} | CNPJ: {maskCnpj(selectedDigestRecipient.cnpj)} | Ultimo envio:{" "}
               {selectedDigestRecipient.lastDigestSentAt
                 ? `${selectedDigestRecipient.lastDigestSentAt} (${selectedDigestRecipient.lastDigestItemCount ?? 0} itens, semana ${selectedDigestRecipient.lastDigestWeekKey ?? "-"})`
                 : "nunca enviado"}

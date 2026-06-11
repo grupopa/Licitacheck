@@ -8,6 +8,11 @@ import { handleApiRouteError } from "@/server/http/api-response";
 export async function POST(request: Request) {
   try {
     const payload = registerSchema.parse(await request.json());
+
+    if (payload.website && payload.website.length > 0) {
+      return NextResponse.json({ ok: true, redirectTo: "/login" }, { status: 200 });
+    }
+
     const metadata = await getRequestMetadata();
     const result = await registerUser({
       ...payload,

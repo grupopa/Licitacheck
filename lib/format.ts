@@ -1,4 +1,4 @@
-import { formatCnpj } from "@/lib/cnpj";
+import { formatCnpj, maskCnpj } from "@/lib/cnpj";
 
 const BRAZIL_TIME_ZONE = "America/Sao_Paulo";
 
@@ -92,6 +92,14 @@ export function formatCompanyIdentifier(cnpj: string | null | undefined) {
   }
 
   return formatCnpj(cnpj);
+}
+
+export function maskCompanyIdentifier(cnpj: string | null | undefined) {
+  if (!cnpj) {
+    return "Não aplicável";
+  }
+
+  return maskCnpj(cnpj);
 }
 
 export function formatFileSize(bytes: number) {

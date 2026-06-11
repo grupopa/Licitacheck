@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import type { ReactNode } from "react";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -214,6 +215,79 @@ function SeverityBadge({ severity }: { severity: string }) {
     <span className={`inline-flex items-center rounded-full border text-xs font-medium px-2 py-0.5 ${classes[color] || classes.amber}`}>
       {severity}
     </span>
+  );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function humanizeKey(key: string): string {
+  return key
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
+function renderReportValue(value: unknown, depth = 0): ReactNode {
+  if (value === null || value === undefined || value === "") {
+    return <span className="text-gray-500">Não informado</span>;
+  }
+
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+    return <span className="whitespace-pre-wrap break-words">{String(value)}</span>;
+  }
+
+  if (Array.isArray(value)) {
+    if (value.length === 0) return <span className="text-gray-500">Não informado</span>;
+
+    return (
+      <div className="space-y-2">
+        {value.map((item, index) => (
+          <div key={index} className="rounded-lg border border-gray-800 bg-gray-950/50 p-3">
+            {isRecord(item) ? (
+              <div className="space-y-2">
+                {Object.entries(item).map(([key, entry]) => (
+                  <div key={key} className={depth > 1 ? "space-y-1" : "grid gap-1 sm:grid-cols-[150px_1fr]"}>
+                    <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">{humanizeKey(key)}</span>
+                    <div className="text-sm leading-6 text-gray-200">{renderReportValue(entry, depth + 1)}</div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-sm leading-6 text-gray-200">{renderReportValue(item, depth + 1)}</div>
+            )}
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (isRecord(value)) {
+    return (
+      <div className="space-y-2">
+        {Object.entries(value).map(([key, entry]) => (
+          <div key={key} className={depth > 1 ? "space-y-1" : "grid gap-1 sm:grid-cols-[160px_1fr]"}>
+            <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">{humanizeKey(key)}</span>
+            <div className="text-sm leading-6 text-gray-200">{renderReportValue(entry, depth + 1)}</div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  return <span className="break-words">{String(value)}</span>;
+}
+
+function ReportObjectSection({ title, value }: { title: string; value: unknown }) {
+  if (!value) return null;
+
+  return (
+    <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
+      <p className="text-[10px] uppercase tracking-[0.2em] text-gray-500 font-semibold mb-3">{title}</p>
+      <div className="rounded-lg bg-gray-950/40 border border-gray-800 p-4 text-sm text-gray-200">
+        {renderReportValue(value)}
+      </div>
+    </div>
   );
 }
 
@@ -877,17 +951,7 @@ export function AiLabReport({ data, professionalReport, onSendMessage, quickActi
         <>
           {/* Classificação do Edital */}
           {pr.classificacao_edital && (
-            <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
-              <p className="text-[10px] uppercase tracking-[0.2em] text-gray-500 font-semibold mb-3">Classificação do Edital</p>
-              <div className="space-y-2">
-                {Object.entries(pr.classificacao_edital as Record<string, unknown>).map(([key, val]) => (
-                  <div key={key} className="flex items-center justify-between py-1.5 px-3 rounded-lg bg-gray-950/60 border border-gray-800">
-                    <span className="text-sm text-gray-400">{key.replace(/_/g, ' ')}</span>
-                    <span className="text-sm text-gray-200 font-medium">{String(val)}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <ReportObjectSection title="Classificação do Edital" value={pr.classificacao_edital} />
           )}
 
           {/* Perguntas Recomendadas */}
@@ -895,10 +959,16 @@ export function AiLabReport({ data, professionalReport, onSendMessage, quickActi
             <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
               <p className="text-[10px] uppercase tracking-[0.2em] text-gray-500 font-semibold mb-3">Perguntas Recomendadas ao Pregoeiro</p>
               <div className="space-y-2">
-                {(pr.perguntas_pregoeiro as Array<{pergunta?: string; justificativa?: string}>).map((q, i) => (
+                {(pr.perguntas_pregoeiro as unknown[]).map((q, i) => (
                   <div key={i} className="p-3 rounded-lg bg-gray-950/60 border border-gray-800">
-                    <p className="text-sm font-medium text-gray-200">{q.pergunta || `Pergunta ${i + 1}`}</p>
-                    {q.justificativa && <p className="text-xs text-gray-400 mt-1">{q.justificativa}</p>}
+                    {isRecord(q) && typeof q.pergunta === "string" ? (
+                      <>
+                        <p className="text-sm font-medium text-gray-200">{q.pergunta}</p>
+                        {typeof q.justificativa === "string" && <p className="text-xs leading-5 text-gray-400 mt-1">{q.justificativa}</p>}
+                      </>
+                    ) : (
+                      <div className="text-sm leading-6 text-gray-200">{renderReportValue(q)}</div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -910,13 +980,25 @@ export function AiLabReport({ data, professionalReport, onSendMessage, quickActi
             <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
               <p className="text-[10px] uppercase tracking-[0.2em] text-gray-500 font-semibold mb-3">Análise Item a Item</p>
               <div className="space-y-2">
-                {(pr.analise_item_a_item as Array<{item?: string; analise?: string; status?: string}>).map((item, i) => (
+                {(pr.analise_item_a_item as unknown[]).map((item, i) => (
                   <div key={i} className="p-3 rounded-lg bg-gray-950/60 border border-gray-800">
-                    <div className="flex items-center justify-between mb-1">
-                      <p className="text-sm font-medium text-gray-200">{item.item || `Item ${i + 1}`}</p>
-                      {item.status && <StatusBadge status={item.status as any} />}
-                    </div>
-                    {item.analise && <p className="text-xs text-gray-400">{item.analise}</p>}
+                    {isRecord(item) ? (
+                      <>
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                          <p className="text-sm font-medium text-gray-200">{String(item.item ?? item.descricao ?? `Item ${i + 1}`)}</p>
+                          {typeof item.status === "string" && <SeverityBadge severity={item.status} />}
+                        </div>
+                        <div className="text-sm leading-6 text-gray-300">
+                          {renderReportValue(Object.fromEntries(
+                            Object.entries(item).filter(([key, entry]) =>
+                              !["item", "descricao", "status"].includes(key) && entry !== undefined && entry !== null && entry !== ""
+                            )
+                          ))}
+                        </div>
+                      </>
+                    ) : (
+                      <div className="text-sm leading-6 text-gray-200">{renderReportValue(item)}</div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -925,43 +1007,23 @@ export function AiLabReport({ data, professionalReport, onSendMessage, quickActi
 
           {/* Estratégia de Disputa */}
           {pr.estrategia_disputa && (
-            <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
-              <p className="text-[10px] uppercase tracking-[0.2em] text-gray-500 font-semibold mb-3">Estratégia de Disputa</p>
-              <div className="space-y-2">
-                {Object.entries(pr.estrategia_disputa as Record<string, unknown>).map(([key, val]) => (
-                  <div key={key} className="flex items-start gap-3 py-1.5 px-3 rounded-lg bg-gray-950/60 border border-gray-800">
-                    <span className="text-xs text-gray-400 min-w-[120px]">{key.replace(/_/g, ' ')}</span>
-                    <span className="text-sm text-gray-200">{String(val)}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <ReportObjectSection title="Estratégia de Disputa" value={pr.estrategia_disputa} />
           )}
 
           {/* Sanções e Riscos Contratuais */}
           {pr.sancoes_riscos_contratuais && (
-            <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
-              <p className="text-[10px] uppercase tracking-[0.2em] text-gray-500 font-semibold mb-3">Sanções e Riscos Contratuais</p>
-              <div className="space-y-2">
-                {Object.entries(pr.sancoes_riscos_contratuais as Record<string, unknown>).map(([key, val]) => (
-                  <div key={key} className="flex items-start gap-3 py-1.5 px-3 rounded-lg bg-gray-950/60 border border-gray-800">
-                    <span className="text-xs text-gray-400 min-w-[140px]">{key.replace(/_/g, ' ')}</span>
-                    <span className="text-sm text-gray-200">{String(val)}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <ReportObjectSection title="Sanções e Riscos Contratuais" value={pr.sancoes_riscos_contratuais} />
           )}
 
           {/* Fontes Utilizadas */}
           {Array.isArray(pr.fontes_utilizadas) && pr.fontes_utilizadas.length > 0 && (
             <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
               <p className="text-[10px] uppercase tracking-[0.2em] text-gray-500 font-semibold mb-3">Fontes Utilizadas</p>
-              <div className="flex flex-wrap gap-2">
-                {(pr.fontes_utilizadas as Array<{nome?: string; url?: string}>).map((f, i) => (
-                  <span key={i} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-gray-800 text-gray-300">
-                    {f.nome || f.url || `Fonte ${i + 1}`}
-                  </span>
+              <div className="space-y-2">
+                {(pr.fontes_utilizadas as unknown[]).map((f, i) => (
+                  <div key={i} className="rounded-lg border border-gray-800 bg-gray-950/60 p-3 text-sm leading-6 text-gray-200">
+                    {renderReportValue(f)}
+                  </div>
                 ))}
               </div>
             </div>

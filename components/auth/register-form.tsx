@@ -136,7 +136,19 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
         ) : null}
 
         <form className="space-y-4" onSubmit={onSubmit}>
-          <Field label="Nome completo" error={form.formState.errors.name?.message}>
+          {/* Honeypot anti-bot — hidden from humans, bots fill it */}
+          <div className="absolute -left-[9999px] opacity-0" aria-hidden="true">
+            <label htmlFor="register-website">Não preencha</label>
+            <input
+              id="register-website"
+              type="text"
+              tabIndex={-1}
+              autoComplete="off"
+              {...form.register("website")}
+            />
+          </div>
+
+          <Field label="Nome completo" error={form.formState.errors.name?.message} errorId="reg-name-error">
             <Input
               placeholder="Seu nome"
               autoComplete="name"
@@ -146,7 +158,7 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
             />
           </Field>
 
-          <Field label="Empresa" error={form.formState.errors.companyName?.message}>
+          <Field label="Empresa" error={form.formState.errors.companyName?.message} errorId="reg-company-error">
             <Input
               placeholder="Empresa LTDA"
               autoComplete="organization"
@@ -156,7 +168,7 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
             />
           </Field>
 
-          <Field label="CNPJ da empresa (opcional)" error={form.formState.errors.businessCnpj?.message}>
+          <Field label="CNPJ da empresa (opcional)" error={form.formState.errors.businessCnpj?.message} errorId="reg-cnpj-error">
             <Input
               placeholder="00.000.000/0000-00"
               autoComplete="off"
@@ -178,7 +190,7 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
             </p>
           </Field>
 
-          <Field label="E-mail profissional" error={form.formState.errors.email?.message}>
+          <Field label="E-mail profissional" error={form.formState.errors.email?.message} errorId="reg-email-error">
             <Input
               type="email"
               placeholder="voce@empresa.com.br"
@@ -189,7 +201,7 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
             />
           </Field>
 
-          <Field label="Senha" error={form.formState.errors.password?.message}>
+          <Field label="Senha" error={form.formState.errors.password?.message} errorId="reg-password-error">
             <Input
               type="password"
               placeholder="Crie uma senha forte"
@@ -208,6 +220,7 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
           <Field
             label="Confirmar senha"
             error={form.formState.errors.confirmPassword?.message}
+            errorId="reg-confirm-password-error"
           >
             <Input
               type="password"
@@ -229,7 +242,7 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
               />
               <span>
                 Li e aceito os{" "}
-                <Link href="/termos-de-uso" target="_blank" className="font-semibold text-primary">
+                <Link href="/termos-de-uso" target="_blank" rel="noopener noreferrer" className="font-semibold text-primary">
                   Termos de Uso
                 </Link>
                 .
@@ -251,6 +264,7 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
                 <Link
                   href="/politica-de-privacidade"
                   target="_blank"
+                  rel="noopener noreferrer"
                   className="font-semibold text-primary"
                 >
                   Política de Privacidade
@@ -336,17 +350,21 @@ function AlertMessage({ message }: { message: string }) {
 function Field({
   label,
   error,
+  errorId,
   children
 }: {
   label: string;
   error?: string;
+  errorId?: string;
   children: React.ReactNode;
 }) {
   return (
     <div className="space-y-2">
       <Label className="text-sm font-medium text-foreground">{label}</Label>
-      {children}
-      {error ? <p className="text-sm text-red-700">{error}</p> : null}
+      {errorId
+        ? <div aria-describedby={errorId} aria-invalid={Boolean(error)}>{children}</div>
+        : children}
+      {error ? <p id={errorId} className="text-sm text-red-700" role="alert">{error}</p> : null}
     </div>
   );
 }

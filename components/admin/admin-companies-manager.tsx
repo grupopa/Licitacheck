@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatCompanyIdentifier, formatDateTime } from "@/lib/format";
+import { maskCompanyIdentifier, formatDateTime } from "@/lib/format";
 
 type CompanyRow = {
   id: string;
@@ -190,7 +190,7 @@ export function AdminCompaniesManager({ initialCompanies }: { initialCompanies: 
                       {row.companyName || row.tradeName || "Sem nome cadastrado"}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {formatCompanyIdentifier(row.cnpj)} · Responsável {row.user.name}
+                      {maskCompanyIdentifier(row.cnpj)} · Responsável {row.user.name}
                     </p>
                   </div>
                   <p className="text-xs text-muted-foreground">{formatDateTime(row.updatedAt)}</p>

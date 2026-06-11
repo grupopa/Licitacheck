@@ -33,7 +33,7 @@ export default async function MapaPage() {
 
         <SectionCard
           title="Modulo bloqueado no plano atual"
-          subtitle={`Disponivel a partir do plano ${mapRequirement.requiredPlanLabel}.`}
+          subtitle={`Disponível a partir do plano ${mapRequirement.requiredPlanLabel}.`}
         >
           <div className="subtle-card border-dashed px-5 py-5">
             <div className="flex items-start gap-3">

@@ -13,7 +13,7 @@ import {
   TableHeader,
   TableRow
 } from "@/components/ui/table";
-import { formatCompanyIdentifier, formatDateTime } from "@/lib/format";
+import { maskCompanyIdentifier, formatDateTime } from "@/lib/format";
 
 type PlanKey = "FREE_TRIAL" | "STARTER" | "PRO" | "ENTERPRISE";
 type UserRole = "ADMIN" | "CUSTOMER";
@@ -338,7 +338,7 @@ export function AdminUsersControlConsole({
                     </TableCell>
                     <TableCell>
                       <p className="text-sm text-card-foreground">{user.companyName ?? "-"}</p>
-                      <p className="text-xs text-muted-foreground">{formatCompanyIdentifier(user.companyCnpj)}</p>
+                      <p className="text-xs text-muted-foreground">{maskCompanyIdentifier(user.companyCnpj)}</p>
                     </TableCell>
                     <TableCell>
                       <div className="space-y-2">

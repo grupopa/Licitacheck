@@ -4,16 +4,23 @@ import type { CSSProperties } from "react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { formatDistanceToNow, differenceInHours } from "date-fns";
+import { format, formatDistanceToNow, differenceInHours } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import {
   AlertTriangle,
+  Calendar,
+  CheckCircle2,
+  Copy,
   ExternalLink,
   FileText,
+  Layers,
   Loader2,
+  MapPin,
+  MessageCircle,
   MoreHorizontal,
   Sparkles,
   Star,
+  TrendingUp,
   X,
   Zap,
 } from "lucide-react";
@@ -133,6 +140,25 @@ function getCatalogMatchBadge(item: RadarOpportunity) {
   return null;
 }
 
+function formatDate(dateStr: string | null): string | null {
+  if (!dateStr) return null;
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return null;
+  return format(d, "dd/MM/yyyy", { locale: ptBR });
+}
+
+function getModalityShort(modality: string | null): string | null {
+  if (!modality) return null;
+  const m = modality.toLowerCase();
+  if (m.includes("pregao")) return "Pregão";
+  if (m.includes("dispensa")) return "Dispensa";
+  if (m.includes("concorr")) return "Concorrência";
+  if (m.includes("inexig")) return "Inexigibilidade";
+  if (m.includes("credenci")) return "Credenciamento";
+  if (m.includes("leilao") || m.includes("leilão")) return "Leilão";
+  return modality.length > 15 ? modality.slice(0, 12) + "..." : modality;
+}
+
 // ── OpportunityCardMenu ──
 
 function MenuLink({ href, onClick, children }: { href: Route; onClick?: () => void; children: React.ReactNode }) {
@@ -177,6 +203,8 @@ function OpportunityCardMenu({
   onOpenDetail,
   onToggleFavorite,
   onToggleRejected,
+  onShareWhatsApp,
+  onCopyLink,
 }: {
   detailHref: Route;
   pncpUrl: string | null;
@@ -186,6 +214,8 @@ function OpportunityCardMenu({
   onOpenDetail: () => void;
   onToggleFavorite: () => void;
   onToggleRejected: () => void;
+  onShareWhatsApp: () => void;
+  onCopyLink: () => void;
 }) {
   return (
     <details className="group relative shrink-0">
@@ -216,6 +246,23 @@ function OpportunityCardMenu({
           <X className="h-3.5 w-3.5" />
           {isRejected ? "Remover marcação" : "Fora do meu perfil"}
         </button>
+        <div className="my-1 h-px bg-border/50" />
+        <button
+          type="button"
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition hover:bg-secondary/50 dark:text-muted-foreground"
+          onClick={(e) => { e.preventDefault(); onShareWhatsApp(); e.currentTarget.closest("details")?.removeAttribute("open"); }}
+        >
+          <MessageCircle className="h-3.5 w-3.5" />
+          Compartilhar WhatsApp
+        </button>
+        <button
+          type="button"
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition hover:bg-secondary/50 dark:text-muted-foreground"
+          onClick={(e) => { e.preventDefault(); onCopyLink(); e.currentTarget.closest("details")?.removeAttribute("open"); }}
+        >
+          <Copy className="h-3.5 w-3.5" />
+          Copiar link
+        </button>
       </div>
     </details>
   );
@@ -237,6 +284,8 @@ export type OpportunityCardProps = {
   onToggleRejected: () => void;
   onStartAnalysis: () => void;
   onAddToPipeline?: () => void;
+  onShareWhatsApp?: () => void;
+  onCopyLink?: () => void;
 };
 
 export function OpportunityCard({
@@ -253,6 +302,8 @@ export function OpportunityCard({
   onToggleRejected,
   onStartAnalysis,
   onAddToPipeline,
+  onShareWhatsApp = () => {},
+  onCopyLink = () => {},
 }: OpportunityCardProps) {
   const safePncpUrl = normalizeSafeExternalUrl(item.pncpUrl);
   const safeProcessUrl = normalizeSafeExternalUrl(item.processUrl);
@@ -300,6 +351,18 @@ export function OpportunityCard({
   const handleOpenDetail = useCallback(() => {
     writeRadarDetailSnapshot(item);
   }, [item]);
+
+  const handleShareWhatsApp = useCallback(() => {
+    const text = encodeURIComponent(
+      `${card.displayTitle}\n${card.agencyLabel}\nValor: ${formatCurrency(card.estimatedValue)}\n${card.locationLabel}\n\nDetalhes: ${window.location.origin}/radar/detalhe?controle=${encodeURIComponent(item.numeroControlePncp)}`
+    );
+    window.open(`https://wa.me/?text=${text}`, "_blank");
+  }, [card, item.numeroControlePncp]);
+
+  const handleCopyLink = useCallback(() => {
+    const url = `${window.location.origin}/radar/detalhe?controle=${encodeURIComponent(item.numeroControlePncp)}`;
+    navigator.clipboard.writeText(url).catch(() => {});
+  }, [item.numeroControlePncp]);
 
   if (viewMode === "list") {
     return (
@@ -368,6 +431,8 @@ export function OpportunityCard({
                 onOpenDetail={handleOpenDetail}
                 onToggleFavorite={onToggleFavorite}
                 onToggleRejected={onToggleRejected}
+                onShareWhatsApp={handleShareWhatsApp}
+                onCopyLink={handleCopyLink}
               />
             </div>
           </div>
@@ -417,6 +482,7 @@ export function OpportunityCard({
         selection?.selected && "ring-2 ring-blue-500/50 border-blue-500/30"
       )}
       style={opportunityCardRenderStyle}
+      aria-label={`Oportunidade: ${card.displayTitle} — ${card.agencyLabel}`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0" title={`${card.sourceTooltip} • ${card.lastSyncLabel}`}>
@@ -436,8 +502,16 @@ export function OpportunityCard({
                 {selection.selected ? "✓" : ""}
               </button>
             )}
-            {card.metadataBadges.map((badge) => (
-              <span key={badge} className="rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+            {card.metadataBadges.map((badge, badgeIndex) => (
+              <span
+                key={badge}
+                className="rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground"
+                title={
+                  badgeIndex === 0 ? `Fonte: ${card.sourceTooltip}` :
+                  badgeIndex === 1 ? `Tipo: ${card.opportunityTypeLabel}` :
+                  `Controle: ${card.controlLabel}`
+                }
+              >
                 {badge}
               </span>
             ))}
@@ -491,6 +565,8 @@ export function OpportunityCard({
             onOpenDetail={handleOpenDetail}
             onToggleFavorite={onToggleFavorite}
             onToggleRejected={onToggleRejected}
+            onShareWhatsApp={handleShareWhatsApp}
+            onCopyLink={handleCopyLink}
           />
         </div>
       </div>
@@ -521,6 +597,17 @@ export function OpportunityCard({
             {formatCurrency(card.estimatedValue)}
           </p>
           <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{card.locationLabel}</p>
+          {item.modality && (
+            <p className="mt-1 line-clamp-1 text-[11px] text-muted-foreground">
+              <span className="font-medium">{getModalityShort(item.modality)}</span>
+              {item.normalizedItemCount > 0 && <span> · {item.normalizedItemCount} {item.normalizedItemCount === 1 ? "item" : "itens"}</span>}
+            </p>
+          )}
+          {item.publishedAt && (
+            <p className="mt-0.5 text-[10px] text-muted-foreground/60">
+              Publicado em {formatDate(item.publishedAt)}
+            </p>
+          )}
         </div>
         <div className="min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{card.deadlineTypeLabel}</p>
@@ -543,6 +630,17 @@ export function OpportunityCard({
           <div className="shrink-0 text-right" title={card.scoreBreakdownTooltip}>
             <p className="text-[10px] font-semibold uppercase tracking-[0.12em] opacity-75">LicitaScore</p>
             <p className="text-2xl font-black leading-none">{card.licitaScore}</p>
+            <div className="mt-1.5 w-16">
+              <div className="h-1 overflow-hidden rounded-full bg-white/10">
+                <div
+                  className={cn(
+                    "h-full rounded-full transition-all duration-500",
+                    card.licitaScore >= 70 ? "bg-emerald-400" : card.licitaScore >= 40 ? "bg-amber-400" : "bg-slate-400"
+                  )}
+                  style={{ width: `${Math.min(100, card.licitaScore)}%` }}
+                />
+              </div>
+            </div>
           </div>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">

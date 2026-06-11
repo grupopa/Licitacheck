@@ -3,6 +3,7 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { useState } from "react";
+import { Menu, X } from "lucide-react";
 
 import { LicitacheckLogo } from "@/components/public/brand-logo";
 import { Button } from "@/components/ui/button";
@@ -34,21 +35,21 @@ export function EnterpriseHeader({
 
         {/* Desktop Navigation */}
         <nav className="hidden items-center gap-1 text-sm font-medium lg:flex">
-          {[
-            { href: "/#produto", label: "Produto" },
-            { href: "/#como-funciona", label: "Como funciona" },
-            { href: "/#precos", label: "Planos" },
-            { href: "/#confianca", label: "Confiança" },
-            { href: "/#faq", label: "FAQ" },
-          ].map((item) => (
-            <Link
-              key={item.href}
-              href={item.href as Route}
-              className="rounded-lg px-3 py-2 text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-900"
-            >
-              {item.label}
-            </Link>
-          ))}
+{[
+              { href: "/#produto", label: "Produto" },
+              { href: "/#como-funciona", label: "Como funciona" },
+              { href: "/#precos", label: "Planos" },
+              { href: "/#confianca", label: "Confiança" },
+              { href: "/#faq", label: "FAQ" },
+            ].map((item) => (
+              <Link
+                key={item.href}
+                href={item.href as Route}
+                className="rounded-lg px-3 py-2 text-sm font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900"
+              >
+                {item.label}
+              </Link>
+            ))}
         </nav>
 
         {/* Desktop CTA Buttons */}
@@ -78,23 +79,16 @@ export function EnterpriseHeader({
         {/* Mobile Menu Button */}
         <button
           type="button"
-          className="lg:hidden rounded-lg p-2 text-neutral-700 hover:bg-neutral-100"
+          className="lg:hidden rounded-lg p-2 text-neutral-700 hover:bg-neutral-100 transition-colors"
           onClick={() => setIsMenuOpen(!isMenuOpen)}
-          aria-label="Abrir menu"
+          aria-expanded={isMenuOpen}
+          aria-label={isMenuOpen ? "Fechar menu" : "Abrir menu"}
         >
-          <svg
-            className="h-6 w-6"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M4 6h16M4 12h16M4 18h16"
-            />
-          </svg>
+          {isMenuOpen ? (
+            <X className="h-6 w-6" aria-hidden="true" />
+          ) : (
+            <Menu className="h-6 w-6" aria-hidden="true" />
+          )}
         </button>
       </div>
 

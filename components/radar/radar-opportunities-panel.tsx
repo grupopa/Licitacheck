@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import {
+  BarChart3,
   Bell,
   Bookmark,
   Building2,
@@ -15,7 +16,9 @@ import {
   Clock,
   Download,
   Filter,
+  GitCompareArrows,
   LayoutGrid,
+  Layers,
   Link2,
   ListOrdered,
   Loader2,
@@ -75,6 +78,7 @@ import {
   VIEW_MODE_STORAGE_KEY,
 } from "./radar-types";
 import {
+  buildRadarOpportunityCardPresentation,
   createRadarSearchCacheKey,
   dedupeRadarOpportunities,
   formatCurrency,
@@ -115,6 +119,9 @@ import { RadarTimelineView } from "./radar-timeline-view";
 import { FilterSelect, RadarPaginationControls } from "./radar-filter-controls";
 import { useRadarFavorites } from "./use-radar-favorites";
 import { useRadarImport } from "./use-radar-import";
+import { RadarDashboardCharts } from "./radar-dashboard-charts";
+import { RadarPdfExport } from "./radar-pdf-export";
+import { writeRadarDetailSnapshot } from "@/lib/radar-detail-cache";
 
 type SavedProfile = { name: string; q: string; u: string; c: string; m: string; d: string; min: string; max: string; };
 const RADAR_PROFILES_KEY = "lc_radar_profiles";
@@ -150,6 +157,11 @@ const OpportunityCardCompact = dynamic(
 const RadarAdvancedFilters = dynamic(
   () => import("./radar-advanced-filters").then((mod) => ({ default: mod.RadarAdvancedFilters })),
   { ssr: false }
+);
+
+const RadarLeafletMap = dynamic(
+  () => import("@/components/map/radar-leaflet-map").then((mod) => ({ default: mod.RadarLeafletMap })),
+  { ssr: false, loading: () => <div className="h-96 animate-pulse rounded-3xl border border-white/10 bg-white/[0.06]" /> }
 );
 
 export function RadarOpportunitiesPanel() {
@@ -220,9 +232,14 @@ export function RadarOpportunitiesPanel() {
   const bgFetchAbortRef = useRef<AbortController | null>(null);
   const filterDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const urlInitializedRef = useRef(false);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [savedProfiles, setSavedProfiles] = useState<SavedProfile[]>([]);
   const [showProfileSave, setShowProfileSave] = useState(false);
   const [profileName, setProfileName] = useState("");
+  const [showDashboard, setShowDashboard] = useState(false);
+  const [compareItems, setCompareItems] = useState<string[]>([]);
+  const [showCompareModal, setShowCompareModal] = useState(false);
   const [showAlertModal, setShowAlertModal] = useState(false);
   const [alertFrequency, setAlertFrequency] = useState<"IMMEDIATE" | "DAILY" | "WEEKLY">("DAILY");
   const [alertChannel, setAlertChannel] = useState<"EMAIL" | "WHATSAPP">("EMAIL");
@@ -303,6 +320,10 @@ export function RadarOpportunitiesPanel() {
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key === "F" && !isInput) {
         e.preventDefault();
         setShowAdvancedControls((prev) => !prev);
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key === "d" && !isInput) {
+        e.preventDefault();
+        setShowDashboard((prev) => !prev);
       }
     }
     document.addEventListener("keydown", handleKeyDown);
@@ -666,6 +687,24 @@ export function RadarOpportunitiesPanel() {
     void loadCities(uf);
   }, [filterMode, uf]);
 
+  useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    if (!sentinel) return;
+    if (!canPaginateResults) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          loadMoreItems();
+        }
+      },
+      { rootMargin: "400px" }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canPaginateResults, isLoadingMore, isPending, response.page, totalPages]);
+
   async function loadStates() {
     try {
       const result = await fetch("/api/locations/states", {
@@ -868,20 +907,32 @@ export function RadarOpportunitiesPanel() {
   }
 
   function exportToCsv() {
-    const headers = ["Número PNCP", "Objeto", "Órgão", "UF", "Município", "Modalidade", "Valor Estimado (R$)", "Data Publicação", "Data Abertura", "Encerramento", "Link"];
-    const rows = renderItems.map((item) => [
-      item.numeroControlePncp,
-      item.objectSummary || item.caseName || "",
-      item.agency || "",
-      item.uf || "",
-      item.city || "",
-      item.modality || "",
-      item.estimatedValue !== null ? String(item.estimatedValue) : "",
-      item.publishedAt ? item.publishedAt.slice(0, 10) : "",
-      item.openingAt ? item.openingAt.slice(0, 10) : "",
-      item.closingAt ? item.closingAt.slice(0, 10) : "",
-      `https://app.licitacheck.com.br/radar/detalhe?controle=${encodeURIComponent(item.numeroControlePncp)}`,
-    ]);
+    const headers = [
+      "Número PNCP", "Objeto", "Órgão", "UF", "Município", "Modalidade",
+      "Valor Estimado (R$)", "Data Publicação", "Data Abertura", "Encerramento",
+      "Decisão IA", "Score", "Confiança", "Fonte", "Status Edital", "Link"
+    ];
+    const rows = renderItems.map((item) => {
+      const card = buildRadarOpportunityCardPresentation(item, quickScoreProfile);
+      return [
+        item.numeroControlePncp,
+        item.objectSummary || item.caseName || "",
+        item.agency || "",
+        item.uf || "",
+        item.city || "",
+        item.modality || "",
+        item.estimatedValue !== null ? String(item.estimatedValue) : "",
+        item.publishedAt ? item.publishedAt.slice(0, 10) : "",
+        item.openingAt ? item.openingAt.slice(0, 10) : "",
+        item.closingAt ? item.closingAt.slice(0, 10) : "",
+        card.decisionLabel,
+        String(card.licitaScore),
+        card.confidenceLabel,
+        card.sourceLabel,
+        card.editalStatusLabel,
+        `https://app.licitacheck.com.br/radar/detalhe?controle=${encodeURIComponent(item.numeroControlePncp)}`,
+      ];
+    });
     const csv = [headers, ...rows]
       .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))
       .join("\n");
@@ -889,7 +940,7 @@ export function RadarOpportunitiesPanel() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `licitacheck-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `licitacheck-${query.trim() || "radar"}-${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -1217,6 +1268,57 @@ export function RadarOpportunitiesPanel() {
         setAiSearchSignals([]);
       }
     });
+  }
+
+  function loadMoreItems() {
+    if (isLoadingMore || isPending) return;
+    if (response.page >= totalPages) return;
+    setIsLoadingMore(true);
+    const nextPage = response.page + 1;
+    const params = new URLSearchParams();
+    const mode = filterMode;
+    const snapshot = buildCurrentSnapshot(mode);
+
+    if (snapshot.query) params.set("query", snapshot.query);
+    if (snapshot.ufs.length > 0) {
+      for (const selectedUf of snapshot.ufs) params.append("uf", selectedUf);
+    } else {
+      const includeUfFilter = mode === "estado" || mode === "cidade";
+      if (includeUfFilter && snapshot.uf) params.set("uf", snapshot.uf);
+    }
+    const includeCityFilter = mode === "cidade" || mode === "preferencias";
+    if (includeCityFilter && snapshot.city) params.set("city", snapshot.city);
+    if (snapshot.modalities.length > 0) {
+      for (const m of snapshot.modalities) params.append("modality", m);
+    } else {
+      const includeModalityFilter = mode === "modalidade";
+      if (includeModalityFilter && snapshot.modality) params.set("modality", snapshot.modality);
+    }
+    if (snapshot.selectedCatalog) {
+      params.set("catalogType", snapshot.selectedCatalog.type);
+      params.set("catalogCode", String(snapshot.selectedCatalog.code));
+      params.set("catalogDescription", snapshot.selectedCatalog.description);
+      for (const term of snapshot.selectedCatalog.equivalentTerms.slice(0, 12)) {
+        params.append("catalogTerms", term);
+      }
+      params.set("deterministicRerank", "1");
+    }
+    params.set("daysBack", snapshot.daysBack);
+    params.set("page", String(nextPage));
+    params.set("pageSize", String(RADAR_SEARCH_PAGE_SIZE));
+
+    fetch(`/api/radar/opportunities?${params.toString()}`, { method: "GET" })
+      .then(async (result) => {
+        if (!result.ok) return;
+        const payload = (await result.json()) as RadarSearchResponse;
+        setResponse((prev) => ({
+          ...payload,
+          items: [...prev.items, ...payload.items],
+          page: nextPage,
+        }));
+      })
+      .catch(() => {})
+      .finally(() => setIsLoadingMore(false));
   }
 
   function submitRadarSearch() {
@@ -1685,12 +1787,47 @@ export function RadarOpportunitiesPanel() {
               <Button
                 type="button"
                 variant="outline"
+                className={cn(
+                  "h-9 rounded-xl border-white/15 bg-white/[0.05] text-foreground hover:bg-white/[0.1]",
+                  showDashboard && "border-blue-500/40 bg-blue-500/15 text-blue-300"
+                )}
+                onClick={() => setShowDashboard((v) => !v)}
+              >
+                <BarChart3 className="mr-2 h-4 w-4" />
+                Dashboard
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className={cn(
+                  "h-9 rounded-xl border-white/15 bg-white/[0.05] text-foreground hover:bg-white/[0.1]",
+                  viewMode === "map" && "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                )}
+                onClick={() => setViewMode(viewMode === "map" ? "grid" : "map")}
+              >
+                <MapPin className="mr-2 h-4 w-4" />
+                Mapa
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
                 className="h-9 rounded-xl border-white/15 bg-white/[0.05] text-foreground hover:bg-white/[0.1]"
                 onClick={() => setShowAdvancedControls((current) => !current)}
               >
                 <SlidersHorizontal className="mr-2 h-4 w-4" />
                 Filtros
               </Button>
+              {compareItems.length >= 2 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-9 rounded-xl border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+                  onClick={() => setShowCompareModal(true)}
+                >
+                  <Layers className="mr-2 h-4 w-4" />
+                  Comparar ({compareItems.length})
+                </Button>
+              )}
               <Button asChild size="sm" className="h-9 rounded-xl bg-[#2563EB] px-4 text-white hover:bg-[#1D4ED8] shadow-[0_4px_12px_-2px_rgba(37,99,235,0.5)]">
                 <Link href={"/opportunities/new" as Route}>Analisar novo edital</Link>
               </Button>
@@ -1708,6 +1845,36 @@ export function RadarOpportunitiesPanel() {
               persistPreferencesLocally({ ...preferences, ufs: [], city: "" });
             }}
           />
+
+          {compareItems.length > 0 && (
+            <div className="flex items-center gap-3 rounded-2xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-2.5">
+              <GitCompareArrows className="h-4 w-4 shrink-0 text-emerald-400" />
+              <span className="text-sm font-medium text-emerald-300">
+                {compareItems.length} {compareItems.length === 1 ? "licitação selecionada" : "licitações selecionadas"} para comparação
+              </span>
+              <span className="text-xs text-emerald-400/60">(máx. 4)</span>
+              <div className="ml-auto flex items-center gap-2">
+                {compareItems.length >= 2 && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="h-7 rounded-xl bg-emerald-600 px-3 text-xs text-white hover:bg-emerald-500"
+                    onClick={() => setShowCompareModal(true)}
+                  >
+                    Comparar agora
+                  </Button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setCompareItems([])}
+                  className="rounded-lg p-1 text-emerald-400 transition hover:bg-emerald-500/20 hover:text-emerald-300"
+                  aria-label="Limpar seleção"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
             <RadarSearchBar
@@ -1760,8 +1927,20 @@ export function RadarOpportunitiesPanel() {
           }}
         />
 
-        {showAdvancedControls && (
-          <div className="mt-5 rounded-3xl border border-white/10 bg-white/[0.06] p-4">
+        <div className={cn(
+          "transition-all duration-300 ease-in-out overflow-hidden",
+          showDashboard ? "max-h-[2000px] opacity-100 mt-5" : "max-h-0 opacity-0 mt-0"
+        )}>
+          <RadarDashboardCharts
+            items={categoryFilteredItems}
+          />
+        </div>
+
+        <div className={cn(
+          "transition-all duration-300 ease-in-out overflow-hidden",
+          showAdvancedControls ? "max-h-[2000px] opacity-100 mt-5" : "max-h-0 opacity-0 mt-0"
+        )}>
+          <div className="rounded-3xl border border-white/10 bg-white/[0.06] p-4">
             <div className="flex flex-wrap items-end gap-3">
               <FilterSelect
                 label="Modalidade"
@@ -1931,7 +2110,7 @@ export function RadarOpportunitiesPanel() {
               </div>
             )}
           </div>
-        )}
+        </div>
 
         <section className="mt-5">
           <div className="min-w-0">
@@ -2013,6 +2192,13 @@ export function RadarOpportunitiesPanel() {
                   >
                     <Download className="h-4 w-4" />
                   </button>
+                )}
+                {renderItems.length > 0 && (
+                  <RadarPdfExport
+                    items={renderItems}
+                    userProfile={quickScoreProfile}
+                    searchQuery={query}
+                  />
                 )}
                 {/* Create alert */}
                 <button
@@ -2142,6 +2328,24 @@ export function RadarOpportunitiesPanel() {
                   )}
                 </div>
               </div>
+            ) : viewMode === "map" ? (
+              <div className="rounded-3xl border border-white/10 bg-gradient-to-br from-white/[0.04] to-white/[0.02] p-8 text-center">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500/20 to-blue-500/10">
+                  <MapPin className="h-7 w-7 text-emerald-400" />
+                </div>
+                <h2 className="mt-5 text-xl font-bold text-foreground">Visualização em Mapa</h2>
+                <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-muted-foreground">
+                  Explore as {renderItems.length} oportunidades geograficamente no mapa interativo com filtros por raio e cidade.
+                </p>
+                <div className="mt-6 flex items-center justify-center gap-3">
+                  <Button asChild className="rounded-xl bg-[#2563EB] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1D4ED8]">
+                    <Link href="/mapa">Abrir mapa completo</Link>
+                  </Button>
+                  <Button variant="outline" className="rounded-xl border-white/15 px-5 py-2.5 text-sm text-muted-foreground hover:bg-white/10" onClick={() => setViewMode("grid")}>
+                    Voltar para grade
+                  </Button>
+                </div>
+              </div>
             ) : viewMode === "timeline" ? (
               <RadarTimelineView items={renderItems} searchQuery={query} />
             ) : (
@@ -2167,9 +2371,22 @@ export function RadarOpportunitiesPanel() {
                           userProfile={quickScoreProfile}
                           viewMode="grid"
                           searchQuery={query}
+                          selection={{
+                            selected: compareItems.includes(item.numeroControlePncp),
+                            onToggleSelect: () => {
+                              setCompareItems((prev) =>
+                                prev.includes(item.numeroControlePncp)
+                                  ? prev.filter((id) => id !== item.numeroControlePncp)
+                                  : prev.length < 4 ? [...prev, item.numeroControlePncp] : prev
+                              );
+                            },
+                          }}
                           onToggleFavorite={() => toggleFavorite(item)}
                           onToggleRejected={() => toggleRejected(item)}
                           onStartAnalysis={() => handleImport(item)}
+                          onAddToPipeline={() => {
+                            toast.success("Adicionado ao pipeline!");
+                          }}
                         />
                       ) : (
                         <OpportunityCardCompact
@@ -2191,16 +2408,25 @@ export function RadarOpportunitiesPanel() {
           </div>
 
           {canPaginateResults && !refineQuery.trim() ? (
-            <div className="mt-6 rounded-3xl border border-white/10 bg-white/[0.06] px-4 py-4 shadow-[0_20px_50px_-38px_rgba(0,0,0,0.9)]">
-              <RadarPaginationControls
-                currentPage={response.page}
-                totalPages={totalPages}
-                isPending={isPending}
-                onPageChange={handleChangeResultsPage}
-                showPageNumbers
-                className="justify-center sm:justify-between"
-              />
-            </div>
+            <>
+              <div ref={loadMoreRef} className="h-4" />
+              {isLoadingMore && (
+                <div className="flex items-center justify-center gap-2 py-4">
+                  <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                  <span className="text-sm text-muted-foreground">Carregando mais resultados...</span>
+                </div>
+              )}
+              <div className="mt-2 rounded-3xl border border-white/10 bg-white/[0.06] px-4 py-4 shadow-[0_20px_50px_-38px_rgba(0,0,0,0.9)]">
+                <RadarPaginationControls
+                  currentPage={response.page}
+                  totalPages={totalPages}
+                  isPending={isPending}
+                  onPageChange={handleChangeResultsPage}
+                  showPageNumbers
+                  className="justify-center sm:justify-between"
+                />
+              </div>
+            </>
           ) : null}
         </section>
       </div>
@@ -2279,6 +2505,96 @@ export function RadarOpportunitiesPanel() {
               >
                 Cancelar
               </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Compare modal */}
+      {showCompareModal && compareItems.length >= 2 && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setShowCompareModal(false)}>
+          <div
+            className="mx-4 max-h-[90vh] w-full max-w-5xl overflow-y-auto rounded-3xl border border-white/10 bg-[#0B1728] p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-foreground">
+                Comparar Oportunidades ({compareItems.length})
+              </h2>
+              <button type="button" onClick={() => { setShowCompareModal(false); setCompareItems([]); }} className="rounded-xl p-1.5 text-muted-foreground transition hover:bg-white/10 hover:text-foreground">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-4 grid gap-4" style={{ gridTemplateColumns: `repeat(${Math.min(compareItems.length, 3)}, minmax(0, 1fr))` }}>
+              {compareItems.map((controlId) => {
+                const item = renderItems.find((i) => i.numeroControlePncp === controlId);
+                if (!item) return null;
+                const card = buildRadarOpportunityCardPresentation(item, quickScoreProfile);
+                return (
+                  <div key={controlId} className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[10px] font-bold uppercase text-muted-foreground">
+                        {card.sourceLabel}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setCompareItems((prev) => prev.filter((id) => id !== controlId))}
+                        className="rounded-lg p-1 text-muted-foreground hover:bg-white/10 hover:text-foreground"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                    <Link
+                      href={`/radar/detalhe?controle=${encodeURIComponent(controlId)}` as Route}
+                      className="block text-sm font-semibold leading-snug text-foreground line-clamp-3 hover:text-blue-300"
+                      onClick={() => writeRadarDetailSnapshot(item)}
+                    >
+                      {card.displayTitle}
+                    </Link>
+                    <p className="text-xs text-muted-foreground line-clamp-1">{card.agencyLabel}</p>
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div className="rounded-xl border border-white/10 bg-white/[0.03] p-2">
+                        <p className="text-[10px] font-semibold uppercase text-muted-foreground">Valor</p>
+                        <p className="mt-0.5 font-bold text-blue-400">{formatCurrency(card.estimatedValue)}</p>
+                      </div>
+                      <div className="rounded-xl border border-white/10 bg-white/[0.03] p-2">
+                        <p className="text-[10px] font-semibold uppercase text-muted-foreground">Prazo</p>
+                        <p className="mt-0.5 font-semibold text-foreground">{card.deadlineLabel}</p>
+                      </div>
+                      <div className="rounded-xl border border-white/10 bg-white/[0.03] p-2">
+                        <p className="text-[10px] font-semibold uppercase text-muted-foreground">Local</p>
+                        <p className="mt-0.5 font-medium text-foreground">{card.locationLabel}</p>
+                      </div>
+                      <div className="rounded-xl border border-white/10 bg-white/[0.03] p-2">
+                        <p className="text-[10px] font-semibold uppercase text-muted-foreground">Score</p>
+                        <p className="mt-0.5 font-bold text-foreground">{card.licitaScore}/100</p>
+                      </div>
+                    </div>
+                    <div className={cn("rounded-xl border px-3 py-2 text-xs font-semibold",
+                      card.decisionLabel === "Alta prioridade" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                        : card.decisionLabel === "Fora do perfil" ? "border-slate-400/20 bg-slate-500/10 text-muted-foreground"
+                        : card.decisionLabel === "Monitorar" ? "border-sky-400/25 bg-sky-400/10 text-sky-300"
+                        : "border-amber-400/35 bg-amber-400/12 text-amber-200"
+                    )}>
+                      {card.decisionLabel} — {card.decisionReason}
+                    </div>
+                    {card.riskFlags.length > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {card.riskFlags.map((flag) => (
+                          <span key={`${flag.type}-${flag.label}`} className={cn(
+                            "rounded-full border px-2 py-0.5 text-[10px] font-medium",
+                            flag.severity === "high" ? "border-rose-300/25 bg-rose-400/10 text-rose-200"
+                              : flag.severity === "medium" ? "border-amber-300/25 bg-amber-400/10 text-amber-200"
+                              : "border-slate-300/15 bg-white/[0.05] text-muted-foreground"
+                          )}>
+                            {flag.label}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

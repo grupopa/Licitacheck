@@ -33,22 +33,22 @@ RUN unset PRISMA_GENERATE_NO_ENGINE \
 
 FROM base AS runner
 ENV NODE_ENV=production
-COPY --from=deps /app/node_modules ./node_modules
-COPY --from=builder /app/.next ./.next
-COPY --from=builder /app/public ./public
-COPY --from=builder /app/prisma ./prisma
-COPY --from=builder /app/scripts ./scripts
-COPY --from=builder /app/package.json ./package.json
-COPY --from=builder /app/next.config.ts ./next.config.ts
-COPY --from=builder /app/server ./server
-COPY --from=builder /app/baileys-service.ts ./baileys-service.ts
-COPY --from=builder /app/lib ./lib
-COPY --from=builder /app/src ./src
-COPY --from=builder /app/types ./types
-COPY --from=builder /app/tsconfig.json ./tsconfig.json
+COPY --chown=node:node --from=deps /app/node_modules ./node_modules
+COPY --chown=node:node --from=builder /app/.next ./.next
+COPY --chown=node:node --from=builder /app/public ./public
+COPY --chown=node:node --from=builder /app/prisma ./prisma
+COPY --chown=node:node --from=builder /app/scripts ./scripts
+COPY --chown=node:node --from=builder /app/package.json ./package.json
+COPY --chown=node:node --from=builder /app/next.config.ts ./next.config.ts
+COPY --chown=node:node --from=builder /app/server ./server
+COPY --chown=node:node --from=builder /app/baileys-service.ts ./baileys-service.ts
+COPY --chown=node:node --from=builder /app/lib ./lib
+COPY --chown=node:node --from=builder /app/src ./src
+COPY --chown=node:node --from=builder /app/types ./types
+COPY --chown=node:node --from=builder /app/tsconfig.json ./tsconfig.json
 # Pre-create /data directory for Cloud Storage FUSE mount or local ephemeral storage.
 # Cloud Run mounts Cloud SQL Unix sockets at /cloudsql automatically.
-RUN mkdir -p /data /cloudsql && chown -R node:node /app /data /cloudsql
+RUN mkdir -p /data /cloudsql && chown node:node /data /cloudsql
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

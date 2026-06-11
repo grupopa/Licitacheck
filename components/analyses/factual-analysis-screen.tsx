@@ -1155,6 +1155,7 @@ export function FactualAnalysisScreen({
         // AI Lab didn't produce a professionalReport in time.
         // Show whatever we have from rerunAnalysis().
         setIsPolling(false);
+        setPollTimeout(true);
       }
     };
     poll();
@@ -1165,6 +1166,11 @@ export function FactualAnalysisScreen({
     return () => clearInterval(timer);
   }, [analysis.id, hasAiReport, hasStructuredData]);
 
+  useEffect(() => {
+    if (!hasAiReport) return;
+    window.location.replace(`/ai-lab-report/${analysis.id}`);
+  }, [analysis.id, hasAiReport]);
+
   // Redirect to AI Lab report page when professionalReport is available
   if (hasAiReport) {
     return (
@@ -1173,13 +1179,12 @@ export function FactualAnalysisScreen({
           <Loader2 className="w-8 h-8 animate-spin text-indigo-400 mx-auto mb-4" />
           <p className="text-gray-400">Redirecionando para o relatório...</p>
         </div>
-        <script dangerouslySetInnerHTML={{ __html: `window.location.href = '/ai-lab-report/${analysis.id}'` }} />
       </div>
     );
   }
 
   // If AI Lab snapshot exists but no professionalReport yet, show loading
-  if (aiInsight && !aiInsight.professionalReport) {
+  if (aiInsight && !aiInsight.professionalReport && isPolling && !pollTimeout) {
     return (
       <div className="min-h-screen bg-[#030712] flex items-center justify-center">
         <div className="text-center max-w-md">

@@ -1,7 +1,22 @@
 import DOMPurify from "isomorphic-dompurify";
 
+const SANITIZE_CONFIG = {
+  ALLOWED_TAGS: [
+    "h1", "h2", "h3", "h4", "h5", "h6",
+    "p", "br", "hr", "strong", "em", "u", "s", "del", "ins",
+    "ul", "ol", "li", "a", "img", "figure", "figcaption",
+    "table", "thead", "tbody", "tfoot", "tr", "th", "td",
+    "blockquote", "pre", "code", "span", "div"
+  ],
+  ALLOWED_ATTR: [
+    "href", "src", "alt", "title", "width", "height",
+    "class", "id", "target", "rel"
+  ],
+  ALLOW_DATA_ATTR: false
+} as const satisfies DOMPurify.Config;
+
 export function ManagedHtmlContent({ html }: { html: string }) {
-  const safeHtml = DOMPurify.sanitize(html);
+  const safeHtml = DOMPurify.sanitize(html, SANITIZE_CONFIG);
 
   return (
     <article

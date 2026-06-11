@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
+import { logger } from "@/server/logging/logger";
 import { sendBatchListCloudSessionInput } from "@/src/modules/monitoring-v2/services/batchlist-cloud-session.service";
 import { sendComprasGovCloudSessionInput } from "@/src/modules/monitoring-v2/services/comprasgov-cloud-session.service";
 
@@ -31,7 +32,7 @@ export async function POST(
       .map((r) => r.reason);
 
     if (errors.length > 0) {
-      console.error("[cloud-session/input] Errors sending input:", errors);
+      logger.error("[cloud-session/input] Errors sending input:", { errors });
     }
 
     return NextResponse.json({ ok: true });

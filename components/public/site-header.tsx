@@ -38,7 +38,7 @@ export function SiteHeader({
             <Link
               key={item.href}
               href={item.href as Route}
-              className="rounded-lg px-3 py-2 text-slate-300 transition-colors hover:bg-white/5 hover:text-white"
+              className="rounded-lg px-3 py-2 text-sm font-medium text-slate-300 transition-colors hover:bg-white/5 hover:text-white focus-visible:ring-2 focus-visible:ring-white/30 focus-visible:outline-none"
             >
               {item.label}
             </Link>

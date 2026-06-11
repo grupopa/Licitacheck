@@ -1,6 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { unstable_cache } from "next/cache";
+import {
+  FileText, Ban, Clock, Target, BarChart3,
+  Search, ClipboardList, Bot, TrendingUp,
+  Calendar, FileEdit, Eye, PieChart,
+  CheckCircle2, AlertTriangle, ArrowRight,
+  Zap, Shield, Building2, Info
+} from "lucide-react";
 
 import { EnterpriseHeader } from "@/components/public/enterprise-header";
 import { EnterpriseFooter } from "@/components/public/enterprise-footer";
@@ -114,31 +121,31 @@ const getLandingManagedPageHtml = unstable_cache(
 
 const painPoints = [
   {
-    icon: "📄",
+    icon: FileText,
     title: "Editais longos e confusos",
     description: "Horas de leitura antes de saber se o processo combina com a sua operação.",
     solution: "A análise extrai objeto, prazos, exigências e riscos em minutos.",
   },
   {
-    icon: "🚫",
+    icon: Ban,
     title: "Exigências escondidas",
     description: "Certidões, atestados e comprovações que aparecem tarde e derrubam a participação.",
     solution: "O sistema mapeia cada documento necessário e alerta sobre o que falta.",
   },
   {
-    icon: "⏰",
+    icon: Clock,
     title: "Prazos apertados",
     description: "Decidir rápido sobre um edital que chegou há dois dias e disputa amanhã.",
     solution: "Resumo imediato com prazos críticos organizados por ordem de urgência.",
   },
   {
-    icon: "🎯",
+    icon: Target,
     title: "Oportunidades fora do perfil",
     description: "Processos que parecem interessantes mas não combinam com o que sua empresa entrega.",
     solution: "Decisão clara: participar, analisar com cuidado ou não priorizar antes de gastar tempo.",
   },
   {
-    icon: "📊",
+    icon: BarChart3,
     title: "Falta de controle dos processos",
     description: "Licitações espalhadas em planilha, e-mail e anotações sem uma visão centralizada.",
     solution: "Minhas Licitações organiza tudo em um pipeline com prazos e próximas ações.",
@@ -147,42 +154,42 @@ const painPoints = [
 
 const modules = [
   {
-    icon: "🔍",
+    icon: Search,
     label: "Radar de Oportunidades",
     description: "Encontre editais aderentes ao perfil da sua empresa e priorize o que realmente merece análise.",
   },
   {
-    icon: "📋",
+    icon: ClipboardList,
     label: "Análise de Edital",
     description: "Objeto, prazos, valor, exigências e riscos em uma só tela.",
   },
   {
-    icon: "🤖",
+    icon: Bot,
     label: "AI LAB",
     description: "Respostas sobre o edital sem precisar ler o documento inteiro.",
   },
   {
-    icon: "📈",
+    icon: TrendingUp,
     label: "Minhas Licitações",
     description: "Pipeline com etapas, decisões e próximas ações.",
   },
   {
-    icon: "📅",
+    icon: Calendar,
     label: "Agenda de Prazos",
     description: "Prazos e sessões organizados por data.",
   },
   {
-    icon: "📝",
+    icon: FileEdit,
     label: "Propostas",
     description: "Estruture e revise propostas com dados do edital.",
   },
   {
-    icon: "👀",
+    icon: Eye,
     label: "Monitoramento",
     description: "Acompanhe mensagens, convocações e movimentações após participar.",
   },
   {
-    icon: "📊",
+    icon: PieChart,
     label: "Análises",
     description: "Análise de desempenho e insights para melhoria contínua.",
   },
@@ -285,14 +292,25 @@ export default async function EnterpriseLandingPage() {
 
       <main>
         {/* ── 1. HERO ── */}
-        <section className="relative overflow-hidden bg-gradient-to-b from-white to-blue-50 px-4 pb-16 pt-20 text-neutral-900 sm:px-6 lg:px-8 lg:pb-20 lg:pt-24">
-          <div className="mx-auto max-w-7xl">
+        <section className="relative overflow-hidden bg-gradient-to-b from-white via-blue-50/50 to-blue-50 px-4 pb-16 pt-20 text-neutral-900 sm:px-6 lg:px-8 lg:pb-20 lg:pt-24">
+          {/* Decorative background elements */}
+          <div className="absolute inset-0 overflow-hidden pointer-events-none">
+            <div className="absolute -top-40 -right-40 h-80 w-80 rounded-full bg-blue-100/40 blur-3xl" />
+            <div className="absolute -bottom-40 -left-40 h-80 w-80 rounded-full bg-blue-50/60 blur-3xl" />
+          </div>
+
+          <div className="relative mx-auto max-w-7xl">
             <div className="text-center">
-              <p className="inline-block rounded-full bg-blue-100 px-4 py-2 text-sm font-semibold text-blue-700">
+              <div className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-white/80 px-4 py-2 text-sm font-medium text-blue-700 shadow-sm backdrop-blur-sm">
+                <Zap className="h-4 w-4" />
                 Para empresas que vendem para o governo
-              </p>
+              </div>
               <h1 className="mt-8 max-w-4xl mx-auto text-4xl font-bold leading-tight text-neutral-900 sm:text-5xl lg:text-6xl">
-                Encontre, analise e organize licitações com muito mais segurança.
+                Encontre, analise e organize{" "}
+                <span className="bg-gradient-to-r from-blue-600 to-blue-800 bg-clip-text text-transparent">
+                  licitações
+                </span>{" "}
+                com muito mais segurança.
               </h1>
               <p className="mt-6 max-w-2xl mx-auto text-lg leading-8 text-neutral-600">
                 O LicitaCheck ajuda empresas que vendem para o governo a descobrir oportunidades,
@@ -307,9 +325,7 @@ export default async function EnterpriseLandingPage() {
                 >
                   <Link href={primaryCtaHref}>
                     {primaryCtaLabel}
-                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                    </svg>
+                    <ArrowRight className="h-4 w-4" />
                   </Link>
                 </Button>
                 <Button
@@ -329,27 +345,54 @@ export default async function EnterpriseLandingPage() {
 
             {/* Mockup visual */}
             <div className="mt-16 max-w-5xl mx-auto">
-              <div className="relative rounded-2xl bg-white p-6 shadow-xl">
+              <div className="relative rounded-2xl bg-white p-6 shadow-2xl border border-neutral-100">
                 <div className="flex flex-col lg:flex-row gap-8 items-center">
                   {/* Mockup do dashboard */}
-                  <div className="flex-1">
-                    <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl p-6 h-64 relative overflow-hidden">
-                      <div className="absolute inset-0 opacity-20">
-                        <div className="absolute top-4 left-4 w-8 h-8 bg-blue-200 rounded"></div>
-                        <div className="absolute top-4 right-4 w-8 h-8 bg-blue-200 rounded"></div>
-                        <div className="absolute bottom-4 left-4 w-8 h-8 bg-blue-200 rounded"></div>
-                        <div className="absolute bottom-4 right-4 w-8 h-8 bg-blue-200 rounded"></div>
+                  <div className="flex-1 w-full">
+                    <div className="bg-gradient-to-br from-slate-900 to-slate-800 rounded-xl p-6 h-72 relative overflow-hidden">
+                      <div className="absolute inset-0 opacity-10">
+                        <div className="absolute top-0 left-0 w-full h-full" style={{backgroundImage:"linear-gradient(rgba(255,255,255,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.1) 1px, transparent 1px)",backgroundSize:"40px 40px"}} />
                       </div>
                       <div className="relative z-10">
-                        <h3 className="text-xl font-semibold text-blue-900 mb-2">Dashboard de Licitações</h3>
-                        <div className="space-y-2">
-                          <div className="bg-white/80 backdrop-blur rounded-lg p-3">
-                            <p className="text-sm font-medium text-blue-900">5 novas oportunidades</p>
-                            <p className="text-xs text-blue-700">2 com alta aderência</p>
+                        <div className="flex items-center gap-2 mb-4">
+                          <div className="h-3 w-3 rounded-full bg-red-400" />
+                          <div className="h-3 w-3 rounded-full bg-yellow-400" />
+                          <div className="h-3 w-3 rounded-full bg-green-400" />
+                          <span className="ml-2 text-xs text-slate-400">Dashboard</span>
+                        </div>
+                        <h3 className="text-xl font-semibold text-white mb-4">Painel de Licitações</h3>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div className="bg-white/10 backdrop-blur rounded-lg p-3 border border-white/10">
+                            <div className="flex items-center gap-2 mb-1">
+                              <div className="h-2 w-2 rounded-full bg-green-400" />
+                              <p className="text-xs text-slate-300">Oportunidades</p>
+                            </div>
+                            <p className="text-2xl font-bold text-white">24</p>
+                            <p className="text-xs text-green-400">+8 esta semana</p>
                           </div>
-                          <div className="bg-white/80 backdrop-blur rounded-lg p-3">
-                            <p className="text-sm font-medium text-blue-900">3 prazos críticos</p>
-                            <p className="text-xs text-blue-700">Hoje e amanhã</p>
+                          <div className="bg-white/10 backdrop-blur rounded-lg p-3 border border-white/10">
+                            <div className="flex items-center gap-2 mb-1">
+                              <div className="h-2 w-2 rounded-full bg-yellow-400" />
+                              <p className="text-xs text-slate-300">Em análise</p>
+                            </div>
+                            <p className="text-2xl font-bold text-white">7</p>
+                            <p className="text-xs text-yellow-400">3 com prazo próximo</p>
+                          </div>
+                          <div className="bg-white/10 backdrop-blur rounded-lg p-3 border border-white/10">
+                            <div className="flex items-center gap-2 mb-1">
+                              <div className="h-2 w-2 rounded-full bg-blue-400" />
+                              <p className="text-xs text-slate-300">Propostas</p>
+                            </div>
+                            <p className="text-2xl font-bold text-white">3</p>
+                            <p className="text-xs text-blue-400">1 enviada hoje</p>
+                          </div>
+                          <div className="bg-white/10 backdrop-blur rounded-lg p-3 border border-white/10">
+                            <div className="flex items-center gap-2 mb-1">
+                              <div className="h-2 w-2 rounded-full bg-emerald-400" />
+                              <p className="text-xs text-slate-300">Aprovação</p>
+                            </div>
+                            <p className="text-2xl font-bold text-white">68%</p>
+                            <p className="text-xs text-emerald-400">+12% vs mês anterior</p>
                           </div>
                         </div>
                       </div>
@@ -357,10 +400,11 @@ export default async function EnterpriseLandingPage() {
                   </div>
 
                   {/* Card de oportunidade */}
-                  <div className="flex-1">
-                    <div className="bg-white border border-blue-200 rounded-xl p-6 shadow-lg">
+                  <div className="flex-1 w-full">
+                    <div className="bg-white border border-neutral-200 rounded-xl p-6 shadow-lg">
                       <div className="flex items-center justify-between mb-4">
                         <Badge className="bg-green-100 text-green-800 border-green-200">
+                          <CheckCircle2 className="h-3 w-3 mr-1" />
                           ANÁLISE PRONTA
                         </Badge>
                         <Badge variant="outline" className="border-blue-200 text-blue-600">
@@ -391,9 +435,10 @@ export default async function EnterpriseLandingPage() {
                           <p className="font-semibold text-green-600">Participar</p>
                         </div>
                       </div>
-                      <p className="text-xs text-neutral-500 italic">
-                        Dados públicos do PNCP e portais oficiais. A decisão final continua com sua empresa.
-                      </p>
+                      <div className="flex items-center gap-2 text-xs text-neutral-500">
+                        <Shield className="h-3 w-3" />
+                        <span>Dados públicos do PNCP e portais oficiais.</span>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -418,26 +463,29 @@ export default async function EnterpriseLandingPage() {
             </div>
 
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-              {painPoints.map((item, index) => (
-                <div
-                  key={item.title}
-                  className="group relative bg-white border border-neutral-200 rounded-xl p-6 hover:border-blue-300 hover:shadow-lg transition-all duration-200"
-                >
-                  <div className="text-3xl mb-4">{item.icon}</div>
-                  <h3 className="text-lg font-semibold text-neutral-900 mb-2">
-                    {item.title}
-                  </h3>
-                  <p className="text-sm text-neutral-600 mb-4">
-                    {item.description}
-                  </p>
-                  <div className="flex items-start gap-2 rounded-lg bg-blue-50 p-3">
-                    <svg className="h-4 w-4 text-blue-600 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                    <p className="text-sm font-medium text-blue-700">{item.solution}</p>
+              {painPoints.map((item, index) => {
+                const Icon = item.icon;
+                return (
+                  <div
+                    key={item.title}
+                    className="group relative bg-white border border-neutral-200 rounded-xl p-6 hover:border-blue-300 hover:shadow-lg transition-all duration-200"
+                  >
+                    <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-red-50 text-red-600">
+                      <Icon className="h-6 w-6" />
+                    </div>
+                    <h3 className="text-lg font-semibold text-neutral-900 mb-2">
+                      {item.title}
+                    </h3>
+                    <p className="text-sm text-neutral-600 mb-4">
+                      {item.description}
+                    </p>
+                    <div className="flex items-start gap-2 rounded-lg bg-blue-50 p-3">
+                      <CheckCircle2 className="h-4 w-4 text-blue-600 mt-0.5 flex-shrink-0" />
+                      <p className="text-sm font-medium text-blue-700">{item.solution}</p>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </section>
@@ -458,20 +506,25 @@ export default async function EnterpriseLandingPage() {
             </div>
 
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              {modules.map((mod) => (
-                <div
-                  key={mod.label}
-                  className="group bg-white border border-neutral-200 rounded-xl p-6 hover:border-blue-300 hover:shadow-lg transition-all duration-200 cursor-pointer"
-                >
-                  <div className="text-2xl mb-4">{mod.icon}</div>
-                  <h3 className="text-lg font-semibold text-neutral-900 mb-2">
-                    {mod.label}
-                  </h3>
-                  <p className="text-sm text-neutral-600">
-                    {mod.description}
-                  </p>
-                </div>
-              ))}
+              {modules.map((mod) => {
+                const Icon = mod.icon;
+                return (
+                  <div
+                    key={mod.label}
+                    className="group bg-white border border-neutral-200 rounded-xl p-6 hover:border-blue-300 hover:shadow-lg transition-all duration-200 cursor-pointer"
+                  >
+                    <div className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600 group-hover:bg-blue-100 transition-colors">
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <h3 className="text-lg font-semibold text-neutral-900 mb-2">
+                      {mod.label}
+                    </h3>
+                    <p className="text-sm text-neutral-600">
+                      {mod.description}
+                    </p>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </section>
@@ -492,19 +545,24 @@ export default async function EnterpriseLandingPage() {
             </div>
 
             <div className="grid gap-8 sm:grid-cols-3">
-              {steps.map((step) => (
+              {steps.map((step, index) => (
                 <div key={step.number} className="relative">
                   <div className="bg-white border border-neutral-200 rounded-xl p-8 hover:shadow-lg transition-all duration-200">
-                    <div className="flex items-center justify-center w-16 h-16 bg-blue-600 text-white rounded-full text-xl font-bold mb-6 mx-auto">
+                    <div className="flex items-center justify-center w-14 h-14 bg-gradient-to-br from-blue-500 to-blue-700 text-white rounded-2xl text-lg font-bold mb-6 mx-auto shadow-md">
                       {step.number}
                     </div>
-                    <h3 className="text-xl font-semibold text-neutral-900 mb-4 text-center">
+                    <h3 className="text-xl font-semibold text-neutral-900 mb-3 text-center">
                       {step.title}
                     </h3>
                     <p className="text-sm text-neutral-600 text-center leading-relaxed">
                       {step.description}
                     </p>
                   </div>
+                  {index < steps.length - 1 && (
+                    <div className="hidden sm:block absolute top-1/2 -right-4 transform -translate-y-1/2 text-neutral-300">
+                      <ArrowRight className="h-6 w-6" />
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -585,30 +643,22 @@ export default async function EnterpriseLandingPage() {
                 <div className="space-y-6">
                   <div className="bg-amber-50 border border-amber-200 rounded-xl p-6">
                     <div className="flex items-center gap-2 mb-4">
-                      <svg className="h-5 w-5 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                      </svg>
+                      <AlertTriangle className="h-5 w-5 text-amber-600" aria-hidden="true" />
                       <p className="text-sm font-semibold text-amber-800 uppercase tracking-wider">
                         Riscos encontrados
                       </p>
                     </div>
                     <ul className="space-y-3">
                       <li className="flex items-start gap-2">
-                        <svg className="h-4 w-4 text-amber-600 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
+                        <Info className="h-4 w-4 text-amber-600 mt-0.5 flex-shrink-0" aria-hidden="true" />
                         <span className="text-sm text-amber-700">Atestado de capacidade técnica exigido</span>
                       </li>
                       <li className="flex items-start gap-2">
-                        <svg className="h-4 w-4 text-amber-600 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
+                        <Info className="h-4 w-4 text-amber-600 mt-0.5 flex-shrink-0" aria-hidden="true" />
                         <span className="text-sm text-amber-700">Prazo de entrega curto — 15 dias corridos</span>
                       </li>
                       <li className="flex items-start gap-2">
-                        <svg className="h-4 w-4 text-amber-600 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
+                        <Info className="h-4 w-4 text-amber-600 mt-0.5 flex-shrink-0" aria-hidden="true" />
                         <span className="text-sm text-amber-700">Conferir validade das certidões antes da sessão</span>
                       </li>
                     </ul>
@@ -616,30 +666,22 @@ export default async function EnterpriseLandingPage() {
 
                   <div className="bg-green-50 border border-green-200 rounded-xl p-6">
                     <div className="flex items-center gap-2 mb-4">
-                      <svg className="h-5 w-5 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
+                      <CheckCircle2 className="h-5 w-5 text-green-600" aria-hidden="true" />
                       <p className="text-sm font-semibold text-green-800 uppercase tracking-wider">
                         Pontos fortes
-                      </p>
+</p>
                     </div>
                     <ul className="space-y-2">
                       <li className="flex items-start gap-2">
-                        <svg className="h-4 w-4 text-green-600 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                        </svg>
+                        <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 flex-shrink-0" aria-hidden="true" />
                         <span className="text-sm text-green-700">Objeto compatível com perfil da empresa</span>
                       </li>
                       <li className="flex items-start gap-2">
-                        <svg className="h-4 w-4 text-green-600 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                        </svg>
+                        <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 flex-shrink-0" aria-hidden="true" />
                         <span className="text-sm text-green-700">Margem de lucro estimada adequada</span>
                       </li>
                       <li className="flex items-start gap-2">
-                        <svg className="h-4 w-4 text-green-600 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                        </svg>
+                        <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 flex-shrink-0" aria-hidden="true" />
                         <span className="text-sm text-green-700">Órgão com histórico de pagamentos em dia</span>
                       </li>
                     </ul>
@@ -651,7 +693,7 @@ export default async function EnterpriseLandingPage() {
         </section>
 
         {/* ── 6. ANTES E DEPOIS ── */}
-        <section className="px-4 py-20 sm:px-6 lg:px-8 bg-white">
+        <section className="px-4 py-20 sm:px-6 lg:px-8 bg-gradient-to-b from-white to-neutral-50">
           <div className="mx-auto max-w-7xl">
             <div className="text-center mb-16">
               <p className="text-sm font-semibold uppercase tracking-wider text-blue-600">
@@ -667,12 +709,10 @@ export default async function EnterpriseLandingPage() {
 
             <div className="grid gap-8 lg:grid-cols-2">
               {/* Antes */}
-              <div className="bg-red-50 border border-red-200 rounded-2xl p-8">
+              <div className="bg-gradient-to-br from-red-50 to-white border border-red-200/80 rounded-2xl p-8 shadow-sm">
                 <div className="flex items-center gap-3 mb-6">
-                  <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center">
-                    <svg className="h-5 w-5 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                    </svg>
+                  <div className="w-10 h-10 bg-red-100 rounded-xl flex items-center justify-center">
+                    <Zap className="h-5 w-5 text-red-600" aria-hidden="true" />
                   </div>
                   <h3 className="text-xl font-semibold text-red-900">Antes do LicitaCheck</h3>
                 </div>
@@ -702,12 +742,10 @@ export default async function EnterpriseLandingPage() {
               </div>
 
               {/* Depois */}
-              <div className="bg-green-50 border border-green-200 rounded-2xl p-8">
+              <div className="bg-gradient-to-br from-green-50 to-white border border-green-200/80 rounded-2xl p-8 shadow-sm">
                 <div className="flex items-center gap-3 mb-6">
-                  <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
-                    <svg className="h-5 w-5 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
+                  <div className="w-10 h-10 bg-green-100 rounded-xl flex items-center justify-center">
+                    <CheckCircle2 className="h-5 w-5 text-green-600" aria-hidden="true" />
                   </div>
                   <h3 className="text-xl font-semibold text-green-900">Depois do LicitaCheck</h3>
                 </div>
@@ -749,12 +787,10 @@ export default async function EnterpriseLandingPage() {
               Controle para sua empresa decidir melhor. Não promessa mágica.
             </h2>
 
-            <div className="mt-12 bg-white rounded-2xl shadow-lg p-8">
+              <div className="mt-12 bg-white rounded-2xl shadow-lg p-8">
               <div className="grid gap-6 md:grid-cols-2">
                 <div className="flex items-start gap-3">
-                  <svg className="h-6 w-6 text-blue-600 mt-1 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
+                  <Info className="h-6 w-6 text-blue-600 mt-1 flex-shrink-0" aria-hidden="true" />
                   <div>
                     <h3 className="font-semibold text-neutral-900 mb-1">Leitura jurídica final</h3>
                     <p className="text-sm text-neutral-600">O LicitaCheck não substitui a leitura do edital</p>
@@ -762,9 +798,7 @@ export default async function EnterpriseLandingPage() {
                 </div>
 
                 <div className="flex items-start gap-3">
-                  <svg className="h-6 w-6 text-blue-600 mt-1 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
+                  <Info className="h-6 w-6 text-blue-600 mt-1 flex-shrink-0" aria-hidden="true" />
                   <div>
                     <h3 className="font-semibold text-neutral-900 mb-1">Participação direta</h3>
                     <p className="text-sm text-neutral-600">Sua empresa participa nos portais oficiais</p>
@@ -772,9 +806,7 @@ export default async function EnterpriseLandingPage() {
                 </div>
 
                 <div className="flex items-start gap-3">
-                  <svg className="h-6 w-6 text-blue-600 mt-1 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
+                  <Info className="h-6 w-6 text-blue-600 mt-1 flex-shrink-0" aria-hidden="true" />
                   <div>
                     <h3 className="font-semibold text-neutral-900 mb-1">Origem oficial</h3>
                     <p className="text-sm text-neutral-600">Sempre consulte a fonte oficial antes de participar</p>
@@ -782,9 +814,7 @@ export default async function EnterpriseLandingPage() {
                 </div>
 
                 <div className="flex items-start gap-3">
-                  <svg className="h-6 w-6 text-blue-600 mt-1 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
+                  <Info className="h-6 w-6 text-blue-600 mt-1 flex-shrink-0" aria-hidden="true" />
                   <div>
                     <h3 className="font-semibold text-neutral-900 mb-1">Decisão sua</h3>
                     <p className="text-sm text-neutral-600">O sistema apoia, mas a decisão final é sua</p>
@@ -814,15 +844,15 @@ export default async function EnterpriseLandingPage() {
               {plans.map((plan) => (
                 <div
                   key={plan.id}
-                  className={`relative rounded-2xl border p-8 ${
+                  className={`relative rounded-2xl border p-8 transition-all duration-200 ${
                     plan.key === "PRO"
-                      ? "border-blue-500 bg-blue-50 shadow-xl transform scale-105"
-                      : "border-neutral-200"
+                      ? "border-blue-500 bg-gradient-to-b from-blue-50 to-white shadow-xl ring-1 ring-blue-500/10 transform scale-105"
+                      : "border-neutral-200 bg-white hover:border-neutral-300 hover:shadow-lg"
                   }`}
                 >
                   {plan.key === "PRO" && (
                     <div className="absolute -top-4 left-1/2 transform -translate-x-1/2">
-                      <span className="bg-blue-600 text-white px-4 py-1 rounded-full text-sm font-semibold">
+                      <span className="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-4 py-1.5 rounded-full text-sm font-semibold shadow-md">
                         Mais escolhido
                       </span>
                     </div>
@@ -855,34 +885,26 @@ export default async function EnterpriseLandingPage() {
 
                   <ul className="space-y-3 mb-8">
                     <li className="flex items-start gap-2">
-                      <svg className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                      </svg>
+<CheckCircle2 className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" aria-hidden="true" />
                       <span className="text-sm text-neutral-700">
                         Acesso a todas as funcionalidades básicas
                       </span>
                     </li>
                     <li className="flex items-start gap-2">
-                      <svg className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                      </svg>
+<CheckCircle2 className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" aria-hidden="true" />
                       <span className="text-sm text-neutral-700">
                         Radar de oportunidades ilimitado
                       </span>
                     </li>
                     <li className="flex items-start gap-2">
-                      <svg className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                      </svg>
+<CheckCircle2 className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" aria-hidden="true" />
                       <span className="text-sm text-neutral-700">
                         Análise básica de editais
                       </span>
                     </li>
                     {plan.aiEnabled && (
                       <li className="flex items-start gap-2">
-                        <svg className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                        </svg>
+                        <CheckCircle2 className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" aria-hidden="true" />
                         <span className="text-sm text-neutral-700">
                           Análise com IA
                         </span>
@@ -890,9 +912,7 @@ export default async function EnterpriseLandingPage() {
                     )}
                     {plan.teamSeats && plan.teamSeats > 1 && (
                       <li className="flex items-start gap-2">
-                        <svg className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                        </svg>
+                        <CheckCircle2 className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" aria-hidden="true" />
                         <span className="text-sm text-neutral-700">
                           {plan.teamSeats} usuários
                         </span>
@@ -927,7 +947,7 @@ export default async function EnterpriseLandingPage() {
         </section>
 
         {/* ── 9. FAQ ── */}
-        <section id="faq" className="px-4 py-20 sm:px-6 lg:px-8 bg-blue-50">
+        <section id="faq" className="px-4 py-20 sm:px-6 lg:px-8 bg-gradient-to-b from-blue-50 to-white">
           <div className="mx-auto max-w-4xl">
             <div className="text-center mb-16">
               <p className="text-sm font-semibold uppercase tracking-wider text-blue-600">
@@ -941,26 +961,29 @@ export default async function EnterpriseLandingPage() {
               </p>
             </div>
 
-            <div className="space-y-4">
+            <div className="space-y-3">
               {faqs.map((faq, index) => (
-                <div
+                <details
                   key={faq.question}
-                  className="bg-white rounded-xl border border-neutral-200 p-6 hover:shadow-md transition-shadow"
+                  className="group bg-white rounded-xl border border-neutral-200/80 p-5 hover:border-neutral-300 hover:shadow-md transition-all duration-200 [&_summary]:list-none [&_summary]:cursor-pointer [&_summary]:flex [&_summary]:items-center [&_summary]:justify-between [&_summary]:gap-4"
                 >
-                  <h3 className="text-lg font-semibold text-neutral-900 mb-3">
-                    {faq.question}
-                  </h3>
-                  <p className="text-neutral-600 leading-relaxed">
+                  <summary className="text-base font-semibold text-neutral-900 marker:hidden">
+                    <span>{faq.question}</span>
+                    <span className="shrink-0 h-6 w-6 rounded-full bg-neutral-100 group-hover:bg-blue-50 flex items-center justify-center text-neutral-400 group-hover:text-blue-600 transition-all duration-200 group-open:rotate-45" aria-hidden="true">
+                      +
+                    </span>
+                  </summary>
+                  <p className="mt-3 text-sm text-neutral-600 leading-relaxed border-t border-neutral-100 pt-3">
                     {faq.answer}
                   </p>
-                </div>
+                </details>
               ))}
             </div>
           </div>
         </section>
 
         {/* ── 10. CTA FINAL ── */}
-        <section className="px-4 py-20 sm:px-6 lg:px-8 bg-white">
+        <section className="px-4 py-20 sm:px-6 lg:px-8 bg-gradient-to-b from-white to-blue-50">
           <div className="mx-auto max-w-4xl text-center">
             <h2 className="text-3xl font-bold text-neutral-900 sm:text-4xl">
               Comece a analisar editais com mais velocidade e menos risco.
@@ -977,9 +1000,7 @@ export default async function EnterpriseLandingPage() {
               >
                 <Link href={primaryCtaHref}>
                   {primaryCtaLabel}
-                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                  </svg>
+                  <ArrowRight className="h-4 w-4" />
                 </Link>
               </Button>
               <Button

@@ -1,7 +1,47 @@
+import { createHash } from "node:crypto";
+
 const CNPJ_LENGTH = 14;
 
 export function normalizeCnpj(value: string) {
   return value.replace(/\D/g, "");
+}
+
+/**
+ * Gera um hash curto e estável a partir de um CNPJ.
+ * Útil para usar em URLs e filenames sem expor o CNPJ real.
+ * O hash é determinístico (mesmo CNPJ = mesmo hash).
+ */
+export function cnpjToHash(cnpj: string, length = 8): string {
+  const normalized = normalizeCnpj(cnpj);
+  if (normalized.length !== CNPJ_LENGTH) {
+    return cnpj; // Retorna original se inválido
+  }
+  const hash = createHash("sha256").update(normalized).digest("hex");
+  return hash.substring(0, length);
+}
+
+/**
+ * Mascara o CNPJ para exibição parcial.
+ * Ex: "12.345.678/0001-**" ou "12.***.678/****-**"
+ */
+export function maskCnpj(cnpj: string, visibleDigits: number = 2): string {
+  const formatted = formatCnpj(cnpj);
+  if (formatted === cnpj) return cnpj; // Não conseguiu formatar
+
+  const digits = normalizeCnpj(cnpj);
+  if (digits.length !== CNPJ_LENGTH) return cnpj;
+
+  // Mostra apenas os primeiros e últimos dígitos
+  const firstPart = digits.substring(0, visibleDigits);
+  const lastPart = digits.substring(digits.length - visibleDigits);
+  const maskedMiddle = "*".repeat(digits.length - visibleDigits * 2);
+
+  // Formata com máscara: XX.XXX.XXX/XXXX-XX
+  const masked = firstPart + maskedMiddle + lastPart;
+  return masked.replace(
+    /^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,
+    "$1.$2.$3/$4-$5"
+  );
 }
 
 export function formatCnpj(value: string) {

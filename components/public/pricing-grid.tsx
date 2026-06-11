@@ -463,7 +463,7 @@ export function PricingGrid({
                           : "border-border/70 bg-secondary/30 text-muted-foreground"
                       }`}
                     >
-                      Disponivel para novos cadastros.
+                      Disponível para novos cadastros.
                     </div>
                   )
                 ) : (

@@ -791,8 +791,31 @@ export type RadarAnalysisStatusResult = {
   updatedAt: string;
 };
 
+function hasProfessionalReportSnapshot(snapshot: unknown) {
+  if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) {
+    return false;
+  }
+
+  const aiInsight = (snapshot as { aiInsight?: unknown }).aiInsight;
+  if (!aiInsight || typeof aiInsight !== "object" || Array.isArray(aiInsight)) {
+    return false;
+  }
+
+  const professionalReport = (aiInsight as { professionalReport?: unknown }).professionalReport;
+  return Boolean(
+    professionalReport &&
+      typeof professionalReport === "object" &&
+      !Array.isArray(professionalReport) &&
+      Object.keys(professionalReport).length > 0
+  );
+}
+
 function pickPreferredRadarAnalysisSnapshot(reports: Array<{ contentSnapshot: unknown }>) {
-  return reports[0]?.contentSnapshot ?? null;
+  return (
+    reports.find((report) => hasProfessionalReportSnapshot(report.contentSnapshot))?.contentSnapshot ??
+    reports[0]?.contentSnapshot ??
+    null
+  );
 }
 
 async function buildRadarAnalysisStatusResult(input: {
@@ -851,7 +874,7 @@ async function buildRadarAnalysisStatusResult(input: {
     }
   });
 
-  const pipelineStatus = resolveRadarAnalysisPipelineStatus({
+  const resolvedPipelineStatus = resolveRadarAnalysisPipelineStatus({
     opportunityPipelineStage: analysis.opportunityPipelineStage,
     opportunityAssessment: analysis.opportunityAssessment,
     extractedRequirements: analysis.extractedRequirements,
@@ -864,9 +887,13 @@ async function buildRadarAnalysisStatusResult(input: {
   const reportSnapshot = latestSnapshot ? parseAnalysisSnapshot(latestSnapshot) : null;
   const snapshotAiInsight = (latestSnapshot as Record<string, unknown> | null)?.aiInsight as Record<string, unknown> | null | undefined;
   const professionalReportData = (snapshotAiInsight?.professionalReport as Record<string, unknown> | null) ?? null;
-  const analysisRunId = null;
-  const jobId = null;
-  const analysisDocumentBundle = null;
+  const pipelineStatus = professionalReportData ? "ANALYZED" : resolvedPipelineStatus;
+  const analysisRunId = extractRadarAnalysisRunId(snapshotAiInsight);
+  const jobId = extractRadarJobId(snapshotAiInsight);
+  const analysisDocumentBundle = extractRadarAnalysisDocumentBundle({
+    professionalReport: professionalReportData,
+    rawResponse: snapshotAiInsight,
+  });
   const decision =
     reportSnapshot?.opportunity?.finalDecision?.decision ??
     null;

@@ -113,13 +113,14 @@ export function RecentMessagesPanel({ messages, onRefresh }: Props) {
             </p>
           </div>
         ) : (
-          <div className="space-y-1">
+          <div className="space-y-1" role="feed" aria-label="Alertas prioritários">
             {messages.map((msg) => (
-              <MessageRow
-                key={msg.id}
-                message={msg}
-                onMarkRead={() => handleMarkRead(msg.id)}
-              />
+              <article key={msg.id} aria-label={`Alerta de ${msg.sender || "monitoramento"}`}>
+                <MessageRow
+                  message={msg}
+                  onMarkRead={() => handleMarkRead(msg.id)}
+                />
+              </article>
             ))}
 
             <div className="pt-3 text-center">

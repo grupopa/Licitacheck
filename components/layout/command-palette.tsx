@@ -162,6 +162,7 @@ export function CommandPalette({ isAdmin }: { isAdmin: boolean }) {
             ref={inputRef}
             className="flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
             placeholder="Buscar páginas..."
+            aria-label="Buscar páginas"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
@@ -184,7 +185,7 @@ export function CommandPalette({ isAdmin }: { isAdmin: boolean }) {
                     data-index={index}
                     onClick={() => handleSelect(item)}
                     className={cn(
-                      "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors",
+                      "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none",
                       safeIndex === index
                         ? "bg-[#2563EB] text-foreground"
                         : "text-muted-foreground hover:bg-white/[0.06]"

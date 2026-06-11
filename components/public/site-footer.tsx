@@ -40,13 +40,13 @@ export function SiteFooter() {
             { href: "/politica-de-cookies", label: "Política de cookies" },
             { href: "/contato", label: "Contato" },
           ].map((item) => (
-            <Link
-              key={item.href}
-              href={item.href as Route}
-              className="rounded-lg px-2 py-1.5 text-slate-400 transition-colors hover:bg-white/5 hover:text-white"
-            >
-              {item.label}
-            </Link>
+          <Link
+            key={item.href}
+            href={item.href as Route}
+            className="rounded-lg px-2 py-1.5 text-sm font-medium text-slate-400 transition-colors hover:bg-white/5 hover:text-white"
+          >
+            {item.label}
+          </Link>
           ))}
           <a
             href={`mailto:${publicContactEmail}`}

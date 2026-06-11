@@ -81,10 +81,10 @@ export async function runEditalAnalysis(
 
       const adapted = adaptEditalResponse(
         {
-          status: result.status ?? "completed",
-          analysisRunId: result.analysisRunId,
+          status: "completed",
+          analysisRunId: (result as any).analysisRunId,
           jobId: rawResponse.jobId,
-          result: result.result,
+          result: result,
         },
         input.analysisId
       );
@@ -102,10 +102,10 @@ export async function runEditalAnalysis(
     // Resposta síncrona
     const adapted = adaptEditalResponse(
       {
-        status: rawResponse.status ?? "completed",
+        status: "completed",
         analysisRunId: rawResponse.analysisRunId,
         jobId: rawResponse.jobId,
-        result: rawResponse.result,
+        result: rawResponse,
       },
       input.analysisId
     );

@@ -186,14 +186,15 @@ export function AgentMessagesPage() {
               </p>
             </div>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-2" role="feed" aria-label="Mensagens de monitoramento">
               {messages.map((msg) => (
-                <MessageRow
-                  key={msg.id}
-                  message={msg}
-                  onMarkRead={handleMarkRead}
-                  marking={marking === msg.id}
-                />
+                <article key={msg.id} aria-label={`Mensagem de ${msg.sender || "monitoramento"}`}>
+                  <MessageRow
+                    message={msg}
+                    onMarkRead={handleMarkRead}
+                    marking={marking === msg.id}
+                  />
+                </article>
               ))}
             </div>
           )}

@@ -123,6 +123,8 @@ export function RadarTimelineView({
             <div className="ml-6 grid gap-3">
               {group.items.map((item) => {
                 const urgent = isUrgent(item);
+                const score = item.decisionConfidence != null ? Math.round(item.decisionConfidence * 100) : null;
+                const isPriority = item.decisionAction === "PRIORIZAR";
 
                 return (
                   <Link
@@ -131,17 +133,31 @@ export function RadarTimelineView({
                       `/radar/detalhe?controle=${encodeURIComponent(item.numeroControlePncp)}` as Route
                     }
                     className={cn(
-                      "block rounded-2xl border p-4 transition-colors hover:border-primary/40",
+                      "group block rounded-2xl border p-4 transition-all hover:border-primary/40 hover:shadow-lg",
                       urgent
                         ? "border-rose-400/30 bg-rose-500/5"
-                        : "border-white/[0.06] bg-white/[0.03]"
+                        : isPriority
+                          ? "border-emerald-400/20 bg-emerald-500/5 hover:border-emerald-400/40"
+                          : "border-white/[0.06] bg-white/[0.03]"
                     )}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          {isPriority && (
+                            <span className="shrink-0 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                              PRIORIDADE
+                            </span>
+                          )}
+                          {item.modality && (
+                            <span className="shrink-0 rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                              {item.modality}
+                            </span>
+                          )}
+                        </div>
                         <p
                           className={cn(
-                            "line-clamp-2 text-sm font-semibold leading-5",
+                            "mt-1.5 line-clamp-2 text-sm font-semibold leading-5",
                             urgent ? "text-rose-200" : "text-foreground"
                           )}
                         >
@@ -154,9 +170,9 @@ export function RadarTimelineView({
                               {[item.city, item.uf].filter(Boolean).join(", ")}
                             </span>
                           ) : null}
-                          <span>{item.agency}</span>
+                          <span className="truncate">{item.agency}</span>
                         </div>
-                        <div className="mt-2 flex items-center gap-2">
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
                           {item.closingAt && (
                             <span
                               className={cn(
@@ -171,8 +187,18 @@ export function RadarTimelineView({
                             </span>
                           )}
                           {item.estimatedValue != null && (
-                            <span className="text-xs font-semibold text-muted-foreground">
+                            <span className="text-xs font-semibold text-blue-400">
                               {formatCurrency(item.estimatedValue)}
+                            </span>
+                          )}
+                          {score !== null && (
+                            <span className={cn(
+                              "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold",
+                              score >= 70 ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300"
+                                : score >= 40 ? "border-amber-400/30 bg-amber-400/10 text-amber-300"
+                                : "border-white/10 bg-white/[0.05] text-muted-foreground"
+                            )}>
+                              Score {score}
                             </span>
                           )}
                         </div>

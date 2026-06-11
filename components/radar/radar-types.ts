@@ -225,7 +225,7 @@ export type RadarSortOption =
   | "lowest_value"
   | "agency_az";
 
-export type RadarViewMode = "grid" | "list" | "timeline";
+export type RadarViewMode = "grid" | "list" | "timeline" | "map";
 export type RadarResultScope = "all" | "saved" | "rejected";
 export type RadarQuickPreset =
   | "all"
