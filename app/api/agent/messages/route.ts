@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { z } from "zod";
 
 import { prisma } from "@/server/db";
@@ -38,6 +39,14 @@ const messagesPayloadSchema = z.object({
   messages: z.array(messageSchema).min(1).max(100),
 });
 
+function isClientMentionMessage(msg: z.infer<typeof messageSchema>) {
+  return msg.isHighPriority === true
+    && (
+      Boolean(msg.matchedClientCnpj?.trim())
+      || Boolean(msg.matchedClientName?.trim())
+    );
+}
+
 export async function POST(request: Request) {
   try {
     const agent = await requireAgentAuth(request);
@@ -50,11 +59,14 @@ export async function POST(request: Request) {
 
     const body = messagesPayloadSchema.parse(await request.json());
 
+    const mentionMessages = body.messages.filter(isClientMentionMessage);
+
     let inserted = 0;
     let duplicates = 0;
+    const ignored = body.messages.length - mentionMessages.length;
 
     // Process messages in batch — use upsert for idempotency
-    for (const msg of body.messages) {
+    for (const msg of mentionMessages) {
       try {
         await prisma.monitoredMessage.upsert({
           where: {
@@ -89,9 +101,9 @@ export async function POST(request: Request) {
           },
         });
         inserted++;
-      } catch (err: any) {
+      } catch (err: unknown) {
         // Unique constraint violation = duplicate, skip
-        if (err?.code === "P2002") {
+        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
           duplicates++;
         } else {
           throw err;
@@ -109,6 +121,8 @@ export async function POST(request: Request) {
       {
         ok: true,
         received: body.messages.length,
+        accepted: mentionMessages.length,
+        ignored,
         inserted,
         duplicates,
       },
