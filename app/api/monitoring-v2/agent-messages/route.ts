@@ -1,10 +1,29 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/server/db";
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
 
 export const dynamic = "force-dynamic";
+
+const mentionOnlyWhere = {
+  isHighPriority: true,
+  OR: [
+    {
+      AND: [
+        { matchedClientCnpj: { not: null } },
+        { matchedClientCnpj: { not: "" } },
+      ],
+    },
+    {
+      AND: [
+        { matchedClientName: { not: null } },
+        { matchedClientName: { not: "" } },
+      ],
+    },
+  ],
+} satisfies Prisma.MonitoredMessageWhereInput;
 
 /**
  * GET /api/monitoring-v2/agent-messages
@@ -22,7 +41,7 @@ export async function GET(request: Request) {
     const portal = url.searchParams.get("portal") || undefined;
     const compraId = url.searchParams.get("compraId") || undefined;
 
-    const where: any = { userId: user.id };
+    const where: Prisma.MonitoredMessageWhereInput = { userId: user.id, ...mentionOnlyWhere };
     if (unreadOnly) where.readAt = null;
     if (portal) where.portal = portal;
     if (compraId) where.compraId = compraId;
@@ -88,7 +107,7 @@ export async function PATCH(request: Request) {
 
     if (body.markAll) {
       await prisma.monitoredMessage.updateMany({
-        where: { userId: user.id, readAt: null },
+        where: { userId: user.id, readAt: null, ...mentionOnlyWhere },
         data: { readAt: new Date() },
       });
       return NextResponse.json(
