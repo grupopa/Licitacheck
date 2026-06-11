@@ -2,6 +2,20 @@
 
 import { useCallback, useState } from "react";
 import type { ReactNode } from "react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  ChevronDown,
+  Clock,
+  FileText,
+  Lightbulb,
+  Plus,
+  Send,
+  TrendingUp,
+  X,
+  Zap,
+} from "lucide-react";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -145,24 +159,25 @@ function ScoreBar({ score, color = "emerald" as "emerald" | "amber" | "red" }: {
 
 function ScoreCircle({ score, size = 64 }: { score: number; size?: number }) {
   const color = confidenceColor(score);
-  const colorHex = { emerald: "#10b981", amber: "#f59e0b", red: "#ef4444" }[color];
   const circumference = 2 * Math.PI * 28;
   const offset = circumference - (score / 100) * circumference;
+  const colorClass = color === "emerald" ? "text-emerald-500" : color === "amber" ? "text-amber-500" : "text-red-500";
 
   return (
     <div className="relative" style={{ width: size, height: size }}>
       <svg className="w-full h-full -rotate-90" viewBox="0 0 64 64">
-        <circle cx="32" cy="32" r="28" fill="none" stroke="#1f2937" strokeWidth="5" />
+        <circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" strokeWidth="5" className="text-gray-800" />
         <circle
           cx="32"
           cy="32"
           r="28"
           fill="none"
-          stroke={colorHex}
+          stroke="currentColor"
           strokeWidth="5"
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={offset}
+          className={colorClass}
         />
       </svg>
       <div className="absolute inset-0 flex items-center justify-center">
@@ -179,21 +194,9 @@ function StatusBadge({ status }: { status: "Atendido" | "Atenção" | "Pendente"
     Pendente: "text-gray-400 bg-gray-500/10 border-gray-500/30",
   };
   const icons = {
-    Atendido: (
-      <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-      </svg>
-    ),
-    Atenção: (
-      <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4.5c-.77-.833-2.694-.833-3.464 0L3.34 16.5c-.77.833.192 2.5 1.732 2.5z" />
-      </svg>
-    ),
-    Pendente: (
-      <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-      </svg>
-    ),
+    Atendido: <CheckCircle2 className="w-3 h-3" />,
+    Atenção: <AlertTriangle className="w-3 h-3" />,
+    Pendente: <Clock className="w-3 h-3" />,
   };
 
   return (
@@ -298,9 +301,7 @@ function QuickActionChip({ label, onClick }: { label: string; onClick: () => voi
       onClick={onClick}
       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-gray-800 text-gray-300 hover:bg-gray-700 hover:text-white transition-colors"
     >
-      <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
-      </svg>
+      <Plus className="w-3 h-3" />
       {label}
     </button>
   );
@@ -351,9 +352,7 @@ export function AiLabReport({ data, professionalReport, onSendMessage, quickActi
             <p className="text-xs uppercase tracking-wider text-gray-500 mb-2">Decisão da IA</p>
             <div className="flex items-center gap-3">
               <span className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-lg font-bold ${decisionBadgeClasses(d.decision.label)}`}>
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4.5c-.77-.833-2.694-.833-3.464 0L3.34 16.5c-.77.833.192 2.5 1.732 2.5z" />
-                </svg>
+                <AlertTriangle className="w-5 h-5" />
                 {d.decision.label}
               </span>
             </div>
@@ -369,27 +368,21 @@ export function AiLabReport({ data, professionalReport, onSendMessage, quickActi
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-5">
           <div className="rounded-lg border border-emerald-500/20 p-3 bg-gray-950/60">
             <div className="flex items-center gap-2 mb-1.5">
-              <svg className="w-3.5 h-3.5 text-emerald-400 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-              </svg>
+              <TrendingUp className="w-3.5 h-3.5 text-emerald-400 opacity-70" />
               <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Maior Oportunidade</span>
             </div>
             <p className="text-sm text-gray-200 leading-relaxed">{d.topOpportunity}</p>
           </div>
           <div className="rounded-lg border border-amber-500/20 p-3 bg-gray-950/60">
             <div className="flex items-center gap-2 mb-1.5">
-              <svg className="w-3.5 h-3.5 text-amber-400 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4.5c-.77-.833-2.694-.833-3.464 0L3.34 16.5c-.77.833.192 2.5 1.732 2.5z" />
-              </svg>
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-400 opacity-70" />
               <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Maior Risco</span>
             </div>
             <p className="text-sm text-gray-200 leading-relaxed">{d.topRisk}</p>
           </div>
           <div className="rounded-lg border border-indigo-500/20 p-3 bg-gray-950/60">
             <div className="flex items-center gap-2 mb-1.5">
-              <svg className="w-3.5 h-3.5 text-indigo-400 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-              </svg>
+              <ArrowRight className="w-3.5 h-3.5 text-indigo-400 opacity-70" />
               <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Próxima Ação</span>
             </div>
             <p className="text-sm text-gray-200 leading-relaxed">{d.nextAction}</p>
@@ -417,17 +410,11 @@ export function AiLabReport({ data, professionalReport, onSendMessage, quickActi
               }`}
             >
               {item.type === "positive" ? (
-                <svg className="w-4 h-4 text-emerald-400 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 mt-0.5 flex-shrink-0" />
               ) : item.type === "warning" ? (
-                <svg className="w-4 h-4 text-amber-400 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4.5c-.77-.833-2.694-.833-3.464 0L3.34 16.5c-.77.833.192 2.5 1.732 2.5z" />
-                </svg>
+                <AlertTriangle className="w-4 h-4 text-amber-400 mt-0.5 flex-shrink-0" />
               ) : (
-                <svg className="w-4 h-4 text-red-400 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
-                </svg>
+                <X className="w-4 h-4 text-red-400 mt-0.5 flex-shrink-0" />
               )}
               <span>{item.text}</span>
             </div>
@@ -441,9 +428,7 @@ export function AiLabReport({ data, professionalReport, onSendMessage, quickActi
           <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-500/5 rounded-full -translate-y-16 translate-x-16" />
           <div className="relative flex items-start gap-4">
             <div className="w-10 h-10 bg-indigo-500/15 border border-indigo-500/30 rounded-xl flex items-center justify-center flex-shrink-0">
-              <svg className="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-              </svg>
+              <Zap className="w-5 h-5 text-indigo-400" />
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-[10px] uppercase tracking-[0.2em] text-indigo-400 font-semibold mb-1.5">Próxima Ação Recomendada</p>
@@ -456,9 +441,7 @@ export function AiLabReport({ data, professionalReport, onSendMessage, quickActi
             <div className="p-6">
               <div className="flex items-center gap-2 mb-3">
                 <div className="w-8 h-8 bg-emerald-500/10 border border-emerald-500/30 rounded-lg flex items-center justify-center">
-                  <svg className="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-                  </svg>
+                  <TrendingUp className="w-4 h-4 text-emerald-400" />
                 </div>
                 <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-400 font-semibold">Maior Oportunidade</p>
               </div>
@@ -467,9 +450,7 @@ export function AiLabReport({ data, professionalReport, onSendMessage, quickActi
             <div className="p-6">
               <div className="flex items-center gap-2 mb-3">
                 <div className="w-8 h-8 bg-red-500/10 border border-red-500/30 rounded-lg flex items-center justify-center">
-                  <svg className="w-4 h-4 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4.5c-.77-.833-2.694-.833-3.464 0L3.34 16.5c-.77.833.192 2.5 1.732 2.5z" />
-                  </svg>
+                  <AlertTriangle className="w-4 h-4 text-red-400" />
                 </div>
                 <p className="text-[10px] uppercase tracking-[0.2em] text-red-400 font-semibold">Maior Risco</p>
               </div>
@@ -483,9 +464,7 @@ export function AiLabReport({ data, professionalReport, onSendMessage, quickActi
       <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
         <div className="flex items-center gap-3 mb-4">
           <div className="w-8 h-8 bg-emerald-500/10 border border-emerald-500/30 rounded-lg flex items-center justify-center">
-            <svg className="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
+            <Clock className="w-4 h-4 text-emerald-400" />
           </div>
           <p className="text-[10px] uppercase tracking-[0.2em] text-gray-500 font-semibold">Economia de Tempo</p>
         </div>
@@ -525,9 +504,7 @@ export function AiLabReport({ data, professionalReport, onSendMessage, quickActi
                   };
                   return (
                     <div className={`w-8 h-8 ${colorClasses[color] || colorClasses.emerald} rounded-lg flex items-center justify-center flex-shrink-0`}>
-                      <svg className={`w-4 h-4 ${color === "emerald" ? "text-emerald-400" : color === "amber" ? "text-amber-400" : "text-red-400"}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-                      </svg>
+                      <TrendingUp className={`w-4 h-4 ${color === "emerald" ? "text-emerald-400" : color === "amber" ? "text-amber-400" : "text-red-400"}`} />
                     </div>
                   );
                 })()}
@@ -553,9 +530,7 @@ export function AiLabReport({ data, professionalReport, onSendMessage, quickActi
               <p className="text-xs font-semibold text-emerald-400 uppercase tracking-wider mb-2">Fatores Favoráveis</p>
               {d.favorableFactors.map((factor, i) => (
                 <div key={i} className="flex items-start gap-2.5 p-2.5 rounded-lg bg-emerald-500/5 border border-emerald-500/15">
-                  <svg className="w-4 h-4 text-emerald-400 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 mt-0.5 flex-shrink-0" />
                   <div>
                     <p className="text-sm text-gray-200">{factor.text}</p>
                     <p className="text-xs text-gray-500 mt-0.5">{factor.category}</p>
@@ -567,9 +542,7 @@ export function AiLabReport({ data, professionalReport, onSendMessage, quickActi
               <p className="text-xs font-semibold text-amber-400 uppercase tracking-wider mb-2">Fatores de Risco</p>
               {d.riskFactors.map((factor, i) => (
                 <div key={i} className="flex items-start gap-2.5 p-2.5 rounded-lg bg-amber-500/5 border border-amber-500/15">
-                  <svg className="w-4 h-4 text-amber-400 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4.5c-.77-.833-2.694-.833-3.464 0L3.34 16.5c-.77.833.192 2.5 1.732 2.5z" />
-                  </svg>
+                  <AlertTriangle className="w-4 h-4 text-amber-400 mt-0.5 flex-shrink-0" />
                   <div>
                     <p className="text-sm text-gray-200">{factor.text}</p>
                     <SeverityBadge severity={factor.severity} />
@@ -600,9 +573,7 @@ export function AiLabReport({ data, professionalReport, onSendMessage, quickActi
       {/* FATORES ELIMINATÓRIOS */}
       <div className="bg-gray-900 border border-gray-800 border-l-4 border-l-red-500 rounded-xl p-6">
         <h3 className="text-sm font-semibold text-white mb-4 flex items-center gap-2">
-          <svg className="w-4 h-4 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-          </svg>
+          <X className="w-4 h-4 text-red-400" />
           Fatores Eliminatórios
         </h3>
         <div className="space-y-3">
@@ -673,9 +644,7 @@ export function AiLabReport({ data, professionalReport, onSendMessage, quickActi
       {/* PAINEL FINANCEIRO */}
       <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
         <h3 className="text-sm font-semibold text-white mb-4 flex items-center gap-2">
-          <svg className="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
+          <FileText className="w-4 h-4 text-emerald-400" />
           Painel Financeiro
         </h3>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
@@ -752,9 +721,7 @@ export function AiLabReport({ data, professionalReport, onSendMessage, quickActi
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
           <h3 className="text-sm font-semibold text-white mb-4 flex items-center gap-2">
-            <svg className="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
+            <Clock className="w-4 h-4 text-indigo-400" />
             Linha do Tempo
           </h3>
           <div className="relative pl-6">
@@ -779,9 +746,7 @@ export function AiLabReport({ data, professionalReport, onSendMessage, quickActi
 
         <div className="bg-gray-900 border border-gray-800 border-l-4 border-l-amber-500 rounded-xl p-6">
           <h3 className="text-sm font-semibold text-white mb-4 flex items-center gap-2">
-            <svg className="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4.5c-.77-.833-2.694-.833-3.464 0L3.34 16.5c-.77.833.192 2.5 1.732 2.5z" />
-            </svg>
+            <AlertTriangle className="w-4 h-4 text-amber-400" />
             Diagnóstico de Alertas
           </h3>
           <div className="space-y-3">
@@ -802,9 +767,7 @@ export function AiLabReport({ data, professionalReport, onSendMessage, quickActi
       {/* INTELIGÊNCIA COMPETITIVA */}
       <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
         <h3 className="text-sm font-semibold text-white mb-4 flex items-center gap-2">
-          <svg className="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-          </svg>
+          <Lightbulb className="w-4 h-4 text-amber-400" />
           Inteligência Competitiva
         </h3>
         <div className="flex flex-wrap gap-2">
@@ -894,9 +857,7 @@ export function AiLabReport({ data, professionalReport, onSendMessage, quickActi
                 onClick={handleSend}
                 className="bg-indigo-600 hover:bg-indigo-700 text-white font-medium px-4 py-2 rounded-lg transition-colors duration-150 flex items-center gap-2"
               >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-                </svg>
+                <Send className="w-4 h-4" />
               </button>
             </div>
           </div>
@@ -920,14 +881,7 @@ export function AiLabReport({ data, professionalReport, onSendMessage, quickActi
                   </svg>
                   {section.title}
                 </span>
-                <svg
-                  className={`w-4 h-4 text-gray-500 transition-transform ${expandedSections.has(i) ? "rotate-180" : ""}`}
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
-                </svg>
+                <ChevronDown className={`w-4 h-4 text-gray-500 transition-transform ${expandedSections.has(i) ? "rotate-180" : ""}`} />
               </button>
               {expandedSections.has(i) && (
                 <div className="px-4 pb-4">

@@ -22,7 +22,7 @@ export function QualificationReadinessCard({
 }) {
   if (!readiness) {
     return (
-    <section className="rounded-2xl border border-border bg-white p-4 dark:border-border dark:bg-[#0F172A]">
+    <section className="rounded-2xl border border-border bg-white p-4 dark:border-border dark:bg-slate-900">
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
           Documentos
         </p>
@@ -34,7 +34,7 @@ export function QualificationReadinessCard({
   }
 
   return (
-    <section className="space-y-3 rounded-2xl border border-border bg-white p-4 dark:border-border dark:bg-[#0F172A]">
+    <section className="space-y-3 rounded-2xl border border-border bg-white p-4 dark:border-border dark:bg-slate-900">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
@@ -56,11 +56,11 @@ export function QualificationReadinessCard({
         />
       </div>
 
-      <div className="rounded-xl border border-border bg-background px-3 py-3 dark:border-border dark:bg-[#111C31]">
-        <p className="text-sm font-semibold text-foreground dark:text-[#E2E8F0]">
+      <div className="rounded-xl border border-border bg-background px-3 py-3 dark:border-border dark:bg-slate-900">
+        <p className="text-sm font-semibold text-foreground dark:text-slate-200">
           {readiness.okCount} de {readiness.requiredCount} itens parecem em ordem.
         </p>
-        <p className="mt-1 text-xs leading-5 text-muted-foreground dark:text-[#94A3B8]">
+        <p className="mt-1 text-xs leading-5 text-muted-foreground dark:text-slate-400">
           Antes da disputa, confira validade e exigências específicas do edital.
         </p>
       </div>
@@ -70,7 +70,7 @@ export function QualificationReadinessCard({
           icon={CheckCircle2}
           label="OK"
           value={String(readiness.okCount)}
-          tone="text-[#166534]"
+          tone="text-green-700 dark:text-green-300"
         />
         <MiniLine
           icon={Clock3}
@@ -82,22 +82,22 @@ export function QualificationReadinessCard({
           icon={ShieldAlert}
           label="Vencimento"
           value={String(readiness.expiredCount)}
-          tone="text-[#B91C1C]"
+          tone="text-red-700 dark:text-red-300"
         />
         <MiniLine
           icon={AlertTriangle}
           label="Conferir"
           value={String(readiness.missingCount)}
-          tone="text-[#B91C1C]"
+          tone="text-red-700 dark:text-red-300"
         />
       </div>
 
       {readiness.missingCategories.length > 0 ? (
-        <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#B91C1C]">
+        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 dark:border-red-400/25 dark:bg-red-400/10">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-red-700 dark:text-red-300">
             Vale conferir
           </p>
-          <p className="mt-1 text-sm text-[#991B1B]">
+          <p className="mt-1 text-sm text-red-800 dark:text-red-200">
             {readiness.missingCategories.slice(0, 3).join(", ")}
             {readiness.missingCategories.length > 3 ? "..." : ""}
           </p>

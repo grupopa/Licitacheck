@@ -143,7 +143,7 @@ export class CommercialAgent implements AnalysisAgent {
 
     let competitionLevel: 'low' | 'medium' | 'high' = 'medium';
     let marketPosition: 'strong' | 'moderate' | 'weak' = 'moderate';
-    let evidence: string[] = [];
+    const evidence: string[] = [];
 
     // Analisar texto do edital
     const text = editalText.toLowerCase();

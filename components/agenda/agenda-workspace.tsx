@@ -418,7 +418,7 @@ export function AgendaWorkspace() {
         </div>
       ) : null}
 
-      <div className="rounded-2xl bg-[#0B1220] p-4 shadow-sm shadow-black/30">
+      <div className="rounded-2xl bg-[bg-slate-950] p-4 shadow-sm shadow-black/30">
         {loading ? (
           <div className="flex items-center gap-2 px-4 py-12 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" />

@@ -86,25 +86,25 @@ export function NewOpportunityWizard() {
 
   return (
     <div className="space-y-6">
-      <Card className="overflow-hidden rounded-3xl border border-border bg-[#0F172A] shadow-[0_30px_100px_-65px_rgba(15,23,42,0.95)]">
+      <Card className="overflow-hidden rounded-3xl border border-border bg-slate-900 shadow-[0_30px_100px_-65px_rgba(15,23,42,0.95)] dark:bg-slate-950">
         <CardHeader className="space-y-4">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="max-w-3xl">
               <p className="panel-label">Entrada estruturada</p>
-              <CardTitle className="mt-3 text-3xl text-[#F8FAFC] md:text-[38px]">
+              <CardTitle className="mt-3 text-3xl text-slate-50 md:text-[38px]">
                 Envie o edital e inicie a leitura estruturada do processo
               </CardTitle>
-              <p className="mt-3 text-sm leading-7 text-[#94A3B8] md:text-[15px]">
+              <p className="mt-3 text-sm leading-7 text-slate-400 md:text-[15px]">
                 Envie o edital. A leitura organiza objeto, prazos, valores e pontos que
                 merecem atenção para você decidir mais rápido.
               </p>
             </div>
-            <div className="grid gap-3 rounded-2xl border border-border bg-[#111C31] p-4 text-sm text-[#CBD5E1] lg:w-[340px]">
-              <div className="flex items-start gap-3 rounded-xl border border-border bg-[#0B1220] px-4 py-3">
+            <div className="grid gap-3 rounded-2xl border border-border bg-slate-900/80 p-4 text-sm text-slate-300 lg:w-[340px] dark:bg-slate-900">
+              <div className="flex items-start gap-3 rounded-xl border border-border bg-slate-950 px-4 py-3 dark:bg-slate-950">
                 <Sparkles className="mt-0.5 h-4 w-4 text-primary" />
                 <span>A análise já abre focada em decisão.</span>
               </div>
-              <div className="flex items-start gap-3 rounded-xl border border-border bg-[#0B1220] px-4 py-3">
+              <div className="flex items-start gap-3 rounded-xl border border-border bg-slate-950 px-4 py-3 dark:bg-slate-950">
                 <FileText className="mt-0.5 h-4 w-4 text-primary" />
                 <span>Campos manuais são opcionais. Use só se quiser ajustar algo.</span>
               </div>
@@ -130,7 +130,7 @@ export function NewOpportunityWizard() {
             />
           </div>
 
-          <div className="rounded-2xl border border-border bg-[#111C31] p-5">
+          <div className="rounded-2xl border border-border bg-slate-900/80 p-5 dark:bg-slate-900">
             <button
               type="button"
               className="flex w-full items-center justify-between gap-4 text-left"
@@ -138,12 +138,12 @@ export function NewOpportunityWizard() {
             >
               <div>
                 <p className="panel-label">Revisao opcional</p>
-                <h3 className="mt-2 text-lg font-semibold text-[#F8FAFC]">Ajustar dados manualmente se quiser</h3>
-                <p className="mt-1 text-sm leading-6 text-[#94A3B8]">
+                <h3 className="mt-2 text-lg font-semibold text-slate-50">Ajustar dados manualmente se quiser</h3>
+                <p className="mt-1 text-sm leading-6 text-slate-400">
                   Se você não preencher nada, vamos usar o que aparecer no edital.
                 </p>
               </div>
-              <span className="rounded-full border border-border px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-[#94A3B8]">
+              <span className="rounded-full border border-border px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
                 {showAdvanced ? "Ocultar" : "Mostrar"}
               </span>
             </button>
@@ -193,8 +193,8 @@ export function NewOpportunityWizard() {
             <div
               className={`rounded-lg border px-4 py-3 text-sm ${
                 isError
-                  ? "border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]"
-                  : "border-[#A7F3D0] bg-[#ECFDF3] text-[#166534]"
+                  ? "border-red-200 bg-red-50 text-red-700 dark:border-red-400/25 dark:bg-red-400/10 dark:text-red-300"
+                  : "border-green-200 bg-green-50 text-green-700 dark:border-green-400/25 dark:bg-green-400/10 dark:text-green-300"
               }`}
             >
               {message}
@@ -213,10 +213,10 @@ export function NewOpportunityWizard() {
             </div>
           ) : null}
 
-          <div className="flex flex-col gap-3 rounded-2xl border border-border bg-[#111C31] px-5 py-5 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-col gap-3 rounded-2xl border border-border bg-slate-900/80 px-5 py-5 md:flex-row md:items-center md:justify-between dark:bg-slate-900">
             <div>
               <p className="panel-label">Resumo da entrada</p>
-              <p className="mt-2 text-sm leading-6 text-[#CBD5E1]">
+              <p className="mt-2 text-sm leading-6 text-slate-300">
                 {totalFiles > 0
                   ? `${totalFiles} arquivo(s) selecionado(s). Vamos abrir a análise pronta para revisão.`
                   : "Selecione o edital para começar."}
@@ -261,8 +261,8 @@ function UploadIntakeZone({
     <div
       className={`rounded-3xl border-2 border-dashed px-5 py-7 transition-all duration-200 ${
         isDragging
-          ? "border-blue-300 bg-blue-100 shadow-[0_22px_70px_-48px_rgba(37,99,235,0.95)] dark:border-[#60A5FA] dark:bg-blue-400/10"
-          : "border-border bg-[#111C31]"
+          ? "border-blue-300 bg-blue-50 shadow-[0_22px_70px_-48px_rgba(37,99,235,0.95)] dark:border-blue-400 dark:bg-blue-400/10"
+          : "border-border bg-slate-900 dark:bg-slate-900"
       }`}
       onDragOver={(event) => {
         event.preventDefault();
@@ -277,20 +277,20 @@ function UploadIntakeZone({
     >
       <div className="space-y-4">
         <div className="flex items-start gap-4">
-          <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-blue-300 bg-blue-100 dark:border-blue-400/25 dark:bg-blue-400/10">
+          <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-blue-300 bg-blue-50 dark:border-blue-400/25 dark:bg-blue-400/10">
             <UploadCloud className="h-5 w-5 text-primary" />
           </div>
           <div className="flex-1">
             <div className="flex flex-wrap items-center gap-3">
               <p className="panel-label">Upload</p>
               {recommended ? (
-                <span className="rounded-full border border-blue-300 bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-900 dark:border-blue-400/25 dark:bg-blue-400/10 dark:text-blue-200">
+                <span className="rounded-full border border-blue-300 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-900 dark:border-blue-400/25 dark:bg-blue-400/10 dark:text-blue-200">
                   Recomendado
                 </span>
               ) : null}
             </div>
-            <h3 className="mt-2 text-xl font-semibold text-[#F8FAFC]">{title}</h3>
-            <p className="mt-2 text-sm leading-6 text-[#94A3B8]">{description}</p>
+            <h3 className="mt-2 text-xl font-semibold text-slate-50">{title}</h3>
+            <p className="mt-2 text-sm leading-6 text-slate-400">{description}</p>
           </div>
         </div>
 
@@ -299,7 +299,7 @@ function UploadIntakeZone({
             Selecionar arquivos
           </Button>
         </div>
-        <p className="text-xs text-[#94A3B8]">Ou arraste os arquivos para esta área.</p>
+        <p className="text-xs text-slate-400">Ou arraste os arquivos para esta área.</p>
 
         <input
           ref={inputRef}
@@ -311,20 +311,20 @@ function UploadIntakeZone({
         />
 
         {files.length > 0 ? (
-          <div className="rounded-2xl border border-border bg-[#0B1220] px-4 py-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#94A3B8]">
+          <div className="rounded-2xl border border-border bg-slate-950 px-4 py-4 dark:bg-slate-950">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
               Arquivos selecionados
             </p>
-            <div className="mt-3 space-y-2 text-sm text-[#CBD5E1]">
+            <div className="mt-3 space-y-2 text-sm text-slate-300">
               {files.map((file) => (
-                <div key={`${file.name}-${file.size}`} className="rounded-xl border border-border bg-[#111C31] px-3 py-2">
+                <div key={`${file.name}-${file.size}`} className="rounded-xl border border-border bg-slate-900 px-3 py-2 dark:bg-slate-900">
                   {file.name}
                 </div>
               ))}
             </div>
           </div>
         ) : (
-          <p className="text-sm leading-6 text-[#94A3B8]">
+          <p className="text-sm leading-6 text-slate-400">
             Nenhum arquivo selecionado ainda.
           </p>
         )}
@@ -344,7 +344,7 @@ function Field({
 }) {
   return (
     <div className={`space-y-2 ${className ?? ""}`}>
-      <Label className="text-[#CBD5E1]">{label}</Label>
+      <Label className="text-slate-300">{label}</Label>
       {children}
     </div>
   );

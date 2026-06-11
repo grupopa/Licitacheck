@@ -998,19 +998,19 @@ export function MonitoringV2Dashboard() {
 
             <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <MetricCard label="Atualizações" value={String(bridgeEvents.length)} />
-              <MetricCard label="Não lidas" value={String(unreadBridgeEvents)} tone="text-[#D97706]" />
-              <MetricCard label="E-mail ativo" value={String(emailEnabledItems)} tone="text-[#2563EB]" />
-              <MetricCard label="WhatsApp ativo" value={String(whatsappEnabledItems)} tone="text-[#059669]" />
+              <MetricCard label="Não lidas" value={String(unreadBridgeEvents)} tone="text-[text-amber-600 dark:text-amber-400]" />
+              <MetricCard label="E-mail ativo" value={String(emailEnabledItems)} text-blue-600 dark:text-blue-400 />
+              <MetricCard label="WhatsApp ativo" value={String(whatsappEnabledItems)} tone="text-[bg-emerald-600]" />
             </div>
 
             {connectionNotice ? (
-              <div className="mt-4 rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2 text-sm text-[#166534]">
+              <div className="mt-4 rounded-xl border border-[bg-green-200 dark:bg-green-400/10] bg-green-50 dark:bg-green-400/10 px-3 py-2 text-sm text-[text-green-700 dark:text-green-300]">
                 {connectionNotice}
               </div>
             ) : null}
 
             {error ? (
-              <div className="mt-4 rounded-xl border border-[#FEE2E2] bg-[#FEF2F2] px-3 py-2 text-sm text-[#DC2626]">
+              <div className="mt-4 rounded-xl border border-[bg-red-100 dark:bg-red-400/10] bg-red-50 dark:bg-red-400/10 px-3 py-2 text-sm text-[bg-red-600 dark:bg-red-500]">
                 {error}
               </div>
             ) : null}
@@ -1029,7 +1029,7 @@ export function MonitoringV2Dashboard() {
                     onClick={() => setActiveView(view.key as MonitoringWorkspaceView)}
                     className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
                       active
-                        ? "border-[#2563EB] bg-blue-50 dark:bg-blue-950/30 text-[#2563EB]"
+                        ? "border-blue-600 bg-blue-50 dark:border-blue-400 dark:bg-blue-950/30 dark:text-blue-400"
                         : "border-border text-muted-foreground hover:bg-background"
                     }`}
                   >
@@ -1105,7 +1105,7 @@ export function MonitoringV2Dashboard() {
                     </div>
                   ))}
                   {focusedPortalCards.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-[#D1D5DB] bg-background px-3 py-4 text-center text-sm text-muted-foreground">
+                    <div className="rounded-xl border border-dashed border-gray-300 bg-background px-3 py-4 text-center text-sm text-muted-foreground">
                       Nenhuma fonte ativa no momento.
                     </div>
                   ) : null}
@@ -1143,7 +1143,7 @@ export function MonitoringV2Dashboard() {
                     </article>
                   ))}
                   {recentBridgeEvents.length === 0 && !isLoading ? (
-                    <div className="rounded-xl border border-dashed border-[#D1D5DB] bg-background px-3 py-4 text-center text-sm text-muted-foreground">
+                    <div className="rounded-xl border border-dashed border-gray-300 bg-background px-3 py-4 text-center text-sm text-muted-foreground">
                       Ainda nao existem atualizacoes recebidas.
                     </div>
                   ) : null}
@@ -1186,7 +1186,7 @@ export function MonitoringV2Dashboard() {
                       <span
                         className={`rounded-full border px-2 py-0.5 text-xs ${
                           event.readAt
-                            ? "border-[#D1D5DB] bg-[#F3F4F6] text-muted-foreground"
+                            ? "border-gray-300 bg-[bg-gray-100 dark:bg-gray-800] text-muted-foreground"
                             : "border-blue-200 bg-blue-50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400"
                         }`}
                       >
@@ -1196,7 +1196,7 @@ export function MonitoringV2Dashboard() {
                   </article>
                 ))}
                 {bridgeEvents.length === 0 && !isLoading ? (
-                  <div className="rounded-xl border border-dashed border-[#D1D5DB] bg-background p-6 text-center text-sm text-muted-foreground">
+                  <div className="rounded-xl border border-dashed border-gray-300 bg-background p-6 text-center text-sm text-muted-foreground">
                     Sem atualizacoes para os filtros atuais.
                   </div>
                 ) : null}
@@ -1275,7 +1275,7 @@ export function MonitoringV2Dashboard() {
                           </span>
                         ))}
                         {item.matchKeywords.length > 0 ? (
-                          <span className="rounded-full border border-[#DBEAFE] bg-blue-50 dark:bg-blue-950/30 px-2 py-0.5 text-[10px] font-medium text-blue-600 dark:text-blue-400">
+                          <span className="rounded-full border border-[bg-blue-100 dark:bg-blue-400/10] bg-blue-50 dark:bg-blue-950/30 px-2 py-0.5 text-[10px] font-medium text-blue-600 dark:text-blue-400">
                             {item.matchKeywords.length} termo(s)
                           </span>
                         ) : null}
@@ -1283,7 +1283,7 @@ export function MonitoringV2Dashboard() {
                     </article>
                   ))}
                   {items.length === 0 && !isLoading ? (
-                    <div className="rounded-xl border border-dashed border-[#D1D5DB] bg-background px-3 py-4 text-center text-sm text-muted-foreground">
+                    <div className="rounded-xl border border-dashed border-gray-300 bg-background px-3 py-4 text-center text-sm text-muted-foreground">
                       Nenhum item com entrega configurada ainda.
                     </div>
                   ) : null}
@@ -1969,19 +1969,19 @@ export function MonitoringV2Dashboard() {
 
           <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <MetricCard label="Eventos" value={String(totalEvents)} />
-            <MetricCard label="Críticos" value={String(criticalCount)} tone="text-[#DC2626]" />
-            <MetricCard label="Altos" value={String(highCount)} tone="text-[#D97706]" />
-            <MetricCard label="Conexões ativas" value={String(activeConnections)} tone="text-[#059669]" />
+            <MetricCard label="Críticos" value={String(criticalCount)} tone="text-[bg-red-600 dark:bg-red-500]" />
+            <MetricCard label="Altos" value={String(highCount)} tone="text-[text-amber-600 dark:text-amber-400]" />
+            <MetricCard label="Conexões ativas" value={String(activeConnections)} tone="text-[bg-emerald-600]" />
           </div>
 
           {connectionNotice ? (
-            <div className="mt-4 rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2 text-sm text-[#166534]">
+            <div className="mt-4 rounded-xl border border-[bg-green-200 dark:bg-green-400/10] bg-green-50 dark:bg-green-400/10 px-3 py-2 text-sm text-[text-green-700 dark:text-green-300]">
               {connectionNotice}
             </div>
           ) : null}
 
           {!connectionNotice && hasActiveConnectionWithoutItems ? (
-            <div className="mt-4 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
+            <div className="mt-4 rounded-xl border border-[bg-amber-200 dark:bg-amber-400/10] bg-[bg-amber-50 dark:bg-amber-400/10] px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
               {COMPRAS_GOV_ONLY_MODE
                 ? "Conexão ativa. O monitoramento automático roda em segundo plano."
                 : "Conexão ativa sem item monitorado. Para validar, use Cadastro rápido por link e clique em Iniciar monitoramento."}
@@ -2002,7 +2002,7 @@ export function MonitoringV2Dashboard() {
                   onClick={() => setActiveView(view.key as MonitoringWorkspaceView)}
                   className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
                     active
-                      ? "border-[#2563EB] bg-blue-50 dark:bg-blue-950/30 text-[#2563EB]"
+                      ? "border-blue-600 bg-blue-50 dark:border-blue-400 dark:bg-blue-950/30 dark:text-blue-400"
                       : "border-border text-muted-foreground hover:bg-background"
                   }`}
                 >
@@ -2084,7 +2084,7 @@ export function MonitoringV2Dashboard() {
                   </div>
                 ))}
                 {focusedPortalCards.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-[#D1D5DB] bg-background px-3 py-4 text-center text-xs text-muted-foreground">
+                  <div className="rounded-xl border border-dashed border-gray-300 bg-background px-3 py-4 text-center text-xs text-muted-foreground">
                     Nenhum portal focal disponivel no momento.
                   </div>
                 ) : null}
@@ -2122,7 +2122,7 @@ export function MonitoringV2Dashboard() {
                   </article>
                 ))}
                 {recentComprasGovEvents.length === 0 && !isLoading ? (
-                  <div className="rounded-xl border border-dashed border-[#D1D5DB] bg-background px-3 py-4 text-center text-sm text-muted-foreground">
+                  <div className="rounded-xl border border-dashed border-gray-300 bg-background px-3 py-4 text-center text-sm text-muted-foreground">
                     Ainda nao existem eventos capturados.
                   </div>
                 ) : null}
@@ -2166,12 +2166,12 @@ export function MonitoringV2Dashboard() {
             <p className="mt-1 text-xs text-emerald-600 dark:text-emerald-400">
               Palavras-chave automáticas: CNPJ e nome da empresa do cadastro.
             </p>
-            <p className="mt-1 text-xs text-[#334155]">
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
               Esta tela mostra o histórico capturado até agora para validar que o monitoramento está funcionando.
             </p>
 
             {error ? (
-              <div className="mt-3 rounded-lg border border-[#FEE2E2] bg-[#FEF2F2] px-3 py-2 text-sm text-[#DC2626]">
+              <div className="mt-3 rounded-lg border border-[bg-red-100 dark:bg-red-400/10] bg-red-50 dark:bg-red-400/10 px-3 py-2 text-sm text-[bg-red-600 dark:bg-red-500]">
                 {error}
               </div>
             ) : null}
@@ -2203,14 +2203,14 @@ export function MonitoringV2Dashboard() {
                       >
                         <div className="flex items-start justify-between gap-2">
                           <p className="text-sm font-semibold text-foreground">{process.pregao}</p>
-                          <span className="rounded-full border border-[#D1D5DB] bg-white px-2 py-0.5 text-[10px] text-muted-foreground">
+                          <span className="rounded-full border border-gray-300 bg-white px-2 py-0.5 text-[10px] text-muted-foreground">
                             {stats?.total ?? 0} msg
                           </span>
                         </div>
-                        <p className="mt-1 line-clamp-2 text-xs text-[#334155]">{process.orgao}</p>
+                        <p className="mt-1 line-clamp-2 text-xs text-slate-600 dark:text-slate-400">{process.orgao}</p>
                         <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{process.objeto}</p>
                         <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                          <span className="rounded-full border border-[#D1D5DB] bg-white px-2 py-0.5 text-[10px] text-muted-foreground">
+                          <span className="rounded-full border border-gray-300 bg-white px-2 py-0.5 text-[10px] text-muted-foreground">
                             {process.situacao}
                           </span>
                           {stats?.unread ? (
@@ -2232,7 +2232,7 @@ export function MonitoringV2Dashboard() {
 
               <div className="space-y-3">
                 {processSnapshotError ? (
-                  <div className="rounded-lg border border-[#FEE2E2] bg-[#FEF2F2] px-3 py-2 text-sm text-[#DC2626]">
+                  <div className="rounded-lg border border-[bg-red-100 dark:bg-red-400/10] bg-red-50 dark:bg-red-400/10 px-3 py-2 text-sm text-[bg-red-600 dark:bg-red-500]">
                     {processSnapshotError}
                   </div>
                 ) : null}
@@ -2267,12 +2267,12 @@ export function MonitoringV2Dashboard() {
                               }
                             >
                               <td className="px-3 py-2 font-medium text-foreground">{details.pregao}</td>
-                              <td className="px-3 py-2 text-[#334155]">{details.orgao}</td>
-                              <td className="px-3 py-2 text-[#334155]">{details.objeto}</td>
+                              <td className="px-3 py-2 text-slate-600 dark:text-slate-400">{details.orgao}</td>
+                              <td className="px-3 py-2 text-slate-600 dark:text-slate-400">{details.objeto}</td>
                               <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">
                                 {formatDateTime(event.timestamp)}
                               </td>
-                              <td className="px-3 py-2 text-[#334155]">
+                              <td className="px-3 py-2 text-slate-600 dark:text-slate-400">
                                 <span className="line-clamp-2">{event.message}</span>
                               </td>
                               <td className="px-3 py-2 whitespace-nowrap text-right">
@@ -2280,7 +2280,7 @@ export function MonitoringV2Dashboard() {
                                   <span
                                     className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${
                                       isRead
-                                        ? "border-[#D1D5DB] bg-[#F3F4F6] text-muted-foreground"
+                                        ? "border-gray-300 bg-[bg-gray-100 dark:bg-gray-800] text-muted-foreground"
                                         : "border-blue-200 bg-blue-50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400"
                                     }`}
                                   >
@@ -2326,7 +2326,7 @@ export function MonitoringV2Dashboard() {
                 </div>
 
                 {selectedProcessEvents.length === 0 && !isLoading ? (
-                  <div className="rounded-xl border border-dashed border-[#D1D5DB] bg-background px-3 py-4 text-center text-xs text-muted-foreground">
+                  <div className="rounded-xl border border-dashed border-gray-300 bg-background px-3 py-4 text-center text-xs text-muted-foreground">
                     {selectedProcessId
                       ? "Esse processo ainda não tem mensagens capturadas no histórico."
                       : "Selecione um processo ativo para ver as mensagens do pregão."}
@@ -2388,7 +2388,7 @@ export function MonitoringV2Dashboard() {
                             Testar
                           </Button>
                         ) : null}
-                        <Button size="sm" variant="ghost" className="text-[#B91C1C]" onClick={() => void removeConnection(card.connection!.id)}>
+                        <Button size="sm" variant="ghost" className="text-red-700 dark:text-red-400" onClick={() => void removeConnection(card.connection!.id)}>
                           Remover
                         </Button>
                       </>
@@ -2397,7 +2397,7 @@ export function MonitoringV2Dashboard() {
                 </article>
               ))}
               {focusedPortalCards.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-[#D1D5DB] bg-background px-3 py-4 text-center text-xs text-muted-foreground">
+                <div className="rounded-xl border border-dashed border-gray-300 bg-background px-3 py-4 text-center text-xs text-muted-foreground">
                   Nenhum portal focal disponivel no momento.
                 </div>
               ) : null}
@@ -2418,7 +2418,7 @@ export function MonitoringV2Dashboard() {
                 <input
                   value={quickUrl}
                   onChange={(event) => setQuickUrl(event.target.value)}
-                  className="w-full rounded-xl border border-border px-3 py-3 text-sm outline-none ring-[#93C5FD] focus:ring-2"
+                  className="w-full rounded-xl border border-border px-3 py-3 text-sm outline-none ring-[bg-blue-200 dark:bg-blue-400/10] focus:ring-2"
                   placeholder="https://portal.../item"
                 />
 
@@ -2430,7 +2430,7 @@ export function MonitoringV2Dashboard() {
                       onChange={(event) =>
                         setQuickPriority(event.target.value as "LOW" | "MEDIUM" | "HIGH" | "CRITICAL")
                       }
-                      className="mt-1 w-full rounded-lg border border-border px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
+                      className="mt-1 w-full rounded-lg border border-border px-3 py-2 text-sm outline-none ring-[bg-blue-200 dark:bg-blue-400/10] focus:ring-2"
                     >
                       {priorityOptions.map((option) => (
                         <option key={option.value} value={option.value}>
@@ -2460,7 +2460,7 @@ export function MonitoringV2Dashboard() {
 
                 <div className="space-y-2 rounded-xl border border-border bg-background px-3 py-3">
                   <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Alertas</p>
-                  <div className="flex flex-wrap gap-3 text-sm text-[#334155]">
+                  <div className="flex flex-wrap gap-3 text-sm text-slate-600 dark:text-slate-400">
                     <label className="inline-flex items-center gap-2">
                       <input
                         type="checkbox"
@@ -2495,7 +2495,7 @@ export function MonitoringV2Dashboard() {
                   <textarea
                     value={quickMatchKeywords}
                     onChange={(event) => setQuickMatchKeywords(event.target.value)}
-                    className="mt-1 min-h-[72px] w-full rounded-xl border border-border px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
+                    className="mt-1 min-h-[72px] w-full rounded-xl border border-border px-3 py-2 text-sm outline-none ring-[bg-blue-200 dark:bg-blue-400/10] focus:ring-2"
                     placeholder="Ex.: 12.345.678/0001-90, Nome Fantasia, Razão Social"
                   />
                   <p className="mt-1 text-xs text-muted-foreground">
@@ -2504,7 +2504,7 @@ export function MonitoringV2Dashboard() {
                 </div>
 
                 {quickError ? (
-                  <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-sm text-[#B91C1C]">
+                  <div className="rounded-lg border border-[border-red-200 dark:border-red-400/25] bg-red-50 dark:bg-red-400/10 px-3 py-2 text-sm text-red-700 dark:text-red-400">
                     {quickError}
                   </div>
                 ) : null}
@@ -2543,8 +2543,8 @@ export function MonitoringV2Dashboard() {
                     onClick={() => setSeverity(option.value)}
                     className={`rounded-full border px-3 py-1 text-sm transition-colors ${
                       severity === option.value
-                        ? "border-[#2563EB] bg-blue-50 dark:bg-blue-950/30 text-[#2563EB]"
-                        : "border-border text-muted-foreground hover:bg-[#F5F7FA]"
+                        ? "border-blue-600 bg-blue-50 dark:border-blue-400 dark:bg-blue-950/30 dark:text-blue-400"
+                        : "border-border text-muted-foreground hover:bg-[bg-gray-50 dark:bg-gray-800]"
                     }`}
                   >
                     {option.label}
@@ -2554,12 +2554,12 @@ export function MonitoringV2Dashboard() {
                   value={portalFilter}
                   onChange={(event) => setPortalFilter(event.target.value)}
                   placeholder="Portal (ex: bll, comprasgov)"
-                  className="ml-auto min-w-[220px] rounded-full border border-border px-3 py-1.5 text-sm text-foreground outline-none ring-[#93C5FD] focus:ring-2"
+                  className="ml-auto min-w-[220px] rounded-full border border-border px-3 py-1.5 text-sm text-foreground outline-none ring-[bg-blue-200 dark:bg-blue-400/10] focus:ring-2"
                 />
               </div>
 
               {error ? (
-                <div className="mb-4 rounded-lg border border-[#FEE2E2] bg-[#FEF2F2] px-3 py-2 text-sm text-[#DC2626]">
+                <div className="mb-4 rounded-lg border border-[bg-red-100 dark:bg-red-400/10] bg-red-50 dark:bg-red-400/10 px-3 py-2 text-sm text-[bg-red-600 dark:bg-red-500]">
                   {error}
                 </div>
               ) : null}
@@ -2581,7 +2581,7 @@ export function MonitoringV2Dashboard() {
                   </article>
                 ))}
                 {events.length === 0 && !isLoading ? (
-                  <div className="rounded-xl border border-dashed border-[#D1D5DB] bg-background p-6 text-center text-sm text-muted-foreground">
+                  <div className="rounded-xl border border-dashed border-gray-300 bg-background p-6 text-center text-sm text-muted-foreground">
                     Sem eventos para os filtros atuais.
                   </div>
                 ) : null}
@@ -2615,7 +2615,7 @@ export function MonitoringV2Dashboard() {
                       </span>
                     ))}
                     {item.matchKeywords.length > 0 ? (
-                      <span className="rounded-full border border-[#DBEAFE] bg-blue-50 dark:bg-blue-950/30 px-2 py-0.5 text-[10px] font-medium text-blue-600 dark:text-blue-400">
+                      <span className="rounded-full border border-[bg-blue-100 dark:bg-blue-400/10] bg-blue-50 dark:bg-blue-950/30 px-2 py-0.5 text-[10px] font-medium text-blue-600 dark:text-blue-400">
                         {item.matchKeywords.length} termo(s)
                       </span>
                     ) : null}
@@ -2624,14 +2624,14 @@ export function MonitoringV2Dashboard() {
                     <Button size="sm" variant="outline" onClick={() => void runItemNow(item.id)}>
                       Rodar agora
                     </Button>
-                    <Button size="sm" variant="ghost" className="text-[#B91C1C]" onClick={() => void removeItem(item.id)}>
+                    <Button size="sm" variant="ghost" className="text-red-700 dark:text-red-400" onClick={() => void removeItem(item.id)}>
                       Remover
                     </Button>
                   </div>
                 </article>
               ))}
               {items.length === 0 && !isLoading ? (
-                <div className="rounded-xl border border-dashed border-[#D1D5DB] bg-background px-3 py-4 text-center text-xs text-muted-foreground">
+                <div className="rounded-xl border border-dashed border-gray-300 bg-background px-3 py-4 text-center text-xs text-muted-foreground">
                   Nenhum item monitorado ainda.
                 </div>
               ) : null}
@@ -2663,7 +2663,7 @@ export function MonitoringV2Dashboard() {
                   cloudSessionPortalRef.current = null;
                   closeLoginPopup();
                 }}
-                className="rounded-full border border-border p-2 text-muted-foreground hover:bg-[#F5F7FA]"
+                className="rounded-full border border-border p-2 text-muted-foreground hover:bg-[bg-gray-50 dark:bg-gray-800]"
                 aria-label="Fechar"
               >
                 <X className="h-4 w-4" />
@@ -2723,7 +2723,7 @@ export function MonitoringV2Dashboard() {
                     <input
                       type="email"
                       placeholder="E-mail do portal"
-                      className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#047857]"
+                      className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[bg-emerald-600]"
                       value={connectionForm.portalEmail}
                       onChange={e => setConnectionForm(f => ({ ...f, portalEmail: e.target.value }))}
                       autoComplete="off"
@@ -2731,7 +2731,7 @@ export function MonitoringV2Dashboard() {
                     <input
                       type="password"
                       placeholder="Senha do portal"
-                      className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#047857]"
+                      className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[bg-emerald-600]"
                       value={connectionForm.portalPassword}
                       onChange={e => setConnectionForm(f => ({ ...f, portalPassword: e.target.value }))}
                       autoComplete="new-password"
@@ -2744,7 +2744,7 @@ export function MonitoringV2Dashboard() {
                     <button
                       type="button"
                       onClick={() => void openPortalLoginPopup(connectionForm.portalId)}
-                      className="inline-flex items-center rounded-md bg-[#047857] px-3 py-2 text-xs font-semibold text-foreground hover:bg-[#065F46] disabled:cursor-not-allowed disabled:opacity-60"
+                      className="inline-flex items-center rounded-md bg-green-700 dark:bg-green-600 px-3 py-2 text-xs font-semibold text-foreground hover:bg-[bg-emerald-800] disabled:cursor-not-allowed disabled:opacity-60"
                       disabled={isLoginPopupOpen || isStartingCloudLogin}
                     >
                       {isStartingCloudLogin
@@ -2771,7 +2771,7 @@ export function MonitoringV2Dashboard() {
                     </p>
                   </div>
 
-                  <div className="rounded-lg border border-[#A7F3D0] bg-white p-3">
+                  <div className="rounded-lg border border-[bg-green-100 dark:bg-green-400/10] bg-white p-3">
                     <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-600 dark:text-emerald-400">
                       Passo 1 · Instalar extensão
                     </p>
@@ -2785,14 +2785,14 @@ export function MonitoringV2Dashboard() {
                       <button
                         type="button"
                         onClick={openComprasGovExtensionInstallGuide}
-                        className="inline-flex items-center rounded-md bg-[#065F46] px-3 py-2 text-xs font-semibold text-foreground hover:bg-[#064E3B] disabled:cursor-not-allowed disabled:opacity-60"
+                        className="inline-flex items-center rounded-md bg-[bg-emerald-800] px-3 py-2 text-xs font-semibold text-foreground hover:bg-[bg-emerald-900 dark:bg-emerald-950] disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         Instalar extensão
                       </button>
                       <button
                         type="button"
                         onClick={() => void checkComprasGovBridgeAvailability()}
-                        className="inline-flex items-center rounded-md border border-[#047857] bg-white px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-[#F0FDF4] disabled:cursor-not-allowed disabled:opacity-60"
+                        className="inline-flex items-center rounded-md border border-[bg-emerald-600] bg-white px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-green-50 dark:bg-green-400/10 disabled:cursor-not-allowed disabled:opacity-60"
                         disabled={isCheckingBridge}
                       >
                         {isCheckingBridge ? "Verificando..." : "Verificar extensão"}
@@ -2800,10 +2800,10 @@ export function MonitoringV2Dashboard() {
                       <span
                         className={`inline-flex rounded-full border px-2 py-1 text-[11px] font-semibold ${
                           isBridgeInstalled
-                            ? "border-[#86EFAC] bg-[#F0FDF4] text-[#166534]"
+                            ? "border-[bg-green-200 dark:bg-green-400/20] bg-green-50 dark:bg-green-400/10 text-[text-green-700 dark:text-green-300]"
                             : isBridgeInstalled === false
-                              ? "border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]"
-                              : "border-[#D1D5DB] bg-[#F9FAFB] text-muted-foreground"
+                              ? "border-[border-red-200 dark:border-red-400/25] bg-red-50 dark:bg-red-400/10 text-red-700 dark:text-red-400"
+                              : "border-gray-300 bg-[bg-gray-50] text-muted-foreground"
                         }`}
                       >
                         {isBridgeInstalled
@@ -2815,7 +2815,7 @@ export function MonitoringV2Dashboard() {
                     </div>
                   </div>
 
-                  <div className="rounded-lg border border-[#A7F3D0] bg-white p-3">
+                  <div className="rounded-lg border border-[bg-green-100 dark:bg-green-400/10] bg-white p-3">
                     <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-600 dark:text-emerald-400">
                       Passo 2 · Login Gov.br
                     </p>
@@ -2826,7 +2826,7 @@ export function MonitoringV2Dashboard() {
                       <button
                         type="button"
                         onClick={() => void openPortalLoginPopup(connectionForm.portalId)}
-                        className="inline-flex items-center rounded-md bg-[#047857] px-3 py-2 text-xs font-semibold text-foreground hover:bg-[#065F46] disabled:cursor-not-allowed disabled:opacity-60"
+                        className="inline-flex items-center rounded-md bg-green-700 dark:bg-green-600 px-3 py-2 text-xs font-semibold text-foreground hover:bg-[bg-emerald-800] disabled:cursor-not-allowed disabled:opacity-60"
                         disabled={isLoginPopupOpen || isStartingCloudLogin || isBridgeInstalled === false}
                       >
                         {isStartingCloudLogin
@@ -2838,7 +2838,7 @@ export function MonitoringV2Dashboard() {
                     </div>
                   </div>
 
-                  <div className="rounded-lg border border-[#A7F3D0] bg-white p-3">
+                  <div className="rounded-lg border border-[bg-green-100 dark:bg-green-400/10] bg-white p-3">
                     <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-600 dark:text-emerald-400">
                       Passo 3 · Capturar sessão automática
                     </p>
@@ -2849,7 +2849,7 @@ export function MonitoringV2Dashboard() {
                       <button
                         type="button"
                         onClick={() => void captureComprasGovAutomaticSession()}
-                        className="inline-flex items-center rounded-md border border-[#047857] bg-white px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-[#F0FDF4] disabled:cursor-not-allowed disabled:opacity-60"
+                        className="inline-flex items-center rounded-md border border-[bg-emerald-600] bg-white px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-green-50 dark:bg-green-400/10 disabled:cursor-not-allowed disabled:opacity-60"
                         disabled={isCapturingAutomaticSession || isStartingCloudLogin || isBridgeInstalled !== true}
                       >
                         {isCapturingAutomaticSession ? "Capturando sessão..." : "Capturar sessão automática"}
@@ -2919,7 +2919,7 @@ export function MonitoringV2Dashboard() {
               {isComprasGovPortalSelected &&
               connectionForm.provider !== "EMAIL" &&
               showAdvancedConnectionFields ? (
-                <div className="rounded-xl border border-[#D6E4FF] bg-[#F5F9FF] p-3">
+                <div className="rounded-xl border border-[bg-blue-200] bg-[bg-blue-50] p-3">
                   <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-600 dark:text-blue-400">
                     Ajustes técnicos (opcional)
                   </p>
@@ -3046,7 +3046,7 @@ export function MonitoringV2Dashboard() {
               ) : null}
 
               {connectionError ? (
-                <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-sm text-[#B91C1C]">
+                <div className="rounded-lg border border-[border-red-200 dark:border-red-400/25] bg-red-50 dark:bg-red-400/10 px-3 py-2 text-sm text-red-700 dark:text-red-400">
                   {connectionError}
                 </div>
               ) : null}
@@ -3273,9 +3273,9 @@ function StatusBadge({ status }: { status: MonitoringConnectionStatus | "DISCONN
   const map: Record<string, string> = {
     ACTIVE: "border-emerald-200 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400",
     PAUSED: "border-blue-200 bg-blue-50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400",
-    ERROR: "border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]",
-    EXPIRED: "border-[#FDE68A] bg-[#FFFBEB] text-amber-600 dark:text-amber-400",
-    ATTENTION_REQUIRED: "border-[#FDE68A] bg-[#FFFBEB] text-amber-600 dark:text-amber-400",
+    ERROR: "border-[border-red-200 dark:border-red-400/25] bg-red-50 dark:bg-red-400/10 text-red-700 dark:text-red-400",
+    EXPIRED: "border-[bg-amber-200 dark:bg-amber-400/10] bg-[bg-amber-50 dark:bg-amber-400/10] text-amber-600 dark:text-amber-400",
+    ATTENTION_REQUIRED: "border-[bg-amber-200 dark:bg-amber-400/10] bg-[bg-amber-50 dark:bg-amber-400/10] text-amber-600 dark:text-amber-400",
     DISCONNECTED: "border-border bg-background text-muted-foreground"
   };
   return <span className={`rounded-full border px-2 py-0.5 text-xs ${map[status]}`}>{status.toLowerCase()}</span>;

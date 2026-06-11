@@ -46,7 +46,7 @@ const MANIFEST_URL = `${serverEnv.MONITOR_R2_PUBLIC_BASE_URL.replace(/\/+$/, "")
 
 // Reused for both successful fetches and the "tried recently, give up"
 // backoff (saves 30s of latency when R2 is hiccuping).
-let _cache: LruCache<MonitorRelease> = createLruCache<MonitorRelease>({
+const _cache: LruCache<MonitorRelease> = createLruCache<MonitorRelease>({
   maxEntries: 1,
   defaultTtlMs: CACHE_TTL_MS,
 });

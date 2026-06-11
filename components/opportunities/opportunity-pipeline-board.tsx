@@ -462,7 +462,7 @@ export function OpportunityPipelineBoard({
   };
 
   return (
-    <div className="min-h-full bg-[#070B14] px-4 pb-5 pt-7 text-slate-100 sm:px-5 sm:pt-8 lg:px-6">
+    <div className="min-h-full bg-[bg-slate-950 dark:bg-slate-950] px-4 pb-5 pt-7 text-slate-100 sm:px-5 sm:pt-8 lg:px-6">
       <div
         className={cn(
           "mx-auto grid w-full max-w-[1700px] gap-4",
@@ -489,7 +489,7 @@ export function OpportunityPipelineBoard({
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="Buscar licitações..."
-                  className="h-10 w-full rounded-xl border border-white/10 bg-[#0B1220] pl-9 pr-3 text-sm text-white outline-none transition-colors placeholder:text-slate-500 focus:border-blue-400/60"
+                  className="h-10 w-full rounded-xl border border-white/10 bg-[bg-slate-950 dark:bg-slate-950] pl-9 pr-3 text-sm text-white outline-none transition-colors placeholder:text-slate-500 focus:border-blue-400/60"
                 />
               </label>
               <div className="relative">
@@ -500,7 +500,7 @@ export function OpportunityPipelineBoard({
                     "inline-flex h-10 items-center gap-2 rounded-xl border px-4 text-sm font-medium transition-colors",
                     filterOpen || filterStage !== "ALL" || filterRisk !== "ALL"
                       ? "border-blue-400/60 bg-blue-500/10 text-blue-300"
-                      : "border-white/10 bg-[#0B1220] text-slate-300 hover:border-white/20 hover:bg-white/[0.04] hover:text-white"
+                      : "border-white/10 bg-[bg-slate-950 dark:bg-slate-950] text-slate-300 hover:border-white/20 hover:bg-white/[0.04] hover:text-white"
                   )}
                 >
                   <Filter className="h-4 w-4" />
@@ -512,7 +512,7 @@ export function OpportunityPipelineBoard({
                   )}
                 </button>
                 {filterOpen && (
-                  <div className="absolute right-0 top-[calc(100%+6px)] z-50 min-w-[220px] rounded-2xl border border-white/10 bg-[#0D1629] p-3 shadow-xl">
+                  <div className="absolute right-0 top-[calc(100%+6px)] z-50 min-w-[220px] rounded-2xl border border-white/10 bg-[bg-slate-900 dark:bg-slate-950] p-3 shadow-xl">
                     <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">Etapa</p>
                     <div className="flex flex-wrap gap-1.5">
                       {([{ id: "ALL" as const, title: "Todas" }, ...DECISION_STAGES]).map((s) => (
@@ -569,14 +569,14 @@ export function OpportunityPipelineBoard({
                     "inline-flex h-10 items-center gap-2 rounded-xl border px-4 text-sm font-medium transition-colors",
                     sortOpen || sortBy !== "rank"
                       ? "border-blue-400/60 bg-blue-500/10 text-blue-300"
-                      : "border-white/10 bg-[#0B1220] text-slate-300 hover:border-white/20 hover:bg-white/[0.04] hover:text-white"
+                      : "border-white/10 bg-[bg-slate-950 dark:bg-slate-950] text-slate-300 hover:border-white/20 hover:bg-white/[0.04] hover:text-white"
                   )}
                 >
                   <ArrowUpDown className="h-4 w-4" />
                   Ordenar
                 </button>
                 {sortOpen && (
-                  <div className="absolute right-0 top-[calc(100%+6px)] z-50 min-w-[180px] rounded-2xl border border-white/10 bg-[#0D1629] p-2 shadow-xl">
+                  <div className="absolute right-0 top-[calc(100%+6px)] z-50 min-w-[180px] rounded-2xl border border-white/10 bg-[bg-slate-900 dark:bg-slate-950] p-2 shadow-xl">
                     {(["rank", "value", "date"] as const).map((option) => (
                       <button
                         key={option}
@@ -595,7 +595,7 @@ export function OpportunityPipelineBoard({
                   </div>
                 )}
               </div>
-              <div className="inline-flex rounded-xl border border-white/10 bg-[#0B1220] p-1">
+              <div className="inline-flex rounded-xl border border-white/10 bg-[bg-slate-950 dark:bg-slate-950] p-1">
                 <button
                   type="button"
                   onClick={() => setViewMode("board")}
@@ -684,7 +684,7 @@ export function OpportunityPipelineBoard({
                         handleDropOnStage(stage.id, event.dataTransfer.getData("text/plain") || null);
                       }}
                       className={cn(
-                        "flex h-[min(480px,calc(100svh-360px))] min-h-[280px] flex-col overflow-hidden rounded-2xl border bg-[#0B1220] sm:h-[min(520px,calc(100svh-430px))] sm:min-h-[340px]",
+                        "flex h-[min(480px,calc(100svh-360px))] min-h-[280px] flex-col overflow-hidden rounded-2xl border bg-[bg-slate-950 dark:bg-slate-950] sm:h-[min(520px,calc(100svh-430px))] sm:min-h-[340px]",
                         stage.surface,
                         draggingId && "ring-1 ring-white/10"
                       )}
@@ -747,7 +747,7 @@ export function OpportunityPipelineBoard({
               </div>
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-2xl border border-white/10 bg-[#0B1220]">
+            <div className="overflow-x-auto rounded-2xl border border-white/10 bg-[bg-slate-950 dark:bg-slate-950]">
               <div className="min-w-[620px] space-y-1 overflow-hidden">
               <div className="grid grid-cols-[1fr_140px_110px_80px] gap-4 border-b border-white/10 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
                 <span>Licitação</span>
@@ -852,7 +852,7 @@ export function OpportunityPipelineBoard({
         >
           <div
             className={cn(
-              "ml-auto h-full w-full max-w-[430px] overflow-y-auto border-l border-white/10 bg-[#080D18] p-4 shadow-2xl transition-transform",
+              "ml-auto h-full w-full max-w-[430px] overflow-y-auto border-l border-white/10 bg-[bg-slate-950/80 dark:bg-slate-950] p-4 shadow-2xl transition-transform",
               detailDrawerOpen ? "translate-x-0" : "translate-x-full"
             )}
             onClick={(event) => event.stopPropagation()}
@@ -925,9 +925,9 @@ function OpportunityDecisionCard({
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       className={cn(
-        "w-full cursor-grab rounded-2xl border border-white/10 bg-[#111827]/85 p-3 text-left shadow-[0_18px_45px_-36px_rgba(0,0,0,0.9)] outline-none transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-white/20 hover:bg-[#141F33] focus-visible:ring-2 focus-visible:ring-blue-400/60 active:cursor-grabbing",
+        "w-full cursor-grab rounded-2xl border border-white/10 bg-[bg-gray-900 dark:bg-gray-950]/85 p-3 text-left shadow-[0_18px_45px_-36px_rgba(0,0,0,0.9)] outline-none transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-white/20 hover:bg-[bg-slate-800/50 dark:bg-slate-950] focus-visible:ring-2 focus-visible:ring-blue-400/60 active:cursor-grabbing",
         busy && "cursor-wait opacity-75",
-        selected && "border-blue-400/70 bg-[#13213A] ring-1 ring-blue-400/25"
+        selected && "border-blue-400/70 bg-[bg-slate-900/50 dark:bg-slate-950] ring-1 ring-blue-400/25"
       )}
     >
       <div className="flex items-start justify-between gap-2">
@@ -1001,10 +1001,10 @@ function OpportunityDecisionCard({
                 onMove(option.targetStage);
               }
             }}
-            className="mt-1 h-9 w-full rounded-xl border border-white/10 bg-[#0B1220] px-3 text-xs font-semibold text-slate-200 outline-none transition-colors hover:border-white/20 focus:border-blue-400/60 disabled:cursor-wait disabled:opacity-60"
+            className="mt-1 h-9 w-full rounded-xl border border-white/10 bg-[bg-slate-950 dark:bg-slate-950] px-3 text-xs font-semibold text-slate-200 outline-none transition-colors hover:border-white/20 focus:border-blue-400/60 disabled:cursor-wait disabled:opacity-60"
           >
             {MANUAL_STAGE_OPTIONS.map((option) => (
-              <option key={option.id} value={option.id} className="bg-[#0B1220] text-slate-100">
+              <option key={option.id} value={option.id} className="bg-[bg-slate-950 dark:bg-slate-950] text-slate-100">
                 {option.label}
               </option>
             ))}
@@ -1041,7 +1041,7 @@ function BottomDashboardWidgets({
 
   return (
     <div className="grid gap-3 md:grid-cols-2 min-[1800px]:grid-cols-[1.05fr_1fr_0.85fr]">
-      <section className="rounded-2xl border border-white/10 bg-[#111827]/80 p-4">
+      <section className="rounded-2xl border border-white/10 bg-[bg-gray-900 dark:bg-gray-950]/80 p-4">
         <h3 className="text-sm font-semibold text-white">Ações rápidas</h3>
         <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(104px,1fr))] gap-3">
           <QuickAction href="/opportunities/new" icon={FilePlus2} label="Nova licitação" />
@@ -1052,7 +1052,7 @@ function BottomDashboardWidgets({
         </div>
       </section>
 
-      <section className="rounded-2xl border border-white/10 bg-[#111827]/80 p-4">
+      <section className="rounded-2xl border border-white/10 bg-[bg-gray-900 dark:bg-gray-950]/80 p-4">
         <h3 className="text-sm font-semibold text-white">Alertas e notificações</h3>
         <div className="mt-4 space-y-3">
           {alerts.map((alert) => (
@@ -1085,14 +1085,14 @@ function BottomDashboardWidgets({
         </div>
       </section>
 
-      <section className="rounded-2xl border border-white/10 bg-[#111827]/80 p-4">
+      <section className="rounded-2xl border border-white/10 bg-[bg-gray-900 dark:bg-gray-950]/80 p-4">
         <h3 className="text-sm font-semibold text-white">Performance geral</h3>
         <div className="mt-4 flex items-center gap-4">
           <div
             className="relative grid h-24 w-24 shrink-0 place-items-center rounded-full"
             style={{ background: buildPerformanceGradient(performanceRows) }}
           >
-            <div className="grid h-16 w-16 place-items-center rounded-full bg-[#111827]">
+            <div className="grid h-16 w-16 place-items-center rounded-full bg-[bg-gray-900 dark:bg-gray-950]">
               <div className="text-center">
                 <p className="text-xl font-semibold text-white">{total}</p>
                 <p className="text-[10px] text-slate-500">Total</p>
@@ -1137,7 +1137,7 @@ function QuickAction({
   return (
     <Link
       href={href as Route}
-      className="group flex min-h-[78px] min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border border-white/10 bg-[#0B1220] px-2 py-3 text-center text-xs text-slate-300 transition-colors hover:border-blue-400/40 hover:bg-blue-500/10 hover:text-white"
+      className="group flex min-h-[78px] min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border border-white/10 bg-[bg-slate-950 dark:bg-slate-950] px-2 py-3 text-center text-xs text-slate-300 transition-colors hover:border-blue-400/40 hover:bg-blue-500/10 hover:text-white"
     >
       <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-slate-300 transition-colors group-hover:text-blue-200">
         <Icon className="h-4 w-4" />
@@ -1272,7 +1272,7 @@ function IntelligencePanel({
 
   if (!selectedItem) {
     return (
-      <div className="rounded-2xl border border-white/10 bg-[#0B1220] p-5 text-sm text-slate-400">
+      <div className="rounded-2xl border border-white/10 bg-[bg-slate-950 dark:bg-slate-950] p-5 text-sm text-slate-400">
         Selecione uma licitação para abrir o painel de inteligência.
       </div>
     );
@@ -1288,7 +1288,7 @@ function IntelligencePanel({
   const competitivePrice = value ? Math.round(value * 0.951) : null;
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#0B1220] shadow-[0_24px_70px_-45px_rgba(0,0,0,0.95)]">
+    <div className="overflow-hidden rounded-2xl border border-white/10 bg-[bg-slate-950 dark:bg-slate-950] shadow-[0_24px_70px_-45px_rgba(0,0,0,0.95)]">
       <div className="border-b border-white/10 px-4 py-4">
         <div className="flex items-start justify-between gap-3">
           <p className="text-xs font-semibold text-slate-300">Detalhes da licitação</p>
@@ -1480,7 +1480,7 @@ function IntelligencePanel({
                       <PanelSection title="Principais concorrentes do segmento" eyebrow="Ranking competitivo">
                         <div className="space-y-2">
                           {competitorInsights.items.map((competitor, index) => (
-                            <div key={competitor.id} className="rounded-lg border border-white/10 bg-[#111827]/70 p-3">
+                            <div key={competitor.id} className="rounded-lg border border-white/10 bg-[bg-gray-900 dark:bg-gray-950]/70 p-3">
                               <div className="flex items-start justify-between gap-3">
                                 <div className="min-w-0">
                                   <p className="truncate text-sm font-semibold text-white">
@@ -1582,11 +1582,11 @@ function IntelligencePanel({
               </div>
             ) : null}
 
-            <div className="mt-4 rounded-lg border border-white/10 bg-[#111827]/75 p-4">
+            <div className="mt-4 rounded-lg border border-white/10 bg-[bg-gray-900 dark:bg-gray-950]/75 p-4">
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
               Ações da licitação
             </p>
-            <div className="mt-3 rounded-lg border border-white/10 bg-[#0B1220] p-3">
+            <div className="mt-3 rounded-lg border border-white/10 bg-[bg-slate-950 dark:bg-slate-950] p-3">
               <label className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
                 Mover licitação
               </label>
@@ -1602,10 +1602,10 @@ function IntelligencePanel({
                     onMove(selectedItem.id, option.targetStage);
                   }
                 }}
-                className="mt-2 h-11 w-full rounded-xl border border-white/10 bg-[#0B1220] px-3 text-sm font-semibold text-slate-100 outline-none transition-colors hover:border-white/20 focus:border-blue-400/60 disabled:cursor-wait disabled:opacity-60"
+                className="mt-2 h-11 w-full rounded-xl border border-white/10 bg-[bg-slate-950 dark:bg-slate-950] px-3 text-sm font-semibold text-slate-100 outline-none transition-colors hover:border-white/20 focus:border-blue-400/60 disabled:cursor-wait disabled:opacity-60"
               >
                 {MANUAL_STAGE_OPTIONS.map((option) => (
-                  <option key={option.id} value={option.id} className="bg-[#0B1220] text-slate-100">
+                  <option key={option.id} value={option.id} className="bg-[bg-slate-950 dark:bg-slate-950] text-slate-100">
                     {option.label}
                   </option>
                 ))}
@@ -1685,17 +1685,17 @@ function CommandMetric({
 }) {
   const valueClass =
     tone === "success"
-      ? "text-[#6EE7B7]"
+      ? "text-[text-green-300 dark:text-green-200]"
       : tone === "danger"
-        ? "text-[#FDA4AF]"
+        ? "text-[text-rose-300 dark:text-rose-200]"
         : tone === "warning"
-          ? "text-[#FCD34D]"
+          ? "text-[text-amber-300 dark:text-amber-200]"
           : tone === "info"
-            ? "text-[#7DD3FC]"
+            ? "text-[text-blue-300 dark:text-blue-200]"
             : "text-white";
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-[#111827]/80 px-4 py-4 shadow-[0_18px_55px_-45px_rgba(0,0,0,0.9)]">
+    <div className="rounded-2xl border border-white/10 bg-[bg-gray-900 dark:bg-gray-950]/80 px-4 py-4 shadow-[0_18px_55px_-45px_rgba(0,0,0,0.9)]">
       <div className="flex items-center gap-2 text-slate-400">
         <Icon className="h-4 w-4" />
         <p className="text-xs font-medium">{label}</p>
@@ -1716,7 +1716,7 @@ function ToolbarButton({
   return (
     <button
       type="button"
-      className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-[#0B1220] px-4 text-sm font-medium text-slate-300 transition-colors hover:border-white/20 hover:bg-white/[0.04] hover:text-white"
+      className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-[bg-slate-950 dark:bg-slate-950] px-4 text-sm font-medium text-slate-300 transition-colors hover:border-white/20 hover:bg-white/[0.04] hover:text-white"
     >
       <Icon className="h-4 w-4" />
       {label}
@@ -1734,7 +1734,7 @@ function PricingPanelBlock({
   confidence: number;
 }) {
   return (
-    <section className="rounded-2xl border border-white/10 bg-[#111827]/75 p-4">
+    <section className="rounded-2xl border border-white/10 bg-[bg-gray-900 dark:bg-gray-950]/75 p-4">
       <h4 className="text-sm font-semibold text-white">Inteligência de preços</h4>
       <div className="mt-4 space-y-3 text-sm">
         <PricingLine label="Base selecionada" value="Internet / Fornecedores" badge />
@@ -1788,14 +1788,14 @@ function MetricPill({
 }) {
   const toneClass =
     tone === "success"
-      ? "border-emerald-400/20 bg-emerald-400/[0.08] text-[#6EE7B7]"
+      ? "border-emerald-400/20 bg-emerald-400/[0.08] text-[text-green-300 dark:text-green-200]"
       : tone === "warning"
-        ? "border-amber-400/20 bg-amber-400/[0.08] text-[#FCD34D]"
-        : "border-rose-400/20 bg-rose-400/[0.08] text-[#FDA4AF]";
+        ? "border-amber-400/20 bg-amber-400/[0.08] text-[text-amber-300 dark:text-amber-200]"
+        : "border-rose-400/20 bg-rose-400/[0.08] text-[text-rose-300 dark:text-rose-200]";
 
   return (
     <div className={cn("rounded-[18px] border px-3 py-3", toneClass)}>
-      <p className="text-[11px] uppercase tracking-[0.18em] text-[#64748B]">{label}</p>
+      <p className="text-[11px] uppercase tracking-[0.18em] text-[text-slate-500 dark:text-slate-400]">{label}</p>
       <p className="mt-2 text-base font-semibold">{value}</p>
     </div>
   );
@@ -1824,19 +1824,19 @@ function StatusTile({
         : "border-rose-400/20 bg-rose-400/[0.07]";
   const valueClass =
     tone === "success"
-      ? "text-[#6EE7B7]"
+      ? "text-[text-green-300 dark:text-green-200]"
       : tone === "warning"
-        ? "text-[#FDBA74]"
-        : "text-[#FDA4AF]";
+        ? "text-[text-orange-300 dark:text-orange-200]"
+        : "text-[text-rose-300 dark:text-rose-200]";
 
   return (
     <div className={cn("rounded-[18px] border px-3 py-3", toneClass, pulse && "animate-pulse")}>
-      <div className="flex items-center gap-2 text-[#94A3B8]">
+      <div className="flex items-center gap-2 text-[text-slate-400 dark:text-slate-400]">
         <Icon className="h-4 w-4" />
         <p className="text-[11px] uppercase tracking-[0.18em]">{label}</p>
       </div>
       <p className={cn("mt-2 text-sm font-semibold", valueClass)}>{value}</p>
-      <p className="mt-1 text-xs leading-5 text-[#94A3B8]">{helper}</p>
+      <p className="mt-1 text-xs leading-5 text-[text-slate-400 dark:text-slate-400]">{helper}</p>
     </div>
   );
 }
@@ -1849,8 +1849,8 @@ function HeaderBadge({
   text: string;
 }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-xs text-[#CBD5E1]">
-      <Icon className="h-3.5 w-3.5 text-[#7DD3FC]" />
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-xs text-[text-slate-300 dark:text-slate-200]">
+      <Icon className="h-3.5 w-3.5 text-[text-blue-300 dark:text-blue-200]" />
       {text}
     </span>
   );
@@ -1866,8 +1866,8 @@ function PanelSection({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-lg border border-white/10 bg-[#111827]/70 p-4">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#7DD3FC]">
+    <section className="rounded-lg border border-white/10 bg-[bg-gray-900 dark:bg-gray-950]/70 p-4">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[text-blue-300 dark:text-blue-200]">
         {eyebrow}
       </p>
       <h4 className="mt-2 text-sm font-semibold text-white">{title}</h4>
@@ -1884,7 +1884,7 @@ function PanelTabHeader({
   description: string;
 }) {
   return (
-    <div className="rounded-lg border border-white/10 bg-[#111827]/70 px-4 py-3">
+    <div className="rounded-lg border border-white/10 bg-[bg-gray-900 dark:bg-gray-950]/70 px-4 py-3">
       <p className="text-sm font-semibold text-white">{title}</p>
       <p className="mt-1 text-sm leading-6 text-slate-400">{description}</p>
     </div>
@@ -1899,7 +1899,7 @@ function PanelKpi({
   value: string;
 }) {
   return (
-    <div className="rounded-lg border border-white/10 bg-[#111827]/70 px-3 py-3">
+    <div className="rounded-lg border border-white/10 bg-[bg-gray-900 dark:bg-gray-950]/70 px-3 py-3">
       <p className="text-[11px] font-medium text-slate-400">{label}</p>
       <p className="mt-1 text-base font-semibold text-white">{value}</p>
     </div>
@@ -1914,16 +1914,16 @@ function PanelInfoRow({
   value: string;
 }) {
   return (
-    <div className="rounded-lg border border-white/10 bg-[#111827]/70 px-4 py-3">
+    <div className="rounded-lg border border-white/10 bg-[bg-gray-900 dark:bg-gray-950]/70 px-4 py-3">
       <p className="text-xs font-medium text-slate-400">{label}</p>
-      <p className="mt-1 text-sm leading-6 text-[#E2E8F0]">{value}</p>
+      <p className="mt-1 text-sm leading-6 text-[text-slate-200 dark:text-slate-100]">{value}</p>
     </div>
   );
 }
 
 function PanelHint({ text }: { text: string }) {
   return (
-    <div className="rounded-lg border border-dashed border-white/10 bg-[#111827]/60 px-4 py-4 text-sm leading-6 text-[#94A3B8]">
+    <div className="rounded-lg border border-dashed border-white/10 bg-[bg-gray-900 dark:bg-gray-950]/60 px-4 py-4 text-sm leading-6 text-[text-slate-400 dark:text-slate-400]">
       {text}
     </div>
   );
@@ -1941,10 +1941,10 @@ function PanelState({
   spin?: boolean;
 }) {
   return (
-    <div className="rounded-lg border border-white/10 bg-[#111827]/70 px-4 py-6 text-center">
-      <Icon className={cn("mx-auto h-5 w-5 text-[#7DD3FC]", spin && "animate-spin")} />
+    <div className="rounded-lg border border-white/10 bg-[bg-gray-900 dark:bg-gray-950]/70 px-4 py-6 text-center">
+      <Icon className={cn("mx-auto h-5 w-5 text-[text-blue-300 dark:text-blue-200]", spin && "animate-spin")} />
       <p className="mt-3 text-sm font-semibold text-white">{title}</p>
-      <p className="mt-2 text-sm leading-6 text-[#94A3B8]">{description}</p>
+      <p className="mt-2 text-sm leading-6 text-[text-slate-400 dark:text-slate-400]">{description}</p>
     </div>
   );
 }
@@ -2060,20 +2060,20 @@ function resolveFinancialLabel(valueCents: number | null, winProbability: number
   if (valueCents && valueCents >= 50000000 && winProbability >= 70) {
     return {
       label: "Alta aderência",
-      className: "bg-[#052E1B] text-[#6EE7B7]"
+      className: "bg-[bg-emerald-950/50 dark:bg-emerald-900/50] text-[text-green-300 dark:text-green-200]"
     };
   }
 
   if ((valueCents && valueCents >= 10000000) || winProbability >= 48) {
     return {
       label: "Média",
-      className: "bg-[#3A2A0F] text-[#FCD34D]"
+      className: "bg-[bg-amber-950/50 dark:bg-amber-900/50] text-[text-amber-300 dark:text-amber-200]"
     };
   }
 
   return {
     label: "Baixa",
-    className: "bg-[#3A1015] text-[#FDA4AF]"
+    className: "bg-[bg-red-950/50 dark:bg-red-900/50] text-[text-rose-300 dark:text-rose-200]"
   };
 }
 
@@ -2227,12 +2227,12 @@ function buildCommandMetrics(items: OpportunityPipelineCardState[]) {
 }
 
 const PERFORMANCE_COLORS: Record<DecisionStageId, string> = {
-  EM_ANALISE: "#F59E0B",
-  VAMOS_PARTICIPAR: "#34D399",
-  PROPOSTA_PENDENTE: "#60A5FA",
-  PARTICIPANDO: "#8B5CF6",
-  MONITORAMENTO: "#22D3EE",
-  FINALIZADAS: "#2DD4BF"
+  EM_ANALISE: "text-amber-500 dark:text-amber-400",
+  VAMOS_PARTICIPAR: "text-emerald-400 dark:text-emerald-300",
+  PROPOSTA_PENDENTE: "text-blue-400 dark:text-blue-300",
+  PARTICIPANDO: "text-violet-400 dark:text-violet-300",
+  MONITORAMENTO: "text-cyan-400 dark:text-cyan-300",
+  FINALIZADAS: "text-teal-400 dark:text-teal-300"
 };
 
 function buildPerformanceRows(items: OpportunityPipelineCardState[]): PerformanceRow[] {
@@ -2670,7 +2670,7 @@ function FeedbackModal({
         role="dialog"
         aria-modal="true"
         aria-label="Registrar resultado da licitação"
-        className="w-full max-w-md overflow-hidden rounded-2xl border border-white/10 bg-[#0B1220] shadow-2xl"
+        className="w-full max-w-md overflow-hidden rounded-2xl border border-white/10 bg-[bg-slate-950 dark:bg-slate-950] shadow-2xl"
       >
         <div className="flex items-start justify-between gap-3 border-b border-white/10 px-5 py-4">
           <div>
@@ -2732,7 +2732,7 @@ function FeedbackModal({
                 maxLength={500}
                 rows={2}
                 placeholder="Ex: Perdemos por preço, exigência técnica impediu participação..."
-                className="mt-1.5 w-full resize-none rounded-xl border border-white/10 bg-[#111827] px-3 py-2.5 text-xs text-slate-200 outline-none placeholder:text-slate-600 focus:border-blue-400/60"
+                className="mt-1.5 w-full resize-none rounded-xl border border-white/10 bg-[bg-gray-900 dark:bg-gray-950] px-3 py-2.5 text-xs text-slate-200 outline-none placeholder:text-slate-600 focus:border-blue-400/60"
               />
             </div>
           ) : null}
