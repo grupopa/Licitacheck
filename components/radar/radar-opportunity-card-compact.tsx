@@ -10,11 +10,13 @@ import {
   ArrowRight,
   Building2,
   CalendarClock,
+  Copy,
   DollarSign,
   ExternalLink,
   FileText,
   Loader2,
   MapPin,
+  MessageCircle,
   MoreHorizontal,
   Search,
   Sparkles,
@@ -189,6 +191,7 @@ export function OpportunityCardCompact({
     <article
       className="group relative flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0B1728] p-4 transition hover:border-blue-500/30 hover:bg-[#0E1C31]"
       style={cardStyle}
+      aria-label={`Oportunidade: ${card.displayTitle || card.shortObject || item.caseName} — ${item.agency}`}
     >
       {/* Top row: match reason + adherence */}
       <div className="mb-2 flex flex-wrap items-start gap-2">
@@ -232,6 +235,20 @@ export function OpportunityCardCompact({
           </span>
         )}
       </div>
+      {(item.modality || item.normalizedItemCount > 0) && (
+        <div className="mb-2 flex flex-wrap items-center gap-1.5">
+          {item.modality && (
+            <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+              {item.modality}
+            </span>
+          )}
+          {item.normalizedItemCount > 0 && (
+            <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+              {item.normalizedItemCount} {item.normalizedItemCount === 1 ? "item" : "itens"}
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Value + Deadline row */}
       <div className="mt-auto flex flex-col gap-2 border-t border-white/5 pt-2 sm:flex-row sm:items-center sm:justify-between">
@@ -248,7 +265,7 @@ export function OpportunityCardCompact({
       </div>
 
       {/* Actions row */}
-      <div className="mt-3 grid grid-cols-[minmax(0,1fr)_40px_40px] items-center gap-2">
+      <div className="mt-3 grid grid-cols-[minmax(0,1fr)_32px_32px_32px] items-center gap-1.5">
         <Button
           size="sm"
           onClick={onStartAnalysis}
@@ -260,20 +277,39 @@ export function OpportunityCardCompact({
           ) : (
             <FileText className="mr-1.5 h-3.5 w-3.5" />
           )}
-          Analisar edital
+          Analisar
         </Button>
-        <Link
-          href={detailHref}
-          onClick={handleOpenDetail}
-          className="inline-flex h-8 items-center justify-center rounded-xl border border-white/15 px-3 text-xs text-muted-foreground transition hover:border-white/30 hover:bg-white/10"
+        <button
+          type="button"
+          onClick={() => {
+            const text = encodeURIComponent(
+              `${card.displayTitle || item.caseName}\n${item.agency}\nValor: ${formatValue(item.estimatedValue)}\n\nDetalhes: ${window.location.origin}/radar/detalhe?controle=${encodeURIComponent(item.numeroControlePncp)}`
+            );
+            window.open(`https://wa.me/?text=${text}`, "_blank");
+          }}
+          className="inline-flex h-8 items-center justify-center rounded-xl border border-white/10 text-muted-foreground transition hover:border-emerald-500/30 hover:bg-emerald-500/10 hover:text-emerald-400"
+          aria-label="Compartilhar via WhatsApp"
+          title="WhatsApp"
         >
-          <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
+          <MessageCircle className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            const url = `${window.location.origin}/radar/detalhe?controle=${encodeURIComponent(item.numeroControlePncp)}`;
+            navigator.clipboard.writeText(url).catch(() => {});
+          }}
+          className="inline-flex h-8 items-center justify-center rounded-xl border border-white/10 text-muted-foreground transition hover:border-white/30 hover:bg-white/10"
+          aria-label="Copiar link"
+          title="Copiar link"
+        >
+          <Copy className="h-3.5 w-3.5" />
+        </button>
         <button
           type="button"
           onClick={onToggleFavorite}
           className={cn(
-            "inline-flex h-8 w-8 items-center justify-center rounded-xl border transition",
+            "inline-flex h-8 items-center justify-center rounded-xl border transition",
             isFavorite
               ? "border-amber-500/40 bg-amber-500/15 text-amber-400"
               : "border-white/10 text-muted-foreground hover:border-white/20 hover:text-amber-400"

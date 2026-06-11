@@ -7,6 +7,7 @@ import {
   Activity, ExternalLink, ChevronDown, RefreshCw
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { maskCnpj } from "@/lib/cnpj";
 
 type Tab = "monitores" | "alertas" | "publicacoes" | "busca" | "diagnostico";
 
@@ -424,7 +425,7 @@ function PublicacoesTab() {
             <div><span className="text-muted-foreground">Data:</span> {selected.publicationDate}</div>
             <div><span className="text-muted-foreground">Cidade:</span> {selected.city} / {selected.state}</div>
             <div><span className="text-muted-foreground">Termos:</span> {(selected.matchedTerms as any)?.join(", ")}</div>
-            {selected.relatedCnpjs?.length > 0 && <div><span className="text-muted-foreground">CNPJs:</span> {selected.relatedCnpjs.join(", ")}</div>}
+            {selected.relatedCnpjs?.length > 0 && <div><span className="text-muted-foreground">CNPJs:</span> {selected.relatedCnpjs.map((c: string) => maskCnpj(c)).join(", ")}</div>}
           </div>
           {selected.sourceUrl && <a href={selected.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-blue-600 text-sm flex items-center gap-1 mb-3"><ExternalLink className="w-3 h-3" /> Link original</a>}
           <pre className="text-xs text-muted-foreground bg-muted/50 p-3 rounded whitespace-pre-wrap max-h-96 overflow-y-auto">{selected.text}</pre>

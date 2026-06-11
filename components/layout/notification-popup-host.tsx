@@ -43,7 +43,9 @@ export function NotificationPopupHost() {
         const payload = (await response.json()) as UserNotificationListResult;
         if (!active) return;
         setItems(payload.items);
-      } catch {}
+      } catch {
+        // Network error; items remain empty; UI shows loading state then empty state.
+      }
     };
 
     void load();
@@ -157,7 +159,7 @@ export function NotificationPopupHost() {
               Análise concluída
             </p>
             <p className="mt-0.5 text-sm font-semibold text-foreground">
-              Analise pronta
+              Análise pronta
             </p>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
               A análise completa do edital está disponível para consulta.
@@ -179,7 +181,7 @@ export function NotificationPopupHost() {
           </Button>
           <Button type="button" size="sm" className="flex-1" onClick={() => void handleOpen(activePopup)} disabled={isOpening}>
             {isOpening ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
-            Ver analise
+            Ver análise
           </Button>
         </div>
       </div>

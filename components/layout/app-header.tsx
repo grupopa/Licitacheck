@@ -1,41 +1,10 @@
 import { useEffect, useState, memo } from "react";
+import { Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 
 import { NotificationsBellButton } from "@/components/layout/notifications-bell-button";
 import { UserAccountMenu } from "@/components/layout/user-account-menu";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-
-function MenuIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <line x1="3" y1="6" x2="21" y2="6" />
-      <line x1="3" y1="12" x2="21" y2="12" />
-      <line x1="3" y1="18" x2="21" y2="18" />
-    </svg>
-  );
-}
-
-function PanelLeftOpenIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3" y="3" width="18" height="18" rx="2" />
-      <path d="M9 3v18" />
-      <path d="M14 12h4" />
-      <path d="m16 10 2 2-2 2" />
-    </svg>
-  );
-}
-
-function PanelLeftCloseIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3" y="3" width="18" height="18" rx="2" />
-      <path d="M15 3v18" />
-      <path d="M10 12H6" />
-      <path d="m8 10-2 2 2 2" />
-    </svg>
-  );
-}
 
 export const AppHeader = memo(function AppHeader({
   userName,
@@ -79,7 +48,7 @@ export const AppHeader = memo(function AppHeader({
   }, []);
 
   return (
-    <header className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur-sm print:hidden">
+    <header className="sticky top-0 z-20 border-b border-border bg-background/80 backdrop-blur-md print:hidden">
       <div
         className={cn(
           "flex min-h-[64px] items-center gap-3 px-4 lg:px-6",
@@ -95,9 +64,11 @@ export const AppHeader = memo(function AppHeader({
             variant="ghost"
             className="shrink-0 text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden"
             onClick={onToggleMobileMenu}
+            aria-expanded={mobileMenuOpen}
+            aria-label={mobileMenuOpen ? "Fechar menu" : "Abrir menu"}
             title={mobileMenuOpen ? "Fechar menu" : "Abrir menu"}
           >
-            <MenuIcon className="h-5 w-5" />
+            <Menu className="h-5 w-5" />
           </Button>
 
           {/* Desktop sidebar toggle */}
@@ -107,12 +78,13 @@ export const AppHeader = memo(function AppHeader({
             variant="ghost"
             className="hidden shrink-0 text-muted-foreground hover:bg-muted hover:text-foreground lg:inline-flex"
             onClick={onToggleSidebar}
+            aria-label={sidebarCollapsed ? "Mostrar menu lateral" : "Ocultar menu lateral"}
             title={sidebarCollapsed ? "Mostrar menu lateral" : "Ocultar menu lateral"}
           >
             {sidebarCollapsed ? (
-              <PanelLeftOpenIcon className="h-5 w-5" />
+              <PanelLeftOpen className="h-5 w-5" />
             ) : (
-              <PanelLeftCloseIcon className="h-5 w-5" />
+              <PanelLeftClose className="h-5 w-5" />
             )}
           </Button>
 
@@ -138,7 +110,7 @@ export const AppHeader = memo(function AppHeader({
         {/* Right: date, notifications, avatar */}
         <div className="flex shrink-0 items-center gap-2">
           {/* Date */}
-          <div className="hidden items-center gap-2 rounded-lg border border-border bg-muted px-3 py-1.5 text-sm text-muted-foreground sm:flex">
+          <div className="hidden items-center gap-2 rounded-lg border border-border/60 bg-muted/50 px-3 py-1.5 text-sm text-muted-foreground sm:flex">
             <span className="capitalize">{today || "Carregando data"}</span>
           </div>
 

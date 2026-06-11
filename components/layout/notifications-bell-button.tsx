@@ -227,7 +227,7 @@ export function NotificationsBellButton() {
   }, [pathname]);
 
   const unreadLabel =
-    unreadCount === 0 ? "Tudo em dia" : unreadCount === 1 ? "1 nao lida" : `${unreadCount} nao lidas`;
+    unreadCount === 0 ? "Tudo em dia" : unreadCount === 1 ? "1 não lida" : `${unreadCount} não lidas`;
 
   function applyReadState(notificationId: string, wasUnread: boolean) {
     setPanelPayload((current) => ({
@@ -395,6 +395,7 @@ export function NotificationsBellButton() {
                 variant="ghost"
                 size="icon"
                 className="h-8 w-8"
+                aria-label="Atualizar notificações"
                 title="Atualizar"
                 onClick={() => void loadPanel({ force: true })}
                 disabled={panelLoading || markingAll || markingId !== null}
@@ -410,6 +411,7 @@ export function NotificationsBellButton() {
                 variant="ghost"
                 size="icon"
                 className="h-8 w-8"
+                aria-label="Fechar painel de notificações"
                 title="Fechar"
                 onClick={() => setOpen(false)}
               >
@@ -428,7 +430,7 @@ export function NotificationsBellButton() {
             {panelLoading && panelPayload.items.length === 0 ? (
               <div className="flex min-h-[220px] items-center justify-center text-sm text-muted-foreground">
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Carregando notificacoes
+                Carregando notificações
               </div>
             ) : panelPayload.items.length === 0 ? (
               <div className="flex min-h-[220px] items-center justify-center px-6 text-center">
@@ -436,7 +438,7 @@ export function NotificationsBellButton() {
                   <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-border bg-muted/60">
                     <BellRing className="h-5 w-5 text-muted-foreground" />
                   </div>
-                  <h3 className="mt-3 text-sm font-semibold text-foreground">Nenhuma notificacao</h3>
+                  <h3 className="mt-3 text-sm font-semibold text-foreground">Nenhuma notificação</h3>
                   <p className="mt-1 text-xs text-muted-foreground">Tudo limpo por aqui.</p>
                 </div>
               </div>

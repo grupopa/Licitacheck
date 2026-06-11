@@ -67,7 +67,7 @@ export default async function MonitoringPage() {
 
         <SectionCard
           title="Modulo bloqueado no plano atual"
-          subtitle={`Disponivel a partir do plano ${monitoringRequirement.requiredPlanLabel}.`}
+          subtitle={`Disponível a partir do plano ${monitoringRequirement.requiredPlanLabel}.`}
         >
           <div className="subtle-card border-dashed px-5 py-5">
             <div className="flex items-start gap-3">

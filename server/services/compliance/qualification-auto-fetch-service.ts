@@ -1,6 +1,6 @@
 import type { DocumentCategory, SourceStatus, SourceType } from "@prisma/client";
 
-import { formatCnpj, isValidCnpj } from "@/lib/cnpj";
+import { cnpjToHash, formatCnpj, isValidCnpj } from "@/lib/cnpj";
 import { DOCUMENT_CATEGORY_LABELS } from "@/lib/constants";
 import type { CertidaoResult } from "@/src/lib/certidoes/types";
 import { prisma } from "@/server/db";
@@ -220,7 +220,7 @@ function buildBusinessProfileEvidence(input: {
     source: "BRASILAPI" as const,
     summary: "Cartao CNPJ gerado automaticamente a partir do cadastro empresarial.",
     referenceUrl: sourceLink("BRASILAPI"),
-    fileName: `auto_cartao_cnpj_${input.cnpj}.txt`,
+    fileName: `auto_cartao_cnpj_${cnpjToHash(input.cnpj)}.txt`,
     mimeType: "text/plain",
     content: Buffer.from(text, "utf-8"),
     extractedText: text,
@@ -346,7 +346,7 @@ export async function runQualificationAutoFetch(input: {
         summary:
           "CRC do SICAF coletado automaticamente como evidencia complementar. Use este arquivo para conferencias internas e preferencialmente anexe a certidao oficial especifica quando disponivel.",
         referenceUrl: SICAF_CRC_URL,
-        fileName: `auto_sicaf_crc_${cnpj}_${category.toLowerCase()}.pdf`,
+        fileName: `auto_sicaf_crc_${cnpjToHash(cnpj)}_${category.toLowerCase()}.pdf`,
         mimeType: "application/pdf",
         content: sicaf.reportPdf,
         extractedText: null,

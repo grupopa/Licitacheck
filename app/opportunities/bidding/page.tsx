@@ -52,7 +52,7 @@ export default async function OpportunityBiddingPage() {
 
         <SectionCard
           title="Modulo bloqueado no plano atual"
-          subtitle={`Disponivel a partir do plano ${bidRequirement.requiredPlanLabel}.`}
+          subtitle={`Disponível a partir do plano ${bidRequirement.requiredPlanLabel}.`}
         >
           <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-background px-5 py-5 dark:border-[#2B3A55] dark:bg-[#111C31]">
             <div className="flex items-start gap-3">

@@ -1,4 +1,4 @@
-import { formatCnpj, normalizeCnpj } from "@/lib/cnpj";
+import { formatCnpj, maskCnpj, normalizeCnpj } from "@/lib/cnpj";
 import { logger } from "@/server/logging/logger";
 import type {
   CompanyProfileResult,
@@ -24,7 +24,7 @@ export class CompanyCheckService {
     const normalized = normalizeCnpj(cnpj);
     const fallbackRecord = getMockProviderRecord(normalized);
     this.serviceLogger.info("Running company check.", {
-      cnpj: normalized
+      cnpj: maskCnpj(normalized)
     });
 
     const [pncpProfile, pncp, ceisCnep, tcu, sicaf] = await Promise.all([

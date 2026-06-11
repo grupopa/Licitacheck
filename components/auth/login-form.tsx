@@ -167,7 +167,7 @@ export function LoginForm({
         ) : null}
 
         <form className="space-y-4" onSubmit={onSubmit}>
-          <Field label="E-mail" error={form.formState.errors.email?.message}>
+          <Field label="E-mail" error={form.formState.errors.email?.message} errorId="login-email-error">
             <Input
               type="email"
               placeholder="voce@empresa.com.br"
@@ -178,7 +178,7 @@ export function LoginForm({
             />
           </Field>
 
-          <Field label="Senha" error={form.formState.errors.password?.message}>
+          <Field label="Senha" error={form.formState.errors.password?.message} errorId="login-password-error">
             <div className="relative">
               <Input
                 type={showPassword ? "text" : "password"}
@@ -287,17 +287,21 @@ function AlertMessage({
 function Field({
   label,
   error,
+  errorId,
   children
 }: {
   label: string;
   error?: string;
+  errorId?: string;
   children: React.ReactNode;
 }) {
   return (
     <div className="space-y-2">
       <Label className="text-sm font-medium text-foreground">{label}</Label>
-      {children}
-      {error ? <p className="text-sm text-red-700">{error}</p> : null}
+      {errorId
+        ? <div aria-describedby={errorId} aria-invalid={Boolean(error)}>{children}</div>
+        : children}
+      {error ? <p id={errorId} className="text-sm text-red-700" role="alert">{error}</p> : null}
     </div>
   );
 }

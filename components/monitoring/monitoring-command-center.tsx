@@ -322,10 +322,11 @@ export function MonitoringCommandCenter() {
                 </p>
               </div>
             ) : (
-              <div className="divide-y divide-white/5">
+              <div className="divide-y divide-white/5" role="feed" aria-label="Mensagens recentes">
                 {filteredMessages.map((msg) => (
                   <button
                     key={msg.id}
+                    aria-label={`Mensagem de ${msg.sender || "monitoramento"}`}
                     type="button"
                     onClick={() => {
                       setSelectedMessage(msg);

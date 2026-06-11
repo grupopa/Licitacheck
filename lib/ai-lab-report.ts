@@ -76,13 +76,23 @@ function mapExecutiveScores(candidate: Record<string, unknown>): AiLabReportData
 
 function pickCandidateReport(insight: InsightView): Record<string, unknown> | null {
   const raw = insight.professionalReport;
-  if (!isRecord(raw)) {
-    return null;
+  if (isRecord(raw)) {
+    // AI LAB outputs fields in Portuguese snake_case (ProfessionalReport interface).
+    // Normalize to the camelCase shape expected by AiLabReportData.
+    return normalizeAiLabReport(raw);
   }
 
-  // AI LAB outputs fields in Portuguese snake_case (ProfessionalReport interface).
-  // Normalize to the camelCase shape expected by AiLabReportData.
-  return normalizeAiLabReport(raw);
+  if (
+    asText(insight.executiveSummary, "").length > 0 ||
+    asText(insight.fullReport, "").length > 0 ||
+    insight.finalDecision ||
+    (insight.criticalFindings?.length ?? 0) > 0 ||
+    (insight.sectionAnalyses?.length ?? 0) > 0
+  ) {
+    return {};
+  }
+
+  return null;
 }
 
 /**

@@ -43,7 +43,7 @@ export function UserAccountMenu({
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="outline-none">
+      <DropdownMenuTrigger className="outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded-full">
         <Avatar className="h-9 w-9 ring-2 ring-border ring-offset-2 ring-offset-background transition hover:ring-primary/50">
           <AvatarFallback className="text-xs">{initials}</AvatarFallback>
         </Avatar>

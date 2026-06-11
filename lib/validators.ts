@@ -255,7 +255,8 @@ export const registerSchema = z
     acceptTerms: z.boolean().default(false),
     acceptPrivacyPolicy: z.boolean().default(false),
     marketingEmailConsent: z.boolean().default(false),
-    radarPersonalizationConsent: z.boolean().default(false)
+    radarPersonalizationConsent: z.boolean().default(false),
+    website: z.string().trim().max(0, "").default("")
   })
   .superRefine((data, context) => {
     const issues = getPasswordPolicyIssues(data.password, {
