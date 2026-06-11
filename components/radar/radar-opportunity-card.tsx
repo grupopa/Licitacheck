@@ -460,34 +460,38 @@ export function OpportunityCard({
       style={opportunityCardRenderStyle}
       aria-label={`Oportunidade: ${card.displayTitle} — ${card.agencyLabel}`}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap gap-1.5">
-            {card.metadataBadges.slice(0, 1).map((badge, badgeIndex) => (
-              <span
-                key={badge}
-                className="rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground"
-                title={
-                  badgeIndex === 0 ? `Fonte: ${card.sourceTooltip}` : `Controle: ${card.controlLabel}`
-                }
-              >
-                {badge}
-              </span>
-            ))}
-            {(isNewItem || catalogMatchBadge) && (
-              <span className="rounded-full border border-blue-400/30 bg-blue-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-blue-300">
-                {catalogMatchBadge ?? "Novo"}
-              </span>
-            )}
-            {deadlineUrgency === "critical" && (
-              <span className="flex items-center gap-1 rounded-full border border-rose-400/30 bg-rose-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-rose-300">
-                <Zap className="h-2.5 w-2.5" />Urgente
-              </span>
-            )}
-          </div>
+      {/* Header: badges + score chip + actions */}
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          {card.metadataBadges.slice(0, 1).map((badge, badgeIndex) => (
+            <span
+              key={badge}
+              className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground"
+              title={
+                badgeIndex === 0 ? `Fonte: ${card.sourceTooltip}` : `Controle: ${card.controlLabel}`
+              }
+            >
+              {badge}
+            </span>
+          ))}
+          {catalogMatchBadge && (
+            <span className="rounded-full border border-blue-400/30 bg-blue-400/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-blue-300">
+              {catalogMatchBadge}
+            </span>
+          )}
+          {isNewItem && (
+            <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-300">
+              Novo
+            </span>
+          )}
+          {deadlineUrgency === "critical" && (
+            <span className="flex items-center gap-0.5 rounded-full border border-rose-400/30 bg-rose-400/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-rose-300">
+              <Zap className="h-2.5 w-2.5" />Urgente
+            </span>
+          )}
         </div>
-        <div className="flex items-center gap-2">
-          <span className={cn("shrink-0 rounded-lg border px-1.5 py-0.5 text-xs font-black leading-none", scoreCircleColor)}>
+        <div className="flex items-center gap-1.5">
+          <span className={cn("shrink-0 rounded-lg border px-1.5 py-0.5 text-sm font-black leading-none", scoreCircleColor)}>
             {card.licitaScore}
           </span>
           <button
@@ -517,16 +521,20 @@ export function OpportunityCard({
         </div>
       </div>
 
-      <p className="mt-4 line-clamp-1 text-sm font-semibold text-muted-foreground" title={card.agencyLabel}>
+      {/* Agency label - smaller, above object */}
+      <p className="mt-2 line-clamp-1 text-xs text-muted-foreground" title={card.agencyLabel}>
         {card.agencyLabel}
+        {card.locationLabel ? <span className="ml-1 opacity-70">· {card.locationLabel}</span> : null}
       </p>
+
+      {/* Object title - MAIN ELEMENT */}
       <Link
         href={detailHref}
-        className="mt-1 block min-h-[76px] text-foreground transition-colors hover:text-blue-300"
+        className="mt-2 flex-1 text-foreground transition-colors hover:text-blue-300"
         onClick={handleOpenDetail}
         title={item.objectSummary || item.caseName || card.displayTitle}
       >
-        <span className="block line-clamp-5 text-[15px] font-semibold leading-5">
+        <span className="block text-base font-semibold leading-snug text-foreground line-clamp-4">
           <HighlightText text={card.displayTitle} query={searchQuery} />
         </span>
         {card.displaySubtitle ? (
@@ -536,16 +544,17 @@ export function OpportunityCard({
         ) : null}
       </Link>
 
-      <div className="mt-4 flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-3">
+      {/* Value + Deadline block - clear separation */}
+      <div className="mt-3 grid grid-cols-2 gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-3">
         <div className="min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Valor estimado</p>
-          <p className="mt-1 truncate text-[18px] font-bold leading-none tracking-tight text-blue-400 dark:text-blue-300 tabular-nums">
+          <p className="mt-0.5 text-lg font-bold leading-tight text-blue-400 dark:text-blue-300 tabular-nums break-words">
             {formatCurrency(card.estimatedValue)}
           </p>
         </div>
         <div className="min-w-0 text-right">
           <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{card.deadlineTypeLabel}</p>
-          <p className="mt-1 text-[14px] font-semibold leading-tight text-foreground">{card.deadlineExactLabel}</p>
+          <p className="mt-0.5 text-sm font-semibold leading-tight text-foreground">{card.deadlineExactLabel}</p>
           <p className={cn("mt-0.5 text-xs font-medium", deadlineColorClass)}>
             {deadlineUrgency === "critical" && (
               <span className="mr-0.5 inline-block h-1.5 w-1.5 rounded-full bg-rose-400 animate-pulse" />
@@ -555,37 +564,44 @@ export function OpportunityCard({
         </div>
       </div>
 
-      <div className={cn("mt-4 flex items-center justify-between rounded-2xl border px-3 py-2.5", decisionTone)}>
-        <div className="min-w-0">
-          <p className="text-xs font-black tracking-[0.08em] uppercase">{card.decisionLabel}</p>
-          <p className="mt-0.5 line-clamp-1 text-sm font-medium text-foreground/80">{card.decisionReason}</p>
-        </div>
-        <div className="shrink-0 flex items-center gap-2">
-          <span className="text-[11px] font-medium opacity-60">{card.editalStatusLabel}</span>
-          <span className="text-xl font-black leading-none">{card.licitaScore}</span>
+      {/* Decision block - clear separation of label/reason from score/status */}
+      <div className={cn("mt-3 rounded-xl border px-3 py-2.5", decisionTone)}>
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-bold tracking-[0.08em] uppercase">{card.decisionLabel}</p>
+            <p className="mt-0.5 line-clamp-2 text-xs font-medium leading-snug text-foreground/80">{card.decisionReason}</p>
+          </div>
+          <div className="shrink-0 text-right">
+            <p className="text-[10px] font-medium opacity-70">{card.editalStatusLabel}</p>
+            <p className="mt-0.5 text-lg font-black leading-none">{card.licitaScore}</p>
+          </div>
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        {card.riskFlags.slice(0, 2).map((flag) => (
-          <span
-            key={`${flag.type}-${flag.label}`}
-            title={`${flag.sourceLabel ?? "Fonte não localizada"}${flag.sourceReference ? ` — ${flag.sourceReference}` : ""}`}
-            className={cn(
-              "rounded-full border px-2 py-0.5 text-xs font-medium",
-              flag.severity === "high"
-                ? "border-rose-300/25 bg-rose-400/10 text-rose-100"
-                : flag.severity === "medium"
-                  ? "border-amber-300/25 bg-amber-400/10 text-amber-100"
-                  : "border-slate-300/15 bg-white/[0.05] text-muted-foreground"
-            )}
-          >
-            {flag.label}
-          </span>
-        ))}
-      </div>
+      {/* Risk flags - compact row */}
+      {card.riskFlags.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {card.riskFlags.slice(0, 2).map((flag) => (
+            <span
+              key={`${flag.type}-${flag.label}`}
+              title={`${flag.sourceLabel ?? "Fonte não localizada"}${flag.sourceReference ? ` — ${flag.sourceReference}` : ""}`}
+              className={cn(
+                "rounded-full border px-2 py-0.5 text-[10px] font-medium",
+                flag.severity === "high"
+                  ? "border-rose-300/25 bg-rose-400/10 text-rose-100"
+                  : flag.severity === "medium"
+                    ? "border-amber-300/25 bg-amber-400/10 text-amber-100"
+                    : "border-slate-300/15 bg-white/[0.05] text-muted-foreground"
+              )}
+            >
+              {flag.label}
+            </span>
+          ))}
+        </div>
+      )}
 
-      <div className="mt-auto flex items-center gap-2 pt-4">
+      {/* Action buttons - footer */}
+      <div className="mt-auto flex items-center gap-2 pt-3">
         {isStartingAnalysis || pipelineState.status === "PROCESSING" ? (
           <Button type="button" disabled className="h-9 flex-1 gap-2 rounded-xl bg-blue-600 text-foreground opacity-80 hover:bg-blue-500">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
