@@ -4625,27 +4625,139 @@ async function generateAiLabInsight(input: {
       doc.category === "TERMO_REFERENCIA"
   );
 
-  if (editalDocs.length === 0) {
-    analysisLogger.info("AI Lab skipped: no edital documents found.", {
-      analysisId: input.analysisId,
-    });
-    return null;
-  }
-
   const { fileStorage } = await import("@/server/services/storage/file-storage");
+  const documents: Array<{
+    buffer: Buffer;
+    filename: string;
+    mimeType?: string | null;
+    documentId?: string;
+    bucket?: DocumentBucket;
+    category?: DocumentCategory;
+  }> = [];
 
-  const documents = await Promise.all(
-    editalDocs
-      .filter((doc) => Boolean(doc.storagePath))
-      .map(async (doc) => ({
-        buffer: await fileStorage.read(doc.storagePath!),
+  const sortedCandidates = editalDocs
+    .filter((doc) => Boolean(doc.storagePath))
+    .slice()
+    .sort((left, right) => right.uploadedAt.getTime() - left.uploadedAt.getTime())
+    .sort((left, right) => {
+      const leftIsPdf = (left.mimeType ?? "").toLowerCase() === "application/pdf" || left.originalName.toLowerCase().endsWith(".pdf");
+      const rightIsPdf = (right.mimeType ?? "").toLowerCase() === "application/pdf" || right.originalName.toLowerCase().endsWith(".pdf");
+      return Number(rightIsPdf) - Number(leftIsPdf);
+    });
+
+  for (const doc of sortedCandidates) {
+    try {
+      const storagePath = doc.storagePath?.trim();
+      if (!storagePath) {
+        continue;
+      }
+
+      documents.push({
+        buffer: await fileStorage.read(storagePath),
         filename: doc.originalName,
         mimeType: doc.mimeType,
         documentId: doc.id,
         bucket: doc.bucket,
         category: doc.category,
-      }))
-  );
+      });
+    } catch (error) {
+      analysisLogger.warn("AI Lab skipped one local document due to read failure.", {
+        analysisId: input.analysisId,
+        documentId: doc.id,
+        storagePath: doc.storagePath,
+        error: String(error),
+      });
+    }
+  }
+
+  if (documents.length === 0) {
+    const latestEditalFile = await prisma.editalFile.findFirst({
+      where: { analysisId: input.analysisId },
+      orderBy: { createdAt: "desc" },
+      include: {
+        uploadedDocument: {
+          select: {
+            id: true,
+            storagePath: true,
+            originalName: true,
+            mimeType: true,
+            bucket: true,
+            category: true,
+          },
+        },
+      },
+    });
+
+    const fallbackStoragePath = latestEditalFile?.uploadedDocument.storagePath?.trim();
+    if (fallbackStoragePath) {
+      try {
+        documents.push({
+          buffer: await fileStorage.read(fallbackStoragePath),
+          filename: latestEditalFile.uploadedDocument.originalName,
+          mimeType: latestEditalFile.uploadedDocument.mimeType,
+          documentId: latestEditalFile.uploadedDocument.id,
+          bucket: latestEditalFile.uploadedDocument.bucket,
+          category: latestEditalFile.uploadedDocument.category,
+        });
+      } catch (error) {
+        analysisLogger.warn("AI Lab fallback document from editalFile could not be read.", {
+          analysisId: input.analysisId,
+          documentId: latestEditalFile.uploadedDocument.id,
+          storagePath: fallbackStoragePath,
+          error: String(error),
+        });
+      }
+    }
+  }
+
+  if (documents.length === 0) {
+    const sourceResolution = resolveOriginalSourceUrls(input.detail.sourceReferences);
+
+    if (sourceResolution.documentUrl) {
+      try {
+        const downloaded = await downloadOriginalDocumentFromUrl({
+          sourceUrl: sourceResolution.documentUrl,
+        });
+
+        const normalizedMimeType = normalizeStoredMimeType(
+          downloaded.originalName,
+          downloaded.mimeType
+        );
+        const isPdf =
+          normalizedMimeType === "application/pdf" ||
+          downloaded.originalName.toLowerCase().endsWith(".pdf");
+
+        if (isPdf) {
+          documents.push({
+            buffer: downloaded.buffer,
+            filename: downloaded.originalName,
+            mimeType: normalizedMimeType,
+          });
+        } else {
+          analysisLogger.warn("AI Lab fallback URL returned non-PDF document.", {
+            analysisId: input.analysisId,
+            sourceUrl: sourceResolution.documentUrl,
+            mimeType: normalizedMimeType,
+            originalName: downloaded.originalName,
+          });
+        }
+      } catch (error) {
+        analysisLogger.warn("AI Lab fallback URL download failed.", {
+          analysisId: input.analysisId,
+          sourceUrl: sourceResolution.documentUrl,
+          error: String(error),
+        });
+      }
+    }
+  }
+
+  if (documents.length === 0) {
+    analysisLogger.info("AI Lab skipped: no readable edital PDF could be resolved.", {
+      analysisId: input.analysisId,
+      candidateCount: editalDocs.length,
+    });
+    return null;
+  }
 
   const result = await analyzeEdital(
     {

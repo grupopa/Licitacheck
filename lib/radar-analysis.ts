@@ -60,6 +60,10 @@ export function resolveRadarAnalysisLifecycleStatus(payload: {
     return "failed";
   }
 
+  if (payload.status === "completed") {
+    return "completed";
+  }
+
   if (payload.status === "completed_preliminary") {
     return "completed_preliminary";
   }

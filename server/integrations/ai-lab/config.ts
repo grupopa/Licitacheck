@@ -11,7 +11,7 @@ export const aiLabConfig = {
   /**
    * URL base do serviço AI Lab
    */
-  baseUrl: (): string => serverEnv.AI_LAB_BASE_URL ?? "https://ai-lab-j6ybwiankq-rj.a.run.app",
+  baseUrl: (): string => serverEnv.AI_LAB_BASE_URL ?? "https://ai-lab-553364876432.southamerica-east1.run.app",
 
   /**
    * API key server-to-server
@@ -42,9 +42,9 @@ export const aiLabConfig = {
    * Timeouts
    */
   chatTimeoutMs: (): number => serverEnv.AI_LAB_CHAT_TIMEOUT_MS ?? 30_000,
-  analysisTimeoutMs: (): number => 10 * 60 * 1000, // 10 minutos
+  analysisTimeoutMs: (): number => 15 * 60 * 1000, // 15 minutos
   jobPollIntervalMs: 3_000,
-  jobMaxWaitMs: 10 * 60 * 1000,
+  jobMaxWaitMs: 15 * 60 * 1000,
 
   /**
    * Headers padrão para requisições

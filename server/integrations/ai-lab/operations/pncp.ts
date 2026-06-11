@@ -38,7 +38,7 @@ export async function runPncpAnalysis(
       result?: Record<string, unknown>;
     }>({
       method: "POST",
-      path: "/api/analyze-pncp",
+      path: "/api/v1/analyze-pncp",
       body: {
         numeroControlePNCP: input.numeroControlePNCP,
         pncpId: input.pncpId,
@@ -62,7 +62,7 @@ export async function runPncpAnalysis(
         result?: Record<string, unknown>;
       }>({
         jobId: rawResponse.jobId,
-        endpoint: "/api/analyze-edital/job",
+        endpoint: "/api/v1/analyze-edital/job",
         apiKey,
       });
 
