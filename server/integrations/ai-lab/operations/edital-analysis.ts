@@ -28,24 +28,43 @@ export async function runEditalAnalysis(
   const startTime = Date.now();
 
   try {
+    if (input.documents.length === 0) {
+      operationLogger.warn("Análise de edital AI Lab abortada: nenhum documento foi fornecido.", {
+        analysisId: input.analysisId,
+      });
+      return null;
+    }
+
+    const primaryDocument =
+      input.documents.find((doc) => {
+        const normalizedMimeType = (doc.mimeType ?? "").toLowerCase();
+        return normalizedMimeType === "application/pdf" || doc.filename.toLowerCase().endsWith(".pdf");
+      }) ?? input.documents[0];
+
     operationLogger.info("Enviando edital para análise via AI Lab.", {
       analysisId: input.analysisId,
       documentCount: input.documents.length,
+      primaryFilename: primaryDocument.filename,
+      primaryMimeType: primaryDocument.mimeType,
     });
 
-    // Envia documentos para o AI Lab
+    // Envia o PDF principal do edital para o endpoint de Deep Analysis.
     const rawResponse = await aiLabUpload<{
       status?: string;
       jobId?: string;
       analysisRunId?: string;
       result?: Record<string, unknown>;
     }>({
-      path: "/api/analyze-edital",
-      files: input.documents.map((doc) => ({
-        buffer: doc.buffer,
-        filename: doc.filename,
-        mimeType: doc.mimeType,
-      })),
+      path: "/api/v1/analyze-edital",
+      files: [
+        {
+          buffer: primaryDocument.buffer,
+          filename: primaryDocument.filename,
+          mimeType: primaryDocument.mimeType,
+        },
+      ],
+      fileFieldName: "file",
+      alsoAppendLegacyFilesField: true,
       body: {
         analysisId: input.analysisId,
         metadata: input.metadata,
@@ -67,7 +86,7 @@ export async function runEditalAnalysis(
         result?: Record<string, unknown>;
       }>({
         jobId: rawResponse.jobId,
-        endpoint: "/api/analyze-edital/job",
+        endpoint: "/api/v1/analyze-edital/job",
         apiKey,
       });
 

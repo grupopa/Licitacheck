@@ -2126,7 +2126,7 @@ export function RadarOpportunitiesPanel() {
                   {uf ? <span className="font-normal text-muted-foreground"> · {uf}</span> : null}
                   {daysBack !== String(RADAR_DEFAULT_DAYS_BACK) ? <span className="font-normal text-muted-foreground"> · {daysBack} dias</span> : null}
                 </p>
-                <div className="mt-2 flex gap-1.5 overflow-x-auto" role="tablist" aria-label="Filtrar por status">
+                <div className="mt-2 flex flex-wrap gap-1.5" role="tablist" aria-label="Filtrar por status">
                 {dashboardTabs.map((tab) => (
                   <button
                     key={tab.label}

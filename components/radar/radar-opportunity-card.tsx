@@ -548,7 +548,7 @@ export function OpportunityCard({
       <div className="mt-3 grid grid-cols-2 gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-3">
         <div className="min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Valor estimado</p>
-          <p className="mt-0.5 text-lg font-bold leading-tight text-blue-400 dark:text-blue-300 tabular-nums break-words">
+          <p className="mt-0.5 text-lg font-bold leading-tight text-blue-400 dark:text-blue-300 tabular-nums whitespace-nowrap">
             {formatCurrency(card.estimatedValue)}
           </p>
         </div>

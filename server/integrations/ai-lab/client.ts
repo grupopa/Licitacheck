@@ -75,6 +75,8 @@ export async function aiLabRequest<T>(input: {
 export async function aiLabUpload<T>(input: {
   path: string;
   files: Array<{ buffer: Buffer; filename: string; mimeType?: string | null }>;
+  fileFieldName?: string;
+  alsoAppendLegacyFilesField?: boolean;
   body?: Record<string, unknown>;
   apiKey: string;
   timeoutMs?: number;
@@ -84,13 +86,17 @@ export async function aiLabUpload<T>(input: {
 
   try {
     const formData = new FormData();
+    const fileFieldName = input.fileFieldName ?? "files";
 
     // Adiciona arquivos
     for (const file of input.files) {
       const blob = new Blob([new Uint8Array(file.buffer)], {
         type: file.mimeType ?? "application/octet-stream",
       });
-      formData.append("files", blob, file.filename);
+      formData.append(fileFieldName, blob, file.filename);
+      if (input.alsoAppendLegacyFilesField && fileFieldName !== "files") {
+        formData.append("files", blob, file.filename);
+      }
     }
 
     // Adiciona campos extras
@@ -141,6 +147,8 @@ export async function aiLabPollJob<T>(input: {
 }): Promise<T | null> {
   const startTime = Date.now();
   const maxWaitMs = input.maxWaitMs ?? aiLabConfig.jobMaxWaitMs;
+  let currentDelayMs = 1_000;
+  const maxDelayMs = 5_000;
 
   while (Date.now() - startTime < maxWaitMs) {
     try {
@@ -157,7 +165,8 @@ export async function aiLabPollJob<T>(input: {
           jobId: input.jobId,
           status: response.status,
         });
-        await sleep(aiLabConfig.jobPollIntervalMs);
+        await sleep(currentDelayMs);
+        currentDelayMs = Math.min(currentDelayMs * 2, maxDelayMs);
         continue;
       }
 
@@ -184,13 +193,15 @@ export async function aiLabPollJob<T>(input: {
       }
 
       // Job ainda processando
-      await sleep(aiLabConfig.jobPollIntervalMs);
+      await sleep(currentDelayMs);
+      currentDelayMs = Math.min(currentDelayMs * 2, maxDelayMs);
     } catch (error) {
       clientLogger.warn("Erro ao pollar job do AI Lab.", {
         jobId: input.jobId,
         error,
       });
-      await sleep(aiLabConfig.jobPollIntervalMs);
+      await sleep(currentDelayMs);
+      currentDelayMs = Math.min(currentDelayMs * 2, maxDelayMs);
     }
   }
 
