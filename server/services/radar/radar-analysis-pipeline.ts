@@ -875,13 +875,20 @@ async function buildRadarAnalysisStatusResult(input: {
     }
   });
 
+  const resolvedPipelineStatus = resolveRadarAnalysisPipelineStatus({
+    opportunityPipelineStage: analysis.opportunityPipelineStage,
+    opportunityAssessment: analysis.opportunityAssessment,
+    extractedRequirements: analysis.extractedRequirements,
+    editalParsedDocuments: analysis.editalParsedDocuments,
+    activeDocumentJobCount,
+    updatedAt: analysis.updatedAt
+  });
+
   const latestSnapshot = pickPreferredRadarAnalysisSnapshot(analysis.analysisSnapshots);
   const reportSnapshot = latestSnapshot ? parseAnalysisSnapshot(latestSnapshot) : null;
   const snapshotAiInsight = (latestSnapshot as Record<string, unknown> | null)?.aiInsight as Record<string, unknown> | null | undefined;
   const professionalReportData = (snapshotAiInsight?.professionalReport as Record<string, unknown> | null) ?? null;
-  // Só marca como "ANALYZED" se tiver professionalReport do AI Lab.
-  // Sem ele, o relatório não está pronto para exibição ao usuário.
-  const pipelineStatus = professionalReportData ? "ANALYZED" : "PROCESSING";
+  const pipelineStatus = professionalReportData ? "ANALYZED" : resolvedPipelineStatus;
   const analysisRunId = extractRadarAnalysisRunId(snapshotAiInsight);
   const jobId = extractRadarJobId(snapshotAiInsight);
   const analysisDocumentBundle = extractRadarAnalysisDocumentBundle({
@@ -895,7 +902,7 @@ async function buildRadarAnalysisStatusResult(input: {
     reportSnapshot?.opportunity?.finalDecision?.summary ??
     null;
   const hasAnalysisSnapshot = Boolean(latestSnapshot);
-  const reportReady = Boolean(professionalReportData);
+  const reportReady = Boolean(latestSnapshot);
   const pdfAvailable = false;
   const reportSource = resolveRadarAnalysisReportSource({
     reportReady,
@@ -904,7 +911,9 @@ async function buildRadarAnalysisStatusResult(input: {
   const lifecycleStatus =
     pipelineStatus === "ANALYZED"
       ? "completed"
-      : "processing";
+      : reportReady
+        ? "completed_preliminary"
+        : "processing";
 
   return {
     analysisId: analysis.id,
