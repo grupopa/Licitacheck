@@ -1117,8 +1117,14 @@ export function FactualAnalysisScreen({
 
   const fields = parsedFields(analysis);
   const opportunity = analysis.opportunityAssessment;
-  const latestReport = analysis.analysisSnapshots[0] ?? null;
-  const aiInsight = latestReport?.aiInsight ?? null;
+  // Preferir o snapshot que contém professionalReport (AI Lab).
+  // O rerunAnalysis pode criar um snapshot mais recente sem professionalReport,
+  // sobrepondo o snapshot do AI Lab fast-path. Buscar em todos.
+  const preferredReport =
+    analysis.analysisSnapshots.find((s) => s.aiInsight?.professionalReport) ??
+    analysis.analysisSnapshots[0] ??
+    null;
+  const aiInsight = preferredReport?.aiInsight ?? null;
 
   // Check if the analysis is already complete from rerunAnalysis()
   const hasStructuredData = Boolean(
@@ -1262,52 +1268,45 @@ export function FactualAnalysisScreen({
     return (
       <>
         <AiLabReport data={aiLabReportData} professionalReport={aiInsight?.professionalReport as Record<string, unknown> | undefined} />
-        {aiInsight?.professionalReport && (
-          <div className="flex justify-center mt-4">
-            <a
-              href={`/ai-lab-report/${analysis.id}`}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 font-medium rounded-lg transition-colors"
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-              Relatório Completo
-            </a>
-          </div>
-        )}
+        <div className="flex justify-center mt-4">
+          <a
+            href={`/ai-lab-report/${analysis.id}`}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 font-medium rounded-lg transition-colors"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            Relatório Completo
+          </a>
+        </div>
       </>
     );
   }
 
-  // Fallback: AI Lab didn't produce a report. Show error screen.
+  // Sem professionalReport — mostrar pré-análise na página de detalhes.
+  // O relatório profissional (AI Lab) não está disponível ainda ou falhou.
+  // A pré-análise vem dos dados do PNCP (buildPreliminaryOpportunityDecision).
   return (
-    <div className="min-h-screen bg-[#030712] flex items-center justify-center">
-      <div className="text-center max-w-md">
-        <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-red-500/10">
-          <AlertTriangle className="h-8 w-8 text-red-400" />
-        </div>
-        <h2 className="text-xl font-bold text-white mb-2">Análise indisponível</h2>
-        <p className="text-gray-400 text-sm leading-6 mb-6">
-          O AI Lab não conseguiu gerar o relatório completo para este edital. Isso pode ocorrer por timeout, erro temporário ou indisponibilidade do serviço.
-        </p>
-        <p className="text-gray-500 text-xs mb-6">
-          Tente novamente em alguns minutos ou entre em contato com o suporte se o problema persistir.
-        </p>
-        <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
-          >
-            <Loader2 className="h-4 w-4" />
-            Tentar novamente
-          </button>
-          <a
-            href="/opportunities"
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-5 py-2.5 text-sm font-semibold text-gray-300 transition hover:bg-white/10"
-          >
-            Voltar
-          </a>
+    <div className="space-y-6">
+      {/* Banner: pré-análise PNCP */}
+      <div className="rounded-2xl border border-amber-400/30 bg-amber-400/10 p-4 flex items-start gap-3">
+        <Clock3 className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />
+        <div className="flex-1">
+          <p className="text-sm font-semibold text-amber-900 dark:text-amber-100">
+            Análise preliminar — dados do PNCP
+          </p>
+          <p className="text-xs text-amber-700/80 dark:text-amber-200/70 mt-0.5">
+            Esta análise usa dados oficiais do portal PNCP. Para decisão completa com extração de edital, habilitação e riscos, clique em "Análise Completa".
+          </p>
+          <div className="mt-3 flex gap-2">
+            <RerunAnalysisButton
+              analysisId={analysis.id}
+              size="sm"
+              className="bg-indigo-600 hover:bg-indigo-700 text-white border-none"
+              idleLabel="Análise Completa"
+              pendingLabel="Processando..."
+            />
+          </div>
         </div>
       </div>
     </div>

@@ -82,16 +82,9 @@ function pickCandidateReport(insight: InsightView): Record<string, unknown> | nu
     return normalizeAiLabReport(raw);
   }
 
-  if (
-    asText(insight.executiveSummary, "").length > 0 ||
-    asText(insight.fullReport, "").length > 0 ||
-    insight.finalDecision ||
-    (insight.criticalFindings?.length ?? 0) > 0 ||
-    (insight.sectionAnalyses?.length ?? 0) > 0
-  ) {
-    return {};
-  }
-
+  // Sem professionalReport do AI Lab, o relatório completo não deve ser exibido.
+  // Dados de pré-análise (executiveSummary, finalDecision, etc.) são mostrados
+  // apenas na página de detalhes da oportunidade, não no relatório profissional.
   return null;
 }
 
