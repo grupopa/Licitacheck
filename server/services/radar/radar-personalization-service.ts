@@ -11,6 +11,11 @@ import {
   evaluateRadarOpportunityFit,
   type RadarOpportunityFitContext
 } from "@/server/services/radar/radar-opportunity-fit-service";
+import {
+  computeCnaeScore,
+  inferCnaeFromText,
+  type CnaeProfile
+} from "@/server/services/radar/cnae-scoring-service";
 import { isTerminalRadarOpportunityStatus } from "@/server/services/radar/radar-opportunity-status-service";
 
 type GeoPoint = {
@@ -29,7 +34,10 @@ type RadarPreferenceSnapshot = {
 type UserBusinessHints = {
   keywordHints: string[];
   cnpj: string;
+  additionalCnpjs: string[];
+  primaryCnaeCode: string | null;
   primaryCnaeDescription: string | null;
+  secondaryCnaeCodes: string[];
   secondaryCnaeDescriptions: string[];
 } | null;
 
@@ -58,6 +66,7 @@ export type RadarPersonalizationContext = {
   referenceCity: string | null;
   fitContext: RadarOpportunityFitContext;
   historyContext: RadarDecisionHistoryContext;
+  cnaeProfile: CnaeProfile | null;
   daysBack: number;
 };
 
@@ -87,6 +96,9 @@ export type RadarPersonalizedOpportunityFields = {
   profileFitScore: number | null;
   profileFitTier: "HIGH" | "MEDIUM" | "LOW" | null;
   profileFitReasons: string[] | null;
+  cnaeFitScore: number | null;
+  cnaeFitTier: "HIGH" | "MEDIUM" | "LOW" | "NONE" | null;
+  cnaeFitReasons: string[] | null;
   historySignalScore: number | null;
   historySignalReasons: string[] | null;
   historySignalMatched: number | null;
@@ -525,7 +537,9 @@ export async function resolveRadarPersonalizationContext(
         keywordHints: true,
         cnpj: true,
         additionalCnpjs: true,
+        primaryCnaeCode: true,
         primaryCnaeDescription: true,
+        secondaryCnaeCodes: true,
         secondaryCnaeDescriptions: true
       }
     }),
@@ -575,12 +589,23 @@ export async function resolveRadarPersonalizationContext(
   });
   const daysBack = clampInt(preference?.daysBack, 1, 365, 7);
 
+  // Construir CNAE profile para scoring numérico
+  const primaryCnaeCode = businessHints?.primaryCnaeCode ?? null;
+  const secondaryCnaeCodes = [
+    ...(businessHints?.secondaryCnaeCodes ?? []),
+    ...validAdditionalBusinessSnapshots.flatMap((snapshot) => snapshot.secondaryCnaeCodes)
+  ];
+  const cnaeProfile: CnaeProfile | null = primaryCnaeCode
+    ? { primaryCode: primaryCnaeCode, secondaryCodes: secondaryCnaeCodes }
+    : null;
+
   return {
     referencePoint: reference.point,
     referenceUf: reference.uf,
     referenceCity: reference.city,
     fitContext,
     historyContext,
+    cnaeProfile,
     daysBack
   };
 }
@@ -634,12 +659,23 @@ export function applyRadarPersonalizationToOpportunities<
       context: context.historyContext
     });
 
+    // CNAE scoring numérico — complementa o fit por texto
+    const cnaeResult = context.cnaeProfile
+      ? computeCnaeScore(context.cnaeProfile, {
+          editalCnaeCodes: [],
+          objectText: `${item.caseName} ${item.objectSummary}`
+        })
+      : null;
+
     return {
       ...item,
       distanceFromReferenceKm: distance,
       profileFitScore: fit?.score ?? null,
       profileFitTier: fit?.tier ?? null,
       profileFitReasons: fit?.reasons ?? null,
+      cnaeFitScore: cnaeResult?.score ?? null,
+      cnaeFitTier: cnaeResult?.tier ?? null,
+      cnaeFitReasons: cnaeResult?.reasons ?? null,
       historySignalScore: historySignal.score,
       historySignalReasons: historySignal.reasons,
       historySignalMatched: historySignal.matchedSignals
