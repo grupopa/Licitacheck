@@ -1283,30 +1283,33 @@ export function FactualAnalysisScreen({
     );
   }
 
-  // Sem professionalReport — mostrar pré-análise na página de detalhes.
-  // O relatório profissional (AI Lab) não está disponível ainda ou falhou.
-  // A pré-análise vem dos dados do PNCP (buildPreliminaryOpportunityDecision).
+  // Sem professionalReport — aguardar AI Lab ou informar que não está disponível.
+  // Sem fallback de "análise preliminar" — somente o relatório do AI Lab é válido.
   return (
-    <div className="space-y-6">
-      {/* Banner: pré-análise PNCP */}
-      <div className="rounded-2xl border border-amber-400/30 bg-amber-400/10 p-4 flex items-start gap-3">
-        <Clock3 className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />
-        <div className="flex-1">
-          <p className="text-sm font-semibold text-amber-900 dark:text-amber-100">
-            Análise preliminar — dados do PNCP
-          </p>
-          <p className="text-xs text-amber-700/80 dark:text-amber-200/70 mt-0.5">
-            Esta análise usa dados oficiais do portal PNCP. Para decisão completa com extração de edital, habilitação e riscos, clique em "Análise Completa".
-          </p>
-          <div className="mt-3 flex gap-2">
-            <RerunAnalysisButton
-              analysisId={analysis.id}
-              size="sm"
-              className="bg-indigo-600 hover:bg-indigo-700 text-white border-none"
-              idleLabel="Análise Completa"
-              pendingLabel="Processando..."
-            />
-          </div>
+    <div className="min-h-screen bg-[#030712] flex items-center justify-center">
+      <div className="text-center max-w-md">
+        <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-indigo-500/10">
+          <Loader2 className="h-8 w-8 text-indigo-400 animate-spin" />
+        </div>
+        <h2 className="text-xl font-bold text-white mb-2">Aguardando análise do AI Lab</h2>
+        <p className="text-gray-400 text-sm leading-6 mb-6">
+          O relatório profissional está sendo gerado. Isso pode levar até 2 minutos. A página será atualizada automaticamente quando estiver pronto.
+        </p>
+        <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+          >
+            <Loader2 className="h-4 w-4" />
+            Recarregar
+          </button>
+          <a
+            href="/opportunities"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-5 py-2.5 text-sm font-semibold text-gray-300 transition hover:bg-white/10"
+          >
+            Voltar
+          </a>
         </div>
       </div>
     </div>
