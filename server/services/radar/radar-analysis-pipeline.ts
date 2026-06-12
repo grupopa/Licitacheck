@@ -264,41 +264,6 @@ async function primeRadarOpportunityInBackground(input: {
       sessionDate: input.sessionDate
     });
 
-    // Pré-análise rápida com DeepSeek (fire-and-forget, não bloqueia)
-    void (async () => {
-      try {
-        const { generatePreliminaryAiAnalysis } = await import("@/server/services/radar/radar-preliminary-ai-analysis");
-        await generatePreliminaryAiAnalysis({
-          analysisId: input.analysisId,
-          userId: input.userId,
-          pncpMetadata: {
-            objeto: detail.objetoCompra ?? "Não informado",
-            orgao: detail.orgaoEntidade?.razaoSocial ?? detail.unidadeOrgao?.nomeUnidade ?? "Não informado",
-            modalidade: detail.modalidadeNome ?? null,
-            valorEstimado: detail.valorTotalEstimado ?? null,
-            uf: detail.unidadeOrgao?.ufSigla ?? null,
-            municipio: detail.unidadeOrgao?.municipioNome ?? null,
-            criterioJulgamento: (items ?? [])[0]?.criterioJulgamentoNome ?? null,
-            modoDisputa: detail.modoDisputaNome ?? null,
-            dataAberturaProposta: detail.dataAberturaProposta ?? null,
-            dataEncerramentoProposta: detail.dataEncerramentoProposta ?? null,
-            exclusivoMeEpp: null,
-            registroPreco: typeof detail.registroPreco === "boolean" ? detail.registroPreco : null,
-            items: (items ?? []).slice(0, 15).map((i) => ({
-              descricao: i.descricao ?? i.materialOuServico ?? "",
-              quantidade: typeof i.quantidade === "number" ? i.quantidade : null,
-              valorUnitario: typeof i.valorUnitarioEstimado === "number" ? i.valorUnitarioEstimado : null,
-              unidade: i.unidadeMedida ?? null
-            }))
-          }
-        });
-      } catch (error) {
-        radarLogger.warn("DeepSeek preliminary AI analysis failed (non-blocking).", {
-          analysisId: input.analysisId,
-          error: String(error),
-        });
-      }
-    })();
 
     // AI Lab fast path: análise PNCP assíncrona via serviço externo
     const aiLabFastPathSucceeded = await triggerAiLabPncpAnalysis({
