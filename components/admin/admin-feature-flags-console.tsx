@@ -255,7 +255,7 @@ function ScopedFlagsBlock({
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{scopeKey}</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {Object.entries(map).map(([flagName, enabled]) => (
-                  <div key={`${scopeKey}-${flagName}`} className="inline-flex items-center gap-2 rounded-full border border-[#CBD5E1] bg-white px-3 py-1 text-xs text-muted-foreground">
+                  <div key={`${scopeKey}-${flagName}`} className="inline-flex items-center gap-2 rounded-full border border-[#CBD5E1] bg-card px-3 py-1 text-xs text-muted-foreground">
                     <span>{flagName}</span>
                     <span className={enabled ? "font-semibold text-emerald-700" : "font-semibold text-rose-700"}>
                       {enabled ? "ON" : "OFF"}

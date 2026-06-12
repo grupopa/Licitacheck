@@ -24,7 +24,7 @@ export function handleApiRouteError(input: {
 
     return NextResponse.json(
       {
-        error: "Os dados enviados nao passaram na validacao.",
+        error: "Os dados enviados não passaram na validação.",
         code: "VALIDATION_ERROR",
         details:
           serverEnv.NODE_ENV === "development"

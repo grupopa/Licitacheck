@@ -1459,7 +1459,7 @@ export function formatOpportunityDateLabel(item: RadarOpportunity) {
   if (item.closingAt) return `Prazo ${formatCompactDate(item.closingAt)}`;
   if (item.openingAt) return `Inicio ${formatCompactDate(item.openingAt)}`;
   if (item.publishedAt) return `Publicacao ${formatCompactDate(item.publishedAt)}`;
-  return "Data nao informada";
+  return "Data não informada";
 }
 
 export function formatOpportunityDeadlineLabel(item: RadarOpportunity) {
@@ -1500,7 +1500,7 @@ export function formatItemQuality(quality: OpportunityItemDataQuality | null | u
 
 export function formatRadarCardObject(item: { objectSummary: string; caseName: string }) {
   const normalized = normalizeOpportunityObjectData(item.objectSummary || item.caseName);
-  const source = (normalized.summary || normalized.clean || "Objeto nao informado no retorno publico.").trim();
+  const source = (normalized.summary || normalized.clean || "Objeto não informado no retorno público.").trim();
   return truncateAtWord(source, 150);
 }
 
@@ -1527,7 +1527,7 @@ export function resolveImportExperienceProgress(stage: ImportExperienceStage) {
 }
 
 export function formatStartAnalysisError(payload: { error?: string; details?: unknown } | null) {
-  const message = payload?.error?.trim() || "Falha ao enviar edital para analise.";
+  const message = payload?.error?.trim() || "Falha ao enviar edital para análise.";
   const detail = typeof payload?.details === "string" && payload.details.trim() ? payload.details.trim() : null;
   if (!detail || detail === message) return message;
   return `${message} ${detail}`;

@@ -528,7 +528,7 @@ export function ToolProposalModel({
         </div>
 
         <div
-          className="mt-5 flex items-center gap-4 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3"
+          className="mt-5 flex items-center gap-4 rounded-xl border border-white/10 bg-card/[0.03] px-4 py-3"
           data-proposal-tour="mode"
         >
           <span className="text-xs font-semibold text-muted-foreground">Tipo de proposta:</span>
@@ -572,7 +572,7 @@ export function ToolProposalModel({
                 <button
                   key={item.analysisId}
                   type="button"
-                  className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-white/[0.06]"
+                  className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-card/[0.06]"
                   onClick={() => importOpportunityData(item)}
                 >
                   <div className="min-w-0">
@@ -600,7 +600,7 @@ export function ToolProposalModel({
             <select
               value={analysisId}
               onChange={(event) => selectOpportunity(event.target.value)}
-              className="h-11 w-full rounded-xl border border-input/90 bg-card px-3.5 text-sm shadow-sm dark:border-[#2B3A55] dark:bg-[#111C31] dark:text-[#E2E8F0]"
+              className="h-11 w-full rounded-xl border border-input/90 bg-card px-3.5 text-sm shadow-sm dark:border-border dark:bg-card dark:text-foreground"
             >
               {opportunities.map((item) => (
                 <option key={item.analysisId} value={item.analysisId}>
@@ -613,7 +613,7 @@ export function ToolProposalModel({
             <select
               value={draft.status}
               onChange={(event) => updateDraft("status", event.target.value as ProposalStatus)}
-              className="h-11 w-full rounded-xl border border-input/90 bg-card px-3.5 text-sm shadow-sm dark:border-[#2B3A55] dark:bg-[#111C31] dark:text-[#E2E8F0]"
+              className="h-11 w-full rounded-xl border border-input/90 bg-card px-3.5 text-sm shadow-sm dark:border-border dark:bg-card dark:text-foreground"
             >
               <option value="RASCUNHO">Rascunho</option>
               <option value="EM_REVISAO">Em revisao</option>
@@ -825,7 +825,7 @@ export function ToolProposalModel({
               return (
                 <article
                   key={item.id}
-                  className="rounded-2xl border border-border/75 bg-card px-4 py-4 dark:border-border dark:bg-[#111C31]"
+                  className="rounded-2xl border border-border/75 bg-card px-4 py-4 dark:border-border dark:bg-card"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
@@ -962,7 +962,7 @@ export function ToolProposalModel({
           }
         />
         <div className="px-6 py-5">
-          <pre className="max-h-[520px] overflow-auto whitespace-pre-wrap rounded-2xl border border-border/75 bg-muted/45 p-4 text-sm leading-7 text-foreground dark:border-border dark:bg-[#111C31]">
+          <pre className="max-h-[520px] overflow-auto whitespace-pre-wrap rounded-2xl border border-border/75 bg-muted/45 p-4 text-sm leading-7 text-foreground dark:border-border dark:bg-card">
             {preview || "Selecione uma licitação para visualizar a proposta."}
           </pre>
         </div>
@@ -1243,7 +1243,7 @@ function Field({
 }) {
   return (
     <label className={`space-y-1 ${className ?? ""}`}>
-      <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground dark:text-[#94A3B8]">
+      <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
         {label}
       </span>
       {children}

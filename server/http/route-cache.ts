@@ -1,6 +1,8 @@
 import net from "node:net";
 import tls from "node:tls";
 
+import { logger } from "@/server/logging/logger";
+
 type CacheEntry<T> = {
   expiresAt: number;
   value: T;
@@ -103,7 +105,7 @@ function createPersistentRedisConnection(reconnectAttempts = 0): RedisConnection
     conn.pendingQueue = [];
 
     // Close the old socket to free the file descriptor.
-    try { socket.destroy(); } catch { /* ignore */ }
+    try { socket.destroy(); } catch (error) { logger.warn("Failed to destroy redis socket", { error: String(error) }); }
 
     const delay = getReconnectDelay(conn.reconnectAttempts);
     conn.reconnectTimer = setTimeout(() => {
@@ -403,8 +405,8 @@ async function writeRedisCache<T>(key: string, value: T, ttlMs: number) {
       body: JSON.stringify([["SET", namespacedKey, storedValue, "EX", seconds]]),
       cache: "no-store"
     });
-  } catch {
-    // Shared cache is best-effort; the in-process cache still covers the request path.
+  } catch (error) {
+    logger.warn("Shared cache SET failed", { error: String(error) });
   }
 }
 

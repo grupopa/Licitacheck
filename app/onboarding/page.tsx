@@ -284,7 +284,7 @@ export default async function OnboardingPage() {
             {visibleOnboardingSteps.map((step) => (
               <div
                 key={step.id}
-                className="flex flex-col gap-3 rounded-xl border border-border bg-white p-4 dark:bg-[#0B1220] md:flex-row md:items-center md:justify-between"
+                className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 dark:bg-background md:flex-row md:items-center md:justify-between"
               >
                 <div className="flex items-start gap-3">
                   {step.done ? (
@@ -299,7 +299,7 @@ export default async function OnboardingPage() {
                 </div>
 
                 {!step.done ? (
-                  <Button asChild variant="outline" className="border-[#D7DEEA] dark:border-[#334155] dark:bg-[#0F172A] dark:text-slate-200 dark:hover:bg-[#1E293B]">
+                  <Button asChild variant="outline" className="border-[#D7DEEA] dark:border-border dark:bg-background dark:text-slate-200 dark:hover:bg-[#1E293B]">
                     <Link href={step.href as Route}>{step.cta}</Link>
                   </Button>
                 ) : (

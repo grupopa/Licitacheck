@@ -1363,7 +1363,7 @@ function extractBooleansAndAlerts(blocks: SemanticBlock[], candidates: EvidenceC
       alerts.push("Ha mencao a visita tecnica; conferir se e obrigatoria.");
     }
     if (normalized.includes("garantia nao exigida") || normalized.includes("nao sera exigida garantia")) {
-      alerts.push("Garantia nao exigida.");
+      alerts.push("Garantia não exigida.");
     }
     if (normalized.includes("parcela unica")) {
       alerts.push("Pagamento em parcela unica.");

@@ -328,7 +328,7 @@ export async function importRadarOpportunity(input: {
 
   if (!parsedControl) {
     throw new AppError({
-      message: "Numero de controle oficial invalido para importacao.",
+      message: "Número de controle oficial inválido para importação.",
       code: "RADAR_INVALID_CONTROL",
       statusCode: 400
     });
@@ -958,7 +958,7 @@ async function startRadarOpportunityAnalysisUnchecked(input: {
 
   if (!parsedControl) {
     throw new AppError({
-      message: "Numero de controle oficial invalido para analise.",
+      message: "Número de controle oficial inválido para análise.",
       code: "ANALYSIS_START_INVALID_EDITAL",
       statusCode: 400,
       exposeMessage: true
@@ -978,7 +978,7 @@ async function startRadarOpportunityAnalysisUnchecked(input: {
         editalId: control,
         analysisId: existing.id,
         status,
-        message: "Este edital ja esta em analise."
+        message: "Este edital já está em análise."
       };
     }
 
@@ -1405,7 +1405,7 @@ async function ingestPrimaryRadarAttachmentBeforeReturning(input: {
     try {
       await rerunAnalysis(input.userId, input.analysisId);
     } catch (error) {
-      warnings.push("O edital principal foi salvo, mas a reanalise inicial nao concluiu nesta etapa.");
+      warnings.push("O edital principal foi salvo, mas a reanálise inicial não concluiu nesta etapa.");
       radarLogger.error("Primary radar attachment rerun failed.", {
         analysisId: input.analysisId,
         numeroControlePncp: input.numeroControlePncp,

@@ -243,7 +243,7 @@ export function analyzeProcurementObject(input: {
     strengths.push("Ha sinal de quantitativos, itens ou unidade de fornecimento.");
   } else {
     clarityScore -= 6;
-    risks.push("Quantitativos e unidades ainda nao aparecem de forma clara no objeto.");
+    risks.push("Quantitativos e unidades ainda não aparecem de forma clara no objeto.");
     recommendedActions.push(
       "Confirmar quantitativos, unidades de medida e composicao dos itens antes de precificar."
     );

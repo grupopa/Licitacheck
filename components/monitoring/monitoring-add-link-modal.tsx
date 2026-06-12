@@ -45,7 +45,7 @@ export function AddMonitoredLinkModal({ open, onClose, onSuccess }: Props) {
       }
       const host = parsed.hostname.toLowerCase();
       if (host === "localhost" || host === "127.0.0.1" || host.startsWith("192.168.") || host.startsWith("10.")) {
-        setError("URLs locais nao sao permitidas.");
+        setError("URLs locais não são permitidas.");
         return;
       }
     } catch {

@@ -528,7 +528,7 @@ function MessagesLoadingSkeleton() {
       {Array.from({ length: 3 }).map((_, index) => (
         <div
           key={`message-skeleton-${index}`}
-          className="animate-pulse rounded-lg border border-border bg-white px-3 py-3"
+          className="animate-pulse rounded-lg border border-border bg-card px-3 py-3"
         >
           <div className="h-3 w-1/4 rounded bg-[#E5E7EB]" />
           <div className="mt-3 h-2 w-full rounded bg-[#E5E7EB]" />
@@ -569,7 +569,7 @@ function ListBlock({
   }
 
   return (
-    <section className="rounded-lg border border-border bg-white p-3">
+    <section className="rounded-lg border border-border bg-card p-3">
       <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{title}</p>
       <div className="mt-2 space-y-1.5">
         {items.map((item, index) => (
@@ -596,7 +596,7 @@ function CollapsibleListSection({
   }
 
   return (
-    <details open={defaultOpen} className="rounded-lg border border-border bg-white px-3 py-2">
+    <details open={defaultOpen} className="rounded-lg border border-border bg-card px-3 py-2">
       <summary className="cursor-pointer text-xs font-semibold uppercase tracking-[0.14em] text-[#667085]">
         {title}
       </summary>
@@ -616,7 +616,7 @@ function CollapsibleListSection({
 function SummaryModeView({ payload }: { payload: ExecutiveSummaryPayload }) {
   return (
     <div className="space-y-3">
-      <section className="rounded-lg border border-border bg-white p-3">
+      <section className="rounded-lg border border-border bg-card p-3">
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
           Resumo do objeto
         </p>
@@ -624,14 +624,14 @@ function SummaryModeView({ payload }: { payload: ExecutiveSummaryPayload }) {
       </section>
 
       <div className="grid gap-3 md:grid-cols-2">
-        <section className="rounded-lg border border-border bg-white p-3">
+        <section className="rounded-lg border border-border bg-card p-3">
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
             Modalidade
           </p>
           <p className="mt-2 text-sm font-semibold text-foreground">{payload.modality}</p>
         </section>
 
-        <section className="rounded-lg border border-border bg-white p-3">
+        <section className="rounded-lg border border-border bg-card p-3">
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
             Recomendacao inicial
           </p>
@@ -655,7 +655,7 @@ function ParticipationDecisionModeView({
 }) {
   return (
     <div className="space-y-3">
-      <section className="rounded-lg border border-border bg-white p-3">
+      <section className="rounded-lg border border-border bg-card p-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-full border border-[#DBEAFE] bg-blue-50 dark:bg-blue-950/30 px-2 py-0.5 text-xs font-semibold text-blue-600 dark:text-blue-400">
             {toRecommendationLabel(payload.recommendation)}
@@ -693,7 +693,7 @@ function ChecklistModeView({ payload }: { payload: ChecklistPayload }) {
 function RisksModeView({ payload }: { payload: RisksPayload }) {
   if (payload.risks.length === 0) {
     return (
-      <p className="rounded-lg border border-dashed border-[#D0D5DD] bg-white px-3 py-3 text-sm text-[#667085]">
+      <p className="rounded-lg border border-dashed border-[#D0D5DD] bg-card px-3 py-3 text-sm text-[#667085]">
         Sem riscos estruturados nesta rodada.
       </p>
     );
@@ -702,7 +702,7 @@ function RisksModeView({ payload }: { payload: RisksPayload }) {
   return (
     <div className="space-y-2">
       {payload.risks.map((risk, index) => (
-        <article key={`${risk.title}-${index}`} className="rounded-lg border border-border bg-white p-3">
+        <article key={`${risk.title}-${index}`} className="rounded-lg border border-border bg-card p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm font-semibold text-foreground">{risk.title}</p>
             <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${riskClass(risk.severity)}`}>
@@ -721,7 +721,7 @@ function RisksModeView({ payload }: { payload: RisksPayload }) {
 function QualificationModeView({ payload }: { payload: QualificationAnalysisPayload }) {
   return (
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-      <section className="rounded-lg border border-border bg-white p-3 md:col-span-2 xl:col-span-3">
+      <section className="rounded-lg border border-border bg-card p-3 md:col-span-2 xl:col-span-3">
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
           Visao de conformidade
         </p>
@@ -730,7 +730,7 @@ function QualificationModeView({ payload }: { payload: QualificationAnalysisPayl
       <ListBlock title="Documentos ausentes" items={payload.missing_documents} />
       <ListBlock title="Documentos duvidosos" items={payload.doubtful_documents} />
       <ListBlock title="Não conformidades críticas" items={payload.critical_noncompliance} />
-      <section className="rounded-lg border border-border bg-white p-3 md:col-span-2 xl:col-span-3">
+      <section className="rounded-lg border border-border bg-card p-3 md:col-span-2 xl:col-span-3">
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
           Recomendacao
         </p>
@@ -743,7 +743,7 @@ function QualificationModeView({ payload }: { payload: QualificationAnalysisPayl
 function CompetitorModeView({ payload }: { payload: CompetitorAnalysisPayload }) {
   return (
     <div className="space-y-3">
-      <section className="rounded-lg border border-border bg-white p-3">
+      <section className="rounded-lg border border-border bg-card p-3">
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
           Tese principal
         </p>
@@ -751,7 +751,7 @@ function CompetitorModeView({ payload }: { payload: CompetitorAnalysisPayload })
       </section>
       <div className="grid gap-3 md:grid-cols-2">
         <ListBlock title="Irregularidades potenciais" items={payload.potential_irregularities} />
-        <section className="rounded-lg border border-border bg-white p-3">
+        <section className="rounded-lg border border-border bg-card p-3">
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
             Força de cada ponto
           </p>
@@ -772,13 +772,13 @@ function CompetitorModeView({ payload }: { payload: CompetitorAnalysisPayload })
         </section>
       </div>
       <div className="grid gap-3 md:grid-cols-2">
-        <section className="rounded-lg border border-border bg-white p-3">
+        <section className="rounded-lg border border-border bg-card p-3">
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
             Fundamentacao
           </p>
           <p className="mt-2 text-sm leading-6 text-foreground">{payload.rationale}</p>
         </section>
-        <section className="rounded-lg border border-border bg-white p-3">
+        <section className="rounded-lg border border-border bg-card p-3">
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
             Recomendacao
           </p>
@@ -792,7 +792,7 @@ function CompetitorModeView({ payload }: { payload: CompetitorAnalysisPayload })
 function AppealModeView({ payload }: { payload: AppealAnalysisPayload }) {
   return (
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-      <section className="rounded-lg border border-border bg-white p-3 md:col-span-2 xl:col-span-3">
+      <section className="rounded-lg border border-border bg-card p-3 md:col-span-2 xl:col-span-3">
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
           Viabilidade de recurso
         </p>
@@ -801,7 +801,7 @@ function AppealModeView({ payload }: { payload: AppealAnalysisPayload }) {
       <ListBlock title="Pontos de sustentação" items={payload.supporting_points} />
       <ListBlock title="Fragilidades" items={payload.fragilities} />
       <ListBlock title="Lacunas de evidência" items={payload.evidence_gaps} />
-      <section className="rounded-lg border border-border bg-white p-3 md:col-span-2 xl:col-span-3">
+      <section className="rounded-lg border border-border bg-card p-3 md:col-span-2 xl:col-span-3">
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
           Recomendação
         </p>
@@ -818,20 +818,20 @@ function DraftModeView({ payload }: { payload: DraftGenerationPayload }) {
   return (
     <div className="space-y-3">
       <div className="grid gap-3 md:grid-cols-2">
-        <section className="rounded-lg border border-border bg-white p-3">
+        <section className="rounded-lg border border-border bg-card p-3">
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
             Tipo de minuta
           </p>
           <p className="mt-2 text-sm font-semibold text-foreground">{payload.draft_type}</p>
         </section>
-        <section className="rounded-lg border border-border bg-white p-3">
+        <section className="rounded-lg border border-border bg-card p-3">
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
             Assunto
           </p>
           <p className="mt-2 text-sm leading-6 text-foreground">{payload.subject}</p>
         </section>
       </div>
-      <section className="rounded-lg border border-border bg-white p-3">
+      <section className="rounded-lg border border-border bg-card p-3">
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Corpo</p>
         <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-foreground">{payload.body}</p>
       </section>
@@ -921,7 +921,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
 
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as ChatApiErrorPayload | null;
-        setContextError(toApiErrorMessage(payload, "Falha ao carregar contexto da analise."));
+        setContextError(toApiErrorMessage(payload, "Falha ao carregar contexto da análise."));
         return;
       }
 
@@ -1118,7 +1118,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
 
   return (
     <div className="grid gap-4 xl:grid-cols-[280px_minmax(0,1fr)_320px]">
-      <Card className="rounded-xl border border-border bg-white shadow-none">
+      <Card className="rounded-xl border border-border bg-card shadow-none">
         <CardHeader className="space-y-3">
           <p className="panel-label">Sessoes</p>
           <CardTitle className="text-base">Conversas desta analise</CardTitle>
@@ -1156,7 +1156,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
                     className={`w-full rounded-lg border px-3 py-3 text-left transition ${
                       isActive
                         ? "border-[#2563EB] bg-blue-50 dark:bg-blue-950/30"
-                        : "border-border bg-white hover:bg-background"
+                        : "border-border bg-card hover:bg-background"
                     }`}
                   >
                     <p className="text-sm font-semibold text-foreground">
@@ -1174,7 +1174,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
         </CardContent>
       </Card>
 
-      <Card className="rounded-xl border border-border bg-white shadow-none">
+      <Card className="rounded-xl border border-border bg-card shadow-none">
         <CardHeader className="space-y-3">
           <p className="panel-label">Assistente de decisao</p>
           <CardTitle className="text-base">
@@ -1270,7 +1270,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
                       className={`rounded-lg border px-3 py-3 ${
                         isUser
                           ? "border-[#DBEAFE] bg-blue-50 dark:bg-blue-950/30"
-                          : "border-border bg-white"
+                          : "border-border bg-card"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-3">
@@ -1330,7 +1330,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
                               title="Pontos sem evidência"
                               items={item.structured.unknowns}
                             />
-                            <section className="rounded-lg border border-border bg-white p-3">
+                            <section className="rounded-lg border border-border bg-card p-3">
                               <p className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                                 <ShieldAlert className="h-3.5 w-3.5" />
                                 Nota de confiança
@@ -1342,7 +1342,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
                           </div>
 
                           {item.structured.riskAnalysis.length > 0 ? (
-                            <section className="rounded-lg border border-border bg-white p-3">
+                            <section className="rounded-lg border border-border bg-card p-3">
                               <p className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                                 <AlertTriangle className="h-3.5 w-3.5" />
                                 Riscos em destaque
@@ -1360,7 +1360,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
                             </section>
                           ) : null}
 
-                          <details className="rounded-md border border-border bg-white px-2 py-2">
+                          <details className="rounded-md border border-border bg-card px-2 py-2">
                             <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">
                               JSON estruturado
                             </summary>
@@ -1369,7 +1369,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
                             </pre>
                           </details>
 
-                          <details className="rounded-md border border-border bg-white px-2 py-2">
+                          <details className="rounded-md border border-border bg-card px-2 py-2">
                             <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">
                               Texto completo da resposta
                             </summary>
@@ -1397,7 +1397,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
           ) : null}
 
           {lastMeta ? (
-            <div className="rounded-lg border border-border bg-white px-3 py-2">
+            <div className="rounded-lg border border-border bg-card px-3 py-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span
                   className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${providerClass(lastMeta.provider)}`}
@@ -1472,7 +1472,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
         </CardContent>
       </Card>
 
-      <Card className="rounded-xl border border-border bg-white shadow-none">
+      <Card className="rounded-xl border border-border bg-card shadow-none">
         <CardHeader className="space-y-3">
           <p className="panel-label">Contexto operacional</p>
           <CardTitle className="text-base">Processo e documentos da analise</CardTitle>
@@ -1510,7 +1510,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
                 </div>
               </section>
 
-              <section className="rounded-lg border border-border bg-white p-3">
+              <section className="rounded-lg border border-border bg-card p-3">
                 <p className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                   <UploadCloud className="h-3.5 w-3.5" />
                   Documentos enviados
@@ -1553,7 +1553,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
                 )}
               </section>
 
-              <section className="rounded-lg border border-border bg-white p-3">
+              <section className="rounded-lg border border-border bg-card p-3">
                 <p className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                   <Sparkles className="h-3.5 w-3.5" />
                   Atalhos de analise

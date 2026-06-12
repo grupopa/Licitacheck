@@ -187,7 +187,7 @@ export function PricingGrid({
           className={`flex w-full max-w-md flex-col items-center gap-3 rounded-full border p-1.5 sm:w-auto sm:flex-row ${
             isDark
               ? "border-[#334155] bg-[#0A1428]/80"
-              : "border-slate-200 bg-white/85 shadow-[0_20px_50px_-35px_rgba(15,23,42,0.65)]"
+              : "border-slate-200 bg-card/85 shadow-[0_20px_50px_-35px_rgba(15,23,42,0.65)]"
           }`}
         >
           <div className="grid w-full grid-cols-2 gap-1 sm:w-auto">
@@ -202,11 +202,11 @@ export function PricingGrid({
                   className={`h-10 rounded-full px-6 text-sm font-semibold transition ${
                     isActive
                       ? isDark
-                        ? "bg-white text-[#0B1220] shadow-sm"
+                        ? "bg-card text-[#0B1220] shadow-sm"
                         : "bg-slate-950 text-white shadow-sm"
                       : isDark
-                        ? "text-[#CBD5E1] hover:bg-white/5"
-                        : "text-muted-foreground hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10"
+                        ? "text-[#CBD5E1] hover:bg-card/5"
+                        : "text-muted-foreground hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-card/10"
                   }`}
                   aria-pressed={isActive}
                 >
@@ -255,7 +255,7 @@ export function PricingGrid({
                   className={`gap-1 rounded-full px-3 py-1 ${
                     isDark
                       ? "bg-[#1E3A8A]/45 text-[#DBEAFE]"
-                      : "bg-white/10 text-white"
+                      : "bg-card/10 text-white"
                   }`}
                 >
                   <Sparkles className="h-3.5 w-3.5" />
@@ -405,7 +405,7 @@ export function PricingGrid({
                       isFeatured
                         ? isDark
                           ? "bg-[#0E1D3A] text-[#E2E8F0]"
-                          : "bg-white/5 text-slate-200"
+                          : "bg-card/5 text-slate-200"
                         : isDark
                           ? "bg-[#0F1D39] text-[#CBD5E1]"
                           : "bg-secondary/35 text-muted-foreground"
@@ -434,7 +434,7 @@ export function PricingGrid({
                       isFeatured
                         ? isDark
                           ? "border-[#3B82F6]/35 bg-[#0E1D3A] text-[#DBEAFE]"
-                          : "border-white/15 bg-white/5 text-slate-100"
+                          : "border-white/15 bg-card/5 text-slate-100"
                         : isDark
                           ? "border-[#166534]/40 bg-[#052E16] text-[#86EFAC]"
                           : "border-success/30 bg-success/10 text-success"
@@ -473,7 +473,7 @@ export function PricingGrid({
                     className={`w-full ${
                       isDark
                         ? isFeatured
-                          ? "bg-white text-[#0B1220] hover:bg-[#E2E8F0]"
+                          ? "bg-card text-[#0B1220] hover:bg-[#E2E8F0]"
                           : "border-[#3B82F6] bg-[#1D4ED8] text-foreground hover:bg-[#1E40AF] hover:text-foreground"
                         : ""
                     }`}

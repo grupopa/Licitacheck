@@ -38,7 +38,7 @@ export function SiteHeader({
             <Link
               key={item.href}
               href={item.href as Route}
-              className="rounded-lg px-3 py-2 text-sm font-medium text-slate-300 transition-colors hover:bg-white/5 hover:text-white focus-visible:ring-2 focus-visible:ring-white/30 focus-visible:outline-none"
+              className="rounded-lg px-3 py-2 text-sm font-medium text-slate-300 transition-colors hover:bg-card/5 hover:text-white focus-visible:ring-2 focus-visible:ring-white/30 focus-visible:outline-none"
             >
               {item.label}
             </Link>
@@ -55,7 +55,7 @@ export function SiteHeader({
               <Button
                 asChild
                 variant="ghost"
-                className="h-10 px-3 text-slate-300 hover:bg-white/5 hover:text-white sm:h-11 sm:px-5"
+                className="h-10 px-3 text-slate-300 hover:bg-card/5 hover:text-white sm:h-11 sm:px-5"
               >
                 <Link href="/login">Entrar</Link>
               </Button>

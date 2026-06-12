@@ -60,17 +60,17 @@ export async function POST(request: Request, { params }: Params) {
     await createUserNotification({
       userId: user.id,
       type: "ANALYSIS_UPDATED",
-      title: "Analise reprocessada",
+      title: "Análise reprocessada",
       message: analysisSummary
-        ? `A analise ${analysisSummary.caseName} foi reprocessada com sucesso.`
-        : "Uma analise foi reprocessada com sucesso.",
+        ? `A análise ${analysisSummary.caseName} foi reprocessada com sucesso.`
+        : "Uma análise foi reprocessada com sucesso.",
       linkUrl: `${analysisPathPrefix}/${id}`
     });
     await createUserNotification({
       userId: user.id,
       type: "ANALYSIS_UPDATED",
-      title: "Analise atualizada",
-      message: "A nova versao da analise ja esta pronta para revisao.",
+      title: "Análise atualizada",
+      message: "A nova versão da análise já está pronta para revisão.",
       linkUrl: `${analysisPathPrefix}/${id}`
     });
 

@@ -591,7 +591,7 @@ export async function setCurrentSessionCookie(token: string, expiresAt: Date) {
 
   cookieStore.set(AUTH_COOKIE_NAME, token, {
     httpOnly: true,
-    sameSite: "strict",
+    sameSite: "lax",
     secure: serverEnv.NODE_ENV === "production",
     expires: expiresAt,
     path: "/",
@@ -854,7 +854,7 @@ export async function revokeAccountSession(input: {
 
   if (!session) {
     throw new AppError({
-      message: "Sessao nao encontrada para esta conta.",
+      message: "Sessão não encontrada para esta conta.",
       code: "SESSION_NOT_FOUND",
       statusCode: 404,
       exposeMessage: true

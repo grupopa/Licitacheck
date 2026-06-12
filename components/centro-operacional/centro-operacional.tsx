@@ -361,7 +361,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
           <button
             type="button"
             onClick={handleExportIcs}
-            className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.04] px-3.5 text-xs font-medium text-muted-foreground backdrop-blur-sm transition-all hover:border-white/[0.14] hover:bg-white/[0.08] hover:text-foreground active:scale-[0.98]"
+            className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/[0.08] bg-card/[0.04] px-3.5 text-xs font-medium text-muted-foreground backdrop-blur-sm transition-all hover:border-white/[0.14] hover:bg-card/[0.08] hover:text-foreground active:scale-[0.98]"
           >
             <Calendar className="h-3.5 w-3.5" />
             Exportar .ics
@@ -399,7 +399,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
       </div>
 
       {/* ── Mobile tabs ── */}
-      <div className="flex gap-1 rounded-xl border border-white/[0.06] bg-white/[0.03] p-1 backdrop-blur-sm lg:hidden">
+      <div className="flex gap-1 rounded-xl border border-white/[0.06] bg-card/[0.03] p-1 backdrop-blur-sm lg:hidden">
         {(["agenda", "pipeline", "prazos"] as const).map((tab) => (
           <button
             key={tab}
@@ -408,8 +408,8 @@ export function CentroOperacional({ pipelineItems }: Props) {
             className={cn(
               "flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition-all duration-200",
               activeTab === tab
-                ? "bg-white/10 text-foreground shadow-sm shadow-black/20"
-                : "text-muted-foreground hover:bg-white/[0.04] hover:text-muted-foreground"
+                ? "bg-card/10 text-foreground shadow-sm shadow-black/20"
+                : "text-muted-foreground hover:bg-card/[0.04] hover:text-muted-foreground"
             )}
           >
             {tab === "agenda" ? "Agenda" : tab === "pipeline" ? "Licitações" : "Prazos"}
@@ -438,7 +438,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
               <button
                 type="button"
                 onClick={() => calendarRef.current?.getApi().today()}
-                className="rounded-lg px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
+                className="rounded-lg px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-card/[0.06] hover:text-foreground"
               >
                 Hoje
               </button>
@@ -510,7 +510,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
                           <Link
                             key={item.id}
                             href={`/opportunities/${item.id}` as Route}
-                            className="group flex items-center justify-between gap-3 rounded-xl border border-white/[0.04] bg-white/[0.02] px-3.5 py-3 transition-all hover:border-white/[0.08] hover:bg-white/[0.04]"
+                            className="group flex items-center justify-between gap-3 rounded-xl border border-white/[0.04] bg-card/[0.02] px-3.5 py-3 transition-all hover:border-white/[0.08] hover:bg-card/[0.04]"
                           >
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-[13px] font-medium leading-snug text-foreground">
@@ -589,7 +589,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
                                 "flex items-center justify-between gap-3 rounded-xl border px-3.5 py-3 transition-colors",
                                 group.urgent
                                   ? "border-rose-400/10 bg-rose-500/[0.04]"
-                                  : "border-white/[0.04] bg-white/[0.02]"
+                                  : "border-white/[0.04] bg-card/[0.02]"
                               )}
                             >
                               <div className="min-w-0 flex-1">
@@ -618,7 +618,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
                                   "shrink-0 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors",
                                   group.urgent
                                     ? "bg-rose-500/10 text-rose-300 hover:bg-rose-500/20"
-                                    : "bg-white/[0.04] text-muted-foreground hover:bg-white/[0.08] hover:text-foreground"
+                                    : "bg-card/[0.04] text-muted-foreground hover:bg-card/[0.08] hover:text-foreground"
                                 )}
                               >
                                 Abrir
@@ -645,7 +645,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
               <button
                 type="button"
                 onClick={() => setSelectedEvent(null)}
-                className="shrink-0 rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-white/[0.08] hover:text-foreground"
+                className="shrink-0 rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-card/[0.08] hover:text-foreground"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -678,7 +678,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
                     href={selectedEvent.radarUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.04] px-3.5 text-xs font-medium text-muted-foreground transition-all hover:border-white/[0.14] hover:bg-white/[0.08]"
+                    className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/[0.08] bg-card/[0.04] px-3.5 text-xs font-medium text-muted-foreground transition-all hover:border-white/[0.14] hover:bg-card/[0.08]"
                   >
                     <ExternalLink className="h-3.5 w-3.5" /> Abrir
                   </a>
@@ -688,7 +688,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
                     href={selectedEvent.officialUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.04] px-3.5 text-xs font-medium text-muted-foreground transition-all hover:border-white/[0.14] hover:bg-white/[0.08]"
+                    className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/[0.08] bg-card/[0.04] px-3.5 text-xs font-medium text-muted-foreground transition-all hover:border-white/[0.14] hover:bg-card/[0.08]"
                   >
                     <ExternalLink className="h-3.5 w-3.5" /> Portal oficial
                   </a>

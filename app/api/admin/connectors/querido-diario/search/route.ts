@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({
         ok: true,
         connectorHealth: health,
-        message: "Querido Diario esta desabilitado. Use forceTest=true para testar mesmo assim.",
+        message: "Querido Diário está desabilitado. Use forceTest=true para testar mesmo assim.",
         searchParams: params
       }, { status: 200 });
     }

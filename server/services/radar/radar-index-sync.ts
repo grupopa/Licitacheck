@@ -430,7 +430,7 @@ function mapPncpItemToRadarIndexRecord(
       nextEnrichmentAttemptAt: null,
       lastEnrichmentDurationMs: null,
       objetoCompra: sanitizeLongText(item.objetoCompra ?? null, 5000),
-      queryTextNormalized: normalizeLooseText(queryText),
+      queryTextNormalized: normalizeLooseText(queryText)?.slice(0, 2600) ?? null,
       agency,
       agencyNormalized: normalizeAgencyName(agency),
       cnpj: cnpjDigits,

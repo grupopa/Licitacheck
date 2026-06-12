@@ -47,7 +47,7 @@ export function EditalDossierPanel({ analysis }: { analysis: AnalysisDetailView 
 
   return (
     <div className="space-y-4">
-      <section className="rounded-lg border border-border bg-white p-4">
+      <section className="rounded-lg border border-border bg-card p-4">
         <h3 className="text-base font-semibold text-foreground">Prontidão do dossiê</h3>
         <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-5">
           <MetricCard label="Leitura da pasta" value={mapReadinessLabel(dossier.readinessScore)} />
@@ -68,7 +68,7 @@ export function EditalDossierPanel({ analysis }: { analysis: AnalysisDetailView 
       </section>
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <section className="rounded-lg border border-border bg-white p-4">
+        <section className="rounded-lg border border-border bg-card p-4">
           <h3 className="text-base font-semibold text-foreground">Prazos críticos do edital</h3>
           {dossier.deadlines.length === 0 ? (
             <EmptyPanel text="Nenhum prazo estruturado nesta rodada." />
@@ -104,7 +104,7 @@ export function EditalDossierPanel({ analysis }: { analysis: AnalysisDetailView 
           )}
         </section>
 
-        <section className="rounded-lg border border-border bg-white p-4">
+        <section className="rounded-lg border border-border bg-card p-4">
           <h3 className="text-base font-semibold text-foreground">Riscos de inabilitação</h3>
           {dossier.ineligibilityRisks.length === 0 ? (
             <EmptyPanel text="Sem riscos estruturados de inabilitação neste momento." />
@@ -118,7 +118,7 @@ export function EditalDossierPanel({ analysis }: { analysis: AnalysisDetailView 
         </section>
       </div>
 
-      <section className="rounded-lg border border-border bg-white p-4">
+      <section className="rounded-lg border border-border bg-card p-4">
         <h3 className="text-base font-semibold text-foreground">Checklist acionável da equipe</h3>
         <div className="mt-3 space-y-2">
           {dossier.checklist.map((item) => (
@@ -139,7 +139,7 @@ export function EditalDossierPanel({ analysis }: { analysis: AnalysisDetailView 
         </div>
       </section>
 
-      <section className="rounded-lg border border-border bg-white p-4">
+      <section className="rounded-lg border border-border bg-card p-4">
         <h3 className="text-base font-semibold text-foreground">Documentos obrigatórios mapeados</h3>
         {dossier.requiredDocuments.length === 0 ? (
           <EmptyPanel text="Sem requisitos obrigatórios estruturados para montar o dossiê." />

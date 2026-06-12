@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 
 import { recordAdminAuditLog } from "@/server/admin/admin-audit-service";
 import { AppError, isAppError } from "@/server/errors/app-error";
+import { logger } from "@/server/logging/logger";
 
 type AiCapability = "REPORT" | "ASSISTANT" | "CHAT";
 type AiAuditStatus = "blocked" | "throttled" | "success" | "degraded" | "failed";
@@ -111,8 +112,8 @@ export async function recordAiAccessAudit(input: {
         details: sanitizeDetails(input.details) ?? null
       } satisfies Prisma.InputJsonObject
     });
-  } catch {
-    // Governance logging must never break the request flow.
+  } catch (error) {
+    logger.warn("AI access governance logging failed", { error: String(error) });
   }
 }
 

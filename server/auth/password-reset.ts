@@ -279,7 +279,7 @@ export async function resetPasswordWithToken(input: {
 
   if (!resetToken) {
     throw new AppError({
-      message: "O link de recuperacao e invalido ou ja foi utilizado.",
+      message: "O link de recuperação é inválido ou já foi utilizado.",
       code: "PASSWORD_RESET_INVALID",
       statusCode: 400,
       exposeMessage: true

@@ -204,7 +204,7 @@ export function ToolPricingCalculator({
             <select
               value={referenceAnalysisId}
               onChange={(event) => selectReference(event.target.value)}
-              className="h-11 w-full rounded-xl border border-input/90 bg-card px-3.5 text-sm shadow-sm dark:border-[#2B3A55] dark:bg-[#111C31] dark:text-[#E2E8F0]"
+              className="h-11 w-full rounded-xl border border-input/90 bg-card px-3.5 text-sm shadow-sm dark:border-border dark:bg-card dark:text-foreground"
             >
               {references.map((item) => (
                 <option key={item.analysisId} value={item.analysisId}>
@@ -217,7 +217,7 @@ export function ToolPricingCalculator({
             <select
               value={selectedInsight?.id ?? ""}
               onChange={(event) => setSelectedInsightId(event.target.value)}
-              className="h-11 w-full rounded-xl border border-input/90 bg-card px-3.5 text-sm shadow-sm dark:border-[#2B3A55] dark:bg-[#111C31] dark:text-[#E2E8F0]"
+              className="h-11 w-full rounded-xl border border-input/90 bg-card px-3.5 text-sm shadow-sm dark:border-border dark:bg-card dark:text-foreground"
             >
               {selectedReference?.pricingInsights.length ? (
                 selectedReference.pricingInsights.map((item) => (
@@ -274,14 +274,14 @@ export function ToolPricingCalculator({
         <div className="surface">
           <EditorSectionHeader
             title="Leitura do Radar"
-            subtitle="Resumo de mercado salvo na analise da licitacao."
+            subtitle="Resumo de mercado salvo na análise da licitação."
           />
           <div className="space-y-3 px-6 py-5">
             <InsightText
               title="Posicionamento"
               text={
                 selectedReference?.pricingPositioningSummary ??
-                "Sem posicionamento de preco consolidado nesta licitacao."
+                "Sem posicionamento de preço consolidado nesta licitação."
               }
             />
             <InsightText
@@ -295,11 +295,11 @@ export function ToolPricingCalculator({
               title="Recomendação comercial"
               text={
                 selectedReference?.commercialRecommendation ??
-                "Revise custo, prazo, margem e riscos antes de fechar o preco."
+                "Revise custo, prazo, margem e riscos antes de fechar o preço."
               }
             />
             {selectedInsight ? (
-              <div className="rounded-2xl border border-border/75 bg-muted/45 px-4 py-4 dark:border-border dark:bg-[#111C31]">
+              <div className="rounded-2xl border border-border/75 bg-muted/45 px-4 py-4 dark:border-border dark:bg-card">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="text-sm font-semibold text-foreground">{selectedInsight.itemTitle}</p>
@@ -333,8 +333,8 @@ export function ToolPricingCalculator({
 
         <div className="surface">
           <EditorSectionHeader
-            title="Simulador de preco"
-            subtitle="Ajuste custo e margem sobre a referencia escolhida."
+            title="Simulador de preço"
+            subtitle="Ajuste custo e margem sobre a referência escolhida."
           />
           <div className="grid gap-3 px-6 py-5 md:grid-cols-2">
             <Field label="Quantidade">
@@ -408,7 +408,7 @@ export function ToolPricingCalculator({
       <section className="surface">
         <EditorSectionHeader
           title="Itens e referencias"
-          subtitle="Base de itens estruturados e sinais comparaveis da licitacao."
+          subtitle="Base de itens estruturados e sinais comparáveis da licitação."
         />
         <div className="grid gap-4 px-6 py-5 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
           <div className="space-y-3">
@@ -417,7 +417,7 @@ export function ToolPricingCalculator({
               <div className="workspace-note">Nenhum item estruturado nesta licitacao.</div>
             ) : (
               selectedReference?.items.map((item) => (
-                <div key={item.id} className="rounded-2xl border border-border/75 bg-card px-4 py-3 dark:border-border dark:bg-[#111C31]">
+                <div key={item.id} className="rounded-2xl border border-border/75 bg-card px-4 py-3 dark:border-border dark:bg-card">
                   <p className="text-sm font-semibold text-foreground">{item.label}</p>
                   <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{item.description}</p>
                   <p className="mt-2 text-xs text-muted-foreground">
@@ -440,7 +440,7 @@ export function ToolPricingCalculator({
                   className={`w-full rounded-2xl border px-4 py-3 text-left transition ${
                     selectedInsight?.id === insight.id
                       ? "border-primary/45 bg-primary/10"
-                      : "border-border/75 bg-card hover:border-primary/30 dark:border-border dark:bg-[#111C31]"
+                      : "border-border/75 bg-card hover:border-primary/30 dark:border-border dark:bg-card"
                   }`}
                   onClick={() => setSelectedInsightId(insight.id)}
                 >
@@ -476,8 +476,8 @@ export function ToolPricingCalculator({
           }
         />
         <div className="px-6 py-5">
-          <pre className="max-h-[420px] overflow-auto whitespace-pre-wrap rounded-2xl border border-border/75 bg-muted/45 p-4 text-sm leading-7 text-foreground dark:border-border dark:bg-[#111C31]">
-            {pricingMemo || "Sem memoria de calculo disponivel."}
+          <pre className="max-h-[420px] overflow-auto whitespace-pre-wrap rounded-2xl border border-border/75 bg-muted/45 p-4 text-sm leading-7 text-foreground dark:border-border dark:bg-card">
+            {pricingMemo || "Sem memória de cálculo disponível."}
           </pre>
           {message ? (
             <div className="mt-3 flex items-center gap-2 rounded-xl border border-emerald-300/70 bg-emerald-50 px-3 py-2 text-sm text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200">
@@ -605,8 +605,8 @@ function resolvePriceStatus(
 ) {
   if (tone === "neutral") {
     return {
-      statusLabel: "Preencha custo ou referencia",
-      statusDescription: "A ferramenta precisa de uma referencia de mercado ou custo unitario para sugerir preco."
+      statusLabel: "Preencha custo ou referência",
+      statusDescription: "A ferramenta precisa de uma referência de mercado ou custo unitário para sugerir preço."
     };
   }
 
@@ -615,8 +615,8 @@ function resolvePriceStatus(
       statusLabel: "Preco sensivel",
       statusDescription:
         grossMarginPercent + 0.1 < targetMarginPercent
-          ? "A margem estimada esta abaixo da meta. Revise custo, impostos ou estrategia comercial."
-          : "O preco ficou abaixo da faixa de mercado, o que pode exigir justificativa interna."
+          ? "A margem estimada está abaixo da meta. Revise custo, impostos ou estratégia comercial."
+          : "O preço ficou abaixo da faixa de mercado, o que pode exigir justificativa interna."
     };
   }
 
@@ -628,9 +628,9 @@ function resolvePriceStatus(
   }
 
   return {
-    statusLabel: "Preco dentro da leitura atual",
+    statusLabel: "Preço dentro da leitura atual",
     statusDescription:
-      "A sugestao preserva a margem alvo e permanece compativel com a referencia de mercado disponivel."
+      "A sugestão preserva a margem alvo e permanece compatível com a referência de mercado disponível."
   };
 }
 
@@ -713,7 +713,7 @@ function Field({
 }) {
   return (
     <label className={`space-y-1 ${className ?? ""}`}>
-      <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground dark:text-[#94A3B8]">
+      <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
         {label}
       </span>
       {children}
@@ -772,7 +772,7 @@ function Metric({
 
 function InsightText({ title, text }: { title: string; text: string }) {
   return (
-    <div className="rounded-2xl border border-border/75 bg-card px-4 py-3 dark:border-border dark:bg-[#111C31]">
+    <div className="rounded-2xl border border-border/75 bg-card px-4 py-3 dark:border-border dark:bg-card">
       <p className="panel-label">{title}</p>
       <p className="mt-2 text-sm leading-6 text-muted-foreground">{text}</p>
     </div>
@@ -781,7 +781,7 @@ function InsightText({ title, text }: { title: string; text: string }) {
 
 function MiniInfo({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-border/75 bg-card px-3 py-2 dark:border-border dark:bg-[#0F172A]">
+    <div className="rounded-xl border border-border/75 bg-card px-3 py-2 dark:border-border dark:bg-background">
       <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
         {label}
       </p>
@@ -811,7 +811,7 @@ function toneBoxClass(tone: PriceTone) {
     return `${base} border-rose-300/40 bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-200`;
   }
 
-  return `${base} border-border/75 bg-muted/45 text-muted-foreground dark:bg-[#111C31]`;
+  return `${base} border-border/75 bg-muted/45 text-muted-foreground dark:bg-card`;
 }
 
 function parseDecimal(value: string) {

@@ -516,7 +516,7 @@ export async function getRadarOpportunityByControl(
   }
 
   if (itemNumbersToFetchResults.length > 0 && itemResultsByItemNumber.size === 0) {
-    warnings.push("Resultados por item ainda nao responderam no tempo esperado. A pagina carregou sem esperar essa etapa.");
+    warnings.push("Resultados por item ainda não responderam no tempo esperado. A página carregou sem esperar essa etapa.");
   }
 
   const result = mapPurchaseDetailToRadarOpportunityDetail(detail, {

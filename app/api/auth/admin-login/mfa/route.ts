@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
 
     if (!user || user.role !== "ADMIN") {
       throw new AppError({
-        message: "Acesso nao autorizado.",
+        message: "Acesso não autorizado.",
         code: "UNAUTHORIZED",
         statusCode: 403,
         exposeMessage: true

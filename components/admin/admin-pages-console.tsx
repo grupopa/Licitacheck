@@ -378,7 +378,7 @@ export function AdminPagesConsole({ initialPages }: { initialPages: ManagedPage[
                   className={
                     isActive
                       ? "rounded-xl border border-[#2563EB] bg-blue-50 dark:bg-blue-950/30 px-4 py-3 text-left"
-                      : "rounded-xl border border-[#D7DEEA] bg-white px-4 py-3 text-left transition hover:bg-background"
+                      : "rounded-xl border border-[#D7DEEA] bg-card px-4 py-3 text-left transition hover:bg-background"
                   }
                 >
                   <p className="text-sm font-semibold text-card-foreground">{PAGE_KEY_LABELS[page.key]}</p>
@@ -398,7 +398,7 @@ export function AdminPagesConsole({ initialPages }: { initialPages: ManagedPage[
           </div>
 
           {activePage ? (
-            <div className="space-y-4 rounded-2xl border border-[#D7DEEA] bg-white p-4">
+            <div className="space-y-4 rounded-2xl border border-[#D7DEEA] bg-card p-4">
               <div>
                 <p className="text-sm font-semibold text-card-foreground">{activePage.title}</p>
                 <p className="mt-1 text-xs text-muted-foreground">{activePage.description}</p>
@@ -411,7 +411,7 @@ export function AdminPagesConsole({ initialPages }: { initialPages: ManagedPage[
                     onClick={() => setEditorMode("visual")}
                     className={
                       editorMode === "visual"
-                        ? "inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-semibold text-foreground shadow-sm"
+                        ? "inline-flex items-center gap-2 rounded-full bg-card px-4 py-2 text-xs font-semibold text-foreground shadow-sm"
                         : "inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-muted-foreground"
                     }
                   >
@@ -426,7 +426,7 @@ export function AdminPagesConsole({ initialPages }: { initialPages: ManagedPage[
                     }}
                     className={
                       editorMode === "html"
-                        ? "inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-semibold text-foreground shadow-sm"
+                        ? "inline-flex items-center gap-2 rounded-full bg-card px-4 py-2 text-xs font-semibold text-foreground shadow-sm"
                         : "inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-muted-foreground"
                     }
                   >
@@ -498,7 +498,7 @@ export function AdminPagesConsole({ initialPages }: { initialPages: ManagedPage[
                       onDragStart={handleDragStart}
                       onDragOver={(event) => event.preventDefault()}
                       onDrop={handleDrop}
-                      className="admin-visual-page-editor min-h-[520px] overflow-auto rounded-2xl border border-[#D7DEEA] bg-white p-5 text-foreground outline-none focus:border-[#2563EB]"
+                      className="admin-visual-page-editor min-h-[520px] overflow-auto rounded-2xl border border-[#D7DEEA] bg-card p-5 text-foreground outline-none focus:border-[#2563EB]"
                     />
                   </div>
                 ) : (

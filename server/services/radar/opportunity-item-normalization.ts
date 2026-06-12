@@ -336,7 +336,7 @@ export async function saveNormalizedOpportunityItems(input: {
             queryTextNormalized: [existingText, ...newTokens]
               .filter(Boolean)
               .join(" ")
-              .slice(0, 8000)
+              .slice(0, 2600)
           }
         });
       }

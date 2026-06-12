@@ -375,7 +375,7 @@ export function AgendaWorkspace() {
             type="button"
             size="sm"
             variant="outline"
-            className="h-9 gap-1.5 rounded-xl border-white/10 bg-white/[0.04] text-xs text-muted-foreground hover:bg-white/[0.08]"
+            className="h-9 gap-1.5 rounded-xl border-white/10 bg-card/[0.04] text-xs text-muted-foreground hover:bg-card/[0.08]"
             onClick={handleExportIcs}
           >
             <CalendarDays className="h-3.5 w-3.5" />
@@ -385,7 +385,7 @@ export function AgendaWorkspace() {
             type="button"
             size="sm"
             variant="outline"
-            className="h-9 gap-1.5 rounded-xl border-white/10 bg-white/[0.04] text-xs text-muted-foreground hover:bg-white/[0.08]"
+            className="h-9 gap-1.5 rounded-xl border-white/10 bg-card/[0.04] text-xs text-muted-foreground hover:bg-card/[0.08]"
             onClick={() => {
               const webcalUrl = `${window.location.origin}/api/agenda?format=ics`;
               void navigator.clipboard.writeText(webcalUrl);
@@ -507,7 +507,7 @@ export function AgendaWorkspace() {
               </div>
               <button
                 type="button"
-                className="rounded-full p-1 text-muted-foreground hover:bg-white/10 hover:text-foreground"
+                className="rounded-full p-1 text-muted-foreground hover:bg-card/10 hover:text-foreground"
                 onClick={() => setSelectedEvent(null)}
               >
                 <X className="h-4 w-4" />
@@ -535,8 +535,8 @@ export function AgendaWorkspace() {
                     className={cn(
                       "h-8 rounded-lg text-xs",
                       selectedEvent.status === status
-                        ? "bg-white/10 text-foreground"
-                        : "text-muted-foreground hover:bg-white/[0.06] hover:text-foreground"
+                        ? "bg-card/10 text-foreground"
+                        : "text-muted-foreground hover:bg-card/[0.06] hover:text-foreground"
                     )}
                     onClick={() => { void setStatus(selectedEvent, status); setSelectedEvent(null); }}
                   >
@@ -552,7 +552,7 @@ export function AgendaWorkspace() {
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="h-9 w-full justify-start gap-2 rounded-xl border-white/10 bg-white/[0.03] text-xs text-muted-foreground hover:bg-white/[0.08]"
+                  className="h-9 w-full justify-start gap-2 rounded-xl border-white/10 bg-card/[0.03] text-xs text-muted-foreground hover:bg-card/[0.08]"
                   disabled={Boolean(movingToOpportunities[selectedEvent.id])}
                   onClick={() => { void moveToOpportunities(selectedEvent); setSelectedEvent(null); }}
                 >
@@ -565,7 +565,7 @@ export function AgendaWorkspace() {
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="h-9 w-full justify-start gap-2 rounded-xl border-white/10 bg-white/[0.03] text-xs text-muted-foreground hover:bg-white/[0.08]"
+                    className="h-9 w-full justify-start gap-2 rounded-xl border-white/10 bg-card/[0.03] text-xs text-muted-foreground hover:bg-card/[0.08]"
                     onClick={() => window.open(selectedEvent.radarUrl!, "_blank", "noopener,noreferrer")}
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
@@ -578,7 +578,7 @@ export function AgendaWorkspace() {
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="h-9 w-full justify-start gap-2 rounded-xl border-white/10 bg-white/[0.03] text-xs text-muted-foreground hover:bg-white/[0.08] sm:col-span-2"
+                    className="h-9 w-full justify-start gap-2 rounded-xl border-white/10 bg-card/[0.03] text-xs text-muted-foreground hover:bg-card/[0.08] sm:col-span-2"
                     onClick={() => window.open(selectedEvent.officialUrl!, "_blank", "noopener,noreferrer")}
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
@@ -592,7 +592,7 @@ export function AgendaWorkspace() {
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="flex-1 h-9 justify-center gap-1.5 rounded-xl border-white/10 bg-white/[0.03] text-xs text-muted-foreground hover:bg-white/[0.08]"
+                  className="flex-1 h-9 justify-center gap-1.5 rounded-xl border-white/10 bg-card/[0.03] text-xs text-muted-foreground hover:bg-card/[0.08]"
                   onClick={() => { void setStatus(selectedEvent, "DONE"); setSelectedEvent(null); }}
                 >
                   <Check className="h-3.5 w-3.5" />

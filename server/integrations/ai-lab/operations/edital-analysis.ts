@@ -53,7 +53,15 @@ export async function runEditalAnalysis(
       status?: string;
       jobId?: string;
       analysisRunId?: string;
-      result?: Record<string, unknown>;
+      result?: {
+        decisao?: string;
+        confianca?: number;
+        resumoExecutivo?: string;
+        riscos?: string[];
+        exigenciasRelevantes?: string[];
+        professionalReport?: Record<string, unknown>;
+        documentSelection?: Record<string, unknown>;
+      };
     }>({
       path: "/api/v1/analyze-edital",
       files: [
@@ -80,17 +88,25 @@ export async function runEditalAnalysis(
         jobId: rawResponse.jobId,
       });
 
-      const result = await aiLabPollJob<{
+      const pollResult = await aiLabPollJob<{
         status?: string;
         analysisRunId?: string;
-        result?: Record<string, unknown>;
+        result?: {
+          decisao?: string;
+          confianca?: number;
+          resumoExecutivo?: string;
+          riscos?: string[];
+          exigenciasRelevantes?: string[];
+          professionalReport?: Record<string, unknown>;
+          documentSelection?: Record<string, unknown>;
+        };
       }>({
         jobId: rawResponse.jobId,
         endpoint: "/api/v1/analyze-edital/job",
         apiKey,
       });
 
-      if (!result) {
+      if (!pollResult) {
         operationLogger.warn("Job do AI Lab não retornou resultado.", {
           analysisId: input.analysisId,
           jobId: rawResponse.jobId,
@@ -101,9 +117,9 @@ export async function runEditalAnalysis(
       const adapted = adaptEditalResponse(
         {
           status: "completed",
-          analysisRunId: (result as any).analysisRunId,
+          analysisRunId: pollResult.analysisRunId,
           jobId: rawResponse.jobId,
-          result: result,
+          result: pollResult.result,
         },
         input.analysisId
       );
@@ -124,7 +140,7 @@ export async function runEditalAnalysis(
         status: "completed",
         analysisRunId: rawResponse.analysisRunId,
         jobId: rawResponse.jobId,
-        result: rawResponse,
+        result: rawResponse.result,
       },
       input.analysisId
     );

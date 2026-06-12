@@ -1107,7 +1107,7 @@ function buildAiContext(
       (section) => `${section.section}: ${section.summary}`
     ),
     snapshot.opportunity?.estimatedTotalValueCents
-      ? `Valor estimado consolidado: ${formatBrlFromCents(snapshot.opportunity.estimatedTotalValueCents) ?? "nao informado"}`
+      ? `Valor estimado consolidado: ${formatBrlFromCents(snapshot.opportunity.estimatedTotalValueCents) ?? "não informado"}`
       : ""
   ];
 

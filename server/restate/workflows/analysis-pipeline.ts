@@ -243,8 +243,8 @@ export const analysisPipelineService = restate.service({
         if (downloadResult.tempDir) {
           try {
             await rm(downloadResult.tempDir, { recursive: true, force: true });
-          } catch {
-            // Non-critical — temp files will be cleaned by OS eventually
+          } catch (error) {
+            pipelineLogger.warn("Failed to cleanup temp files", { error: String(error) });
           }
         }
       });

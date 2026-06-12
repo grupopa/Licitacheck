@@ -162,7 +162,7 @@ export async function verifyEmailToken(token: string) {
 
   if (!verificationToken) {
     throw new AppError({
-      message: "O link de ativacao e invalido ou ja foi utilizado.",
+      message: "O link de ativação é inválido ou já foi utilizado.",
       code: "EMAIL_VERIFICATION_INVALID",
       statusCode: 400
     });

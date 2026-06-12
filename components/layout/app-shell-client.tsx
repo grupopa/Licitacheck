@@ -188,7 +188,7 @@ export function AppShellClient({
   }, [pathname]);
 
   if (isPublic) {
-    return <div className="min-h-screen bg-white">{children}</div>;
+    return <div className="min-h-screen bg-card">{children}</div>;
   }
 
   if (user.isAdmin && isAdminRoute) {

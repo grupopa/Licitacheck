@@ -57,7 +57,7 @@ export function AuthPageShell({ children, title, subtitle }: AuthPageShellProps)
                 return (
                   <div
                     key={item.label}
-                    className="grid grid-cols-[40px_1fr] gap-3 rounded-lg border border-white/70 bg-white/55 p-4 shadow-sm backdrop-blur"
+                    className="grid grid-cols-[40px_1fr] gap-3 rounded-lg border border-white/70 bg-card/55 p-4 shadow-sm backdrop-blur"
                   >
                     <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-primary/15 bg-primary/10 text-primary">
                       <Icon className="h-5 w-5" aria-hidden="true" />

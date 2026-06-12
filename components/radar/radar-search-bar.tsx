@@ -93,7 +93,7 @@ export function RadarSearchBar({
         <Input
           aria-label="Buscar oportunidades"
           data-radar-search-input
-          className="h-14 rounded-2xl border border-white/10 bg-white/[0.07] pl-12 pr-14 text-base text-foreground placeholder:text-muted-foreground focus:border-blue-500/60 focus:bg-white/[0.10] transition-colors"
+          className="h-14 rounded-2xl border border-white/10 bg-card/[0.07] pl-12 pr-14 text-base text-foreground placeholder:text-muted-foreground focus:border-blue-500/60 focus:bg-card/[0.10] transition-colors"
           placeholder={placeholder}
           ref={inputRef}
           value={query}
@@ -133,7 +133,7 @@ export function RadarSearchBar({
             <button
               key={s}
               type="button"
-              className="flex w-full items-center gap-2.5 px-4 py-2.5 text-sm text-muted-foreground transition hover:bg-white/10"
+              className="flex w-full items-center gap-2.5 px-4 py-2.5 text-sm text-muted-foreground transition hover:bg-card/10"
               onMouseDown={() => {
                 onQueryChange(s);
                 setShowRecentSearches(false);
@@ -158,7 +158,7 @@ export function RadarSearchBar({
           <button
             type="button"
             onClick={onClearCatalog}
-            className="shrink-0 rounded-full p-1 text-muted-foreground transition hover:bg-white/10 hover:text-foreground"
+            className="shrink-0 rounded-full p-1 text-muted-foreground transition hover:bg-card/10 hover:text-foreground"
             aria-label="Remover filtro CATMAT/CATSER"
           >
             <X className="h-3.5 w-3.5" />
@@ -176,7 +176,7 @@ export function RadarSearchBar({
               <button
                 key={`${suggestion.type}-${suggestion.code}`}
                 type="button"
-                className="flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-white/10"
+                className="flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-card/10"
                 onMouseDown={(event) => {
                   event.preventDefault();
                   handleSelectCatalog(suggestion);

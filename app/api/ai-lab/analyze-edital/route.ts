@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
@@ -16,30 +17,41 @@ const routeLogger = logger.child({
   route: "POST /api/ai-lab/analyze-edital",
 });
 
+const analyzeEditalBodySchema = z.object({
+  analysisId: z.string().min(1, "Campo 'analysisId' é obrigatório."),
+  documents: z.array(z.object({
+    buffer: z.unknown(),
+    filename: z.string(),
+    mimeType: z.string(),
+  })).min(1, "É necessário ao menos um documento."),
+  metadata: z.record(z.string(), z.unknown()).optional(),
+});
+
 export async function POST(request: Request) {
   try {
     const user = await requireCurrentUserForApi(request);
 
     if (!isEnabled()) {
       return NextResponse.json(
-        { error: "AI Lab esta desabilitado.", code: "AI_LAB_DISABLED" },
+        { error: "AI Lab está desabilitado.", code: "AI_LAB_DISABLED" },
         { status: 503 }
       );
     }
 
     if (!isCapabilityEnabled("analysis")) {
       return NextResponse.json(
-        { error: "Capacidade de analise nao esta habilitada.", code: "ANALYSIS_DISABLED" },
+        { error: "Capacidade de análise não está habilitada.", code: "ANALYSIS_DISABLED" },
         { status: 503 }
       );
     }
 
-    const body = (await request.json()) as Partial<AnalyzeEditalInput>;
+    const body = await request.json();
+    const parsed = analyzeEditalBodySchema.safeParse(body);
 
-    if (!body.analysisId || !body.documents || !Array.isArray(body.documents) || body.documents.length === 0) {
+    if (!parsed.success) {
       return NextResponse.json(
         {
-          error: "Campos obrigatorios: analysisId, documents (array nao vazio).",
+          error: parsed.error.issues[0]?.message ?? "Dados inválidos.",
           code: "VALIDATION_ERROR",
         },
         { status: 400 }
@@ -47,16 +59,16 @@ export async function POST(request: Request) {
     }
 
     const input: AnalyzeEditalInput = {
-      analysisId: body.analysisId,
-      documents: body.documents,
-      metadata: body.metadata,
+      analysisId: parsed.data.analysisId,
+      documents: parsed.data.documents as AnalyzeEditalInput["documents"],
+      metadata: parsed.data.metadata,
       userPlan: user.subscription.plan.key,
     };
 
     const apiKey = await resolveAiLabApiKey({});
     if (!apiKey) {
       return NextResponse.json(
-        { error: "Chave de API do AI Lab nao configurada.", code: "AI_LAB_NO_API_KEY" },
+        { error: "Chave de API do AI Lab não configurada.", code: "AI_LAB_NO_API_KEY" },
         { status: 503 }
       );
     }

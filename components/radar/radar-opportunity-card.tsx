@@ -196,12 +196,12 @@ function OpportunityCardMenu({
   return (
     <details className="group relative shrink-0">
       <summary
-        className="inline-flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-full border border-border/70 bg-white text-muted-foreground transition hover:bg-secondary/40 dark:bg-[#111C31] dark:text-muted-foreground"
+        className="inline-flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-full border border-border/70 bg-card text-muted-foreground transition hover:bg-secondary/40 dark:bg-card dark:text-muted-foreground"
         aria-label="Mais ações"
       >
         <MoreHorizontal className="h-4 w-4" />
       </summary>
-      <div className="absolute right-0 z-20 mt-2 w-44 overflow-hidden rounded-xl border border-border/70 bg-white p-1.5 shadow-lg dark:bg-[#111C31]">
+      <div className="absolute right-0 z-20 mt-2 w-44 overflow-hidden rounded-xl border border-border/70 bg-card p-1.5 shadow-lg dark:bg-card">
         <MenuLink href={detailHref} onClick={onOpenDetail}>Detalhes</MenuLink>
         <MenuExternalLink href={pncpUrl}>Portal PNCP</MenuExternalLink>
         <MenuExternalLink href={processUrl}>Processo</MenuExternalLink>
@@ -353,7 +353,7 @@ export function OpportunityCard({
           </span>
           <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
             {card.metadataBadges.slice(0, 1).map((badge) => (
-              <span key={badge} className="shrink-0 rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+              <span key={badge} className="shrink-0 rounded-full border border-white/10 bg-card/[0.06] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
                 {badge}
               </span>
             ))}
@@ -388,13 +388,13 @@ export function OpportunityCard({
               disabled={isRejected}
               className={cn(
                 "flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 transition",
-                isFavorite ? "bg-amber-300/15 text-amber-300" : "text-muted-foreground hover:bg-white/10 hover:text-foreground"
+                isFavorite ? "bg-amber-300/15 text-amber-300" : "text-muted-foreground hover:bg-card/10 hover:text-foreground"
               )}
               onClick={onToggleFavorite}
             >
               <Star className={cn("h-3 w-3", isFavorite && "fill-amber-300")} />
             </button>
-            <Button asChild variant="outline" className="h-7 rounded-lg border-white/15 bg-white/[0.03] px-2.5 text-xs text-muted-foreground hover:bg-white/10">
+            <Button asChild variant="outline" className="h-7 rounded-lg border-white/15 bg-card/[0.03] px-2.5 text-xs text-muted-foreground hover:bg-card/10">
               <Link href={detailHref} onClick={handleOpenDetail}>Ver</Link>
             </Button>
             <div className="hidden sm:block">
@@ -466,7 +466,7 @@ export function OpportunityCard({
           {card.metadataBadges.slice(0, 1).map((badge, badgeIndex) => (
             <span
               key={badge}
-              className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground"
+              className="rounded-full border border-white/10 bg-card/[0.06] px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground"
               title={
                 badgeIndex === 0 ? `Fonte: ${card.sourceTooltip}` : `Controle: ${card.controlLabel}`
               }
@@ -500,7 +500,7 @@ export function OpportunityCard({
             disabled={isRejected}
             className={cn(
               "flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 transition",
-              isFavorite ? "bg-amber-300/15 text-amber-300" : "text-muted-foreground hover:bg-white/10 hover:text-foreground"
+              isFavorite ? "bg-amber-300/15 text-amber-300" : "text-muted-foreground hover:bg-card/10 hover:text-foreground"
             )}
             onClick={onToggleFavorite}
           >
@@ -545,7 +545,7 @@ export function OpportunityCard({
       </Link>
 
       {/* Value + Deadline block - clear separation */}
-      <div className="mt-3 grid grid-cols-2 gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-3">
+      <div className="mt-3 grid grid-cols-2 gap-3 rounded-xl border border-white/10 bg-card/[0.04] p-3">
         <div className="min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Valor estimado</p>
           <p className="mt-0.5 text-lg font-bold leading-tight text-blue-400 dark:text-blue-300 tabular-nums whitespace-nowrap">
@@ -591,7 +591,7 @@ export function OpportunityCard({
                   ? "border-rose-300/25 bg-rose-400/10 text-rose-100"
                   : flag.severity === "medium"
                     ? "border-amber-300/25 bg-amber-400/10 text-amber-100"
-                    : "border-slate-300/15 bg-white/[0.05] text-muted-foreground"
+                    : "border-slate-300/15 bg-card/[0.05] text-muted-foreground"
               )}
             >
               {flag.label}
@@ -617,7 +617,7 @@ export function OpportunityCard({
             {card.primaryActionLabel}
           </Button>
         )}
-        <Button asChild variant="ghost" className="h-9 rounded-xl px-3 text-muted-foreground hover:bg-white/10 hover:text-foreground">
+        <Button asChild variant="ghost" className="h-9 rounded-xl px-3 text-muted-foreground hover:bg-card/10 hover:text-foreground">
           <Link href={detailHref} onClick={handleOpenDetail}>
             Detalhes
           </Link>

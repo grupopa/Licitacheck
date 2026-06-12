@@ -587,7 +587,7 @@ function DownloadCard({
       >
         <a href={disabled ? undefined : href} aria-disabled={disabled}>
           <Download className="mr-2 h-3.5 w-3.5" />
-          {disabled ? "Indisponivel" : buttonLabel}
+          {disabled ? "Indisponível" : buttonLabel}
         </a>
       </Button>
     </div>

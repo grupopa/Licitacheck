@@ -37,7 +37,7 @@ export function createUnsupportedStripeWebhookProvider(): BillingProvider {
   return {
     async createCheckout() {
       throw new AppError({
-        message: "Stripe nao configurada para checkout.",
+        message: "Stripe não configurada para checkout.",
         code: "STRIPE_PROVIDER_NOT_CONFIGURED",
         statusCode: 503,
         exposeMessage: true

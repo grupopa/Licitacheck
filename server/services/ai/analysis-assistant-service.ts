@@ -428,7 +428,7 @@ function buildDeterministicProposalDraft(input: {
     limitText(opportunity?.procurementObject, 220) ||
     limitText(input.analysis.notes, 220) ||
     "Objeto nao identificado com clareza no material estruturado.";
-  const agencyLabel = normalizeWhitespace(input.analysis.agency || "Orgao nao informado");
+  const agencyLabel = normalizeWhitespace(input.analysis.agency || "Órgão não informado");
   const caseLabel = normalizeWhitespace(input.analysis.caseName || "Caso sem nome");
   const strategy = readJsonStringArray(opportunity?.strategyActions).slice(0, 3);
 
@@ -948,7 +948,7 @@ function buildFallbackWarning(error: unknown) {
       }
 
       if (isModelNotFoundError(error)) {
-        return `Modelo Gemini ${serverEnv.GEMINI_MODEL} nao encontrado/indisponivel. ${fallbackSuffix}`;
+        return `Modelo Gemini ${serverEnv.GEMINI_MODEL} não encontrado/indisponível. ${fallbackSuffix}`;
       }
 
       return `Gemini retornou erro HTTP ${error.status ?? "desconhecido"}. ${fallbackSuffix}`;
@@ -972,7 +972,7 @@ function buildFallbackWarning(error: unknown) {
 
     if (error.code === "GROQ_HTTP_ERROR") {
       if (isModelNotFoundError(error)) {
-        return `Modelo Groq ${serverEnv.GROQ_MODEL} nao encontrado/indisponivel. ${fallbackSuffix}`;
+        return `Modelo Groq ${serverEnv.GROQ_MODEL} não encontrado/indisponível. ${fallbackSuffix}`;
       }
 
       return `Groq retornou erro HTTP ${error.status ?? "desconhecido"}. ${fallbackSuffix}`;
@@ -996,7 +996,7 @@ function buildFallbackWarning(error: unknown) {
 
     if (error.code === "OPENAI_HTTP_ERROR") {
       if (isModelNotFoundError(error)) {
-        return `Modelo OpenAI-compatible ${serverEnv.OPENAI_MODEL} nao encontrado/indisponivel. ${fallbackSuffix}`;
+        return `Modelo OpenAI-compatible ${serverEnv.OPENAI_MODEL} não encontrado/indisponível. ${fallbackSuffix}`;
       }
 
       return `OpenAI-compatible retornou erro HTTP ${error.status ?? "desconhecido"}. ${fallbackSuffix}`;
@@ -1019,7 +1019,7 @@ function buildFallbackWarning(error: unknown) {
 
   if (error.code === "OLLAMA_HTTP_ERROR") {
     if (isModelNotFoundError(error)) {
-      return `Modelo ${serverEnv.OLLAMA_MODEL} nao encontrado no Ollama. Rode 'ollama pull ${serverEnv.OLLAMA_MODEL}' e tente novamente. ${fallbackSuffix}`;
+      return `Modelo ${serverEnv.OLLAMA_MODEL} não encontrado no Ollama. Rode 'ollama pull ${serverEnv.OLLAMA_MODEL}' e tente novamente. ${fallbackSuffix}`;
     }
 
     return `Ollama retornou erro HTTP ${error.status ?? "desconhecido"}. ${fallbackSuffix}`;
@@ -1327,7 +1327,7 @@ export async function getAnalysisAssistantHistory(input: {
 
   if (!analysis) {
     throw new AppError({
-      message: "Analise nao encontrada para este usuario.",
+      message: "Análise não encontrada para este usuário.",
       statusCode: 404,
       code: "ANALYSIS_NOT_FOUND",
       exposeMessage: true
@@ -1381,7 +1381,7 @@ export async function askAnalysisAssistant(input: {
 
   if (!analysis) {
     throw new AppError({
-      message: "Analise nao encontrada para este usuario.",
+      message: "Análise não encontrada para este usuário.",
       statusCode: 404,
       code: "ANALYSIS_NOT_FOUND",
       exposeMessage: true

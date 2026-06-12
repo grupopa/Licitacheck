@@ -103,7 +103,7 @@ export async function GET(request: Request) {
     return handleApiRouteError({
       error,
       route: "GET /api/radar/opportunity",
-      fallbackMessage: "Falha ao carregar detalhe da licitacao no Radar."
+      fallbackMessage: "Falha ao carregar detalhe da licitação no Radar."
     });
   }
 }

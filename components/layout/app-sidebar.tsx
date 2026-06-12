@@ -286,7 +286,7 @@ export const AppSidebar = memo(function AppSidebar({
       {!desktopCollapsed && (
         <div className="border-t border-white/10 px-4 py-4 space-y-3">
           {copy.showFooter && (
-            <div className="rounded-xl bg-white/10 px-4 py-3">
+            <div className="rounded-xl bg-card/10 px-4 py-3">
               <p className="text-[11px] font-semibold uppercase tracking-widest text-foreground/50">
                 {copy.footerTitle}
               </p>
@@ -398,7 +398,7 @@ const SidebarLink = memo(function SidebarLink({
         collapsed ? "justify-center px-2" : "gap-3 px-3",
         isActive
           ? "bg-[#2563EB] text-white shadow-sm"
-          : "text-slate-300 hover:bg-white/10 hover:text-white"
+          : "text-slate-300 hover:bg-card/10 hover:text-white"
       )}
     >
       <Icon className="h-4 w-4 shrink-0" />
@@ -408,7 +408,7 @@ const SidebarLink = memo(function SidebarLink({
           {item.shortcut && (
             <span className="ml-1 hidden gap-0.5 opacity-0 transition-opacity group-hover:opacity-60 lg:flex">
               {item.shortcut.split(" ").map((k, i) => (
-                <kbd key={i} className="rounded border border-white/20 bg-white/10 px-1 py-0.5 font-mono text-[9px] text-slate-200/80">
+                <kbd key={i} className="rounded border border-white/20 bg-card/10 px-1 py-0.5 font-mono text-[9px] text-slate-200/80">
                   {k}
                 </kbd>
               ))}

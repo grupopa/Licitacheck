@@ -363,7 +363,7 @@ function buildPortalOpportunityData(
       ]
         .filter(Boolean)
         .join(" ")
-    ),
+    )?.slice(0, 2600) ?? null,
     agency: candidate.agency ?? "Órgão não informado",
     agencyNormalized: normalizeAgencyName(candidate.agency),
     uf: candidate.uf?.toUpperCase() ?? null,

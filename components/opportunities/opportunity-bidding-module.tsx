@@ -34,15 +34,15 @@ export function OpportunityBiddingModule({
 
   return (
     <div className="space-y-4">
-      <section className="rounded-xl border border-border bg-background p-4 dark:border-[#1E2A44] dark:bg-[#111C31]">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground dark:text-[#94A3B8]">
+      <section className="rounded-xl border border-border bg-background p-4 dark:border-border dark:bg-card">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
           Selecionar licitacao
         </p>
         <div className="mt-3 grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
           <div className="space-y-2">
             <label
               htmlFor="bidding-opportunity-select"
-              className="text-sm font-medium text-foreground dark:text-[#E2E8F0]"
+              className="text-sm font-medium text-foreground"
             >
               Licitacao para configurar lances
             </label>
@@ -50,7 +50,7 @@ export function OpportunityBiddingModule({
               id="bidding-opportunity-select"
               value={selectedAnalysisId}
               onChange={(event) => setSelectedAnalysisId(event.target.value)}
-              className="h-11 w-full rounded-lg border border-[#D0D5DD] bg-white px-3 text-sm text-foreground outline-none ring-0 focus:border-[#93C5FD] dark:border-[#2B3A55] dark:bg-[#0F172A] dark:text-[#E2E8F0]"
+              className="h-11 w-full rounded-lg border border-[#D0D5DD] bg-card px-3 text-sm text-foreground outline-none ring-0 focus:border-[#93C5FD] dark:border-border dark:bg-background dark:text-foreground"
             >
               {opportunities.map((item) => (
                 <option key={item.id} value={item.id}>
@@ -59,7 +59,7 @@ export function OpportunityBiddingModule({
               ))}
             </select>
             {selectedOpportunity ? (
-              <p className="text-sm text-muted-foreground dark:text-[#94A3B8]">
+              <p className="text-sm text-muted-foreground">
                 {selectedOpportunity.agency} | Sessao {formatOfficialSessionDateTime(selectedOpportunity.sessionDate)}
               </p>
             ) : null}

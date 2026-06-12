@@ -282,7 +282,7 @@ export async function runQualificationAutoFetch(input: {
 
   if (!cnpj) {
     throw new AppError({
-      message: "CNPJ nao encontrado no cadastro da empresa. Atualize o cadastro para busca automatica.",
+      message: "CNPJ não encontrado no cadastro da empresa. Atualize o cadastro para busca automática.",
       code: "QUALIFICATION_AUTO_FETCH_CNPJ_MISSING",
       statusCode: 400,
       exposeMessage: true
@@ -291,7 +291,7 @@ export async function runQualificationAutoFetch(input: {
 
   if (!isValidCnpj(cnpj)) {
     throw new AppError({
-      message: "CNPJ informado no cadastro esta invalido. Corrija para executar a busca automatica.",
+      message: "CNPJ informado no cadastro está inválido. Corrija para executar a busca automática.",
       code: "QUALIFICATION_AUTO_FETCH_CNPJ_INVALID",
       statusCode: 400,
       exposeMessage: true

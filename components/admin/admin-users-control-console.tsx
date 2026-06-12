@@ -343,7 +343,7 @@ export function AdminUsersControlConsole({
                     <TableCell>
                       <div className="space-y-2">
                         <select
-                          className="h-9 w-full rounded-xl border border-[#CBD5E1] bg-white px-2 text-xs"
+                          className="h-9 w-full rounded-xl border border-[#CBD5E1] bg-card px-2 text-xs"
                           value={draftPlanById[user.id] ?? "FREE_TRIAL"}
                           onChange={(event) =>
                             setDraftPlanById((current) => ({ ...current, [user.id]: event.target.value as PlanKey }))
@@ -354,7 +354,7 @@ export function AdminUsersControlConsole({
                           ))}
                         </select>
                         <select
-                          className="h-9 w-full rounded-xl border border-[#CBD5E1] bg-white px-2 text-xs"
+                          className="h-9 w-full rounded-xl border border-[#CBD5E1] bg-card px-2 text-xs"
                           value={draftRoleById[user.id] ?? "CUSTOMER"}
                           onChange={(event) =>
                             setDraftRoleById((current) => ({ ...current, [user.id]: event.target.value as UserRole }))

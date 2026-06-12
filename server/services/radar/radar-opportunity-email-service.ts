@@ -418,7 +418,7 @@ async function finishJobLock(input: {
     });
 
     throw new AppError({
-      message: "Registro de execucao do job de e-mail de oportunidades nao encontrado para finalizacao.",
+      message: "Registro de execução do job de e-mail de oportunidades não encontrado para finalização.",
       code: "OPPORTUNITY_EMAIL_JOB_RUN_NOT_FOUND",
       statusCode: 500,
       exposeMessage: false,
@@ -595,7 +595,7 @@ export async function dispatchOpportunityEmails(input?: {
   const jobRunId = input?.dryRun === true ? undefined : lock.jobRunId;
   if (input?.dryRun !== true && !jobRunId) {
     throw new AppError({
-      message: "Registro de execucao do job de e-mail de oportunidades nao foi criado.",
+      message: "Registro de execução do job de e-mail de oportunidades não foi criado.",
       code: "OPPORTUNITY_EMAIL_JOB_RUN_MISSING",
       statusCode: 500,
       exposeMessage: false,
@@ -641,7 +641,7 @@ export async function dispatchOpportunityEmails(input?: {
     if (input?.dryRun !== true) {
       if (!jobRunId) {
         throw new AppError({
-          message: "Registro de execucao do job de e-mail de oportunidades nao foi criado.",
+          message: "Registro de execução do job de e-mail de oportunidades não foi criado.",
           code: "OPPORTUNITY_EMAIL_JOB_RUN_MISSING",
           statusCode: 500,
           exposeMessage: false,
@@ -1382,8 +1382,8 @@ function mapScoredOpportunity(
     opportunityId: candidate.numeroControlePncp,
     editalId: candidate.procurementNumber,
     title,
-    agency: candidate.agency ?? "Orgao nao informado",
-    location: [candidate.city, candidate.uf].filter(Boolean).join("/") || "Local nao informado",
+    agency: candidate.agency ?? "Órgão não informado",
+    location: [candidate.city, candidate.uf].filter(Boolean).join("/") || "Local não informado",
     modality: candidate.modalidadeNome ?? "Modalidade nao informada",
     deadline: deadline?.toISOString() ?? null,
     estimatedValue: candidate.valorTotalEstimado ?? null,
@@ -1607,7 +1607,7 @@ export async function processOpportunityEmailQueue(input?: {
       if (!metadata?.email) {
         throw new AppError({
           code: "OPPORTUNITY_EMAIL_PAYLOAD_MISSING",
-          message: "Payload do e-mail de oportunidade nao encontrado.",
+          message: "Payload do e-mail de oportunidade não encontrado.",
           statusCode: 500
         });
       }
@@ -2000,14 +2000,14 @@ function buildErrorDetails(error: unknown) {
 
   return {
     code: "OPPORTUNITY_EMAIL_FAILED",
-    message: "Falha nao identificada durante envio de e-mail."
+    message: "Falha não identificada durante envio de e-mail."
   };
 }
 
 function normalizeErrorMessage(value: string) {
   const normalized = String(value ?? "").trim().replace(/\s+/g, " ");
   if (!normalized) {
-    return "Falha nao identificada durante envio de e-mail.";
+    return "Falha não identificada durante envio de e-mail.";
   }
 
   return normalized.length <= 320 ? normalized : `${normalized.slice(0, 319)}...`;

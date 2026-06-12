@@ -1980,7 +1980,7 @@ export async function deleteOpportunityAnalysis(input: {
 
   if (!analysis) {
     throw new AppError({
-      message: "Licitacao nao localizada.",
+      message: "Licitação não localizada.",
       code: "OPPORTUNITY_NOT_FOUND",
       statusCode: 404
     });
@@ -4455,7 +4455,7 @@ async function getAnalysisOrThrow(userId: string, analysisId: string) {
 
   if (analysis.userId !== userId) {
     throw new AppError({
-      message: "Acesso negado para esta analise.",
+      message: "Acesso negado para esta análise.",
       code: "ANALYSIS_ACCESS_DENIED",
       statusCode: 403,
       exposeMessage: true
@@ -4689,7 +4689,7 @@ async function generateAiLabInsight(input: {
     });
 
     const fallbackStoragePath = latestEditalFile?.uploadedDocument.storagePath?.trim();
-    if (fallbackStoragePath) {
+    if (latestEditalFile && fallbackStoragePath) {
       try {
         documents.push({
           buffer: await fileStorage.read(fallbackStoragePath),

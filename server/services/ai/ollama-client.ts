@@ -2,6 +2,8 @@ import { z } from "zod";
 import JSON5 from "json5";
 import { jsonrepair } from "jsonrepair";
 
+import { logger } from "@/server/logging/logger";
+
 const ollamaResponseSchema = z.object({
   model: z.string().min(1),
   response: z.string(),
@@ -65,15 +67,21 @@ function parseJsonObject(payload: string) {
   const tryParse = (value: string) => {
     try {
       return JSON.parse(value) as unknown;
-    } catch {}
+    } catch (error) {
+      logger.warn("Ollama JSON.parse failed, trying JSON5", { error: String(error) });
+    }
 
     try {
       return JSON5.parse(value) as unknown;
-    } catch {}
+    } catch (error) {
+      logger.warn("Ollama JSON5.parse failed, trying jsonrepair", { error: String(error) });
+    }
 
     try {
       return JSON.parse(jsonrepair(value)) as unknown;
-    } catch {}
+    } catch (error) {
+      logger.warn("Ollama jsonrepair parse failed", { error: String(error) });
+    }
 
     return null;
   };

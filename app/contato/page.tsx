@@ -59,7 +59,7 @@ export default async function ContactPage({ searchParams }: ContactPageProps) {
                   detail={publicContactEmail}
                   href={`mailto:${publicContactEmail}`}
                 />
-                <div className="rounded-[10px] border border-white/10 bg-white/[0.05] p-4">
+                <div className="rounded-[10px] border border-white/10 bg-card/[0.05] p-4">
                   <p className="font-semibold text-white">{publicCompanyName}</p>
                   <p className="mt-1 text-sm text-slate-400">CNPJ {publicCompanyCnpj}</p>
                 </div>
@@ -99,7 +99,7 @@ export default async function ContactPage({ searchParams }: ContactPageProps) {
                   </label>
                   <label className="grid gap-2 text-sm font-semibold text-slate-300">
                     E-mail
-                    <Input name="email" type="email" required placeholder="voce@empresa.com.br" />
+                    <Input name="email" type="email" required placeholder="você@empresa.com.br" />
                   </label>
                 </div>
 
@@ -132,7 +132,7 @@ export default async function ContactPage({ searchParams }: ContactPageProps) {
                     asChild
                     type="button"
                     variant="outline"
-                    className="h-12 border border-white/15 bg-transparent px-7 text-slate-300 hover:bg-white/5"
+                    className="h-12 border border-white/15 bg-transparent px-7 text-slate-300 hover:bg-card/5"
                   >
                     <a href={publicWhatsappUrl} target="_blank" rel="noreferrer">
                       Chamar no WhatsApp
@@ -151,7 +151,7 @@ export default async function ContactPage({ searchParams }: ContactPageProps) {
               "Venda consultiva para equipes de licitação",
               "Suporte para contas e uso da plataforma"
             ].map((item) => (
-              <div key={item} className="flex items-center gap-3 rounded-[10px] border border-white/10 bg-white/[0.04] p-4">
+              <div key={item} className="flex items-center gap-3 rounded-[10px] border border-white/10 bg-card/[0.04] p-4">
                 <ShieldCheck className="h-5 w-5 shrink-0 text-emerald-400" />
                 <span className="text-sm font-medium text-slate-400">{item}</span>
               </div>
@@ -183,7 +183,7 @@ function ContactOption({
       href={href}
       target={external ? "_blank" : undefined}
       rel={external ? "noreferrer" : undefined}
-      className="flex items-center gap-3 rounded-[10px] border border-white/10 bg-white/[0.05] p-4 transition hover:bg-white/[0.1] hover:border-white/15"
+      className="flex items-center gap-3 rounded-[10px] border border-white/10 bg-card/[0.05] p-4 transition hover:bg-card/[0.1] hover:border-white/15"
     >
       <div className="flex h-10 w-10 items-center justify-center rounded-[8px] bg-amber-500 text-slate-950 transition hover:bg-amber-400">
         <Icon className="h-5 w-5" />

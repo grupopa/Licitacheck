@@ -51,7 +51,7 @@ export function assertUploadMetadataAllowed(file: File) {
 
   if (!fileName) {
     throw new AppError({
-      message: "Arquivo com nome invalido.",
+      message: "Arquivo com nome inválido.",
       code: "UPLOAD_INVALID_NAME",
       statusCode: 400
     });
@@ -59,7 +59,7 @@ export function assertUploadMetadataAllowed(file: File) {
 
   if (path.basename(originalName) !== originalName) {
     throw new AppError({
-      message: "O nome do arquivo informado nao e permitido.",
+      message: "O nome do arquivo informado não é permitido.",
       code: "UPLOAD_INVALID_FILE_BASENAME",
       statusCode: 400
     });
@@ -67,7 +67,7 @@ export function assertUploadMetadataAllowed(file: File) {
 
   if (controlCharactersTestRegex.test(fileName)) {
     throw new AppError({
-      message: "O nome do arquivo contem caracteres nao permitidos.",
+      message: "O nome do arquivo contém caracteres não permitidos.",
       code: "UPLOAD_INVALID_NAME_CHARACTERS",
       statusCode: 400
     });
@@ -83,7 +83,7 @@ export function assertUploadMetadataAllowed(file: File) {
 
   if (file.size <= 0) {
     throw new AppError({
-      message: "Arquivo vazio nao e permitido.",
+      message: "Arquivo vazio não é permitido.",
       code: "UPLOAD_EMPTY_FILE",
       statusCode: 400
     });
@@ -146,7 +146,7 @@ export function resolveAllowedUploadMimeType(file: File) {
 
   if (expectedMimeType && normalizedMimeType !== expectedMimeType) {
     throw new AppError({
-      message: "A extensao do arquivo nao corresponde ao tipo MIME informado.",
+      message: "A extensão do arquivo não corresponde ao tipo MIME informado.",
       code: "UPLOAD_MIME_EXTENSION_MISMATCH",
       statusCode: 415
     });

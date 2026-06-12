@@ -167,7 +167,7 @@ function RequirementCard({
               id={`${requirement.id}-category`}
               name="category"
               defaultValue={requirement.category}
-              className="flex h-11 w-full rounded-[18px] border border-input bg-white/90 px-4 text-sm outline-none transition-colors focus:border-primary/40"
+              className="flex h-11 w-full rounded-[18px] border border-input bg-card/90 px-4 text-sm outline-none transition-colors focus:border-primary/40"
             >
               {requirementCategories.map(([value, label]) => (
                 <option key={value} value={value}>
@@ -183,7 +183,7 @@ function RequirementCard({
               id={`${requirement.id}-required`}
               name="isRequired"
               defaultValue={requirement.isRequired ? "true" : "false"}
-              className="flex h-11 w-full rounded-[18px] border border-input bg-white/90 px-4 text-sm outline-none transition-colors focus:border-primary/40"
+              className="flex h-11 w-full rounded-[18px] border border-input bg-card/90 px-4 text-sm outline-none transition-colors focus:border-primary/40"
             >
               <option value="true">Obrigatório</option>
               <option value="false">Opcional</option>

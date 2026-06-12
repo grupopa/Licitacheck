@@ -84,7 +84,7 @@ export function handleChatApiRouteError(input: ChatRouteErrorInput) {
       retryable,
       hint: retryable
         ? "Tente novamente em alguns segundos."
-        : "Revise configuracao do provedor de IA e limite de uso."
+        : "Revise configuração do provedor de IA e limite de uso."
     };
 
     if (input.isAdmin) {
@@ -125,7 +125,7 @@ export function handleChatApiRouteError(input: ChatRouteErrorInput) {
       retryable,
       hint: retryable
         ? "Tente novamente em alguns segundos."
-        : "Revise configuracao do provedor de IA e limite de uso."
+        : "Revise configuração do provedor de IA e limite de uso."
     };
 
     if (input.isAdmin) {
@@ -166,7 +166,7 @@ export function handleChatApiRouteError(input: ChatRouteErrorInput) {
       retryable,
       hint: retryable
         ? "Tente novamente em alguns segundos."
-        : "Revise configuracao do provedor de IA e limite de uso."
+        : "Revise configuração do provedor de IA e limite de uso."
     };
 
     if (input.isAdmin) {

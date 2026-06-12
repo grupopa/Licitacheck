@@ -149,14 +149,14 @@ export function TcuBatchPanel() {
                 placeholder="00.000.000/0000-00"
                 value={entry.cnpj}
                 onChange={(e) => updateEntry(index, "cnpj", e.target.value)}
-                className="flex-1 min-w-[180px] px-3 py-1.5 text-sm rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder:text-gray-400"
+                className="flex-1 min-w-[180px] px-3 py-1.5 text-sm rounded-md border border-gray-300 dark:border-gray-600 bg-card dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder:text-gray-400"
               />
               <input
                 type="text"
                 placeholder="Razão Social (opcional)"
                 value={entry.razaoSocial}
                 onChange={(e) => updateEntry(index, "razaoSocial", e.target.value)}
-                className="flex-[2] px-3 py-1.5 text-sm rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder:text-gray-400"
+                className="flex-[2] px-3 py-1.5 text-sm rounded-md border border-gray-300 dark:border-gray-600 bg-card dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder:text-gray-400"
               />
               <button
                 onClick={() => removeEntry(index)}

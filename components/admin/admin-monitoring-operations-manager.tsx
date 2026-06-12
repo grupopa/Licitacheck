@@ -228,7 +228,7 @@ export function AdminMonitoringOperationsManager({
                     </td>
                     <td className="px-4 py-3">
                       <select
-                        className="h-9 rounded-xl border border-input/90 bg-white px-2 text-sm"
+                        className="h-9 rounded-xl border border-input/90 bg-card px-2 text-sm"
                         value={draft.status}
                         onChange={(event) =>
                           setDraftById((current) => ({
@@ -249,7 +249,7 @@ export function AdminMonitoringOperationsManager({
                     </td>
                     <td className="px-4 py-3">
                       <select
-                        className="h-9 rounded-xl border border-input/90 bg-white px-2 text-sm"
+                        className="h-9 rounded-xl border border-input/90 bg-card px-2 text-sm"
                         value={draft.priority}
                         onChange={(event) =>
                           setDraftById((current) => ({

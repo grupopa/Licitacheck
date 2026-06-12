@@ -167,7 +167,7 @@ export function CommandPalette({ isAdmin }: { isAdmin: boolean }) {
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
           />
-          <kbd className="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-xs text-muted-foreground">
+          <kbd className="rounded-md border border-white/10 bg-card/5 px-2 py-0.5 text-xs text-muted-foreground">
             ESC
           </kbd>
         </div>
@@ -188,7 +188,7 @@ export function CommandPalette({ isAdmin }: { isAdmin: boolean }) {
                       "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none",
                       safeIndex === index
                         ? "bg-[#2563EB] text-foreground"
-                        : "text-muted-foreground hover:bg-white/[0.06]"
+                        : "text-muted-foreground hover:bg-card/[0.06]"
                     )}
                   >
                     <item.icon className="h-4 w-4 shrink-0" />
@@ -225,7 +225,7 @@ export function CommandPalette({ isAdmin }: { isAdmin: boolean }) {
                         "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors",
                         safeIndex === globalIndex
                           ? "bg-[#2563EB] text-foreground"
-                          : "text-muted-foreground hover:bg-white/[0.06]"
+                          : "text-muted-foreground hover:bg-card/[0.06]"
                       )}
                     >
                       <item.icon className="h-4 w-4 shrink-0" />

@@ -2,6 +2,7 @@ import { unstable_cache } from "next/cache";
 
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
 import { prisma } from "@/server/db";
+import { logger } from "@/server/logging/logger";
 import { fetchJson } from "@/server/providers/shared/http-client";
 
 type LandingOpportunityRow = {
@@ -138,8 +139,8 @@ export const getLandingFeaturedOpportunity = unstable_cache(
       if (directPncpOpportunity) {
         return directPncpOpportunity;
       }
-    } catch {
-      // The landing page should keep rendering even when the public PNCP API is slow or unavailable.
+    } catch (error) {
+      logger.warn("Failed to fetch direct PNCP featured opportunity", { error: String(error) });
     }
 
     try {

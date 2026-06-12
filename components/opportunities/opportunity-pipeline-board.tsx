@@ -500,7 +500,7 @@ export function OpportunityPipelineBoard({
                     "inline-flex h-10 items-center gap-2 rounded-xl border px-4 text-sm font-medium transition-colors",
                     filterOpen || filterStage !== "ALL" || filterRisk !== "ALL"
                       ? "border-blue-400/60 bg-blue-500/10 text-blue-300"
-                      : "border-white/10 bg-[bg-slate-950 dark:bg-slate-950] text-slate-300 hover:border-white/20 hover:bg-white/[0.04] hover:text-white"
+                      : "border-white/10 bg-[bg-slate-950 dark:bg-slate-950] text-slate-300 hover:border-white/20 hover:bg-card/[0.04] hover:text-white"
                   )}
                 >
                   <Filter className="h-4 w-4" />
@@ -569,7 +569,7 @@ export function OpportunityPipelineBoard({
                     "inline-flex h-10 items-center gap-2 rounded-xl border px-4 text-sm font-medium transition-colors",
                     sortOpen || sortBy !== "rank"
                       ? "border-blue-400/60 bg-blue-500/10 text-blue-300"
-                      : "border-white/10 bg-[bg-slate-950 dark:bg-slate-950] text-slate-300 hover:border-white/20 hover:bg-white/[0.04] hover:text-white"
+                      : "border-white/10 bg-[bg-slate-950 dark:bg-slate-950] text-slate-300 hover:border-white/20 hover:bg-card/[0.04] hover:text-white"
                   )}
                 >
                   <ArrowUpDown className="h-4 w-4" />
@@ -586,7 +586,7 @@ export function OpportunityPipelineBoard({
                           "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors",
                           sortBy === option
                             ? "bg-blue-500/15 text-blue-300"
-                            : "text-slate-400 hover:bg-white/[0.04] hover:text-white"
+                            : "text-slate-400 hover:bg-card/[0.04] hover:text-white"
                         )}
                       >
                         {option === "rank" ? "Relevância (padrão)" : option === "value" ? "Maior valor" : "Sessão mais próxima"}
@@ -737,7 +737,7 @@ export function OpportunityPipelineBoard({
 
                       <Link
                         href={"/opportunities/new" as Route}
-                        className="border-t border-white/10 px-4 py-3 text-sm font-medium text-slate-300 transition-colors hover:bg-white/[0.04] hover:text-white"
+                        className="border-t border-white/10 px-4 py-3 text-sm font-medium text-slate-300 transition-colors hover:bg-card/[0.04] hover:text-white"
                       >
                         + Adicionar licitação
                       </Link>
@@ -772,7 +772,7 @@ export function OpportunityPipelineBoard({
                         if (!viewport.showRightPanel) setDetailDrawerOpen(true);
                       }}
                       className={cn(
-                        "grid w-full grid-cols-[1fr_140px_110px_80px] gap-4 border-b border-white/5 px-4 py-3 text-left transition-colors last:border-0 hover:bg-white/[0.03]",
+                        "grid w-full grid-cols-[1fr_140px_110px_80px] gap-4 border-b border-white/5 px-4 py-3 text-left transition-colors last:border-0 hover:bg-card/[0.03]",
                         isSelected && "bg-blue-500/10"
                       )}
                     >
@@ -861,7 +861,7 @@ export function OpportunityPipelineBoard({
               <button
                 type="button"
                 onClick={() => setDetailDrawerOpen(false)}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 text-slate-300 hover:bg-white/[0.05]"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 text-slate-300 hover:bg-card/[0.05]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1056,7 +1056,7 @@ function BottomDashboardWidgets({
         <h3 className="text-sm font-semibold text-white">Alertas e notificações</h3>
         <div className="mt-4 space-y-3">
           {alerts.map((alert) => (
-            <div key={alert.id} className="flex items-center gap-3 rounded-xl bg-white/[0.03] px-3 py-2">
+            <div key={alert.id} className="flex items-center gap-3 rounded-xl bg-card/[0.03] px-3 py-2">
               <span
                 className={cn(
                   "inline-flex h-8 w-8 items-center justify-center rounded-xl",
@@ -1139,7 +1139,7 @@ function QuickAction({
       href={href as Route}
       className="group flex min-h-[78px] min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border border-white/10 bg-[bg-slate-950 dark:bg-slate-950] px-2 py-3 text-center text-xs text-slate-300 transition-colors hover:border-blue-400/40 hover:bg-blue-500/10 hover:text-white"
     >
-      <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-slate-300 transition-colors group-hover:text-blue-200">
+      <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-card/[0.03] text-slate-300 transition-colors group-hover:text-blue-200">
         <Icon className="h-4 w-4" />
       </span>
       <span className="max-w-full break-words leading-tight">{label}</span>
@@ -1309,7 +1309,7 @@ function IntelligencePanel({
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-white/10 hover:text-white"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-card/10 hover:text-white"
               title="Fechar detalhes"
             >
               <X className="h-4 w-4" />
@@ -1560,7 +1560,7 @@ function IntelligencePanel({
                             "rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors",
                             previewUrl === attachment.url
                               ? "border-blue-400 bg-blue-500/15 text-blue-100"
-                              : "border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/[0.08]"
+                              : "border-white/10 bg-card/[0.03] text-slate-300 hover:bg-card/[0.08]"
                           )}
                         >
                           {attachment.label}
@@ -1573,7 +1573,7 @@ function IntelligencePanel({
                         <iframe
                           title="Visualização do documento"
                           src={previewUrl}
-                          className="h-[360px] w-full bg-white"
+                          className="h-[360px] w-full bg-card"
                         />
                       </div>
                     ) : null}
@@ -1658,7 +1658,7 @@ function IntelligencePanel({
               variant="outline"
               disabled={busy}
               onClick={() => onIgnore(selectedItem.id)}
-              className="h-10 w-full rounded-xl border-white/10 bg-white/[0.03] text-sm font-semibold text-slate-300 hover:bg-white/[0.08]"
+              className="h-10 w-full rounded-xl border-white/10 bg-card/[0.03] text-sm font-semibold text-slate-300 hover:bg-card/[0.08]"
             >
               Ignorar licitação
             </Button>
@@ -1716,7 +1716,7 @@ function ToolbarButton({
   return (
     <button
       type="button"
-      className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-[bg-slate-950 dark:bg-slate-950] px-4 text-sm font-medium text-slate-300 transition-colors hover:border-white/20 hover:bg-white/[0.04] hover:text-white"
+      className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-[bg-slate-950 dark:bg-slate-950] px-4 text-sm font-medium text-slate-300 transition-colors hover:border-white/20 hover:bg-card/[0.04] hover:text-white"
     >
       <Icon className="h-4 w-4" />
       {label}
@@ -1849,7 +1849,7 @@ function HeaderBadge({
   text: string;
 }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-xs text-[text-slate-300 dark:text-slate-200]">
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-card/[0.03] px-2.5 py-1 text-xs text-[text-slate-300 dark:text-slate-200]">
       <Icon className="h-3.5 w-3.5 text-[text-blue-300 dark:text-blue-200]" />
       {text}
     </span>
@@ -2684,7 +2684,7 @@ function FeedbackModal({
           <button
             type="button"
             onClick={onSkip}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/10 text-slate-400 hover:bg-white/[0.05] hover:text-white"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/10 text-slate-400 hover:bg-card/[0.05] hover:text-white"
           >
             <X className="h-4 w-4" />
           </button>
@@ -2703,7 +2703,7 @@ function FeedbackModal({
                   "flex flex-col rounded-xl border px-3 py-3 text-left transition-colors",
                   selected === option.result
                     ? option.activeClass
-                    : `${option.accent} bg-white/[0.03] text-slate-300 hover:bg-white/[0.06]`
+                    : `${option.accent} bg-card/[0.03] text-slate-300 hover:bg-card/[0.06]`
                 )}
               >
                 <span className="flex items-center gap-1.5 text-sm font-semibold">
@@ -2752,7 +2752,7 @@ function FeedbackModal({
             type="button"
             variant="outline"
             onClick={onSkip}
-            className="h-10 rounded-xl border-white/10 bg-white/[0.03] text-sm font-semibold text-slate-300 hover:bg-white/[0.08]"
+            className="h-10 rounded-xl border-white/10 bg-card/[0.03] text-sm font-semibold text-slate-300 hover:bg-card/[0.08]"
           >
             Pular
           </Button>

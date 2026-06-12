@@ -110,7 +110,7 @@ function getAdherenceLabel(item: RadarOpportunity): {
 }
 
 function formatValue(value: number | null): string {
-  if (value === null) return "Valor nao informado";
+  if (value === null) return "Valor não informado";
   return formatCurrency(value);
 }
 
@@ -236,12 +236,12 @@ export function OpportunityCardCompact({
       {(item.modality || item.normalizedItemCount > 0) && (
         <div className="mb-2 flex flex-wrap items-center gap-1.5">
           {item.modality && (
-            <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+            <span className="rounded-full border border-white/10 bg-card/[0.06] px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
               {item.modality}
             </span>
           )}
           {item.normalizedItemCount > 0 && (
-            <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+            <span className="rounded-full border border-white/10 bg-card/[0.06] px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
               {item.normalizedItemCount} {item.normalizedItemCount === 1 ? "item" : "itens"}
             </span>
           )}
@@ -297,7 +297,7 @@ export function OpportunityCardCompact({
             const url = `${window.location.origin}/radar/detalhe?controle=${encodeURIComponent(item.numeroControlePncp)}`;
             navigator.clipboard.writeText(url).catch(() => {});
           }}
-          className="inline-flex h-8 items-center justify-center rounded-xl border border-white/10 text-muted-foreground transition hover:border-white/30 hover:bg-white/10"
+          className="inline-flex h-8 items-center justify-center rounded-xl border border-white/10 text-muted-foreground transition hover:border-white/30 hover:bg-card/10"
           aria-label="Copiar link"
           title="Copiar link"
         >

@@ -226,7 +226,7 @@ export function CookieConsentBanner() {
                     }`}
                   >
                     <span
-                      className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                      className={`absolute top-0.5 h-4 w-4 rounded-full bg-card shadow transition-transform ${
                         customPrefs[key] ? "left-[calc(100%-18px)]" : "left-0.5"
                       }`}
                     />
@@ -401,7 +401,7 @@ export function CookiePreferencesRevoke() {
                   }`}
                 >
                   <span
-                    className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                    className={`absolute top-0.5 h-4 w-4 rounded-full bg-card shadow transition-transform ${
                       customPrefs[key] ? "left-[calc(100%-18px)]" : "left-0.5"
                     }`}
                   />
