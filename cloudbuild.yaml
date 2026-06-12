@@ -14,7 +14,6 @@ steps:
       - |
         docker build \
           --cache-from southamerica-east1-docker.pkg.dev/project-d6144ab9-9c6c-4e1a-85f/licitacheck-images/licitacheck:latest \
-          --build-arg NEXT_BUILD_IGNORE_TYPE_ERRORS=true \
           -t southamerica-east1-docker.pkg.dev/project-d6144ab9-9c6c-4e1a-85f/licitacheck-images/licitacheck:latest \
           .
 
