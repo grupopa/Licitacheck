@@ -41,7 +41,7 @@ export function extractItemsPreview(pages: ExtractedDocumentPage[]): ExtractedIt
   }
 
   if (likelyHasItemsTable && items.length === 0) {
-    warnings.push("Marcadores de tabela de itens encontrados, mas linhas nao foram estruturadas com confianca.");
+    warnings.push("Marcadores de tabela de itens encontrados, mas linhas não foram estruturadas com confiança.");
   }
 
   return {

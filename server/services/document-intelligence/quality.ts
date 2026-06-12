@@ -35,8 +35,8 @@ export function scoreDocumentIntelligenceQuality(input: {
 
   if (emptyPages.length > 0) warnings.push(`${emptyPages.length} pagina(s) sem texto extraido.`);
   if (suspiciousPages.length > 0) warnings.push(`${suspiciousPages.length} pagina(s) com texto curto ou suspeito.`);
-  if (!sectionKeys.has("objeto")) warnings.push("Secao de objeto nao detectada com confianca.");
-  if (input.dates.candidates.length === 0) warnings.push("Datas criticas nao detectadas deterministicamente.");
+  if (!sectionKeys.has("objeto")) warnings.push("Seção de objeto não detectada com confiança.");
+  if (input.dates.candidates.length === 0) warnings.push("Datas críticas não detectadas deterministicamente.");
   warnings.push(...input.dates.warnings, ...(input.itemsPreview?.warnings ?? []));
 
   const bounded = Math.max(0, Math.min(100, score));

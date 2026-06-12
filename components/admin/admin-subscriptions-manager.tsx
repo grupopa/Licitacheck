@@ -167,7 +167,7 @@ export function AdminSubscriptionsManager({
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         placeholder="Buscar por cliente, email ou plano"
-        className="h-11 w-full rounded-xl border border-input/90 bg-white px-3 text-sm"
+        className="h-11 w-full rounded-xl border border-input/90 bg-card px-3 text-sm"
       />
 
       <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
@@ -206,7 +206,7 @@ export function AdminSubscriptionsManager({
                       return (
                         <>
                           <select
-                            className="h-9 rounded-xl border border-input/90 bg-white px-2 text-sm"
+                            className="h-9 rounded-xl border border-input/90 bg-card px-2 text-sm"
                             value={draft.planKey}
                             onChange={(event) =>
                               setDraftById((current) => ({
@@ -244,7 +244,7 @@ export function AdminSubscriptionsManager({
                   </td>
                   <td className="px-4 py-3">
                     <select
-                      className="h-9 rounded-xl border border-input/90 bg-white px-2 text-sm"
+                      className="h-9 rounded-xl border border-input/90 bg-card px-2 text-sm"
                       value={draftById[row.id]?.status ?? row.status}
                       onChange={(event) =>
                         setDraftById((current) => ({
@@ -269,7 +269,7 @@ export function AdminSubscriptionsManager({
                   <td className="px-4 py-3">
                     <input
                       type="date"
-                      className="h-9 rounded-xl border border-input/90 bg-white px-2 text-sm"
+                      className="h-9 rounded-xl border border-input/90 bg-card px-2 text-sm"
                       value={draftById[row.id]?.currentPeriodEnd ?? row.currentPeriodEnd.slice(0, 10)}
                       onChange={(event) =>
                         setDraftById((current) => ({

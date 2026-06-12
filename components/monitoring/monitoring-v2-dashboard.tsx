@@ -965,7 +965,7 @@ export function MonitoringV2Dashboard() {
     return (
       <div className="p-6 lg:p-8">
         <div className="mx-auto max-w-7xl space-y-6">
-          <section className="rounded-2xl border border-border bg-white p-5">
+          <section className="rounded-2xl border border-border bg-card p-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
@@ -1054,7 +1054,7 @@ export function MonitoringV2Dashboard() {
 
           {activeView === "summary" ? (
             <div className="grid gap-6 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
-              <section className="rounded-2xl border border-border bg-white p-5">
+              <section className="rounded-2xl border border-border bg-card p-5">
                 <h3 className="text-lg font-semibold text-foreground">Status da ponte</h3>
                 <p className="mt-1 text-sm text-muted-foreground">
                   A captura roda no aplicativo do cliente. Aqui voce acompanha somente o estado do
@@ -1112,7 +1112,7 @@ export function MonitoringV2Dashboard() {
                 </div>
               </section>
 
-              <section className="rounded-2xl border border-border bg-white p-5">
+              <section className="rounded-2xl border border-border bg-card p-5">
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <h3 className="text-lg font-semibold text-foreground">Ultimas atualizacoes</h3>
@@ -1153,7 +1153,7 @@ export function MonitoringV2Dashboard() {
           ) : null}
 
           {activeView === "events" ? (
-            <section className="rounded-2xl border border-border bg-white p-5">
+            <section className="rounded-2xl border border-border bg-card p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-lg font-semibold text-foreground">Entregas e atualizacoes</h3>
@@ -1206,7 +1206,7 @@ export function MonitoringV2Dashboard() {
 
           {activeView === "configuration" ? (
             <div className="grid gap-6 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
-              <section className="rounded-2xl border border-border bg-white p-5">
+              <section className="rounded-2xl border border-border bg-card p-5">
                 <h3 className="text-lg font-semibold text-foreground">Canais de entrega</h3>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Esta camada so distribui notificacoes. O aplicativo local continua responsavel pela leitura.
@@ -1231,7 +1231,7 @@ export function MonitoringV2Dashboard() {
                 </div>
               </section>
 
-              <section className="rounded-2xl border border-border bg-white p-5">
+              <section className="rounded-2xl border border-border bg-card p-5">
                 <h3 className="text-lg font-semibold text-foreground">Itens monitorados</h3>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Itens e processos que ja possuem entrega configurada nesta ponte.
@@ -1269,7 +1269,7 @@ export function MonitoringV2Dashboard() {
                         {item.alertChannels.map((channel) => (
                           <span
                             key={`${item.id}-${channel}`}
-                            className="rounded-full border border-border bg-white px-2 py-0.5 text-[10px] font-medium text-muted-foreground"
+                            className="rounded-full border border-border bg-card px-2 py-0.5 text-[10px] font-medium text-muted-foreground"
                           >
                             {channel}
                           </span>
@@ -1942,7 +1942,7 @@ export function MonitoringV2Dashboard() {
   return (
     <div className="p-6 lg:p-8">
       <div className="mx-auto max-w-7xl space-y-6">
-        <section className="rounded-2xl border border-border bg-white p-5">
+        <section className="rounded-2xl border border-border bg-card p-5">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">Monitoramento unificado v2</p>
@@ -2027,7 +2027,7 @@ export function MonitoringV2Dashboard() {
 
         {activeView === "summary" ? (
           <section className="grid gap-6 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
-            <div className="rounded-2xl border border-border bg-white p-5">
+            <div className="rounded-2xl border border-border bg-card p-5">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h3 className="text-lg font-semibold text-foreground">Resumo operacional</h3>
@@ -2091,7 +2091,7 @@ export function MonitoringV2Dashboard() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-border bg-white p-5">
+            <div className="rounded-2xl border border-border bg-card p-5">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h3 className="text-lg font-semibold text-foreground">Ultimas mensagens</h3>
@@ -2132,7 +2132,7 @@ export function MonitoringV2Dashboard() {
         ) : null}
 
         {activeView === "events" && COMPRAS_GOV_ONLY_MODE ? (
-          <section className="rounded-2xl border border-border bg-white p-5">
+          <section className="rounded-2xl border border-border bg-card p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-lg font-semibold text-foreground">Mensagens do pregoeiro</h3>
               <div className="flex items-center gap-2">
@@ -2198,19 +2198,19 @@ export function MonitoringV2Dashboard() {
                         type="button"
                         onClick={() => setSelectedProcessId(process.processId)}
                         className={`w-full border-b border-border px-3 py-3 text-left ${
-                          selected ? "bg-blue-50 dark:bg-blue-950/30" : "hover:bg-white"
+                          selected ? "bg-blue-50 dark:bg-blue-950/30" : "hover:bg-card"
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
                           <p className="text-sm font-semibold text-foreground">{process.pregao}</p>
-                          <span className="rounded-full border border-gray-300 bg-white px-2 py-0.5 text-[10px] text-muted-foreground">
+                          <span className="rounded-full border border-gray-300 bg-card px-2 py-0.5 text-[10px] text-muted-foreground">
                             {stats?.total ?? 0} msg
                           </span>
                         </div>
                         <p className="mt-1 line-clamp-2 text-xs text-slate-600 dark:text-slate-400">{process.orgao}</p>
                         <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{process.objeto}</p>
                         <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                          <span className="rounded-full border border-gray-300 bg-white px-2 py-0.5 text-[10px] text-muted-foreground">
+                          <span className="rounded-full border border-gray-300 bg-card px-2 py-0.5 text-[10px] text-muted-foreground">
                             {process.situacao}
                           </span>
                           {stats?.unread ? (
@@ -2338,7 +2338,7 @@ export function MonitoringV2Dashboard() {
         ) : null}
 
         {activeView === "configuration" ? (
-          <section className="rounded-2xl border border-border bg-white p-5">
+          <section className="rounded-2xl border border-border bg-card p-5">
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-lg font-semibold text-foreground">Portais conectados</h3>
               <span className="text-xs text-muted-foreground">
@@ -2351,7 +2351,7 @@ export function MonitoringV2Dashboard() {
             </div>
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               {focusedPortalCards.map((card) => (
-                <article key={card.portal.id} className="rounded-xl border border-border bg-white p-4">
+                <article key={card.portal.id} className="rounded-xl border border-border bg-card p-4">
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                       <PortalLogo portal={card.portal} />
@@ -2408,7 +2408,7 @@ export function MonitoringV2Dashboard() {
         {activeView === "configuration" ? (
         <div className={`${COMPRAS_GOV_ONLY_MODE ? "hidden" : "grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(340px,0.9fr)]"}`}>
           <section className="space-y-6">
-            <section className="rounded-2xl border border-border bg-white p-5">
+            <section className="rounded-2xl border border-border bg-card p-5">
               <h3 className="text-lg font-semibold text-foreground">Cadastro rápido por link</h3>
               <p className="mt-1 text-sm text-muted-foreground">
                 Cole o link do item/processo. O sistema detecta o portal automaticamente e inicia o monitoramento.
@@ -2534,7 +2534,7 @@ export function MonitoringV2Dashboard() {
               </div>
             </section>
 
-            <section className="rounded-2xl border border-border bg-white p-5">
+            <section className="rounded-2xl border border-border bg-card p-5">
               <div className="mb-3 flex flex-wrap gap-2">
                 {severityOptions.map((option) => (
                   <button
@@ -2566,7 +2566,7 @@ export function MonitoringV2Dashboard() {
 
               <div className="max-h-[640px] space-y-3 overflow-y-auto pr-1">
                 {events.map((event) => (
-                  <article key={event.id} className="rounded-xl border border-border bg-white p-4">
+                  <article key={event.id} className="rounded-xl border border-border bg-card p-4">
                     <div className="flex items-center justify-between">
                       <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
                         {event.portalMeta?.name ?? event.portal}
@@ -2589,11 +2589,11 @@ export function MonitoringV2Dashboard() {
             </section>
           </section>
 
-          <section className="rounded-2xl border border-border bg-white p-5">
+          <section className="rounded-2xl border border-border bg-card p-5">
             <h3 className="text-lg font-semibold text-foreground">Itens monitorados</h3>
             <div className="mt-3 space-y-2">
               {items.map((item) => (
-                <article key={item.id} className="rounded-xl border border-border bg-white p-3">
+                <article key={item.id} className="rounded-xl border border-border bg-card p-3">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">{item.portalMeta.name}</p>
@@ -2643,7 +2643,7 @@ export function MonitoringV2Dashboard() {
 
       {showConnectionModal ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-xl rounded-2xl border border-border bg-white p-6 shadow-2xl">
+          <div className="w-full max-w-xl rounded-2xl border border-border bg-card p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-2xl font-semibold text-foreground">{connectionModalTitle}</h3>
@@ -2771,7 +2771,7 @@ export function MonitoringV2Dashboard() {
                     </p>
                   </div>
 
-                  <div className="rounded-lg border border-[bg-green-100 dark:bg-green-400/10] bg-white p-3">
+                  <div className="rounded-lg border border-[bg-green-100 dark:bg-green-400/10] bg-card p-3">
                     <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-600 dark:text-emerald-400">
                       Passo 1 · Instalar extensão
                     </p>
@@ -2792,7 +2792,7 @@ export function MonitoringV2Dashboard() {
                       <button
                         type="button"
                         onClick={() => void checkComprasGovBridgeAvailability()}
-                        className="inline-flex items-center rounded-md border border-[bg-emerald-600] bg-white px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-green-50 dark:bg-green-400/10 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="inline-flex items-center rounded-md border border-[bg-emerald-600] bg-card px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-green-50 dark:bg-green-400/10 disabled:cursor-not-allowed disabled:opacity-60"
                         disabled={isCheckingBridge}
                       >
                         {isCheckingBridge ? "Verificando..." : "Verificar extensão"}
@@ -2815,7 +2815,7 @@ export function MonitoringV2Dashboard() {
                     </div>
                   </div>
 
-                  <div className="rounded-lg border border-[bg-green-100 dark:bg-green-400/10] bg-white p-3">
+                  <div className="rounded-lg border border-[bg-green-100 dark:bg-green-400/10] bg-card p-3">
                     <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-600 dark:text-emerald-400">
                       Passo 2 · Login Gov.br
                     </p>
@@ -2838,7 +2838,7 @@ export function MonitoringV2Dashboard() {
                     </div>
                   </div>
 
-                  <div className="rounded-lg border border-[bg-green-100 dark:bg-green-400/10] bg-white p-3">
+                  <div className="rounded-lg border border-[bg-green-100 dark:bg-green-400/10] bg-card p-3">
                     <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-600 dark:text-emerald-400">
                       Passo 3 · Capturar sessão automática
                     </p>
@@ -2849,7 +2849,7 @@ export function MonitoringV2Dashboard() {
                       <button
                         type="button"
                         onClick={() => void captureComprasGovAutomaticSession()}
-                        className="inline-flex items-center rounded-md border border-[bg-emerald-600] bg-white px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-green-50 dark:bg-green-400/10 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="inline-flex items-center rounded-md border border-[bg-emerald-600] bg-card px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-green-50 dark:bg-green-400/10 disabled:cursor-not-allowed disabled:opacity-60"
                         disabled={isCapturingAutomaticSession || isStartingCloudLogin || isBridgeInstalled !== true}
                       >
                         {isCapturingAutomaticSession ? "Capturando sessão..." : "Capturar sessão automática"}
@@ -3283,7 +3283,7 @@ function StatusBadge({ status }: { status: MonitoringConnectionStatus | "DISCONN
 
 function PortalLogo({ portal }: { portal: PortalMeta }) {
   return (
-    <span className="relative h-11 w-32 overflow-hidden rounded-md border border-border bg-white">
+    <span className="relative h-11 w-32 overflow-hidden rounded-md border border-border bg-card">
       <Image
         src={portal.logoUrl}
         alt={portal.name}

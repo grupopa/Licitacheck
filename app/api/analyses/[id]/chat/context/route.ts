@@ -23,7 +23,7 @@ export async function GET(request: Request, { params }: Params) {
     if (!detail) {
       return NextResponse.json(
         {
-          error: "Analise nao encontrada."
+          error: "Análise não encontrada."
         },
         {
           status: 404

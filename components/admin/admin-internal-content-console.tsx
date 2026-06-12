@@ -109,7 +109,7 @@ export function AdminInternalContentConsole({
                 className={
                   isActive
                     ? "rounded-xl border border-[#2563EB] bg-blue-50 dark:bg-blue-950/30 px-4 py-3 text-left"
-                    : "rounded-xl border border-[#D7DEEA] bg-white px-4 py-3 text-left transition hover:bg-background"
+                    : "rounded-xl border border-[#D7DEEA] bg-card px-4 py-3 text-left transition hover:bg-background"
                 }
               >
                 <p className="text-sm font-semibold text-card-foreground">{SECTION_LABELS[section]}</p>
@@ -125,7 +125,7 @@ export function AdminInternalContentConsole({
 
         {activeSection === "onboarding" ? (
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_420px]">
-            <div className="space-y-4 rounded-2xl border border-[#D7DEEA] bg-white p-4">
+            <div className="space-y-4 rounded-2xl border border-[#D7DEEA] bg-card p-4">
               <Field
                 label="Etiqueta do topo"
                 value={content.onboarding.eyebrow}
@@ -262,7 +262,7 @@ export function AdminInternalContentConsole({
           </div>
         ) : (
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_420px]">
-            <div className="space-y-4 rounded-2xl border border-[#D7DEEA] bg-white p-4">
+            <div className="space-y-4 rounded-2xl border border-[#D7DEEA] bg-card p-4">
               <div className="grid gap-4 md:grid-cols-2">
                 <Field
                   label="Grupo principal"

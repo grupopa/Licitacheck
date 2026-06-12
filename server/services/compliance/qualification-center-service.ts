@@ -512,7 +512,7 @@ export async function updateQualificationDocumentOperationalData(input: {
 
   if (!currentDocument) {
     throw new AppError({
-      message: "Documento de habilitacao nao encontrado para sua conta.",
+      message: "Documento de habilitação não encontrado para sua conta.",
       code: "QUALIFICATION_DOCUMENT_NOT_FOUND",
       statusCode: 404,
       exposeMessage: true
@@ -529,7 +529,7 @@ export async function updateQualificationDocumentOperationalData(input: {
     nextIssueDate.getTime() > nextExpiryDate.getTime()
   ) {
     throw new AppError({
-      message: "A data de emissao nao pode ser maior que a data de vencimento.",
+      message: "A data de emissão não pode ser maior que a data de vencimento.",
       code: "QUALIFICATION_INVALID_DATE_RANGE",
       statusCode: 400,
       exposeMessage: true

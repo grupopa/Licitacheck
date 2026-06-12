@@ -135,7 +135,7 @@ export function LoginForm({
   const hasSocialAuth = visibleOAuthProviders.length > 0;
 
   return (
-    <div className="w-full rounded-lg border border-slate-200/80 bg-white/95 p-6 shadow-[0_24px_80px_-48px_rgba(15,23,42,0.55)] backdrop-blur sm:p-8">
+    <div className="w-full rounded-lg border border-slate-200/80 bg-card/95 p-6 shadow-[0_24px_80px_-48px_rgba(15,23,42,0.55)] backdrop-blur sm:p-8">
       <div className="space-y-2 text-center">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
           LicitaCheck
@@ -158,7 +158,7 @@ export function LoginForm({
                 <span className="w-full border-t border-slate-200" />
               </div>
               <div className="relative flex justify-center">
-                <span className="bg-white px-3 text-xs font-medium text-muted-foreground">
+                <span className="bg-card px-3 text-xs font-medium text-muted-foreground">
                   ou continue com e-mail
                 </span>
               </div>
@@ -170,7 +170,7 @@ export function LoginForm({
           <Field label="E-mail" error={form.formState.errors.email?.message} errorId="login-email-error">
             <Input
               type="email"
-              placeholder="voce@empresa.com.br"
+              placeholder="você@empresa.com.br"
               autoComplete="email"
               disabled={isPending}
               className="rounded-lg"

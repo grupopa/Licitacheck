@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     return handleApiRouteError({
       error,
       route: "POST /api/radar/import",
-      fallbackMessage: "Falha ao importar licitacao para analise."
+      fallbackMessage: "Falha ao importar licitação para análise."
     });
   }
 }

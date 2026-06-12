@@ -50,7 +50,7 @@ export function WhatsAppQrScanner() {
   }
 
   return (
-    <div className="p-6 border rounded-md max-w-sm flex flex-col items-center bg-white shadow-sm">
+    <div className="p-6 border rounded-md max-w-sm flex flex-col items-center bg-card shadow-sm">
       <h3 className="text-lg font-semibold mb-2 text-gray-800">Conectar WhatsApp</h3>
       
       {status?.qrCode ? (
@@ -58,7 +58,7 @@ export function WhatsAppQrScanner() {
           <p className="text-sm text-gray-600 text-center">
             Abra o WhatsApp no celular, vá em <strong>Aparelhos Conectados</strong> e escaneie o código:
           </p>
-          <div className="bg-white p-2 rounded-lg border">
+          <div className="bg-card p-2 rounded-lg border">
             <QRCode value={status.qrCode} size={220} />
           </div>
         </div>

@@ -48,7 +48,7 @@ export function CompliancePanel({ analysis }: { analysis: AnalysisDetailView }) 
             description="A matriz de conformidade será gerada depois que o edital for lido e os requisitos forem identificados."
           />
         ) : (
-          <div className="overflow-hidden rounded-[28px] border border-border/70 bg-white/90">
+          <div className="overflow-hidden rounded-[28px] border border-border/70 bg-card/90">
             <Table>
               <TableHeader className="bg-slate-50/90">
                 <TableRow className="hover:bg-slate-50/90">

@@ -948,7 +948,7 @@ export function RadarOpportunityDetailPage() {
         <div className="border-b border-white/10 px-5 py-3 flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
-              <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5 rounded-lg px-2.5 border-white/15 bg-white/8 text-foreground hover:bg-white/10 shrink-0" onClick={handleBack}>
+              <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5 rounded-lg px-2.5 border-white/15 bg-card/8 text-foreground hover:bg-card/10 shrink-0" onClick={handleBack}>
                 <ArrowLeft className="h-3.5 w-3.5" />
                 Voltar
               </Button>
@@ -970,13 +970,13 @@ export function RadarOpportunityDetailPage() {
           </div>
           
           <CardTitle className="text-xl leading-snug tracking-tight text-[#F8FAFC] break-words max-h-[4.5rem] line-clamp-2 w-full">
-            {item ? (getOpportunityObjectDisplay(item).clean || getOpportunityObjectDisplay(item).summary || item.caseName) : "Detalhe da licitacao"}
+            {item ? (getOpportunityObjectDisplay(item).clean || getOpportunityObjectDisplay(item).summary || item.caseName) : "Detalhe da licitação"}
           </CardTitle>
 
           {item ? (
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {item.estimatedValue != null ? (
-                <div className="group relative flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-white/[0.03] px-2.5 py-2" title={`Valor estimado: ${formatCurrency(item.estimatedValue)}`}>
+                <div className="group relative flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-card/[0.03] px-2.5 py-2" title={`Valor estimado: ${formatCurrency(item.estimatedValue)}`}>
                   <DollarSign className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
                   <div className="min-w-0">
                     <p className="text-[10px] font-medium text-muted-foreground">Valor</p>
@@ -985,7 +985,7 @@ export function RadarOpportunityDetailPage() {
                 </div>
               ) : null}
               {(item.closingAt || item.openingAt) ? (
-                <div className="group relative flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-white/[0.03] px-2.5 py-2" title={item.closingAt ? `Encerramento: ${formatCompactDateTime(item.closingAt)}` : `Abertura: ${formatCompactDateTime(item.openingAt!)}`}>
+                <div className="group relative flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-card/[0.03] px-2.5 py-2" title={item.closingAt ? `Encerramento: ${formatCompactDateTime(item.closingAt)}` : `Abertura: ${formatCompactDateTime(item.openingAt!)}`}>
                   <CalendarClock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                   <div className="min-w-0">
                     <p className="text-[10px] font-medium text-muted-foreground">Prazo</p>
@@ -994,7 +994,7 @@ export function RadarOpportunityDetailPage() {
                 </div>
               ) : null}
               {item.modality ? (
-                <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-white/[0.03] px-2.5 py-2" title={`Modalidade: ${item.modality}`}>
+                <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-card/[0.03] px-2.5 py-2" title={`Modalidade: ${item.modality}`}>
                   <Gavel className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                   <div className="min-w-0">
                     <p className="text-[10px] font-medium text-muted-foreground">Modalidade</p>
@@ -1002,7 +1002,7 @@ export function RadarOpportunityDetailPage() {
                   </div>
                 </div>
               ) : null}
-              <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-white/[0.03] px-2.5 py-2" title={`${item.agency} — ${[item.city, item.uf].filter(Boolean).join(", ") || "Local não informado"}`}>
+              <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-card/[0.03] px-2.5 py-2" title={`${item.agency} — ${[item.city, item.uf].filter(Boolean).join(", ") || "Local não informado"}`}>
                 <Building2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                 <div className="min-w-0">
                   <p className="text-[10px] font-medium text-muted-foreground truncate">{item.agency}</p>
@@ -1212,7 +1212,7 @@ function OpportunityDecisionPanel({
               ? "Baixando documentos..."
               : pollingElapsedSeconds < 120
                 ? "Lendo edital..."
-                : "Gerando analise..."}
+                : "Gerando análise..."}
         </h3>
         <div className="mt-2">
           <Progress
@@ -1267,7 +1267,7 @@ function OpportunityDecisionPanel({
               Edital analisado
             </p>
             <h3 className="mt-1 text-base font-semibold text-foreground">
-              {analysisStatusDetail?.decision ?? "Analise concluida"}
+              {analysisStatusDetail?.decision ?? "Análise concluída"}
             </h3>
             {analysisStatusDetail?.summary ? (
               <p className="mt-1 text-xs leading-relaxed text-emerald-100/80 line-clamp-2">
@@ -1292,12 +1292,12 @@ function OpportunityDecisionPanel({
     return (
       <section className="rounded-xl border border-amber-300/30 bg-amber-400/10 p-4 flex-1">
         <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-amber-100">
-          {analysisPollingTimedOut ? "Verificacao demorada" : "Erro na verificacao"}
+          {analysisPollingTimedOut ? "Verificação demorada" : "Erro na verificação"}
         </p>
         <h3 className="mt-1 text-base font-semibold text-foreground">
           {analysisPollingTimedOut
-            ? "A analise ainda nao foi concluida."
-            : "Nao foi possivel verificar o status."}
+            ? "A análise ainda não foi concluída."
+            : "Não foi possível verificar o status."}
         </h3>
         <div className="mt-2 flex flex-wrap gap-1.5">
           <Button type="button" size="sm" variant="outline" className="gap-1 rounded-lg text-xs" onClick={onRetryPolling}>
@@ -1312,14 +1312,14 @@ function OpportunityDecisionPanel({
   }
 
   return (
-    <section className="rounded-xl border border-white/10 bg-white/[0.04] p-4 flex-1">
+    <section className="rounded-xl border border-white/10 bg-card/[0.04] p-4 flex-1">
       <h3 className="text-base font-semibold text-foreground">
         Posso participar?
       </h3>
       <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
         {item.editalAvailable !== false
-          ? "Clique em Analisar edital para obter decisao, riscos e documentos exigidos."
-          : "O edital nao foi encontrado. Voce pode fazer upload manual ao analisar."}
+          ? "Clique em Analisar edital para obter decisão, riscos e documentos exigidos."
+          : "O edital não foi encontrado. Você pode fazer upload manual ao analisar."}
       </p>
     </section>
   );
@@ -1397,7 +1397,7 @@ function OpportunityScoreCard({
         : daysUntil <= 7
           ? "border-amber-400/30 bg-amber-400/10 text-amber-200"
           : "border-emerald-400/30 bg-emerald-400/10 text-emerald-200"
-      : "border-white/10 bg-white/[0.04] text-muted-foreground";
+      : "border-white/10 bg-card/[0.04] text-muted-foreground";
 
   const aderenciaLabel = inferFitLabel(item);
   const aderenciaColor =
@@ -1426,7 +1426,7 @@ function OpportunityScoreCard({
   const arcPath = describeArc(0, gaugeAngle);
 
   return (
-    <section className="rounded-xl border border-white/10 bg-white/[0.04] p-4 shadow-sm">
+    <section className="rounded-xl border border-white/10 bg-card/[0.04] p-4 shadow-sm">
       <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
         Score de Oportunidade
       </p>
@@ -1480,7 +1480,7 @@ function OpportunityScoreCard({
         </span>
       </div>
 
-      <div className="mt-3 rounded-lg border border-white/[0.06] bg-white/[0.03] p-2.5">
+      <div className="mt-3 rounded-lg border border-white/[0.06] bg-card/[0.03] p-2.5">
         <p className="text-xs font-medium text-foreground leading-snug">
           {recommendation.status}
         </p>
@@ -1531,7 +1531,7 @@ function ActionBar({
   ].filter(Boolean) as { label: string; href: string }[];
 
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-white/[0.06] bg-white/[0.03] p-3">
+    <div className="flex flex-col gap-2 rounded-xl border border-white/[0.06] bg-card/[0.03] p-3">
       <Button
         type="button"
         size="sm"
@@ -1545,7 +1545,7 @@ function ActionBar({
 
       <div className="flex flex-wrap items-center gap-1.5">
         {analysisState.analysisId ? (
-          <Button asChild type="button" size="sm" variant="ghost" className="h-7 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground hover:bg-white/10 hover:text-foreground">
+          <Button asChild type="button" size="sm" variant="ghost" className="h-7 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground hover:bg-card/10 hover:text-foreground">
             <a href={`/opportunities/${analysisState.analysisId}`}>
               <PlusCircle className="h-3 w-3" />
               Minhas Licitacoes
@@ -1557,7 +1557,7 @@ function ActionBar({
           type="button"
           size="sm"
           variant="ghost"
-          className="h-7 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground hover:bg-white/10 hover:text-foreground"
+          className="h-7 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground hover:bg-card/10 hover:text-foreground"
           disabled={isAddingAgenda}
           onClick={onAddAgenda}
         >
@@ -1565,7 +1565,7 @@ function ActionBar({
           Agenda
         </Button>
 
-        <Button type="button" size="sm" variant="ghost" className="h-7 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground hover:bg-white/10 hover:text-foreground" onClick={onProposal}>
+        <Button type="button" size="sm" variant="ghost" className="h-7 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground hover:bg-card/10 hover:text-foreground" onClick={onProposal}>
           <ClipboardList className="h-3 w-3" />
           Proposta
         </Button>
@@ -1574,7 +1574,7 @@ function ActionBar({
           type="button"
           size="sm"
           variant="ghost"
-          className="h-7 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground hover:bg-white/10 hover:text-foreground"
+          className="h-7 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground hover:bg-card/10 hover:text-foreground"
           disabled={isMonitoring}
           onClick={onMonitor}
         >
@@ -1588,7 +1588,7 @@ function ActionBar({
               type="button"
               size="sm"
               variant="ghost"
-              className="h-7 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground hover:bg-white/10 hover:text-muted-foreground"
+              className="h-7 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground hover:bg-card/10 hover:text-muted-foreground"
               onClick={() => setLinksOpen((v) => !v)}
             >
               <ExternalLink className="h-3 w-3" />
@@ -1605,7 +1605,7 @@ function ActionBar({
                       href={link.href}
                       target="_blank"
                       rel="noreferrer"
-                      className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs text-muted-foreground hover:bg-white/10"
+                      className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs text-muted-foreground hover:bg-card/10"
                       onClick={() => setLinksOpen(false)}
                     >
                       {link.label}
@@ -1694,7 +1694,7 @@ function ObjectSummaryCard({
   const hasAttentionPoints = businessSummary.attentionPoints.length > 0;
 
   return (
-    <section className="rounded-xl border border-white/10 bg-white/[0.04] p-4 shadow-sm">
+    <section className="rounded-xl border border-white/10 bg-card/[0.04] p-4 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
           Resumo do objeto
@@ -1710,17 +1710,17 @@ function ObjectSummaryCard({
 
       <div className="mt-3 flex flex-wrap gap-1.5">
         {businessSummary.category ? (
-          <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+          <span className="rounded-full border border-white/10 bg-card/[0.04] px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
             {businessSummary.category}
           </span>
         ) : null}
         {businessSummary.subtype ? (
-          <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+          <span className="rounded-full border border-white/10 bg-card/[0.04] px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
             {businessSummary.subtype}
           </span>
         ) : null}
         {item.modality ? (
-          <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+          <span className="rounded-full border border-white/10 bg-card/[0.04] px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
             {item.modality}
           </span>
         ) : null}
@@ -1809,7 +1809,7 @@ function DetailTabs({
   const allRiskAndHabilitation = [...habilitationItems, ...risks];
 
   return (
-    <section className="rounded-xl border border-white/10 bg-white/[0.04] p-4 shadow-sm">
+    <section className="rounded-xl border border-white/10 bg-card/[0.04] p-4 shadow-sm">
       <Tabs defaultValue="overview" className="space-y-3">
         <TabsList className="h-auto flex-wrap justify-start gap-1 p-1">
           <TabsTrigger value="overview">Resumo</TabsTrigger>
@@ -1830,7 +1830,7 @@ function DetailTabs({
             <OverviewField label="Controle PNCP" value={item.numeroControlePncp} />
             <OverviewField label="Fonte" value={formatOpportunitySource(item.source)} />
           </div>
-          <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+          <div className="rounded-xl border border-white/10 bg-card/[0.03] p-3">
             <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               Objeto
             </p>
@@ -1905,7 +1905,7 @@ function ItemsTable({ items, numeroControlePncp }: { items: RadarOpportunityItem
 
   if (items.length === 0) {
     return (
-      <div className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-8 text-center">
+      <div className="rounded-lg border border-white/10 bg-card/[0.03] px-3 py-8 text-center">
         <FileText className="mx-auto h-5 w-5 text-muted-foreground" />
         <p className="mt-2 text-xs font-semibold text-foreground">Nenhum item estruturado</p>
         <p className="mt-0.5 text-[10px] text-muted-foreground">
@@ -1918,7 +1918,7 @@ function ItemsTable({ items, numeroControlePncp }: { items: RadarOpportunityItem
   return (
     <div className="overflow-x-auto rounded-lg border border-white/10">
       <table className="min-w-[1000px] text-left text-xs">
-        <thead className="bg-white/[0.03] text-[10px] uppercase tracking-[0.06em] text-muted-foreground">
+        <thead className="bg-card/[0.03] text-[10px] uppercase tracking-[0.06em] text-muted-foreground">
           <tr>
             <th className="px-2.5 py-2">Item</th>
             <th className="px-2.5 py-2">Descrição</th>
@@ -1963,7 +1963,7 @@ function ItemsTable({ items, numeroControlePncp }: { items: RadarOpportunityItem
                     onRecalculate={() => setRefreshKey(k => k + 1)}
                   />
                 ) : (
-                  <span className="rounded-full border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                  <span className="rounded-full border border-white/10 bg-card/[0.04] px-1.5 py-0.5 text-[10px] text-muted-foreground">
                     {entry.catmatCode ? `CATMAT ${entry.catmatCode}` : entry.catserCode ? `CATSER ${entry.catserCode}` : "Sem código"}
                   </span>
                 )}
@@ -2018,7 +2018,7 @@ function FilesPanel({
         </div>
       ) : null}
       {analysisDocumentBundle?.warnings.length ? (
-        <div className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-foreground">
+        <div className="rounded-lg border border-white/10 bg-card/[0.03] px-3 py-2 text-xs text-foreground">
           {analysisDocumentBundle.warnings[0]}
         </div>
       ) : null}
@@ -2056,7 +2056,7 @@ function FilesPanel({
               const bundleDocument = findBundleDocument(analysisDocumentBundle, document);
 
               return (
-            <div key={document.url} className="rounded-lg border border-white/10 bg-white/[0.03] p-3">
+            <div key={document.url} className="rounded-lg border border-white/10 bg-card/[0.03] p-3">
               <div className="flex items-start gap-2.5">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-blue-400/20 bg-blue-400/10 text-blue-200">
                   <FileArchive className="h-3.5 w-3.5" />
@@ -2085,7 +2085,7 @@ function FilesPanel({
                   href={document.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2 py-1 text-[10px] font-medium text-foreground hover:bg-white/[0.08]"
+                  className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-card/[0.04] px-2 py-1 text-[10px] font-medium text-foreground hover:bg-card/[0.08]"
                 >
                   <Eye className="h-3 w-3" />
                   Abrir
@@ -2095,14 +2095,14 @@ function FilesPanel({
                   target="_blank"
                   rel="noreferrer"
                   download
-                  className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2 py-1 text-[10px] font-medium text-foreground hover:bg-white/[0.08]"
+                  className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-card/[0.04] px-2 py-1 text-[10px] font-medium text-foreground hover:bg-card/[0.08]"
                 >
                   <Download className="h-3 w-3" />
                   Baixar
                 </a>
                 <button
                   type="button"
-                  className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2 py-1 text-[10px] font-medium text-foreground hover:bg-white/[0.08] disabled:opacity-55"
+                  className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-card/[0.04] px-2 py-1 text-[10px] font-medium text-foreground hover:bg-card/[0.08] disabled:opacity-55"
                   disabled={isImporting}
                   onClick={() => onAnalyzeDocument(document)}
                 >
@@ -2118,14 +2118,14 @@ function FilesPanel({
             <button
               type="button"
               onClick={() => setShowAllDocs(!showAllDocs)}
-              className="w-full text-center text-xs text-blue-300 hover:text-blue-200 py-1.5 rounded-lg hover:bg-white/[0.04] transition-colors"
+              className="w-full text-center text-xs text-blue-300 hover:text-blue-200 py-1.5 rounded-lg hover:bg-card/[0.04] transition-colors"
             >
               {showAllDocs ? "Mostrar menos" : `Mostrar mais ${item.documents.length - 3} documentos`}
             </button>
           ) : null}
         </>
       ) : (
-        <div className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-6 text-center">
+        <div className="rounded-lg border border-white/10 bg-card/[0.03] px-3 py-6 text-center">
           <FileArchive className="mx-auto h-4 w-4 text-muted-foreground" />
           <p className="mt-1.5 text-xs text-muted-foreground">
             Nenhum arquivo público retornado pelo PNCP.
@@ -2149,7 +2149,7 @@ function ProposalPanel({
 }) {
   return (
     <div className="grid gap-3 xl:grid-cols-[1fr_260px]">
-      <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+      <div className="rounded-xl border border-white/10 bg-card/[0.03] p-3">
         <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
           Dados que serão usados
         </p>
@@ -2193,7 +2193,7 @@ function ProposalPanel({
 
 function CompactSignal({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-2">
+    <div className="rounded-lg border border-white/10 bg-card/[0.03] px-2.5 py-2">
       <p className="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
         {label}
       </p>
@@ -2204,7 +2204,7 @@ function CompactSignal({ label, value }: { label: string; value: string }) {
 
 function ObjectAttribute({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3">
+    <div className="rounded-lg border border-white/10 bg-card/[0.03] p-3">
       <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
         {label}
       </p>
@@ -2262,7 +2262,7 @@ function SimpleMarkdown({ text }: { text: string }) {
 
 function OverviewField({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-2">
+    <div className="rounded-lg border border-white/10 bg-card/[0.03] px-2.5 py-2">
       <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
         {label}
       </p>
@@ -2292,7 +2292,7 @@ function EmptyAnalysisPrompt({
   onAction: () => void;
 }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 text-center">
+    <div className="rounded-xl border border-white/10 bg-card/[0.03] p-4 text-center">
       <Sparkles className="mx-auto h-4 w-4 text-blue-300" />
       <p className="mt-1.5 text-xs font-semibold text-foreground">{title}</p>
       <Button
@@ -2318,7 +2318,7 @@ function RiskOrRequirementCard({ title, detail, level }: AdvisoryEntry) {
         : "border-emerald-300/40 bg-emerald-300/10 text-emerald-100";
 
   return (
-    <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3">
+    <div className="rounded-lg border border-white/10 bg-card/[0.03] p-3">
       <div className="flex items-start justify-between gap-2">
         <p className="text-xs font-semibold text-foreground">{title}</p>
         <span className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[9px] font-semibold uppercase ${tone}`}>
@@ -2342,7 +2342,7 @@ function MiniMeta({
   highlight?: boolean;
 }) {
   return (
-    <div className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-2">
+    <div className="rounded-lg border border-white/10 bg-card/[0.03] px-2.5 py-2">
       <div className="flex items-center gap-1.5">
         <Icon className={highlight ? "h-3 w-3 text-emerald-400" : "h-3 w-3 text-muted-foreground"} />
         <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
@@ -2370,7 +2370,7 @@ function SourceMetaBadge({
         ? "border-amber-300/40 bg-amber-300/10 text-amber-100"
         : tone === "danger"
           ? "border-rose-300/40 bg-rose-300/10 text-rose-100"
-          : "border-white/10 bg-white/[0.04] text-muted-foreground";
+          : "border-white/10 bg-card/[0.04] text-muted-foreground";
 
   return (
     <span className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${toneClass}`}>

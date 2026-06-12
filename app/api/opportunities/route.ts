@@ -24,7 +24,7 @@ export async function POST(request: Request) {
       userId: user.id,
       type: "ANALYSIS_UPDATED",
       title: "Analise inicial pronta",
-      message: "A leitura inicial ja esta disponivel para revisao.",
+      message: "A leitura inicial já está disponível para revisão.",
       linkUrl: `/opportunities/${analysis.id}`
     });
 
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     return handleApiRouteError({
       error,
       route: "POST /api/opportunities",
-      fallbackMessage: "Falha ao criar a analise de licitacao."
+      fallbackMessage: "Falha ao criar a análise de licitação."
     });
   }
 }

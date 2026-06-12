@@ -37,34 +37,37 @@ export function AccountSecuritySessions() {
     [sessions]
   );
 
-  async function loadSessions() {
-    setIsLoading(true);
-    try {
-      const response = await fetch("/api/account/sessions", {
-        method: "GET"
-      });
-      const payload = (await response.json().catch(() => null)) as SessionsPayload | null;
-      if (!response.ok) {
+  useEffect(() => {
+    let cancelled = false;
+
+    async function fetchSessions() {
+      try {
+        const response = await fetch("/api/account/sessions", {
+          method: "GET"
+        });
+        const payload = (await response.json().catch(() => null)) as SessionsPayload | null;
+        if (cancelled) return;
+        if (!response.ok) {
+          setFeedback({
+            tone: "error",
+            message: payload?.error ?? "Falha ao carregar sessões ativas."
+          });
+          return;
+        }
+        setSessions(payload?.sessions ?? []);
+      } catch {
+        if (cancelled) return;
         setFeedback({
           tone: "error",
-          message: payload?.error ?? "Falha ao carregar sessões ativas."
+          message: "Falha de comunicação ao carregar sessões."
         });
-        return;
+      } finally {
+        if (!cancelled) setIsLoading(false);
       }
-
-      setSessions(payload?.sessions ?? []);
-    } catch {
-      setFeedback({
-        tone: "error",
-        message: "Falha de comunicação ao carregar sessões."
-      });
-    } finally {
-      setIsLoading(false);
     }
-  }
 
-  useEffect(() => {
-    void loadSessions();
+    void fetchSessions();
+    return () => { cancelled = true; };
   }, []);
 
   async function revokeOthers() {
@@ -121,6 +124,7 @@ export function AccountSecuritySessions() {
       }
 
       if (payload?.revokedCurrent) {
+        // eslint-disable-next-line react-hooks/immutability
         window.location.href = "/login?session=encerrada";
         return;
       }
@@ -141,7 +145,7 @@ export function AccountSecuritySessions() {
   }
 
   return (
-    <div className="rounded-xl border border-border bg-white">
+    <div className="rounded-xl border border-border bg-card">
       <div className="border-b border-border px-6 py-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -188,7 +192,7 @@ export function AccountSecuritySessions() {
             {sessions.map((session) => (
               <div
                 key={session.id}
-                className="rounded-lg border border-border bg-white p-3"
+                className="rounded-lg border border-border bg-card p-3"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">

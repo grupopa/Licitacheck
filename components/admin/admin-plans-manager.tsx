@@ -85,7 +85,7 @@ export function AdminPlansManager({ initialPlans }: { initialPlans: AdminPlanRow
               }
             />
             <textarea
-              className="mt-2 min-h-[74px] w-full rounded-xl border border-input/90 bg-white/90 px-3 py-2 text-sm"
+              className="mt-2 min-h-[74px] w-full rounded-xl border border-input/90 bg-card/90 px-3 py-2 text-sm"
               value={row.description ?? ""}
               onChange={(event) =>
                 setRows((current) =>

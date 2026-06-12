@@ -405,7 +405,7 @@ function buildLicitanetOpportunityData(candidate: LicitanetOpportunityCandidate,
       candidate.procurementNumber,
       candidate.objectSummary,
       candidate.rawText
-    ].filter(Boolean).join(" ")),
+    ].filter(Boolean).join(" "))?.slice(0, 2600) ?? null,
     agency: candidate.agency ?? "Órgão não informado",
     agencyNormalized: normalizeAgencyName(candidate.agency),
     modalidadeNome: candidate.modality,

@@ -23,8 +23,8 @@ export async function POST(request: Request) {
     await createUserNotification({
       userId: user.id,
       type: "ANALYSIS_UPDATED",
-      title: "Analise inicial pronta",
-      message: "A leitura inicial desta analise ja pode ser revisada pela equipe.",
+      title: "Análise inicial pronta",
+      message: "A leitura inicial desta análise já pode ser revisada pela equipe.",
       linkUrl: `/analyses/${analysis.id}`
     });
 

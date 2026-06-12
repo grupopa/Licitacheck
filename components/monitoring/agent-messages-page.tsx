@@ -135,7 +135,7 @@ export function AgentMessagesPage() {
               onClick={() => setUnreadOnly(!unreadOnly)}
             >
               <Filter className="mr-2 h-3.5 w-3.5" />
-              {unreadOnly ? "Mostrar todas" : "Somente nao lidas"}
+              {unreadOnly ? "Mostrar todas" : "Somente não lidas"}
             </Button>
             <Button variant="outline" size="sm" onClick={loadMessages}>
               <RefreshCw className="mr-2 h-3.5 w-3.5" />
@@ -178,7 +178,7 @@ export function AgentMessagesPage() {
               <Inbox className="mx-auto h-10 w-10 text-muted-foreground/40" />
               <p className="mt-3 text-sm text-muted-foreground">
                 {unreadOnly
-                  ? "Nenhuma mensagem nao lida."
+                  ? "Nenhuma mensagem não lida."
                   : "Nenhuma mensagem recebida ainda."}
               </p>
               <p className="text-xs text-muted-foreground/70">

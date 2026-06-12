@@ -135,10 +135,12 @@ export function NewAnalysisWizard() {
     setStepIndex((current) => Math.max(current - 1, 0));
   };
 
-  const submitAnalysis = form.handleSubmit((values) => {
+  const submitAnalysis = (e?: React.BaseSyntheticEvent) => {
     if (stepAdvanceLock.current || stepIndex < steps.length - 1) {
+      e?.preventDefault();
       return;
     }
+    void form.handleSubmit((values) => {
     if (!finalReviewConfirmed) {
       setSubmissionError("Confirme a revisão final para concluir a criação da análise.");
       return;
@@ -211,8 +213,8 @@ export function NewAnalysisWizard() {
         setSubmissionError(getSubmissionErrorMessage(error));
       }
     });
-  });
-
+  })(e);
+  };
   const cnpjValue = useWatch({
     control: form.control,
     name: "competitorCnpj"
@@ -246,7 +248,7 @@ export function NewAnalysisWizard() {
                 key={step.id}
                 className={`rounded-lg border px-4 py-3 text-sm ${
                   index === stepIndex
-                    ? "border-blue-300 bg-blue-100 text-blue-900 dark:border-[#60A5FA] dark:bg-blue-400/10 dark:text-blue-100"
+                    ? "border-blue-300 bg-blue-100 text-blue-900 dark:border-ring dark:bg-blue-400/10 dark:text-blue-100"
                     : index < stepIndex
                       ? "border-[#34D399] bg-emerald-400/10 text-emerald-100"
                       : "border-border bg-[#111C31] text-[#CBD5E1]"
@@ -273,6 +275,12 @@ export function NewAnalysisWizard() {
           onSubmit={submitAnalysis}
           onKeyDown={(event) => {
             if (event.key === "Enter") {
+              const target = event.target as HTMLElement;
+              const tagName = target.tagName.toLowerCase();
+              if (tagName === "input" || tagName === "textarea" || tagName === "select") {
+                event.preventDefault();
+                return;
+              }
               event.preventDefault();
               if (stepIndex < steps.length - 1) {
                 void nextStep();
@@ -423,7 +431,7 @@ export function NewAnalysisWizard() {
             <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]">
               {submissionError}
               {createdAnalysisId ? (
-                <Button asChild variant="outline" className="mt-3 border-[#FECACA] bg-white">
+                <Button asChild variant="outline" className="mt-3 border-[#FECACA] bg-card">
                   <a href={`/analyses/${createdAnalysisId}`}>Abrir caso criado</a>
                 </Button>
               ) : null}
@@ -534,7 +542,7 @@ function FileUploadBox({
   return (
     <div
       className={`rounded-2xl border-2 border-dashed p-5 transition ${
-        isDragging ? "border-blue-300 bg-blue-100 dark:border-[#60A5FA] dark:bg-blue-400/10" : "border-border bg-[#111C31]"
+        isDragging ? "border-blue-300 bg-blue-100 dark:border-ring dark:bg-blue-400/10" : "border-border bg-[#111C31]"
       }`}
       onDragOver={(event) => {
         event.preventDefault();

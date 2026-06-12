@@ -70,7 +70,7 @@ export function SocialAuthButtons({ mode, enabledProviders }: SocialAuthButtonsP
             key={provider.id}
             type="button"
             variant="outline"
-            className="h-11 w-full justify-center rounded-lg border-slate-200 bg-white text-card-foreground shadow-sm hover:border-slate-300 hover:bg-slate-50"
+            className="h-11 w-full justify-center rounded-lg border-slate-200 bg-card text-card-foreground shadow-sm hover:border-slate-300 hover:bg-slate-50"
             disabled={loadingProvider !== null}
             onClick={() => startOAuth(provider.id)}
           >

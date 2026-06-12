@@ -207,10 +207,10 @@ export async function GET(request: Request) {
       detail: total > 0
         ? `Index com ${total} oportunidades. ` +
           (indexStatus.isFresh
-            ? "Sincronizacao recente."
-            : `Ultima sincronizacao em ${indexStatus.lastSuccessAt ?? "desconhecido"}.`) +
+            ? "Sincronização recente."
+            : `Última sincronização em ${indexStatus.lastSuccessAt ?? "desconhecido"}.`) +
           (indexSyncInFlight ? " Sync em andamento." : "")
-        : "Index vazio. Nenhuma sincronizacao concluida.",
+        : "Index vazio. Nenhuma sincronização concluída.",
       lastCheckedAt: checkedAt,
     };
 
@@ -260,7 +260,7 @@ export async function GET(request: Request) {
         : testItemKeywordResult.total > 0 ? "OK" : "WARNING",
       detail: testItemKeywordResult
         ? `Busca teste em itens por "aquisicao" retornou ${testItemKeywordResult.total} resultados.`
-        : "Busca em itens indisponivel (tabela vazia).",
+        : "Busca em itens indisponível (tabela vazia).",
       lastCheckedAt: checkedAt,
     };
 

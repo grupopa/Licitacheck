@@ -57,7 +57,7 @@ function formatNotificationTitle(item: UserNotificationItem) {
 function formatNotificationMessage(item: UserNotificationItem) {
   return replaceOpportunityWord(
     normalizeGeneratedOpportunityPrefix(item.message)
-      .replace(/\banalise de oportunidade\b/gi, "analise")
+      .replace(/\banalise de oportunidade\b/gi, "análise")
   );
 }
 

@@ -586,7 +586,7 @@ export const queridoDiarioGazetteConnector: OfficialGazetteConnector<
 
   async saveOpportunity() {
     throw new AppError({
-      message: "Conector Querido Diario ainda nao persiste oportunidades no radar.",
+      message: "Conector Querido Diário ainda não persiste oportunidades no radar.",
       code: "QUERIDO_DIARIO_NO_RADAR_PERSIST",
       statusCode: 501,
       exposeMessage: true

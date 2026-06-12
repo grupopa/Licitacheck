@@ -383,7 +383,7 @@ function startDevServer() {
   const child = spawn("npm", ["run", "dev"], {
     cwd: ROOT_DIR,
     env: process.env,
-    stdio: ["ignore", "pipe", "pipe"],
+    stdio: ["pipe", "pipe", "pipe"],
   });
 
   child.stdout.on("data", (chunk) => {

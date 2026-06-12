@@ -4,20 +4,31 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { MultiAgentAnalysisService } from '@/server/services/analysis/multi-agent-analysis-service';
+import { requireCurrentUserForApi } from '@/server/auth/session';
 import { logger } from '@/server/logging/logger';
+
+const postBodySchema = z.object({
+  analysisId: z.string().min(1, 'Analysis ID is required'),
+  config: z.record(z.string(), z.unknown()).optional(),
+  context: z.record(z.string(), z.unknown()).optional(),
+});
 
 export async function POST(request: NextRequest) {
   try {
+    await requireCurrentUserForApi(request);
     const body = await request.json();
-    const { analysisId, config, context } = body;
+    const parsed = postBodySchema.safeParse(body);
 
-    if (!analysisId) {
+    if (!parsed.success) {
       return NextResponse.json(
-        { error: 'Analysis ID is required' },
+        { error: parsed.error.issues[0]?.message ?? 'Invalid request body' },
         { status: 400 }
       );
     }
+
+    const { analysisId, config, context } = parsed.data;
 
     const service = new MultiAgentAnalysisService(config);
 
@@ -53,6 +64,7 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   try {
+    await requireCurrentUserForApi(request);
     const { searchParams } = new URL(request.url);
     const analysisId = searchParams.get('analysisId');
 
@@ -84,6 +96,7 @@ export async function GET(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
+    await requireCurrentUserForApi(request);
     const { searchParams } = new URL(request.url);
     const analysisId = searchParams.get('analysisId');
 

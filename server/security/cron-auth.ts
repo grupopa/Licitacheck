@@ -23,7 +23,7 @@ export function assertCronAuthorized(request: NextRequest) {
       ok: false as const,
       response: NextResponse.json(
         {
-          error: "Cron secret nao configurado no servidor."
+          error: "Cron secret não configurado no servidor."
         },
         {
           status: 500

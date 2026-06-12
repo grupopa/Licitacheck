@@ -119,7 +119,7 @@ export function RadarDashboardCharts({ items, className }: RadarDashboardChartsP
   return (
     <div className={cn("grid gap-4 sm:grid-cols-2 lg:grid-cols-3", className)}>
       {/* Modalidade chart */}
-      <div className="rounded-2xl border border-white/[0.06] bg-white/[0.03] p-4">
+      <div className="rounded-2xl border border-white/[0.06] bg-card/[0.03] p-4">
         <div className="flex items-center gap-2 mb-3">
           <BarChart3 className="h-4 w-4 text-blue-400" />
           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -150,7 +150,7 @@ export function RadarDashboardCharts({ items, className }: RadarDashboardChartsP
       </div>
 
       {/* Prazos chart */}
-      <div className="rounded-2xl border border-white/[0.06] bg-white/[0.03] p-4">
+      <div className="rounded-2xl border border-white/[0.06] bg-card/[0.03] p-4">
         <div className="flex items-center gap-2 mb-3">
           <TrendingUp className="h-4 w-4 text-amber-400" />
           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -190,7 +190,7 @@ export function RadarDashboardCharts({ items, className }: RadarDashboardChartsP
       </div>
 
       {/* Estado distribution */}
-      <div className="rounded-2xl border border-white/[0.06] bg-white/[0.03] p-4">
+      <div className="rounded-2xl border border-white/[0.06] bg-card/[0.03] p-4">
         <div className="flex items-center gap-2 mb-3">
           <PieChartIcon className="h-4 w-4 text-emerald-400" />
           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">

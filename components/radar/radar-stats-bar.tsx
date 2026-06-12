@@ -182,7 +182,7 @@ export function RadarStatsBar({ response, visibleItems, className }: RadarStatsB
         "group relative overflow-hidden rounded-2xl border p-4 transition-all",
         stats.closingSoonCount > 0
           ? "border-amber-500/20 bg-gradient-to-br from-amber-500/[0.1] to-amber-600/[0.04] hover:border-amber-500/30 hover:shadow-[0_8px_30px_-12px_rgba(245,158,11,0.3)]"
-          : "border-white/[0.06] bg-white/[0.03]"
+          : "border-white/[0.06] bg-card/[0.03]"
       )}>
         <div className="flex items-start justify-between">
           <div className="space-y-1.5">
@@ -276,7 +276,7 @@ export function RadarCategoryBreakdown({ items, selectedCategory, className, onS
                 "group relative overflow-hidden rounded-xl border px-3 py-2 transition-all cursor-pointer",
                 isSelected
                   ? "border-blue-500/40 bg-blue-500/15 shadow-[0_4px_15px_-4px_rgba(59,130,246,0.4)]"
-                  : "border-white/[0.06] bg-white/[0.03] hover:border-white/[0.12] hover:bg-white/[0.06]"
+                  : "border-white/[0.06] bg-card/[0.03] hover:border-white/[0.12] hover:bg-card/[0.06]"
               )}
             >
               <div
@@ -295,7 +295,7 @@ export function RadarCategoryBreakdown({ items, selectedCategory, className, onS
                 </span>
                 <span className={cn(
                   "text-xs font-bold rounded-full px-1.5 py-0.5 min-w-[20px] text-center",
-                  isSelected ? "bg-blue-500/25 text-blue-200" : "bg-white/[0.08] text-blue-400"
+                  isSelected ? "bg-blue-500/25 text-blue-200" : "bg-card/[0.08] text-blue-400"
                 )}>
                   {cat.count}
                 </span>

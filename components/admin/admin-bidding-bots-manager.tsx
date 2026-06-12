@@ -220,7 +220,7 @@ export function AdminBiddingBotsManager({ initialRows }: { initialRows: BidBotRo
                 <div className="mt-3 grid gap-3 md:grid-cols-4">
                   <Field label="Modo">
                     <select
-                      className="h-9 rounded-xl border border-input/90 bg-white px-2 text-sm"
+                      className="h-9 rounded-xl border border-input/90 bg-card px-2 text-sm"
                       value={draft?.mode ?? row.mode}
                       onChange={(event) =>
                         setDraftById((current) => ({
@@ -303,7 +303,7 @@ export function AdminBiddingBotsManager({ initialRows }: { initialRows: BidBotRo
                     />
                   </Field>
                   <Field label="Habilitado">
-                    <label className="inline-flex h-9 items-center gap-2 rounded-xl border border-input/90 bg-white px-3 text-sm">
+                    <label className="inline-flex h-9 items-center gap-2 rounded-xl border border-input/90 bg-card px-3 text-sm">
                       <input
                         type="checkbox"
                         checked={draft?.isEnabled ?? row.isEnabled}

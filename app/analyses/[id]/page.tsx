@@ -234,7 +234,7 @@ export default async function AnalysisDetailPage({ params }: Params) {
                     {analysis.publicSourceChecks.map((source) => (
                       <article
                         key={source.id}
-                        className="rounded-xl border border-border bg-white px-4 py-4"
+                        className="rounded-xl border border-border bg-card px-4 py-4"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
@@ -366,7 +366,7 @@ function InfoBlock({
   value: string;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-white px-4 py-4">
+    <div className="rounded-xl border border-border bg-card px-4 py-4">
       <div className="flex items-center gap-2 text-muted-foreground">
         <Icon className="h-4 w-4 text-[#2563EB]" />
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#98A2B3]">
@@ -412,7 +412,7 @@ function KpiTile({
         : "text-foreground";
 
   return (
-    <div className="rounded-xl border border-border bg-white px-4 py-4">
+    <div className="rounded-xl border border-border bg-card px-4 py-4">
       <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#98A2B3]">
         {label}
       </p>
@@ -429,7 +429,7 @@ function QuickMetric({
   value: string;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-white px-4 py-3">
+    <div className="rounded-xl border border-border bg-card px-4 py-3">
       <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#98A2B3]">
         {label}
       </p>

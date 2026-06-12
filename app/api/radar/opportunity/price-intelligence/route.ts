@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
 
     if (!numeroControlePncp?.trim()) {
       return NextResponse.json(
-        { error: "numeroControlePncp e obrigatorio.", code: "MISSING_PARAM" },
+        { error: "numeroControlePncp é obrigatório.", code: "MISSING_PARAM" },
         { status: 400 }
       );
     }
@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
 
     if (!opportunity) {
       return NextResponse.json(
-        { error: "Oportunidade nao encontrada.", code: "NOT_FOUND" },
+        { error: "Oportunidade não encontrada.", code: "NOT_FOUND" },
         { status: 404 }
       );
     }

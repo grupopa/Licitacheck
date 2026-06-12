@@ -21,7 +21,7 @@ export async function POST(request: Request) {
 
     if (user.subscription.plan.key === payload.planKey) {
       throw new AppError({
-        message: "Voce ja esta neste plano.",
+        message: "Você já está neste plano.",
         code: "PLAN_ALREADY_ACTIVE",
         statusCode: 400,
         exposeMessage: true

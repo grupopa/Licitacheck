@@ -64,7 +64,7 @@ async function readPdfInfo(buffer: Buffer) {
 
 export async function validatePdfBuffer(buffer: Buffer): Promise<PdfValidationResult> {
   if (buffer.byteLength <= 0 || looksLikeRejectedTextPayload(buffer) || !startsWithAscii(buffer, "%PDF")) {
-    throw new PdfTextExtractionError("Documento invalido: o buffer nao contem um PDF valido.", "DOCUMENT_INVALID");
+    throw new PdfTextExtractionError("Documento inválido: o buffer não contém um PDF válido.", "DOCUMENT_INVALID");
   }
 
   const asciiSample = buffer.subarray(0, Math.min(buffer.byteLength, 1024 * 1024)).toString("latin1");

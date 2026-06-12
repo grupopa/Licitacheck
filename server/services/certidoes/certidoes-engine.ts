@@ -1284,7 +1284,7 @@ export async function verificarVencimentoCertidoes() {
             to: user.email,
             subject: "LicitaCheck | Alerta de vencimento de certidao",
             text: `${message}\n\nAbra o centro de habilitacao: ${serverEnv.APP_BASE_URL}/ferramentas/habilitacao`,
-            html: `<p>${message}</p><p><a href="${serverEnv.APP_BASE_URL}/ferramentas/habilitacao">Abrir centro de habilitacao</a></p>`
+            html: `<p>${message}</p><p><a href="${serverEnv.APP_BASE_URL}/ferramentas/habilitacao">Abrir centro de habilitação</a></p>`
           });
           emails += 1;
         } catch (error) {

@@ -282,8 +282,8 @@ export function MonitoringCommandCenter() {
             className={cn(
               "rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors",
               activeFilter === tab.key
-                ? "bg-white/10 text-foreground"
-                : "text-muted-foreground hover:text-foreground hover:bg-white/[0.06]"
+                ? "bg-card/10 text-foreground"
+                : "text-muted-foreground hover:text-foreground hover:bg-card/[0.06]"
             )}
           >
             {tab.label}
@@ -333,8 +333,8 @@ export function MonitoringCommandCenter() {
                       if (!msg.readAt) markAsRead(msg.id);
                     }}
                     className={cn(
-                      "flex w-full gap-3 px-4 py-3.5 text-left transition-colors hover:bg-white/[0.04]",
-                      selectedMessage?.id === msg.id && "bg-white/[0.06]",
+                      "flex w-full gap-3 px-4 py-3.5 text-left transition-colors hover:bg-card/[0.04]",
+                      selectedMessage?.id === msg.id && "bg-card/[0.06]",
                       !msg.readAt && "bg-blue-100/70 dark:bg-blue-500/[0.04]"
                     )}
                   >
@@ -422,7 +422,7 @@ export function MonitoringCommandCenter() {
               <button
                 type="button"
                 onClick={() => setSelectedMessage(null)}
-                className="shrink-0 rounded-lg p-1.5 text-muted-foreground hover:bg-white/10 hover:text-foreground"
+                className="shrink-0 rounded-lg p-1.5 text-muted-foreground hover:bg-card/10 hover:text-foreground"
               >
                 <ChevronRight className="h-4 w-4 rotate-180" />
               </button>
@@ -582,7 +582,7 @@ function MonitorStatusCard({
     return (
       <div className="rounded-2xl border border-white/10 bg-[#0B1220] p-5 shadow-sm shadow-black/30">
         <div className="flex items-start gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/[0.04]">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-card/[0.04]">
             <Monitor className="h-4 w-4 text-muted-foreground" />
           </div>
           <div>
@@ -608,7 +608,7 @@ function MonitorStatusCard({
         <div
           className={cn(
             "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
-            isOnline ? "bg-emerald-500/[0.12] text-emerald-400" : "bg-white/[0.04] text-muted-foreground"
+            isOnline ? "bg-emerald-500/[0.12] text-emerald-400" : "bg-card/[0.04] text-muted-foreground"
           )}
         >
           {isOnline ? <Wifi className="h-4 w-4" /> : <WifiOff className="h-4 w-4" />}

@@ -3,6 +3,7 @@ import { Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 
 import { NotificationsBellButton } from "@/components/layout/notifications-bell-button";
 import { UserAccountMenu } from "@/components/layout/user-account-menu";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -113,6 +114,9 @@ export const AppHeader = memo(function AppHeader({
           <div className="hidden items-center gap-2 rounded-lg border border-border/60 bg-muted/50 px-3 py-1.5 text-sm text-muted-foreground sm:flex">
             <span className="capitalize">{today || "Carregando data"}</span>
           </div>
+
+          {/* Theme toggle */}
+          <ThemeToggle />
 
           {/* Notifications */}
           <NotificationsBellButton />

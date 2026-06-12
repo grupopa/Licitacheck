@@ -20,7 +20,7 @@ export function LegalDocumentPage({
     <div className="min-h-screen bg-background text-foreground">
       <SiteHeader isAuthenticated={isAuthenticated} />
       <main className="px-4 py-12 sm:px-6 lg:px-8">
-        <article className="mx-auto max-w-4xl rounded-[14px] border border-border bg-white p-6 shadow-sm sm:p-8">
+        <article className="mx-auto max-w-4xl rounded-[14px] border border-border bg-card p-6 shadow-sm sm:p-8">
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-600 dark:text-amber-400">
             {eyebrow}
           </p>

@@ -311,7 +311,7 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
           <div className="grid gap-4 md:grid-cols-3">
             <Field label="Modo">
               <select
-                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm dark:border-[#2B3A55] dark:bg-[#111C31] dark:text-[#E2E8F0]"
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm dark:border-border dark:bg-card dark:text-foreground"
                 value={mode}
                 onChange={(event) => {
                   const nextMode = event.target.value as BidMode;
@@ -397,7 +397,7 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
                 placeholder="Ex: frete crítico | validar prazo"
               />
             </Field>
-            <label className="mt-7 flex items-center gap-2 text-sm text-muted-foreground dark:text-[#94A3B8]">
+            <label className="mt-7 flex items-center gap-2 text-sm text-muted-foreground">
               <input
                 type="checkbox"
                 className="h-4 w-4 accent-slate-900 dark:accent-[#3B82F6]"
@@ -409,8 +409,8 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
           </div>
 
           {suggestion ? (
-            <div className="rounded-xl border border-[#D7DEEA] bg-background p-3 dark:border-[#2B3A55] dark:bg-[#111C31]">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground dark:text-[#94A3B8]">
+            <div className="rounded-xl border border-[#D7DEEA] bg-background p-3 dark:border-border dark:bg-card">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                 Sugestão do sistema
               </p>
               <div className="mt-2 grid gap-2 md:grid-cols-4">
@@ -444,7 +444,7 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
                 />
               </div>
               {suggestion.notes.length > 0 ? (
-                <ul className="mt-2 space-y-1 text-xs text-muted-foreground dark:text-[#94A3B8]">
+                <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
                   {suggestion.notes.map((note) => (
                     <li key={note}>{note}</li>
                   ))}
@@ -461,7 +461,7 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
                   : "rounded-xl border border-amber-300/70 bg-amber-50 px-3 py-2 dark:border-amber-500/40 dark:bg-amber-500/12"
               }
             >
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground dark:text-[#94A3B8]">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                 Guardrails live
               </p>
               {liveGuardrails ? (
@@ -478,11 +478,11 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
                       : "Execução live bloqueada até corrigir os itens abaixo."}
                   </p>
                   {liveGuardrails.stopLossCents != null ? (
-                    <p className="mt-1 text-xs text-muted-foreground dark:text-[#94A3B8]">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       Stop-loss atual: {formatCurrencyBRL(liveGuardrails.stopLossCents)}
                     </p>
                   ) : null}
-                  <ul className="mt-2 space-y-1 text-xs text-muted-foreground dark:text-[#CBD5E1]">
+                  <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
                     {liveGuardrails.checks.map((check) => (
                       <li key={check.key}>
                         [{check.status === "PASS" ? "OK" : "BLOQUEIO"}] {check.label}: {check.detail}
@@ -491,7 +491,7 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
                   </ul>
                 </>
               ) : (
-                <p className="mt-1 text-sm text-muted-foreground dark:text-[#CBD5E1]">
+                <p className="mt-1 text-sm text-muted-foreground">
                   Salve a estratégia para validar guardrails do modo live.
                 </p>
               )}
@@ -499,7 +499,7 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
           ) : null}
 
           {!allowedModes.includes("AUTO_LIVE") ? (
-            <div className="rounded-xl border border-[#D0D5DD] bg-background px-3 py-2 text-xs text-muted-foreground dark:border-[#2B3A55] dark:bg-[#111C31] dark:text-[#94A3B8]">
+            <div className="rounded-xl border border-[#D0D5DD] bg-background px-3 py-2 text-xs text-muted-foreground dark:border-border dark:bg-card dark:text-muted-foreground">
               Modo live indisponivel neste ambiente/plano. Use AUTO_DRY_RUN para automacao com
               simulacao.
             </div>
@@ -525,7 +525,7 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
               {isSimulating ? "Simulando..." : "Simular rodada de lances"}
             </Button>
             {lastSimulatedAt ? (
-              <span className="inline-flex items-center rounded-full border border-[#CBD5E1] bg-white px-3 py-1 text-xs text-muted-foreground dark:border-[#2B3A55] dark:bg-[#111C31] dark:text-[#94A3B8]">
+              <span className="inline-flex items-center rounded-full border border-[#CBD5E1] bg-card px-3 py-1 text-xs text-muted-foreground dark:border-border dark:bg-card dark:text-muted-foreground">
                 Última simulação: {formatDateTime(lastSimulatedAt)}
               </span>
             ) : null}
@@ -540,9 +540,9 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
             <CardTitle className="mt-2">Resultado por rodada</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white dark:border-[#1E2A44] dark:bg-[#111C31]">
+            <div className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-card dark:border-border dark:bg-card">
               <table className="w-full text-sm">
-                <thead className="bg-slate-50 text-xs uppercase tracking-[0.14em] text-muted-foreground dark:bg-[#0F172A] dark:text-[#94A3B8]">
+                <thead className="bg-slate-50 text-xs uppercase tracking-[0.14em] text-muted-foreground dark:bg-background dark:text-muted-foreground">
                   <tr>
                     <th className="px-3 py-2 text-left">Rodada</th>
                     <th className="px-3 py-2 text-left">Seu lance</th>
@@ -553,20 +553,20 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
                 </thead>
                 <tbody>
                   {simulationRounds.map((round) => (
-                    <tr key={round.round} className="border-t border-[#E2E8F0] dark:border-[#1E2A44]">
-                      <td className="px-3 py-2 font-medium text-card-foreground dark:text-[#E2E8F0]">
+                    <tr key={round.round} className="border-t border-[#E2E8F0] dark:border-border">
+                      <td className="px-3 py-2 font-medium text-card-foreground dark:text-foreground">
                         {round.round}
                       </td>
-                      <td className="px-3 py-2 text-muted-foreground dark:text-[#CBD5E1]">
+                      <td className="px-3 py-2 text-muted-foreground">
                         {formatCurrencyBRL(round.yourBidCents)}
                       </td>
-                      <td className="px-3 py-2 text-muted-foreground dark:text-[#CBD5E1]">
+                      <td className="px-3 py-2 text-muted-foreground">
                         {formatCurrencyBRL(round.simulatedBestCompetitorBidCents)}
                       </td>
-                      <td className="px-3 py-2 text-muted-foreground dark:text-[#CBD5E1]">
+                      <td className="px-3 py-2 text-muted-foreground">
                         {formatCurrencyBRL(round.marginToFloorCents)}
                       </td>
-                      <td className="px-3 py-2 text-muted-foreground dark:text-[#CBD5E1]">
+                      <td className="px-3 py-2 text-muted-foreground">
                         {round.estimatedWinRate}%
                       </td>
                     </tr>
@@ -598,11 +598,11 @@ function Field({
 
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 dark:border-[#2B3A55] dark:bg-[#0F172A]">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground dark:text-[#94A3B8]">
+    <div className="rounded-lg border border-[#E2E8F0] bg-card px-3 py-2 dark:border-border dark:bg-background">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
         {label}
       </p>
-      <p className="mt-1 text-sm font-semibold text-card-foreground dark:text-[#E2E8F0]">{value}</p>
+      <p className="mt-1 text-sm font-semibold text-card-foreground dark:text-foreground">{value}</p>
     </div>
   );
 }

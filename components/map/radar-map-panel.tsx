@@ -653,7 +653,7 @@ export function RadarMapPanel() {
                       "rounded-lg border px-2 py-1.5 text-xs transition",
                       radiusKm === option
                         ? "border-primary/50 bg-primary/10 text-primary"
-                        : "border-border/70 bg-white text-muted-foreground hover:bg-secondary/30"
+                        : "border-border/70 bg-card text-muted-foreground hover:bg-secondary/30"
                     )}
                     onClick={() => {
                       setRadiusKm(option);
@@ -679,7 +679,7 @@ export function RadarMapPanel() {
                       "rounded-lg border px-2 py-1.5 text-xs transition",
                       daysBack === option
                         ? "border-primary/50 bg-primary/10 text-primary"
-                        : "border-border/70 bg-white text-muted-foreground hover:bg-secondary/30"
+                        : "border-border/70 bg-card text-muted-foreground hover:bg-secondary/30"
                     )}
                     onClick={() => {
                       setDaysBack(option);
@@ -758,7 +758,7 @@ export function RadarMapPanel() {
           />
         </div>
 
-        <section className="rounded-xl border border-border bg-white dark:border-[#1E2A44] dark:bg-[#0F172A]">
+        <section className="rounded-xl border border-border bg-card dark:border-border dark:bg-background">
           <div className="px-5 py-5">
           {isPending ? (
             <div className="workspace-note flex items-center gap-2">
@@ -791,7 +791,7 @@ export function RadarMapPanel() {
                         : null
                     }
                   />
-                  <div className="absolute left-3 top-3 z-[500] rounded-lg border border-white/80 bg-white/90 px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground shadow-sm">
+                  <div className="absolute left-3 top-3 z-[500] rounded-lg border border-white/80 bg-card/90 px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground shadow-sm">
                     {visibleCities.length} pontos exibidos
                   </div>
                 </div>
@@ -820,7 +820,7 @@ export function RadarMapPanel() {
                         Proxima janela: {formatDeadline(selectedCity.nextDeadline)}
                       </p>
 
-                      <div className="rounded-lg border border-border bg-white p-2.5">
+                      <div className="rounded-lg border border-border bg-card p-2.5">
                         <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                           Licitacoes na cidade
                         </p>
@@ -829,7 +829,7 @@ export function RadarMapPanel() {
                             <Link
                               key={entry.control}
                               href={`/radar/detalhe?controle=${encodeURIComponent(entry.control)}`}
-                              className="block rounded-lg border border-border bg-background px-2.5 py-2 transition hover:bg-white"
+                              className="block rounded-lg border border-border bg-background px-2.5 py-2 transition hover:bg-card"
                             >
                               <p className="text-xs font-medium leading-5 text-foreground break-words">
                                 {entry.object ? truncateText(entry.object, 120) : `Controle ${entry.control}`}
@@ -881,7 +881,7 @@ export function RadarMapPanel() {
                   )}
                 </div>
 
-                <div className="rounded-xl border border-border bg-white">
+                <div className="rounded-xl border border-border bg-card">
                   <div className="border-b border-border px-3 py-2">
                     <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                       Top cidades
@@ -896,7 +896,7 @@ export function RadarMapPanel() {
                           "w-full rounded-lg border px-2.5 py-2 text-left transition",
                           selectedCityKey === cityPoint.key
                             ? "border-primary/40 bg-primary/5"
-                            : "border-border bg-background hover:bg-white"
+                            : "border-border bg-background hover:bg-card"
                         )}
                         onClick={() => setSelectedCityKey(cityPoint.key)}
                       >
@@ -916,7 +916,7 @@ export function RadarMapPanel() {
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-border bg-white p-3">
+                <div className="rounded-xl border border-border bg-card p-3">
                   <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                     UFs com maior volume
                   </p>
@@ -925,7 +925,7 @@ export function RadarMapPanel() {
                       <button
                         key={statePoint.uf}
                         type="button"
-                        className="flex w-full items-center justify-between rounded-lg border border-border bg-background px-2.5 py-2 text-left hover:bg-white"
+                        className="flex w-full items-center justify-between rounded-lg border border-border bg-background px-2.5 py-2 text-left hover:bg-card"
                         onClick={() => handleFocusUf(statePoint.uf)}
                       >
                         <span className="flex items-center gap-2 text-sm text-foreground">
@@ -1102,7 +1102,7 @@ function LegendItem({
   label: string;
 }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-white px-2.5 py-1 text-xs text-muted-foreground">
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-xs text-muted-foreground">
       <span className={cn("inline-flex h-2.5 w-2.5 rounded-full", tone)} />
       {label}
     </span>

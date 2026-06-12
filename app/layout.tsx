@@ -7,6 +7,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { ServiceWorkerRegister } from "@/components/layout/service-worker-register";
 import { PostHogProvider } from "@/components/providers/posthog-provider";
 import { CookieConsentBanner } from "@/components/public/cookie-consent-banner";
+import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { APP_NAME } from "@/lib/constants";
 import { SITE_DESCRIPTION, SITE_OG_IMAGE_PATH, SITE_URL } from "@/lib/site-metadata";
@@ -110,12 +111,14 @@ export default async function RootLayout({
         />
       </head>
       <body className={`${inter.variable} ${plusJakartaSans.variable} bg-background text-foreground antialiased`} suppressHydrationWarning>
-        <PostHogProvider nonce={nonce}>
-          <AppShell>{children}</AppShell>
-          <ServiceWorkerRegister />
-          <CookieConsentBanner />
-          <Toaster richColors position="bottom-right" />
-        </PostHogProvider>
+        <ThemeProvider>
+          <PostHogProvider nonce={nonce}>
+            <AppShell>{children}</AppShell>
+            <ServiceWorkerRegister />
+            <CookieConsentBanner />
+            <Toaster richColors position="bottom-right" />
+          </PostHogProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

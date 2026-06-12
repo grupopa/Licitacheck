@@ -112,7 +112,7 @@ export async function POST(request: Request, { params }: Params) {
     return handleApiRouteError({
       error,
       route: routeId,
-      fallbackMessage: "Falha ao gerar a resposta assistida para esta analise.",
+      fallbackMessage: "Falha ao gerar a resposta assistida para esta análise.",
       context: {
         analysisId: id
       }

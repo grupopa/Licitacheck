@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
@@ -16,30 +17,39 @@ const routeLogger = logger.child({
   route: "POST /api/ai-lab/analyze-recurso",
 });
 
+const analyzeRecursoBodySchema = z.object({
+  analysisId: z.string().min(1, "Campo 'analysisId' é obrigatório."),
+  editalDocuments: z.array(z.unknown()).min(1, "É necessário ao menos um documento de edital."),
+  concorrenteZipBuffer: z.unknown().refine((v) => v != null, "Campo 'concorrenteZipBuffer' é obrigatório."),
+  concorrenteZipFilename: z.string().optional(),
+  dadosEmpresa: z.record(z.string(), z.unknown()).optional(),
+});
+
 export async function POST(request: Request) {
   try {
     const user = await requireCurrentUserForApi(request);
 
     if (!isEnabled()) {
       return NextResponse.json(
-        { error: "AI Lab esta desabilitado.", code: "AI_LAB_DISABLED" },
+        { error: "AI Lab está desabilitado.", code: "AI_LAB_DISABLED" },
         { status: 503 }
       );
     }
 
     if (!isCapabilityEnabled("recurso")) {
       return NextResponse.json(
-        { error: "Capacidade de analise de recurso nao esta habilitada.", code: "RECURSO_DISABLED" },
+        { error: "Capacidade de análise de recurso não está habilitada.", code: "RECURSO_DISABLED" },
         { status: 503 }
       );
     }
 
-    const body = (await request.json()) as Partial<AnalyzeRecursoInput>;
+    const body = await request.json();
+    const parsed = analyzeRecursoBodySchema.safeParse(body);
 
-    if (!body.analysisId || !body.editalDocuments || !body.concorrenteZipBuffer) {
+    if (!parsed.success) {
       return NextResponse.json(
         {
-          error: "Campos obrigatorios: analysisId, editalDocuments, concorrenteZipBuffer.",
+          error: parsed.error.issues[0]?.message ?? "Dados inválidos.",
           code: "VALIDATION_ERROR",
         },
         { status: 400 }
@@ -47,11 +57,11 @@ export async function POST(request: Request) {
     }
 
     const input: AnalyzeRecursoInput = {
-      analysisId: body.analysisId,
-      editalDocuments: body.editalDocuments,
-      concorrenteZipBuffer: body.concorrenteZipBuffer,
-      concorrenteZipFilename: body.concorrenteZipFilename ?? "concorrente.zip",
-      dadosEmpresa: body.dadosEmpresa,
+      analysisId: parsed.data.analysisId,
+      editalDocuments: parsed.data.editalDocuments as AnalyzeRecursoInput["editalDocuments"],
+      concorrenteZipBuffer: parsed.data.concorrenteZipBuffer as AnalyzeRecursoInput["concorrenteZipBuffer"],
+      concorrenteZipFilename: parsed.data.concorrenteZipFilename ?? "concorrente.zip",
+      dadosEmpresa: parsed.data.dadosEmpresa as AnalyzeRecursoInput["dadosEmpresa"],
     };
 
     routeLogger.info("Recurso analysis request received.", {
@@ -63,7 +73,7 @@ export async function POST(request: Request) {
     const apiKey = await resolveAiLabApiKey({});
     if (!apiKey) {
       return NextResponse.json(
-        { error: "Chave de API do AI Lab nao configurada.", code: "AI_LAB_NO_API_KEY" },
+        { error: "Chave de API do AI Lab não configurada.", code: "AI_LAB_NO_API_KEY" },
         { status: 503 }
       );
     }

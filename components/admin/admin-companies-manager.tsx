@@ -331,7 +331,7 @@ function TextAreaField({
     <label className="space-y-1">
       <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">{label}</span>
       <textarea
-        className="min-h-[110px] w-full rounded-xl border border-input/90 bg-white/90 px-3 py-2 text-sm"
+        className="min-h-[110px] w-full rounded-xl border border-input/90 bg-card/90 px-3 py-2 text-sm"
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />

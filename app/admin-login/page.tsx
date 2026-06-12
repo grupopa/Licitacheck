@@ -39,7 +39,7 @@ export default async function AdminLoginPage() {
   return (
     <div className="min-h-screen bg-[#F2F5F9]">
       <main className="mx-auto grid min-h-screen w-full max-w-[1200px] gap-8 px-4 py-10 sm:px-6 lg:grid-cols-[0.95fr_1.05fr] lg:px-8">
-        <section className="rounded-[28px] border border-[#D7DEEA] bg-white p-8 shadow-sm">
+        <section className="rounded-[28px] border border-[#D7DEEA] bg-card p-8 shadow-sm">
           <LicitacheckLogo markClassName="h-8 w-8" wordmarkClassName="text-[1.7rem]" />
           <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EAF1FF] text-blue-600 dark:text-blue-400">
             <ShieldCheck className="h-6 w-6" />

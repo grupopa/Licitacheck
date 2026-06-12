@@ -42,7 +42,7 @@ export function AnalysisProgressModal({
 
   return (
     <div className={cn("fixed inset-0 flex items-center justify-center bg-slate-950/45 p-4", zIndexClassName)}>
-      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-[#1E3A8A]/40 bg-white shadow-2xl">
+      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-[#1E3A8A]/40 bg-card shadow-2xl">
         <div className="bg-gradient-to-r from-[#1D4ED8] via-[#2563EB] to-[#0EA5E9] px-5 py-4 text-foreground">
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-foreground/80">
             {eyebrow}

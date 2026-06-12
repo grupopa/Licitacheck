@@ -81,7 +81,7 @@ export function AccountSecurityPassword() {
   });
 
   return (
-    <div className="rounded-xl border border-border bg-white">
+    <div className="rounded-xl border border-border bg-card">
       <div className="border-b border-border px-6 py-4">
         <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">SEGURANCA</p>
         <h3 className="mt-2 text-lg font-semibold text-foreground">Alterar senha da conta</h3>

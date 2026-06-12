@@ -362,7 +362,7 @@ export function PrivacyAdminConsole({
 
   return (
     <div className="space-y-6">
-      <section className="rounded-xl border border-border bg-white p-6">
+      <section className="rounded-xl border border-border bg-card p-6">
         <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">LGPD</p>
         <h1 className="mt-2 text-2xl font-semibold text-foreground">Governanca de privacidade</h1>
         <p className="mt-2 text-sm text-muted-foreground">
@@ -382,7 +382,7 @@ export function PrivacyAdminConsole({
         ) : null}
       </section>
 
-      <section className="rounded-xl border border-border bg-white p-6">
+      <section className="rounded-xl border border-border bg-card p-6">
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold text-foreground">Solicitacoes do titular</h2>
@@ -416,7 +416,7 @@ export function PrivacyAdminConsole({
                 <p className="mt-2 text-sm text-foreground">{item.requestText}</p>
                 <div className="mt-3 grid gap-3 lg:grid-cols-[220px_minmax(0,1fr)_140px]">
                   <select
-                    className="h-11 rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
+                    className="h-11 rounded-xl border border-[#CBD5E1] bg-card px-3 text-sm"
                     value={statusDraft[item.id] ?? item.status}
                     onChange={(event) =>
                       setStatusDraft((current) => ({
@@ -451,7 +451,7 @@ export function PrivacyAdminConsole({
         </div>
       </section>
 
-      <section className="rounded-xl border border-border bg-white p-6">
+      <section className="rounded-xl border border-border bg-card p-6">
         <h2 className="text-lg font-semibold text-foreground">Registro de incidentes de privacidade</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Registre eventos relevantes e acompanhe o status de tratamento.
@@ -474,7 +474,7 @@ export function PrivacyAdminConsole({
           <div className="space-y-2">
             <Label>Severidade</Label>
             <select
-              className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
+              className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-card px-3 text-sm"
               value={newIncident.severity}
               onChange={(event) =>
                 setNewIncident((current) => ({
@@ -549,7 +549,7 @@ export function PrivacyAdminConsole({
                 ) : null}
                 <div className="mt-3 grid gap-3 lg:grid-cols-[220px_minmax(0,1fr)_140px]">
                   <select
-                    className="h-11 rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
+                    className="h-11 rounded-xl border border-[#CBD5E1] bg-card px-3 text-sm"
                     value={incidentStatusDraft[incident.id] ?? incident.status}
                     onChange={(event) =>
                       setIncidentStatusDraft((current) => ({

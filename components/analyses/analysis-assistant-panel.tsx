@@ -329,7 +329,7 @@ export function AnalysisAssistantPanel({
 
       drawSection("Pergunta", [entry.question], "Pergunta não informada.");
       drawSection("Modo", [modeLabel(entry.mode)], "Modo não informado.");
-      drawSection("Resumo", [entry.response.summary], "Resumo indisponivel.");
+      drawSection("Resumo", [entry.response.summary], "Resumo indisponível.");
       if (entry.response.proposalDraft) {
         drawSection("Rascunho de proposta", [entry.response.proposalDraft], "Sem rascunho.");
       }
@@ -381,7 +381,7 @@ export function AnalysisAssistantPanel({
     const normalized = nextQuestion.trim();
 
     if (!normalized) {
-      setError("Digite uma pergunta para gerar a analise assistida.");
+      setError("Digite uma pergunta para gerar a análise assistida.");
       return;
     }
 
@@ -530,7 +530,7 @@ export function AnalysisAssistantPanel({
                 {history.map((entry) => (
                   <div
                     key={entry.id}
-                    className="rounded-[16px] border border-border/70 bg-white/85 px-3 py-2"
+                    className="rounded-[16px] border border-border/70 bg-card/85 px-3 py-2"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <button
@@ -675,7 +675,7 @@ function ResponseBlock({
           {items.map((item) => (
             <div
               key={`${title}-${item}`}
-              className="rounded-[18px] border border-border/70 bg-white/85 px-3 py-2 text-sm leading-6 text-muted-foreground"
+              className="rounded-[18px] border border-border/70 bg-card/85 px-3 py-2 text-sm leading-6 text-muted-foreground"
             >
               {item}
             </div>

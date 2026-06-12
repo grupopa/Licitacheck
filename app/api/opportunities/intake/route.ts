@@ -68,8 +68,8 @@ export async function POST(request: Request) {
     await createUserNotification({
       userId: user.id,
       type: "ANALYSIS_UPDATED",
-      title: "Analise atualizada",
-      message: "Ja existem evidencias suficientes para revisar a analise inicial.",
+      title: "Análise atualizada",
+      message: "Já existem evidências suficientes para revisar a análise inicial.",
       linkUrl: `/opportunities/${analysis.id}`
     });
 

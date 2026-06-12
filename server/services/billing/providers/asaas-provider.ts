@@ -147,7 +147,7 @@ function mergeSessionMetadata(
 function requireAsaasApiKey() {
   if (!serverEnv.asaasApiKey) {
     throw new AppError({
-      message: "Asaas nao configurado para checkout.",
+      message: "Asaas não configurado para checkout.",
       code: "ASAAS_API_KEY_MISSING",
       statusCode: 503,
       exposeMessage: true
@@ -415,7 +415,7 @@ async function createOrUpdateAsaasCustomer(input: CreateCheckoutInput) {
 
   if (!created.id) {
     throw new AppError({
-      message: "Asaas nao retornou o cliente do checkout.",
+      message: "Asaas não retornou o cliente do checkout.",
       code: "ASAAS_CUSTOMER_ID_MISSING",
       statusCode: 502,
       exposeMessage: true
@@ -912,7 +912,7 @@ export class AsaasBillingProvider implements BillingProvider {
 
       if (!asaasCheckoutId || (!checkoutUrl && !boletoUrl && !pixQrCode && !pixCopyPaste)) {
         throw new AppError({
-          message: "Asaas nao retornou dados de pagamento.",
+          message: "Asaas não retornou dados de pagamento.",
           code: "ASAAS_CHECKOUT_URL_MISSING",
           statusCode: 502,
           exposeMessage: true
@@ -974,7 +974,7 @@ export class AsaasBillingProvider implements BillingProvider {
   async handleWebhook(request: Request) {
     if (!verifyWebhookToken(request)) {
       throw new AppError({
-        message: "Webhook Asaas nao autorizado.",
+        message: "Webhook Asaas não autorizado.",
         code: "ASAAS_WEBHOOK_UNAUTHORIZED",
         statusCode: 401,
         exposeMessage: true
@@ -985,7 +985,7 @@ export class AsaasBillingProvider implements BillingProvider {
 
     if (!payload || !isRecord(payload)) {
       throw new AppError({
-        message: "Payload Asaas invalido.",
+        message: "Payload Asaas inválido.",
         code: "ASAAS_WEBHOOK_INVALID_PAYLOAD",
         statusCode: 400,
         exposeMessage: true

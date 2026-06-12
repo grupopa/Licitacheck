@@ -42,7 +42,7 @@ export async function addOpportunityToAgenda(input: {
 
   if (!opportunity) {
     throw new AppError({
-      message: "Oportunidade nao encontrada no Radar.",
+      message: "Oportunidade não encontrada no Radar.",
       code: "AGENDA_OPPORTUNITY_NOT_FOUND",
       statusCode: 404,
       exposeMessage: true
@@ -52,7 +52,7 @@ export async function addOpportunityToAgenda(input: {
   const eventDate = opportunity.dataEncerramentoProposta ?? opportunity.dataAberturaProposta;
   if (!eventDate) {
     throw new AppError({
-      message: "Esta oportunidade ainda nao tem data-chave para entrar na agenda.",
+      message: "Esta oportunidade ainda não tem data-chave para entrar na agenda.",
       code: "AGENDA_OPPORTUNITY_DATE_MISSING",
       statusCode: 422,
       exposeMessage: true
@@ -193,7 +193,7 @@ export async function updateOpportunityAgendaItem(input: {
 
   if (!existing) {
     throw new AppError({
-      message: "Item de agenda nao encontrado.",
+      message: "Item de agenda não encontrado.",
       code: "AGENDA_ITEM_NOT_FOUND",
       statusCode: 404,
       exposeMessage: true
@@ -228,7 +228,7 @@ export async function removeOpportunityAgendaItem(input: {
 
   if (!existing) {
     throw new AppError({
-      message: "Item de agenda nao encontrado.",
+      message: "Item de agenda não encontrado.",
       code: "AGENDA_ITEM_NOT_FOUND",
       statusCode: 404,
       exposeMessage: true

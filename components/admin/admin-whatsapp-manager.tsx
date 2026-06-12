@@ -126,14 +126,14 @@ export function AdminWhatsAppManager() {
             placeholder="Número com DDD (ex: 38920007215)"
             value={testPhone}
             onChange={(e) => setTestPhone(e.target.value)}
-            className="w-full px-3 py-2 text-sm rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100"
+            className="w-full px-3 py-2 text-sm rounded-md border border-gray-300 dark:border-gray-600 bg-card dark:bg-gray-900 text-gray-900 dark:text-gray-100"
           />
           <textarea
             placeholder="Mensagem de teste..."
             value={testMessage}
             onChange={(e) => setTestMessage(e.target.value)}
             rows={3}
-            className="w-full px-3 py-2 text-sm rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 resize-none"
+            className="w-full px-3 py-2 text-sm rounded-md border border-gray-300 dark:border-gray-600 bg-card dark:bg-gray-900 text-gray-900 dark:text-gray-100 resize-none"
           />
           <Button onClick={handleTest} disabled={sending || status !== "connected"} size="sm">
             {sending ? "Enviando..." : "Enviar Teste"}

@@ -65,7 +65,7 @@ function parseFromAddress(rawFrom: string) {
   }
 
   throw new AppError({
-    message: "EMAIL_FROM esta em formato invalido.",
+    message: "EMAIL_FROM está em formato inválido.",
     code: "EMAIL_FROM_INVALID",
     statusCode: 400
   });
@@ -111,7 +111,7 @@ async function sendEmailWithSmtp(input: SendEmailInput): Promise<SendEmailResult
     !serverEnv.smtpPassword
   ) {
     throw new AppError({
-      message: "A entrega de e-mail nao esta configurada para este ambiente.",
+      message: "A entrega de e-mail não está configurada para este ambiente.",
       code: "EMAIL_DELIVERY_NOT_CONFIGURED",
       statusCode: 503
     });
@@ -212,7 +212,7 @@ async function sendEmailWithSmtp(input: SendEmailInput): Promise<SendEmailResult
 async function sendEmailWithBrevoApi(input: SendEmailInput): Promise<SendEmailResult> {
   if (!serverEnv.emailFrom || !serverEnv.brevoApiKey) {
     throw new AppError({
-      message: "A entrega por API da Brevo nao esta configurada para este ambiente.",
+      message: "A entrega por API da Brevo não está configurada para este ambiente.",
       code: "EMAIL_DELIVERY_NOT_CONFIGURED",
       statusCode: 503
     });

@@ -216,7 +216,7 @@ export function PredictiveRiskPanel({ opportunityData }: PredictiveRiskPanelProp
       </div>
 
       {/* Recomendação */}
-      <div className="rounded-md bg-white/60 dark:bg-gray-800/60 p-3">
+      <div className="rounded-md bg-card/60 dark:bg-gray-800/60 p-3">
         <p className="text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Recomendação</p>
         <p className="text-xs text-gray-600 dark:text-gray-400">{result.recommendation}</p>
       </div>

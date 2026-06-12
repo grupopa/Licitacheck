@@ -18,7 +18,7 @@ export function EnterpriseHeader({
   const dashboardUrl = "/inicio";
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-neutral-200/50 bg-white/95 backdrop-blur-md supports-[backdrop-filter]:bg-white/80">
+    <header className="sticky top-0 z-50 w-full border-b border-neutral-200/50 bg-card/95 backdrop-blur-md supports-[backdrop-filter]:bg-card/80">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
         {/* Logo */}
         <Link
@@ -94,7 +94,7 @@ export function EnterpriseHeader({
 
       {/* Mobile Navigation */}
       {isMenuOpen && (
-        <div className="lg:hidden border-t border-neutral-200 bg-white">
+        <div className="lg:hidden border-t border-neutral-200 bg-card">
           <nav className="px-4 py-4">
             <div className="flex flex-col gap-3">
               {[

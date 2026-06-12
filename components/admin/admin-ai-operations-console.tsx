@@ -205,7 +205,7 @@ export function AdminAiOperationsConsole({
               Provedor ativo
             </span>
             <select
-              className="h-10 min-w-[260px] rounded-xl border border-input/90 bg-white px-3 text-sm"
+              className="h-10 min-w-[260px] rounded-xl border border-input/90 bg-card px-3 text-sm"
               value={provider}
               onChange={(event) => setProvider(event.target.value as RuntimeProvider)}
             >

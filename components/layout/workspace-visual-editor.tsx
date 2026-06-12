@@ -331,7 +331,7 @@ export function WorkspaceVisualEditor({ enabled }: { enabled: boolean }) {
           Editar tela
         </Button>
       ) : (
-        <div className="w-[360px] rounded-2xl border border-[#CBD5E1] bg-white p-4 text-[#0F172A] shadow-2xl">
+        <div className="w-[360px] rounded-2xl border border-[#CBD5E1] bg-card p-4 text-[#0F172A] shadow-2xl">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">

@@ -252,7 +252,7 @@ export default function AiLabReportPage() {
             PROXIMO PASSO (5 segundos)
             ═══════════════════════════════════════════════════════════════════ */}
         {(proximoPasso || fraseFinal) && (
-          <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+          <section className="rounded-2xl border border-white/10 bg-card/[0.03] p-5">
             <div className="flex items-center gap-2 mb-3">
               <Zap className="h-4 w-4 text-indigo-400" />
               <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-indigo-400">Proximo Passo</span>
@@ -366,7 +366,7 @@ function EditalDataGrid({ data }: { data: Record<string, any> }) {
     vigencia: "Vigencia",
   };
   return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+    <div className="rounded-xl border border-white/10 bg-card/[0.03] p-4">
       <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-gray-500 mb-3">Dados do Edital</p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-2 gap-x-6">
         {Object.entries(data).map(([k, v]) => {
@@ -385,7 +385,7 @@ function EditalDataGrid({ data }: { data: Record<string, any> }) {
 
 function HabilitacaoList({ items }: { items: string[] }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+    <div className="rounded-xl border border-white/10 bg-card/[0.03] p-4">
       <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-gray-500 mb-3">Documentos de Habilitacao</p>
       <div className="space-y-1.5">
         {items.map((item, i) => (
@@ -401,7 +401,7 @@ function HabilitacaoList({ items }: { items: string[] }) {
 
 function EntregasList({ items }: { items: string[] }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+    <div className="rounded-xl border border-white/10 bg-card/[0.03] p-4">
       <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-gray-500 mb-3">Itens / Entregas</p>
       <div className="space-y-1.5">
         {items.slice(0, 10).map((item, i) => (
@@ -445,7 +445,7 @@ function FullReportAccordion({ report, executive, final, data }: {
       </summary>
       <div className="mt-3 space-y-4">
         {sections.map((section) => (
-          <div key={section.title} className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+          <div key={section.title} className="rounded-xl border border-white/10 bg-card/[0.03] p-4">
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-gray-500 mb-3">{section.title}</p>
             <div className="space-y-2">
               {Object.entries(section.data).filter(([, v]) => v).map(([k, v]) => (

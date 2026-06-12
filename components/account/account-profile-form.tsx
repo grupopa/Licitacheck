@@ -302,7 +302,7 @@ export function AccountProfileForm({
             <Input placeholder="Responsável pela conta" {...form.register("name")} />
           </Field>
           <Field label="E-mail de acesso" error={form.formState.errors.email?.message}>
-            <Input type="email" placeholder="voce@empresa.com.br" {...form.register("email")} />
+            <Input type="email" placeholder="você@empresa.com.br" {...form.register("email")} />
           </Field>
           <Field label="Telefone" error={form.formState.errors.phone?.message}>
             <Input placeholder="(11) 99999-9999" {...form.register("phone")} />

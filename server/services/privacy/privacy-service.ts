@@ -115,7 +115,7 @@ function getConsentDefinition(type: PrivacyConsentType): ConsentDefinition {
   const found = getConsentDefinitions().find((item) => item.type === type);
   if (!found) {
     throw new AppError({
-      message: "Tipo de consentimento invalido.",
+      message: "Tipo de consentimento inválido.",
       code: "INVALID_CONSENT_TYPE",
       statusCode: 400
     });

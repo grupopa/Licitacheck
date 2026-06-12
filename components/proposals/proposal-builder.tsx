@@ -482,16 +482,16 @@ export function ProposalBuilder({ initialData, opportunityId }: { initialData: W
               key={item.id}
               type="button"
               onClick={() => setStep(item.id)}
-              className={cn("flex h-12 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors", step === item.id ? "bg-blue-600 text-foreground" : "text-muted-foreground hover:bg-white/[0.05] hover:text-foreground")}
+              className={cn("flex h-12 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors", step === item.id ? "bg-blue-600 text-foreground" : "text-muted-foreground hover:bg-card/[0.05] hover:text-foreground")}
             >
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/10 text-xs">{index + 1}</span>
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-card/10 text-xs">{index + 1}</span>
               {item.label}
             </button>
           ))}
         </nav>
 
         <PncpStatusNotice workspace={initialData} />
-        {message ? <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-muted-foreground">{message}</div> : null}
+        {message ? <div className="rounded-2xl border border-white/10 bg-card/[0.04] px-4 py-3 text-sm text-muted-foreground">{message}</div> : null}
 
         <div className="grid gap-5 2xl:grid-cols-[minmax(0,1fr)_minmax(320px,380px)]">
           <main className="min-w-0">
@@ -528,13 +528,13 @@ function Header({ opportunity, saving, onEditCompany, onSaveDraft, onGeneratePdf
         {opportunity.pncpControlNumber ? <p className="mt-1 text-xs text-muted-foreground">ID PNCP: {opportunity.pncpControlNumber}</p> : null}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button asChild variant="outline" className="h-10 rounded-xl border-white/10 bg-white/[0.03] text-muted-foreground hover:bg-white/[0.08]">
+        <Button asChild variant="outline" className="h-10 rounded-xl border-white/10 bg-card/[0.03] text-muted-foreground hover:bg-card/[0.08]">
           <Link href="/opportunities" className="gap-2">
             <ArrowLeft className="h-4 w-4" />
             Voltar
           </Link>
         </Button>
-        <Button type="button" variant="outline" onClick={onEditCompany} className="h-10 rounded-xl border-white/10 bg-white/[0.03] text-muted-foreground hover:bg-white/[0.08]">
+        <Button type="button" variant="outline" onClick={onEditCompany} className="h-10 rounded-xl border-white/10 bg-card/[0.03] text-muted-foreground hover:bg-card/[0.08]">
           <Pencil className="mr-2 h-4 w-4" />
           Editar dados da empresa
         </Button>
@@ -565,7 +565,7 @@ function CompanyStep({ profile, saving, loadingSaved, fileInputRef, onChange, on
             {loadingSaved ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
             Usar dados salvos
           </Button>
-          <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} className="rounded-xl border-white/10 bg-white/[0.03] text-muted-foreground hover:bg-white/[0.08]">
+          <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} className="rounded-xl border-white/10 bg-card/[0.03] text-muted-foreground hover:bg-card/[0.08]">
             <Upload className="mr-2 h-4 w-4" />
             Logo
           </Button>
@@ -666,7 +666,7 @@ function ItemsStep({ items, sourceItems, importDiagnostics, suggestions, editalC
           <div key={`${item.sourceItemId ?? "manual"}-${index}`} className="rounded-2xl border border-white/10 bg-[#0B1220] p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <span className="rounded-full bg-white/10 px-2 py-1">Participação {participation}%</span>
+                <span className="rounded-full bg-card/10 px-2 py-1">Participação {participation}%</span>
                 {item.isService ? <span className="rounded-full bg-emerald-500/15 px-2 py-1 text-emerald-200">Serviço</span> : <span className="rounded-full bg-blue-100 px-2 py-1 text-blue-900 dark:bg-blue-500/15 dark:text-blue-200">Produto</span>}
               </div>
               <label className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
@@ -804,7 +804,7 @@ function PreviewStep(props: { profile: Profile; opportunityObject: string; oppor
     <section className="space-y-4">
       <ReadinessPanel validation={props.validation} />
       <div className="rounded-2xl border border-white/10 bg-[#0B1220] p-4">
-        <div className="rounded-xl bg-white p-6 text-foreground">
+        <div className="rounded-xl bg-card p-6 text-foreground">
           <div className="flex items-start justify-between gap-5 border-b border-slate-200 pb-5">
             <div className="flex items-start gap-4">
               {props.profile.logoUrl ? (
@@ -875,11 +875,11 @@ function PdfStep({ proposalNumber, pdfReady, saving, validation, onGenerate, onD
             {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
             Gerar PDF
           </Button>
-          {pdfReady ? <Button type="button" variant="outline" className="rounded-xl border-white/10 bg-white/[0.03] text-muted-foreground hover:bg-white/[0.08]" onClick={onDownloadPdf}><Download className="mr-2 h-4 w-4" />Baixar PDF</Button> : null}
-          {pdfReady ? <Button type="button" variant="outline" className="rounded-xl border-white/10 bg-white/[0.03] text-muted-foreground hover:bg-white/[0.08]" onClick={onDownloadPdf}><Download className="mr-2 h-4 w-4" />Baixar para assinar no Adobe</Button> : null}
-          {pdfReady ? <Button asChild variant="outline" className="rounded-xl border-white/10 bg-white/[0.03] text-muted-foreground hover:bg-white/[0.08]"><a href="https://assinador.iti.br/" target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Assinar no Gov.br</a></Button> : null}
-          <Button type="button" variant="outline" className="rounded-xl border-white/10 bg-white/[0.03] text-muted-foreground hover:bg-white/[0.08]" onClick={onCopyText}><Copy className="mr-2 h-4 w-4" />Copiar texto</Button>
-          <Button type="button" variant="outline" className="rounded-xl border-white/10 bg-white/[0.03] text-muted-foreground hover:bg-white/[0.08]" onClick={onDownloadTxt}><FileDown className="mr-2 h-4 w-4" />Baixar TXT</Button>
+          {pdfReady ? <Button type="button" variant="outline" className="rounded-xl border-white/10 bg-card/[0.03] text-muted-foreground hover:bg-card/[0.08]" onClick={onDownloadPdf}><Download className="mr-2 h-4 w-4" />Baixar PDF</Button> : null}
+          {pdfReady ? <Button type="button" variant="outline" className="rounded-xl border-white/10 bg-card/[0.03] text-muted-foreground hover:bg-card/[0.08]" onClick={onDownloadPdf}><Download className="mr-2 h-4 w-4" />Baixar para assinar no Adobe</Button> : null}
+          {pdfReady ? <Button asChild variant="outline" className="rounded-xl border-white/10 bg-card/[0.03] text-muted-foreground hover:bg-card/[0.08]"><a href="https://assinador.iti.br/" target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Assinar no Gov.br</a></Button> : null}
+          <Button type="button" variant="outline" className="rounded-xl border-white/10 bg-card/[0.03] text-muted-foreground hover:bg-card/[0.08]" onClick={onCopyText}><Copy className="mr-2 h-4 w-4" />Copiar texto</Button>
+          <Button type="button" variant="outline" className="rounded-xl border-white/10 bg-card/[0.03] text-muted-foreground hover:bg-card/[0.08]" onClick={onDownloadTxt}><FileDown className="mr-2 h-4 w-4" />Baixar TXT</Button>
         </div>
       </div>
     </section>
@@ -1213,7 +1213,7 @@ async function readJson<T = Record<string, any>>(response: Response): Promise<T>
       const fieldErrors = payload.details.fieldErrors ?? {};
       const firstFieldError = Object.values(fieldErrors).find((issues) => Array.isArray(issues) && issues.length > 0)?.[0];
       const firstMessage = formErrors[0] ?? firstFieldError;
-      throw new Error(firstMessage ?? payload.error ?? "Os dados enviados nao passaram na validacao.");
+      throw new Error(firstMessage ?? payload.error ?? "Os dados enviados não passaram na validação.");
     }
 
     throw new Error(payload?.error ?? "Falha de comunicação.");

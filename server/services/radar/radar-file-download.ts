@@ -298,7 +298,7 @@ export function resolvePathInsideRoot(root: string, ...segments: string[]) {
 
   if (candidate !== root && !candidate.startsWith(`${root}${path.sep}`)) {
     throw new AppError({
-      message: "Caminho de arquivo remoto invalido para importacao.",
+      message: "Caminho de arquivo remoto inválido para importação.",
       code: "RADAR_IMPORT_INVALID_PATH",
       statusCode: 400
     });

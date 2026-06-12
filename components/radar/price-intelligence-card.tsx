@@ -63,12 +63,12 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
 
   if (loading) {
     return (
-      <div className="rounded-xl border border-white/10 bg-white/[0.04] p-4">
+      <div className="rounded-xl border border-white/10 bg-card/[0.04] p-4">
         <div className="flex items-center gap-2.5 animate-pulse">
-          <div className="w-8 h-8 rounded-full bg-white/[0.06]" />
+          <div className="w-8 h-8 rounded-full bg-card/[0.06]" />
           <div className="space-y-1.5 flex-1">
-            <div className="h-3.5 w-44 bg-white/[0.06] rounded" />
-            <div className="h-2.5 w-28 bg-white/[0.06] rounded" />
+            <div className="h-3.5 w-44 bg-card/[0.06] rounded" />
+            <div className="h-2.5 w-28 bg-card/[0.06] rounded" />
           </div>
         </div>
       </div>
@@ -77,7 +77,7 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
 
   if (error && !result) {
     return (
-      <div className="rounded-xl border border-white/10 bg-white/[0.04] p-4">
+      <div className="rounded-xl border border-white/10 bg-card/[0.04] p-4">
         <div className="flex items-center gap-2.5 text-muted-foreground">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <p className="text-xs">Nao foi possivel estimar o orcamento provavel neste momento.</p>
@@ -115,7 +115,7 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
     ALTA: "text-emerald-300 bg-emerald-400/10",
     MEDIA: "text-amber-300 bg-amber-400/10",
     BAIXA: "text-orange-300 bg-orange-400/10",
-    INSUFICIENTE: "text-muted-foreground bg-white/[0.04]"
+    INSUFICIENTE: "text-muted-foreground bg-card/[0.04]"
   }[result.confidence];
 
   const statusLabel =
@@ -123,11 +123,11 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
       ? "Orcamento sigiloso"
       : result.status === "has_estimate"
         ? "Valor estimado informado"
-        : "Valor estimado nao informado";
+        : "Valor estimado não informado";
 
   if (result.recordCount < 3 && result.confidence === "INSUFICIENTE") {
     return (
-      <div className="rounded-xl border border-white/10 bg-white/[0.04] p-4">
+      <div className="rounded-xl border border-white/10 bg-card/[0.04] p-4">
         <div className="flex items-start gap-2.5">
           <div className="w-8 h-8 rounded-full bg-amber-300/10 flex items-center justify-center shrink-0">
             <Banknote className="w-4 h-4 text-amber-300" />
@@ -145,7 +145,7 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
   }
 
   return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.04] overflow-hidden">
+    <div className="rounded-xl border border-white/10 bg-card/[0.04] overflow-hidden">
       <div className="p-4">
         <div className="flex items-start justify-between">
           <div className="flex items-start gap-2.5">
@@ -164,13 +164,13 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
 
         {result.probableUnitPrice && (
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <div className="bg-white/[0.03] rounded-lg p-2.5">
+            <div className="bg-card/[0.03] rounded-lg p-2.5">
               <p className="text-[10px] text-muted-foreground">Preco unitario provavel</p>
               <p className="text-base font-semibold text-foreground mt-0.5">
                 {formatBRL(result.probableUnitPrice)}
               </p>
             </div>
-            <div className="bg-white/[0.03] rounded-lg p-2.5">
+            <div className="bg-card/[0.03] rounded-lg p-2.5">
               <p className="text-[10px] text-muted-foreground">Valor total provavel</p>
               <p className="text-base font-semibold text-foreground mt-0.5">
                 {formatBRL(result.probableTotalValue)}
@@ -180,7 +180,7 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
         )}
 
         {!result.probableUnitPrice && result.probableTotalValue && (
-          <div className="mt-3 bg-white/[0.03] rounded-lg p-2.5">
+          <div className="mt-3 bg-card/[0.03] rounded-lg p-2.5">
             <p className="text-[10px] text-muted-foreground">Valor total provavel</p>
             <p className="text-base font-semibold text-foreground mt-0.5">
               {formatBRL(result.probableTotalValue)}
@@ -263,7 +263,7 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
             </p>
             <div className="mt-1.5 space-y-1.5">
               {scopedRows.map((scope) => (
-                <div key={scope.label} className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-2">
+                <div key={scope.label} className="rounded-lg border border-white/10 bg-card/[0.03] px-2.5 py-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10px] font-medium text-foreground">{scope.label}</span>
                     <span className="text-[10px] text-muted-foreground">{scope.recordCount} reg.</span>
@@ -282,7 +282,7 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
         {(result.records.length > 0 || result.recordCount > 0) && (
           <button
             onClick={() => setExpanded(!expanded)}
-            className="mt-2.5 w-full flex items-center justify-center gap-1 text-xs text-blue-300 hover:text-blue-200 py-1.5 rounded-lg hover:bg-white/[0.04] transition-colors"
+            className="mt-2.5 w-full flex items-center justify-center gap-1 text-xs text-blue-300 hover:text-blue-200 py-1.5 rounded-lg hover:bg-card/[0.04] transition-colors"
           >
             {expanded ? (
               <>
@@ -419,14 +419,14 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
 
   return (
     <div className="border-t border-white/10 overflow-x-auto">
-      <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-white/10 bg-white/[0.03] px-2.5 py-1.5">
-        <div className="inline-flex items-center gap-0.5 rounded-md border border-white/10 bg-white/[0.03] p-0.5 text-[10px]">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-white/10 bg-card/[0.03] px-2.5 py-1.5">
+        <div className="inline-flex items-center gap-0.5 rounded-md border border-white/10 bg-card/[0.03] p-0.5 text-[10px]">
           <button
             type="button"
             onClick={() => setColumnSize("compacto")}
             className={cn(
               "rounded px-1.5 py-0.5 transition-colors",
-              columnSize === "compacto" ? "bg-blue-600 text-white" : "text-muted-foreground hover:bg-white/[0.06]"
+              columnSize === "compacto" ? "bg-blue-600 text-white" : "text-muted-foreground hover:bg-card/[0.06]"
             )}
           >
             Compacto
@@ -436,7 +436,7 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
             onClick={() => setColumnSize("normal")}
             className={cn(
               "rounded px-1.5 py-0.5 transition-colors",
-              columnSize === "normal" ? "bg-blue-600 text-white" : "text-muted-foreground hover:bg-white/[0.06]"
+              columnSize === "normal" ? "bg-blue-600 text-white" : "text-muted-foreground hover:bg-card/[0.06]"
             )}
           >
             Normal
@@ -446,7 +446,7 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
             onClick={() => setColumnSize("amplo")}
             className={cn(
               "rounded px-1.5 py-0.5 transition-colors",
-              columnSize === "amplo" ? "bg-blue-600 text-white" : "text-muted-foreground hover:bg-white/[0.06]"
+              columnSize === "amplo" ? "bg-blue-600 text-white" : "text-muted-foreground hover:bg-card/[0.06]"
             )}
           >
             Amplo
@@ -456,7 +456,7 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
             onClick={() => setColumnSize("inspecao")}
             className={cn(
               "rounded px-1.5 py-0.5 transition-colors",
-              columnSize === "inspecao" ? "bg-blue-600 text-white" : "text-muted-foreground hover:bg-white/[0.06]"
+              columnSize === "inspecao" ? "bg-blue-600 text-white" : "text-muted-foreground hover:bg-card/[0.06]"
             )}
           >
             Inspecao
@@ -495,7 +495,7 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
       ) : (
       <table className="w-full text-xs" style={{ minWidth: `${tableMinWidth}px` }}>
         <thead>
-          <tr className="bg-white/[0.03] text-left">
+          <tr className="bg-card/[0.03] text-left">
             <th className="p-2 font-medium text-muted-foreground whitespace-nowrap">Data</th>
             <th className="p-2 font-medium text-muted-foreground">Fonte</th>
             <th className="relative p-2 pr-3 font-medium text-muted-foreground whitespace-nowrap" style={getResizableColumnStyle("agency")}>
@@ -547,7 +547,7 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
               key={record.id ?? record.pncpControlNumber ?? index}
               className={cn(
                 "border-b border-white/10 transition-colors",
-                record.usedInCalculation === false ? "bg-amber-300/5" : "hover:bg-white/[0.03]"
+                record.usedInCalculation === false ? "bg-amber-300/5" : "hover:bg-card/[0.03]"
               )}
             >
               <td className="p-2 whitespace-nowrap text-muted-foreground">
@@ -558,7 +558,7 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
                   "text-[10px] font-medium px-1 py-0.5 rounded",
                   record.source === "PNCP" ? "text-blue-300 bg-blue-400/10" :
                   record.source === "COMPRAS_GOV" ? "text-emerald-300 bg-emerald-400/10" :
-                  "text-muted-foreground bg-white/[0.04]"
+                  "text-muted-foreground bg-card/[0.04]"
                 )}>
                   {record.source === "COMPRAS_GOV" ? "ComprasGov" : record.source}
                 </span>
@@ -573,7 +573,7 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
                       "inline-flex items-center rounded px-1 py-0.5 text-[10px] font-medium",
                       predominantState && record.state.toUpperCase() !== predominantState
                         ? "bg-amber-300/10 text-amber-200"
-                        : "bg-white/[0.04] text-muted-foreground"
+                        : "bg-card/[0.04] text-muted-foreground"
                     )}
                     title={
                       predominantState && record.state.toUpperCase() !== predominantState

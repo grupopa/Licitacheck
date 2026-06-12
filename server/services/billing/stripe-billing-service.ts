@@ -95,7 +95,7 @@ function getStripeSecretKey() {
 
   if (!serverEnv.stripeSecretKey) {
     throw new AppError({
-      message: "Token da Stripe nao configurado.",
+      message: "Token da Stripe não configurado.",
       code: "STRIPE_SECRET_KEY_MISSING",
       statusCode: 500,
       exposeMessage: true

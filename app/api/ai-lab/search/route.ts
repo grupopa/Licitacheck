@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
@@ -16,39 +17,42 @@ const routeLogger = logger.child({
   route: "POST /api/ai-lab/search",
 });
 
+const searchBodySchema = z.object({
+  query: z.string().min(1, "Campo 'query' é obrigatório."),
+  filters: z.record(z.string(), z.unknown()).optional(),
+});
+
 export async function POST(request: Request) {
   try {
     const user = await requireCurrentUserForApi(request);
 
     if (!isEnabled()) {
       return NextResponse.json(
-        { error: "AI Lab esta desabilitado.", code: "AI_LAB_DISABLED" },
+        { error: "AI Lab está desabilitado.", code: "AI_LAB_DISABLED" },
         { status: 503 }
       );
     }
 
     if (!isCapabilityEnabled("search")) {
       return NextResponse.json(
-        { error: "Capacidade de busca nao esta habilitada.", code: "SEARCH_DISABLED" },
+        { error: "Capacidade de busca não está habilitada.", code: "SEARCH_DISABLED" },
         { status: 503 }
       );
     }
 
-    const body = (await request.json()) as Partial<SearchInput>;
+    const body = await request.json();
+    const parsed = searchBodySchema.safeParse(body);
 
-    if (!body.query) {
+    if (!parsed.success) {
       return NextResponse.json(
-        {
-          error: "Campo obrigatorio: query.",
-          code: "VALIDATION_ERROR",
-        },
+        { error: parsed.error.issues[0]?.message ?? "Dados inválidos.", code: "VALIDATION_ERROR" },
         { status: 400 }
       );
     }
 
     const input: SearchInput = {
-      query: body.query,
-      filters: body.filters,
+      query: parsed.data.query,
+      filters: parsed.data.filters,
     };
 
     routeLogger.info("Knowledge search request received.", {
@@ -60,7 +64,7 @@ export async function POST(request: Request) {
     const apiKey = await resolveAiLabApiKey({});
     if (!apiKey) {
       return NextResponse.json(
-        { error: "Chave de API do AI Lab nao configurada.", code: "AI_LAB_NO_API_KEY" },
+        { error: "Chave de API do AI Lab não configurada.", code: "AI_LAB_NO_API_KEY" },
         { status: 503 }
       );
     }

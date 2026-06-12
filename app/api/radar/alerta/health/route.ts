@@ -20,7 +20,7 @@ export async function GET(request: Request) {
 
     if (!isEnabled()) {
       return NextResponse.json(
-        { error: "AI Lab esta desabilitado.", code: "AI_LAB_DISABLED" },
+        { error: "AI Lab está desabilitado.", code: "AI_LAB_DISABLED" },
         { status: 503 }
       );
     }
@@ -30,7 +30,7 @@ export async function GET(request: Request) {
     const apiKey = await resolveAiLabApiKey({});
     if (!apiKey) {
       return NextResponse.json(
-        { error: "Chave de API do AI Lab nao configurada.", code: "AI_LAB_NO_API_KEY" },
+        { error: "Chave de API do AI Lab não configurada.", code: "AI_LAB_NO_API_KEY" },
         { status: 503 }
       );
     }

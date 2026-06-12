@@ -66,10 +66,10 @@ export function RadarPaginationControls({
 
   return (
     <div className={cn("flex flex-wrap items-center justify-center gap-2", className)}>
-      <div className="inline-flex items-center gap-1 rounded-2xl border border-white/10 bg-white/[0.06] p-1 text-muted-foreground">
+      <div className="inline-flex items-center gap-1 rounded-2xl border border-white/10 bg-card/[0.06] p-1 text-muted-foreground">
         <Button
           type="button" variant="ghost" size="sm"
-          className="h-8 rounded-xl px-3 text-xs text-muted-foreground hover:bg-white/10 hover:text-foreground"
+          className="h-8 rounded-xl px-3 text-xs text-muted-foreground hover:bg-card/10 hover:text-foreground"
           disabled={currentPage <= 1 || isPending}
           onClick={() => onPageChange(Math.max(1, currentPage - 1))}
         >
@@ -82,7 +82,7 @@ export function RadarPaginationControls({
         </span>
         <Button
           type="button" variant="ghost" size="sm"
-          className="h-8 rounded-xl px-3 text-xs text-muted-foreground hover:bg-white/10 hover:text-foreground"
+          className="h-8 rounded-xl px-3 text-xs text-muted-foreground hover:bg-card/10 hover:text-foreground"
           disabled={currentPage >= totalPages || isPending}
           onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
         >
@@ -101,7 +101,7 @@ export function RadarPaginationControls({
                 "h-8 min-w-8 rounded-xl px-2 text-xs",
                 currentPage === pageNumber
                   ? "bg-[#2563EB] text-foreground hover:bg-[#1D4ED8]"
-                  : "text-muted-foreground hover:bg-white/10 hover:text-foreground"
+                  : "text-muted-foreground hover:bg-card/10 hover:text-foreground"
               )}
               disabled={isPending}
               onClick={() => onPageChange(pageNumber)}

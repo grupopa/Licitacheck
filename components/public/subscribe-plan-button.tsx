@@ -38,7 +38,7 @@ type PaymentResult = {
 
 function loadStripeScript() {
   if (typeof window === "undefined") {
-    return Promise.reject(new Error("Stripe indisponivel no servidor."));
+    return Promise.reject(new Error("Stripe indisponível no servidor."));
   }
 
   if (window.Stripe) {
@@ -162,9 +162,9 @@ export function SubscribePlanButton({
         return;
       }
 
-      setError("Checkout indisponivel no momento. Tente novamente em instantes.");
+      setError("Checkout indisponível no momento. Tente novamente em instantes.");
     } catch {
-      setError("Falha de comunicacao ao abrir checkout.");
+      setError("Falha de comunicação ao abrir checkout.");
     } finally {
       setLoading(false);
     }
@@ -195,7 +195,7 @@ export function SubscribePlanButton({
         setInitializingEmbeddedCheckout(true);
         if (!stripePublishableKey) {
           throw new Error(
-            "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY nao configurada para checkout embutido."
+            "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY não configurada para checkout embutido."
           );
         }
 
@@ -207,7 +207,7 @@ export function SubscribePlanButton({
 
         const stripeFactory = window.Stripe;
         if (!stripeFactory) {
-          throw new Error("Stripe.js nao foi inicializado.");
+          throw new Error("Stripe.js não foi inicializado.");
         }
 
         const stripe = stripeFactory(stripePublishableKey);
@@ -270,7 +270,7 @@ export function SubscribePlanButton({
 
       {paymentDialogOpen ? (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 p-3 sm:p-6">
-          <div className="w-full max-w-lg overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-2xl">
+          <div className="w-full max-w-lg overflow-hidden rounded-[24px] border border-slate-200 bg-card shadow-2xl">
             <div className="border-b border-slate-200 px-5 py-4">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                 Checkout seguro
@@ -311,7 +311,7 @@ export function SubscribePlanButton({
                         className={`rounded-2xl border px-4 py-3 text-sm font-semibold transition ${
                           isActive
                             ? "border-slate-950 bg-slate-950 text-foreground shadow-sm"
-                            : "border-slate-200 bg-white text-muted-foreground hover:bg-slate-50"
+                            : "border-slate-200 bg-card text-muted-foreground hover:bg-slate-50"
                         }`}
                       >
                         {method.label}
@@ -332,7 +332,7 @@ export function SubscribePlanButton({
               </div>
 
               {paymentResult ? (
-                <div className="space-y-3 rounded-2xl border border-slate-200 bg-white px-4 py-4">
+                <div className="space-y-3 rounded-2xl border border-slate-200 bg-card px-4 py-4">
                   <p className="text-sm font-semibold text-card-foreground">Pagamento gerado</p>
                   {pixImageSrc ? (
                     <Image
@@ -341,7 +341,7 @@ export function SubscribePlanButton({
                       width={160}
                       height={160}
                       unoptimized
-                      className="mx-auto h-40 w-40 rounded-xl border border-slate-200 bg-white p-2"
+                      className="mx-auto h-40 w-40 rounded-xl border border-slate-200 bg-card p-2"
                     />
                   ) : null}
                   {paymentResult.pixCopyPaste ? (
@@ -387,7 +387,7 @@ export function SubscribePlanButton({
 
       {embeddedOpen ? (
         <div className="fixed inset-0 z-[100] bg-slate-950/70 p-3 sm:p-6">
-          <div className="mx-auto flex h-full max-w-5xl flex-col overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-2xl">
+          <div className="mx-auto flex h-full max-w-5xl flex-col overflow-hidden rounded-[24px] border border-slate-200 bg-card shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 sm:px-6">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
@@ -404,14 +404,14 @@ export function SubscribePlanButton({
 
             <div className="flex-1 overflow-auto bg-slate-50/70 p-3 sm:p-6">
               {initializingEmbeddedCheckout ? (
-                <div className="rounded-[18px] border border-slate-200 bg-white px-4 py-5 text-sm text-muted-foreground">
+                <div className="rounded-[18px] border border-slate-200 bg-card px-4 py-5 text-sm text-muted-foreground">
                   Carregando checkout seguro...
                 </div>
               ) : null}
               <div
                 id={embeddedContainerIdRef.current}
                 ref={embeddedContainerRef}
-                className="min-h-[520px] rounded-[18px] bg-white"
+                className="min-h-[520px] rounded-[18px] bg-card"
               />
             </div>
           </div>

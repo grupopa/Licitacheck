@@ -219,7 +219,7 @@ export async function markUserNotificationAsRead(input: {
 
     if (!exists) {
       throw new AppError({
-        message: "Notificacao nao encontrada para este usuario.",
+        message: "Notificação não encontrada para este usuário.",
         code: "NOTIFICATION_NOT_FOUND",
         statusCode: 404,
         exposeMessage: true

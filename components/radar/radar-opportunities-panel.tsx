@@ -146,12 +146,12 @@ function splitPreferenceTerms(values: Array<string | null | undefined>) {
 // Lazy-load components pesados
 const OpportunityCard = dynamic(
   () => import("./radar-opportunity-card").then((mod) => ({ default: mod.OpportunityCard })),
-  { ssr: false, loading: () => <div className="h-64 animate-pulse rounded-3xl border border-white/10 bg-white/[0.06]" /> }
+  { ssr: false, loading: () => <div className="h-64 animate-pulse rounded-3xl border border-white/10 bg-card/[0.06]" /> }
 );
 
 const OpportunityCardCompact = dynamic(
   () => import("./radar-opportunity-card-compact").then((mod) => ({ default: mod.OpportunityCardCompact })),
-  { ssr: false, loading: () => <div className="h-48 animate-pulse rounded-2xl border border-white/10 bg-white/[0.06]" /> }
+  { ssr: false, loading: () => <div className="h-48 animate-pulse rounded-2xl border border-white/10 bg-card/[0.06]" /> }
 );
 
 const RadarAdvancedFilters = dynamic(
@@ -161,7 +161,7 @@ const RadarAdvancedFilters = dynamic(
 
 const RadarLeafletMap = dynamic(
   () => import("@/components/map/radar-leaflet-map").then((mod) => ({ default: mod.RadarLeafletMap })),
-  { ssr: false, loading: () => <div className="h-96 animate-pulse rounded-3xl border border-white/10 bg-white/[0.06]" /> }
+  { ssr: false, loading: () => <div className="h-96 animate-pulse rounded-3xl border border-white/10 bg-card/[0.06]" /> }
 );
 
 export function RadarOpportunitiesPanel() {
@@ -1788,7 +1788,7 @@ export function RadarOpportunitiesPanel() {
                 type="button"
                 variant="outline"
                 className={cn(
-                  "h-9 rounded-xl border-white/15 bg-white/[0.05] text-foreground hover:bg-white/[0.1]",
+                  "h-9 rounded-xl border-white/15 bg-card/[0.05] text-foreground hover:bg-card/[0.1]",
                   showDashboard && "border-blue-500/40 bg-blue-500/15 text-blue-300"
                 )}
                 onClick={() => setShowDashboard((v) => !v)}
@@ -1800,7 +1800,7 @@ export function RadarOpportunitiesPanel() {
                 type="button"
                 variant="outline"
                 className={cn(
-                  "h-9 rounded-xl border-white/15 bg-white/[0.05] text-foreground hover:bg-white/[0.1]",
+                  "h-9 rounded-xl border-white/15 bg-card/[0.05] text-foreground hover:bg-card/[0.1]",
                   viewMode === "map" && "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
                 )}
                 onClick={() => setViewMode(viewMode === "map" ? "grid" : "map")}
@@ -1811,7 +1811,7 @@ export function RadarOpportunitiesPanel() {
               <Button
                 type="button"
                 variant="outline"
-                className="h-9 rounded-xl border-white/15 bg-white/[0.05] text-foreground hover:bg-white/[0.1]"
+                className="h-9 rounded-xl border-white/15 bg-card/[0.05] text-foreground hover:bg-card/[0.1]"
                 onClick={() => setShowAdvancedControls((current) => !current)}
               >
                 <SlidersHorizontal className="mr-2 h-4 w-4" />
@@ -1899,7 +1899,7 @@ export function RadarOpportunitiesPanel() {
               <Button
                 type="button"
                 variant="outline"
-                className="h-9 rounded-2xl border-white/15 bg-white/8 text-foreground hover:bg-white/14"
+                className="h-9 rounded-2xl border-white/15 bg-card/8 text-foreground hover:bg-card/14"
                 onClick={() => setShowAdvancedControls((current) => !current)}
               >
                 <SlidersHorizontal className="mr-2 h-4 w-4" />
@@ -1940,7 +1940,7 @@ export function RadarOpportunitiesPanel() {
           "transition-all duration-300 ease-in-out overflow-hidden",
           showAdvancedControls ? "max-h-[2000px] opacity-100 mt-5" : "max-h-0 opacity-0 mt-0"
         )}>
-          <div className="rounded-3xl border border-white/10 bg-white/[0.06] p-4">
+          <div className="rounded-3xl border border-white/10 bg-card/[0.06] p-4">
             <div className="flex flex-wrap items-end gap-3">
               <FilterSelect
                 label="Modalidade"
@@ -2031,7 +2031,7 @@ export function RadarOpportunitiesPanel() {
                   "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition",
                   closingSoonFilter
                     ? "border-amber-400/50 bg-amber-400/15 text-amber-300"
-                    : "border-white/15 bg-white/[0.06] text-muted-foreground hover:bg-white/12 hover:text-foreground"
+                    : "border-white/15 bg-card/[0.06] text-muted-foreground hover:bg-card/12 hover:text-foreground"
                 )}
               >
                 <Clock className="h-3 w-3" />
@@ -2048,7 +2048,7 @@ export function RadarOpportunitiesPanel() {
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="rounded-2xl text-muted-foreground hover:bg-white/10 hover:text-foreground"
+                className="rounded-2xl text-muted-foreground hover:bg-card/10 hover:text-foreground"
                 onClick={clearRadarFilters}
               >
                 Limpar filtros
@@ -2056,7 +2056,7 @@ export function RadarOpportunitiesPanel() {
               <button
                 type="button"
                 onClick={() => setShowProfileSave((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-2xl border border-white/15 px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-white/10 hover:text-foreground"
+                className="inline-flex items-center gap-1.5 rounded-2xl border border-white/15 px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-card/10 hover:text-foreground"
               >
                 <Bookmark className="h-3.5 w-3.5" />
                 Salvar perfil
@@ -2138,13 +2138,13 @@ export function RadarOpportunitiesPanel() {
                       "whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold transition-all",
                       tab.active
                         ? "bg-[#2563EB] text-white shadow-[0_4px_15px_-4px_rgba(37,99,235,0.6)]"
-                        : "text-muted-foreground hover:bg-white/[0.08] hover:text-foreground"
+                        : "text-muted-foreground hover:bg-card/[0.08] hover:text-foreground"
                     )}
                   >
                     {tab.label}
                     <span className={cn(
                       "ml-1.5 inline-flex min-w-[18px] items-center justify-center rounded-full px-1 py-0.5 text-[10px] font-bold",
-                      tab.active ? "bg-white/20 text-white" : "bg-white/[0.06] text-muted-foreground"
+                      tab.active ? "bg-card/20 text-white" : "bg-card/[0.06] text-muted-foreground"
                     )}>
                       {tab.countLabel}
                     </span>
@@ -2172,7 +2172,7 @@ export function RadarOpportunitiesPanel() {
                   type="button"
                   aria-label="Copiar URL com filtros ativos"
                   title="Compartilhar busca"
-                  className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 text-muted-foreground transition hover:bg-white/10 hover:text-foreground"
+                  className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 text-muted-foreground transition hover:bg-card/10 hover:text-foreground"
                   onClick={() => {
                     navigator.clipboard.writeText(window.location.href)
                       .then(() => toast.success("Link copiado! Compartilhe com sua equipe."))
@@ -2187,7 +2187,7 @@ export function RadarOpportunitiesPanel() {
                     type="button"
                     aria-label="Exportar resultados em CSV"
                     title="Exportar CSV"
-                    className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 text-muted-foreground transition hover:bg-white/10 hover:text-foreground"
+                    className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 text-muted-foreground transition hover:bg-card/10 hover:text-foreground"
                     onClick={exportToCsv}
                   >
                     <Download className="h-4 w-4" />
@@ -2205,7 +2205,7 @@ export function RadarOpportunitiesPanel() {
                   type="button"
                   aria-label="Criar alerta desta busca"
                   title="Criar alerta"
-                  className="flex h-8 items-center gap-1.5 rounded-xl border border-white/10 px-2.5 text-xs font-medium text-muted-foreground transition hover:bg-white/10 hover:text-foreground"
+                  className="flex h-8 items-center gap-1.5 rounded-xl border border-white/10 px-2.5 text-xs font-medium text-muted-foreground transition hover:bg-card/10 hover:text-foreground"
                   onClick={() => setShowAlertModal(true)}
                 >
                   <Bell className="h-3.5 w-3.5" />
@@ -2219,13 +2219,13 @@ export function RadarOpportunitiesPanel() {
                     onPageChange={handleChangeResultsPage}
                   />
                 ) : null}
-                <div className="flex items-center gap-1 rounded-2xl border border-white/10 bg-white/[0.06] p-1" role="radiogroup" aria-label="Modo de exibição">
+                <div className="flex items-center gap-1 rounded-2xl border border-white/10 bg-card/[0.06] p-1" role="radiogroup" aria-label="Modo de exibição">
                   <button
                     type="button"
                     role="radio"
                     aria-checked={viewMode === "grid"}
                     aria-label="Ver em grade"
-                    className={cn("rounded-xl p-2 transition", viewMode === "grid" ? "bg-white text-foreground" : "text-muted-foreground hover:bg-white/10")}
+                    className={cn("rounded-xl p-2 transition", viewMode === "grid" ? "bg-card text-foreground" : "text-muted-foreground hover:bg-card/10")}
                     onClick={() => { handleChangeViewMode("grid"); syncToUrl({ viewMode: "grid" }); }}
                   >
                     <LayoutGrid className="h-4 w-4" />
@@ -2235,7 +2235,7 @@ export function RadarOpportunitiesPanel() {
                     role="radio"
                     aria-checked={viewMode === "list"}
                     aria-label="Ver em lista"
-                    className={cn("rounded-xl p-2 transition", viewMode === "list" ? "bg-white text-foreground" : "text-muted-foreground hover:bg-white/10")}
+                    className={cn("rounded-xl p-2 transition", viewMode === "list" ? "bg-card text-foreground" : "text-muted-foreground hover:bg-card/10")}
                     onClick={() => { handleChangeViewMode("list"); syncToUrl({ viewMode: "list" }); }}
                   >
                     <Rows3 className="h-4 w-4" />
@@ -2245,7 +2245,7 @@ export function RadarOpportunitiesPanel() {
                     role="radio"
                     aria-checked={viewMode === "timeline"}
                     aria-label="Ver em linha do tempo"
-                    className={cn("rounded-xl p-2 transition", viewMode === "timeline" ? "bg-white text-foreground" : "text-muted-foreground hover:bg-white/10")}
+                    className={cn("rounded-xl p-2 transition", viewMode === "timeline" ? "bg-card text-foreground" : "text-muted-foreground hover:bg-card/10")}
                     onClick={() => { handleChangeViewMode("timeline"); syncToUrl({ viewMode: "timeline" }); }}
                   >
                     <CalendarDays className="h-4 w-4" />
@@ -2257,27 +2257,27 @@ export function RadarOpportunitiesPanel() {
             {isPending ? (
               <div className={cn("gap-4", viewMode === "grid" ? "grid sm:grid-cols-2 xl:grid-cols-3 min-[1800px]:grid-cols-4" : "flex flex-col")}>
                 {Array.from({ length: 12 }).map((_, index) => (
-                  <div key={index} className="overflow-hidden rounded-3xl border border-white/10 bg-white/[0.04]">
+                  <div key={index} className="overflow-hidden rounded-3xl border border-white/10 bg-card/[0.04]">
                     <div className="h-3 animate-pulse bg-gradient-to-r from-transparent via-white/[0.06] to-transparent" />
                     <div className="p-5 space-y-4">
                       <div className="flex gap-2">
-                        <div className="h-5 w-16 animate-pulse rounded-full bg-white/[0.06]" />
-                        <div className="h-5 w-20 animate-pulse rounded-full bg-white/[0.06]" />
+                        <div className="h-5 w-16 animate-pulse rounded-full bg-card/[0.06]" />
+                        <div className="h-5 w-20 animate-pulse rounded-full bg-card/[0.06]" />
                       </div>
-                      <div className="h-4 w-32 animate-pulse rounded bg-white/[0.06]" />
+                      <div className="h-4 w-32 animate-pulse rounded bg-card/[0.06]" />
                       <div className="space-y-2">
-                        <div className="h-4 w-full animate-pulse rounded bg-white/[0.06]" />
-                        <div className="h-4 w-3/4 animate-pulse rounded bg-white/[0.06]" />
+                        <div className="h-4 w-full animate-pulse rounded bg-card/[0.06]" />
+                        <div className="h-4 w-3/4 animate-pulse rounded bg-card/[0.06]" />
                       </div>
                       <div className="grid grid-cols-2 gap-3">
-                        <div className="h-16 animate-pulse rounded-xl bg-white/[0.04]" />
-                        <div className="h-16 animate-pulse rounded-xl bg-white/[0.04]" />
+                        <div className="h-16 animate-pulse rounded-xl bg-card/[0.04]" />
+                        <div className="h-16 animate-pulse rounded-xl bg-card/[0.04]" />
                       </div>
-                      <div className="h-20 animate-pulse rounded-xl bg-white/[0.04]" />
+                      <div className="h-20 animate-pulse rounded-xl bg-card/[0.04]" />
                       <div className="grid grid-cols-3 gap-2">
-                        <div className="h-12 animate-pulse rounded-lg bg-white/[0.04]" />
-                        <div className="h-12 animate-pulse rounded-lg bg-white/[0.04]" />
-                        <div className="h-12 animate-pulse rounded-lg bg-white/[0.04]" />
+                        <div className="h-12 animate-pulse rounded-lg bg-card/[0.04]" />
+                        <div className="h-12 animate-pulse rounded-lg bg-card/[0.04]" />
+                        <div className="h-12 animate-pulse rounded-lg bg-card/[0.04]" />
                       </div>
                     </div>
                   </div>
@@ -2341,7 +2341,7 @@ export function RadarOpportunitiesPanel() {
                   <Button asChild className="rounded-xl bg-[#2563EB] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1D4ED8]">
                     <Link href="/mapa">Abrir mapa completo</Link>
                   </Button>
-                  <Button variant="outline" className="rounded-xl border-white/15 px-5 py-2.5 text-sm text-muted-foreground hover:bg-white/10" onClick={() => setViewMode("grid")}>
+                  <Button variant="outline" className="rounded-xl border-white/15 px-5 py-2.5 text-sm text-muted-foreground hover:bg-card/10" onClick={() => setViewMode("grid")}>
                     Voltar para grade
                   </Button>
                 </div>
@@ -2416,7 +2416,7 @@ export function RadarOpportunitiesPanel() {
                   <span className="text-sm text-muted-foreground">Carregando mais resultados...</span>
                 </div>
               )}
-              <div className="mt-2 rounded-3xl border border-white/10 bg-white/[0.06] px-4 py-4 shadow-[0_20px_50px_-38px_rgba(0,0,0,0.9)]">
+              <div className="mt-2 rounded-3xl border border-white/10 bg-card/[0.06] px-4 py-4 shadow-[0_20px_50px_-38px_rgba(0,0,0,0.9)]">
                 <RadarPaginationControls
                   currentPage={response.page}
                   totalPages={totalPages}
@@ -2440,21 +2440,21 @@ export function RadarOpportunitiesPanel() {
           >
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-foreground">Criar alerta desta busca</h2>
-              <button type="button" onClick={() => setShowAlertModal(false)} className="rounded-xl p-1.5 text-muted-foreground transition hover:bg-white/10 hover:text-foreground">
+              <button type="button" onClick={() => setShowAlertModal(false)} className="rounded-xl p-1.5 text-muted-foreground transition hover:bg-card/10 hover:text-foreground">
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.04] p-3">
+            <div className="mt-4 rounded-2xl border border-white/10 bg-card/[0.04] p-3">
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Filtros ativos</p>
               <div className="mt-2 flex flex-wrap gap-1.5 text-xs text-muted-foreground">
-                {query.trim() && <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5">Busca: {query.trim()}</span>}
-                {uf && <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5">UF: {uf}</span>}
-                {city && <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5">Cidade: {city}</span>}
-                {modality && <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5">{modality}</span>}
-                {daysBack !== String(RADAR_DEFAULT_DAYS_BACK) && <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5">{daysBack} dias</span>}
-                {minValue.replace(/\D/g, "") && <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5">&ge; R$ {minValue}</span>}
-                {maxValue.replace(/\D/g, "") && <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5">&le; R$ {maxValue}</span>}
+                {query.trim() && <span className="rounded-full border border-white/10 bg-card/[0.06] px-2 py-0.5">Busca: {query.trim()}</span>}
+                {uf && <span className="rounded-full border border-white/10 bg-card/[0.06] px-2 py-0.5">UF: {uf}</span>}
+                {city && <span className="rounded-full border border-white/10 bg-card/[0.06] px-2 py-0.5">Cidade: {city}</span>}
+                {modality && <span className="rounded-full border border-white/10 bg-card/[0.06] px-2 py-0.5">{modality}</span>}
+                {daysBack !== String(RADAR_DEFAULT_DAYS_BACK) && <span className="rounded-full border border-white/10 bg-card/[0.06] px-2 py-0.5">{daysBack} dias</span>}
+                {minValue.replace(/\D/g, "") && <span className="rounded-full border border-white/10 bg-card/[0.06] px-2 py-0.5">&ge; R$ {minValue}</span>}
+                {maxValue.replace(/\D/g, "") && <span className="rounded-full border border-white/10 bg-card/[0.06] px-2 py-0.5">&le; R$ {maxValue}</span>}
                 {!query.trim() && !uf && !city && !modality && minValue.replace(/\D/g, "") === "" && maxValue.replace(/\D/g, "") === "" && (
                   <span className="text-muted-foreground">Nenhum filtro específico (busca geral)</span>
                 )}
@@ -2500,7 +2500,7 @@ export function RadarOpportunitiesPanel() {
               <Button
                 type="button"
                 variant="outline"
-                className="h-10 rounded-2xl border-white/15 bg-white/[0.03] text-muted-foreground hover:bg-white/10"
+                className="h-10 rounded-2xl border-white/15 bg-card/[0.03] text-muted-foreground hover:bg-card/10"
                 onClick={() => setShowAlertModal(false)}
               >
                 Cancelar
@@ -2521,7 +2521,7 @@ export function RadarOpportunitiesPanel() {
               <h2 className="text-lg font-bold text-foreground">
                 Comparar Oportunidades ({compareItems.length})
               </h2>
-              <button type="button" onClick={() => { setShowCompareModal(false); setCompareItems([]); }} className="rounded-xl p-1.5 text-muted-foreground transition hover:bg-white/10 hover:text-foreground">
+              <button type="button" onClick={() => { setShowCompareModal(false); setCompareItems([]); }} className="rounded-xl p-1.5 text-muted-foreground transition hover:bg-card/10 hover:text-foreground">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -2531,15 +2531,15 @@ export function RadarOpportunitiesPanel() {
                 if (!item) return null;
                 const card = buildRadarOpportunityCardPresentation(item, quickScoreProfile);
                 return (
-                  <div key={controlId} className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 space-y-3">
+                  <div key={controlId} className="rounded-2xl border border-white/10 bg-card/[0.04] p-4 space-y-3">
                     <div className="flex items-start justify-between gap-2">
-                      <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[10px] font-bold uppercase text-muted-foreground">
+                      <span className="rounded-full border border-white/10 bg-card/[0.06] px-2 py-0.5 text-[10px] font-bold uppercase text-muted-foreground">
                         {card.sourceLabel}
                       </span>
                       <button
                         type="button"
                         onClick={() => setCompareItems((prev) => prev.filter((id) => id !== controlId))}
-                        className="rounded-lg p-1 text-muted-foreground hover:bg-white/10 hover:text-foreground"
+                        className="rounded-lg p-1 text-muted-foreground hover:bg-card/10 hover:text-foreground"
                       >
                         <X className="h-3 w-3" />
                       </button>
@@ -2553,19 +2553,19 @@ export function RadarOpportunitiesPanel() {
                     </Link>
                     <p className="text-xs text-muted-foreground line-clamp-1">{card.agencyLabel}</p>
                     <div className="grid grid-cols-2 gap-2 text-xs">
-                      <div className="rounded-xl border border-white/10 bg-white/[0.03] p-2">
+                      <div className="rounded-xl border border-white/10 bg-card/[0.03] p-2">
                         <p className="text-[10px] font-semibold uppercase text-muted-foreground">Valor</p>
                         <p className="mt-0.5 font-bold text-blue-400">{formatCurrency(card.estimatedValue)}</p>
                       </div>
-                      <div className="rounded-xl border border-white/10 bg-white/[0.03] p-2">
+                      <div className="rounded-xl border border-white/10 bg-card/[0.03] p-2">
                         <p className="text-[10px] font-semibold uppercase text-muted-foreground">Prazo</p>
                         <p className="mt-0.5 font-semibold text-foreground">{card.deadlineLabel}</p>
                       </div>
-                      <div className="rounded-xl border border-white/10 bg-white/[0.03] p-2">
+                      <div className="rounded-xl border border-white/10 bg-card/[0.03] p-2">
                         <p className="text-[10px] font-semibold uppercase text-muted-foreground">Local</p>
                         <p className="mt-0.5 font-medium text-foreground">{card.locationLabel}</p>
                       </div>
-                      <div className="rounded-xl border border-white/10 bg-white/[0.03] p-2">
+                      <div className="rounded-xl border border-white/10 bg-card/[0.03] p-2">
                         <p className="text-[10px] font-semibold uppercase text-muted-foreground">Score</p>
                         <p className="mt-0.5 font-bold text-foreground">{card.licitaScore}/100</p>
                       </div>
@@ -2585,7 +2585,7 @@ export function RadarOpportunitiesPanel() {
                             "rounded-full border px-2 py-0.5 text-[10px] font-medium",
                             flag.severity === "high" ? "border-rose-300/25 bg-rose-400/10 text-rose-200"
                               : flag.severity === "medium" ? "border-amber-300/25 bg-amber-400/10 text-amber-200"
-                              : "border-slate-300/15 bg-white/[0.05] text-muted-foreground"
+                              : "border-slate-300/15 bg-card/[0.05] text-muted-foreground"
                           )}>
                             {flag.label}
                           </span>

@@ -287,7 +287,7 @@ export default async function EnterpriseLandingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-white text-neutral-900 enterprise-landing">
+    <div className="min-h-screen bg-card text-neutral-900 enterprise-landing">
       <EnterpriseHeader />
 
       <main>
@@ -301,7 +301,7 @@ export default async function EnterpriseLandingPage() {
 
           <div className="relative mx-auto max-w-7xl">
             <div className="text-center">
-              <div className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-white/80 px-4 py-2 text-sm font-medium text-blue-700 shadow-sm backdrop-blur-sm">
+              <div className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-card/80 px-4 py-2 text-sm font-medium text-blue-700 shadow-sm backdrop-blur-sm">
                 <Zap className="h-4 w-4" />
                 Para empresas que vendem para o governo
               </div>
@@ -345,7 +345,7 @@ export default async function EnterpriseLandingPage() {
 
             {/* Mockup visual */}
             <div className="mt-16 max-w-5xl mx-auto">
-              <div className="relative rounded-2xl bg-white p-6 shadow-2xl border border-neutral-100">
+              <div className="relative rounded-2xl bg-card p-6 shadow-2xl border border-neutral-100">
                 <div className="flex flex-col lg:flex-row gap-8 items-center">
                   {/* Mockup do dashboard */}
                   <div className="flex-1 w-full">
@@ -362,7 +362,7 @@ export default async function EnterpriseLandingPage() {
                         </div>
                         <h3 className="text-xl font-semibold text-white mb-4">Painel de Licitações</h3>
                         <div className="grid grid-cols-2 gap-3">
-                          <div className="bg-white/10 backdrop-blur rounded-lg p-3 border border-white/10">
+                          <div className="bg-card/10 backdrop-blur rounded-lg p-3 border border-white/10">
                             <div className="flex items-center gap-2 mb-1">
                               <div className="h-2 w-2 rounded-full bg-green-400" />
                               <p className="text-xs text-slate-300">Oportunidades</p>
@@ -370,7 +370,7 @@ export default async function EnterpriseLandingPage() {
                             <p className="text-2xl font-bold text-white">24</p>
                             <p className="text-xs text-green-400">+8 esta semana</p>
                           </div>
-                          <div className="bg-white/10 backdrop-blur rounded-lg p-3 border border-white/10">
+                          <div className="bg-card/10 backdrop-blur rounded-lg p-3 border border-white/10">
                             <div className="flex items-center gap-2 mb-1">
                               <div className="h-2 w-2 rounded-full bg-yellow-400" />
                               <p className="text-xs text-slate-300">Em análise</p>
@@ -378,7 +378,7 @@ export default async function EnterpriseLandingPage() {
                             <p className="text-2xl font-bold text-white">7</p>
                             <p className="text-xs text-yellow-400">3 com prazo próximo</p>
                           </div>
-                          <div className="bg-white/10 backdrop-blur rounded-lg p-3 border border-white/10">
+                          <div className="bg-card/10 backdrop-blur rounded-lg p-3 border border-white/10">
                             <div className="flex items-center gap-2 mb-1">
                               <div className="h-2 w-2 rounded-full bg-blue-400" />
                               <p className="text-xs text-slate-300">Propostas</p>
@@ -386,7 +386,7 @@ export default async function EnterpriseLandingPage() {
                             <p className="text-2xl font-bold text-white">3</p>
                             <p className="text-xs text-blue-400">1 enviada hoje</p>
                           </div>
-                          <div className="bg-white/10 backdrop-blur rounded-lg p-3 border border-white/10">
+                          <div className="bg-card/10 backdrop-blur rounded-lg p-3 border border-white/10">
                             <div className="flex items-center gap-2 mb-1">
                               <div className="h-2 w-2 rounded-full bg-emerald-400" />
                               <p className="text-xs text-slate-300">Aprovação</p>
@@ -401,7 +401,7 @@ export default async function EnterpriseLandingPage() {
 
                   {/* Card de oportunidade */}
                   <div className="flex-1 w-full">
-                    <div className="bg-white border border-neutral-200 rounded-xl p-6 shadow-lg">
+                    <div className="bg-card border border-neutral-200 rounded-xl p-6 shadow-lg">
                       <div className="flex items-center justify-between mb-4">
                         <Badge className="bg-green-100 text-green-800 border-green-200">
                           <CheckCircle2 className="h-3 w-3 mr-1" />
@@ -448,7 +448,7 @@ export default async function EnterpriseLandingPage() {
         </section>
 
         {/* ── 2. O PROBLEMA ── */}
-        <section className="px-4 py-20 sm:px-6 lg:px-8 bg-white">
+        <section className="px-4 py-20 sm:px-6 lg:px-8 bg-card">
           <div className="mx-auto max-w-7xl">
             <div className="text-center mb-16">
               <p className="text-sm font-semibold uppercase tracking-wider text-blue-600">
@@ -468,7 +468,7 @@ export default async function EnterpriseLandingPage() {
                 return (
                   <div
                     key={item.title}
-                    className="group relative bg-white border border-neutral-200 rounded-xl p-6 hover:border-blue-300 hover:shadow-lg transition-all duration-200"
+                    className="group relative bg-card border border-neutral-200 rounded-xl p-6 hover:border-blue-300 hover:shadow-lg transition-all duration-200"
                   >
                     <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-red-50 text-red-600">
                       <Icon className="h-6 w-6" />
@@ -511,7 +511,7 @@ export default async function EnterpriseLandingPage() {
                 return (
                   <div
                     key={mod.label}
-                    className="group bg-white border border-neutral-200 rounded-xl p-6 hover:border-blue-300 hover:shadow-lg transition-all duration-200 cursor-pointer"
+                    className="group bg-card border border-neutral-200 rounded-xl p-6 hover:border-blue-300 hover:shadow-lg transition-all duration-200 cursor-pointer"
                   >
                     <div className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600 group-hover:bg-blue-100 transition-colors">
                       <Icon className="h-5 w-5" />
@@ -530,7 +530,7 @@ export default async function EnterpriseLandingPage() {
         </section>
 
         {/* ── 4. FLUXO ── */}
-        <section className="px-4 py-20 sm:px-6 lg:px-8 bg-white">
+        <section className="px-4 py-20 sm:px-6 lg:px-8 bg-card">
           <div className="mx-auto max-w-7xl">
             <div className="text-center mb-16">
               <p className="text-sm font-semibold uppercase tracking-wider text-blue-600">
@@ -547,7 +547,7 @@ export default async function EnterpriseLandingPage() {
             <div className="grid gap-8 sm:grid-cols-3">
               {steps.map((step, index) => (
                 <div key={step.number} className="relative">
-                  <div className="bg-white border border-neutral-200 rounded-xl p-8 hover:shadow-lg transition-all duration-200">
+                  <div className="bg-card border border-neutral-200 rounded-xl p-8 hover:shadow-lg transition-all duration-200">
                     <div className="flex items-center justify-center w-14 h-14 bg-gradient-to-br from-blue-500 to-blue-700 text-white rounded-2xl text-lg font-bold mb-6 mx-auto shadow-md">
                       {step.number}
                     </div>
@@ -584,7 +584,7 @@ export default async function EnterpriseLandingPage() {
               </p>
             </div>
 
-            <div className="bg-white rounded-2xl shadow-xl p-8">
+            <div className="bg-card rounded-2xl shadow-xl p-8">
               <div className="grid gap-8 lg:grid-cols-2">
                 {/* Card principal */}
                 <div className="border border-neutral-200 rounded-xl p-6">
@@ -787,7 +787,7 @@ export default async function EnterpriseLandingPage() {
               Controle para sua empresa decidir melhor. Não promessa mágica.
             </h2>
 
-              <div className="mt-12 bg-white rounded-2xl shadow-lg p-8">
+              <div className="mt-12 bg-card rounded-2xl shadow-lg p-8">
               <div className="grid gap-6 md:grid-cols-2">
                 <div className="flex items-start gap-3">
                   <Info className="h-6 w-6 text-blue-600 mt-1 flex-shrink-0" aria-hidden="true" />
@@ -826,7 +826,7 @@ export default async function EnterpriseLandingPage() {
         </section>
 
         {/* ── 8. PLANOS ── */}
-        <section id="precos" className="px-4 py-20 sm:px-6 lg:px-8 bg-white">
+        <section id="precos" className="px-4 py-20 sm:px-6 lg:px-8 bg-card">
           <div className="mx-auto max-w-7xl">
             <div className="text-center mb-16">
               <p className="text-sm font-semibold uppercase tracking-wider text-blue-600">
@@ -847,7 +847,7 @@ export default async function EnterpriseLandingPage() {
                   className={`relative rounded-2xl border p-8 transition-all duration-200 ${
                     plan.key === "PRO"
                       ? "border-blue-500 bg-gradient-to-b from-blue-50 to-white shadow-xl ring-1 ring-blue-500/10 transform scale-105"
-                      : "border-neutral-200 bg-white hover:border-neutral-300 hover:shadow-lg"
+                      : "border-neutral-200 bg-card hover:border-neutral-300 hover:shadow-lg"
                   }`}
                 >
                   {plan.key === "PRO" && (
@@ -926,7 +926,7 @@ export default async function EnterpriseLandingPage() {
                       plan.key === "PRO"
                         ? "bg-blue-600 hover:bg-blue-700 text-white"
                         : plan.priceMonthlyCents === 0
-                        ? "border border-blue-600 bg-white text-blue-700 hover:bg-blue-50"
+                        ? "border border-blue-600 bg-card text-blue-700 hover:bg-blue-50"
                         : "bg-neutral-900 hover:bg-neutral-800 text-white"
                     }`}
                   >
@@ -965,7 +965,7 @@ export default async function EnterpriseLandingPage() {
               {faqs.map((faq, index) => (
                 <details
                   key={faq.question}
-                  className="group bg-white rounded-xl border border-neutral-200/80 p-5 hover:border-neutral-300 hover:shadow-md transition-all duration-200 [&_summary]:list-none [&_summary]:cursor-pointer [&_summary]:flex [&_summary]:items-center [&_summary]:justify-between [&_summary]:gap-4"
+                  className="group bg-card rounded-xl border border-neutral-200/80 p-5 hover:border-neutral-300 hover:shadow-md transition-all duration-200 [&_summary]:list-none [&_summary]:cursor-pointer [&_summary]:flex [&_summary]:items-center [&_summary]:justify-between [&_summary]:gap-4"
                 >
                   <summary className="text-base font-semibold text-neutral-900 marker:hidden">
                     <span>{faq.question}</span>

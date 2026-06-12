@@ -233,14 +233,14 @@ async function upsertRadarOpportunityFromAiLab(edital: RadarOpportunity) {
         : null,
       linkSistemaOrigem: edital.linkSistemaOrigem ?? null,
       objetoCompra: edital.objetoCompra?.slice(0, 1000) ?? null,
-      queryTextNormalized: queryText,
+      queryTextNormalized: queryText?.slice(0, 2600) ?? null,
       sourceKind: "ai-lab-radar",
       sourceCapturedAt: new Date(),
       processingStage: "BASIC",
     },
     update: {
       objetoCompra: edital.objetoCompra?.slice(0, 1000) ?? undefined,
-      queryTextNormalized: queryText ?? undefined,
+      queryTextNormalized: queryText?.slice(0, 2600) ?? undefined,
       valorTotalEstimado: edital.valorEstimado ?? undefined,
       sourceCapturedAt: new Date(),
     },
@@ -274,7 +274,7 @@ async function upsertContractFromAiLab(contract: {
       agencyNormalized: normalizeAgencyName(contract.razaoSocialOrgao ?? ""),
       uf: contract.uf ?? "DF",
       objetoCompra: contract.objetoContrato?.slice(0, 1000) ?? null,
-      queryTextNormalized: queryText,
+      queryTextNormalized: queryText?.slice(0, 2600) ?? null,
       valorTotalEstimado: contract.valorGlobal ?? null,
       dataPublicacaoPncp: contract.dataAssinatura
         ? new Date(contract.dataAssinatura)
@@ -285,7 +285,7 @@ async function upsertContractFromAiLab(contract: {
     },
     update: {
       objetoCompra: contract.objetoContrato?.slice(0, 1000) ?? undefined,
-      queryTextNormalized: queryText ?? undefined,
+      queryTextNormalized: queryText?.slice(0, 2600) ?? undefined,
       valorTotalEstimado: contract.valorGlobal ?? undefined,
       sourceCapturedAt: new Date(),
     },
@@ -317,7 +317,7 @@ async function upsertPcaItemFromAiLab(item: {
       agencyNormalized: normalizeAgencyName(item.razaoSocialOrgao ?? ""),
       uf: item.uf ?? "DF",
       objetoCompra: item.descricaoItem?.slice(0, 1000) ?? null,
-      queryTextNormalized: queryText,
+      queryTextNormalized: queryText?.slice(0, 2600) ?? null,
       valorTotalEstimado: item.valorEstimado ?? null,
       dataPublicacaoPncp: item.dataEstimadaCompra
         ? new Date(item.dataEstimadaCompra)
@@ -328,7 +328,7 @@ async function upsertPcaItemFromAiLab(item: {
     },
     update: {
       objetoCompra: item.descricaoItem?.slice(0, 1000) ?? undefined,
-      queryTextNormalized: queryText ?? undefined,
+      queryTextNormalized: queryText?.slice(0, 2600) ?? undefined,
       valorTotalEstimado: item.valorEstimado ?? undefined,
       sourceCapturedAt: new Date(),
     },

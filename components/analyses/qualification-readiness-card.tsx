@@ -22,7 +22,7 @@ export function QualificationReadinessCard({
 }) {
   if (!readiness) {
     return (
-    <section className="rounded-2xl border border-border bg-white p-4 dark:border-border dark:bg-slate-900">
+    <section className="rounded-2xl border border-border bg-card p-4 dark:border-border dark:bg-slate-900">
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
           Documentos
         </p>
@@ -34,7 +34,7 @@ export function QualificationReadinessCard({
   }
 
   return (
-    <section className="space-y-3 rounded-2xl border border-border bg-white p-4 dark:border-border dark:bg-slate-900">
+    <section className="space-y-3 rounded-2xl border border-border bg-card p-4 dark:border-border dark:bg-slate-900">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">

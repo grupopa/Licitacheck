@@ -650,10 +650,10 @@ function ConsistencyPanel({ rows }: { rows: ConsistencyRow[] }) {
   const criticalRows = rows.filter((row) => row.status === "divergente");
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-border dark:bg-[#0F172A]">
+    <section className="rounded-2xl border border-slate-200 bg-card p-5 shadow-sm dark:border-border dark:bg-background">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground dark:text-muted-foreground">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
             Controle de coerência
           </p>
           <h2 className="mt-2 text-lg font-bold text-foreground dark:text-muted-foreground">Edital x PNCP em campos críticos</h2>
@@ -665,7 +665,7 @@ function ConsistencyPanel({ rows }: { rows: ConsistencyRow[] }) {
 
       <div className="mt-4 space-y-3">
         {rows.map((row) => (
-          <article key={row.label} className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-[#111C31]">
+          <article key={row.label} className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-card">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-foreground dark:text-muted-foreground">{row.label}</h3>
               <div className="flex items-center gap-2">
@@ -674,16 +674,16 @@ function ConsistencyPanel({ rows }: { rows: ConsistencyRow[] }) {
               </div>
             </div>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-white/10 dark:bg-[#0F172A]">
+              <div className="rounded-lg border border-slate-200 bg-card p-3 dark:border-white/10 dark:bg-background">
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Edital</p>
                 <p className="mt-1 text-sm font-medium text-foreground dark:text-muted-foreground">{row.editalValue}</p>
               </div>
-              <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-white/10 dark:bg-[#0F172A]">
+              <div className="rounded-lg border border-slate-200 bg-card p-3 dark:border-white/10 dark:bg-background">
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">PNCP</p>
                 <p className="mt-1 text-sm font-medium text-foreground dark:text-muted-foreground">{row.pncpValue}</p>
               </div>
             </div>
-            <p className="mt-2 text-xs leading-5 text-muted-foreground dark:text-muted-foreground">{row.note}</p>
+            <p className="mt-2 text-xs leading-5 text-muted-foreground">{row.note}</p>
           </article>
         ))}
       </div>
@@ -699,20 +699,20 @@ function OperationalTimeline({ items }: { items: TimelineItem[] }) {
   };
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-border dark:bg-[#0F172A]">
+    <section className="rounded-2xl border border-slate-200 bg-card p-5 shadow-sm dark:border-border dark:bg-background">
       <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-muted-foreground">
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-700 dark:bg-card/10 dark:text-muted-foreground">
           <Clock3 className="h-5 w-5" />
         </span>
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground dark:text-muted-foreground">Timeline operacional</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Timeline operacional</p>
           <h2 className="mt-1 text-lg font-bold text-foreground dark:text-muted-foreground">Marcos que guiam a operação</h2>
         </div>
       </div>
 
       <div className="mt-4 space-y-3">
         {items.map((item) => (
-          <article key={item.label} className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-[#111C31]">
+          <article key={item.label} className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-card">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-semibold text-foreground dark:text-muted-foreground">{item.label}</p>
               <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${sourceStyle[item.source]}`}>
@@ -720,7 +720,7 @@ function OperationalTimeline({ items }: { items: TimelineItem[] }) {
               </span>
             </div>
             <p className="mt-1 text-sm font-medium text-foreground dark:text-muted-foreground">{item.value}</p>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground dark:text-muted-foreground">{item.note}</p>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">{item.note}</p>
           </article>
         ))}
       </div>
@@ -951,10 +951,10 @@ function DealBreakersPanel({ flags }: { flags: DealBreakerFlagView[] }) {
   const hasBlocker = impeditivos.length > 0;
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-border dark:bg-[#0F172A]">
+    <section className="rounded-2xl border border-slate-200 bg-card p-5 shadow-sm dark:border-border dark:bg-background">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground dark:text-muted-foreground">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
             Pontos de atenção — Habilitação
           </p>
           <h2 className="mt-1 text-lg font-bold text-foreground dark:text-muted-foreground">
@@ -978,7 +978,7 @@ function DealBreakersPanel({ flags }: { flags: DealBreakerFlagView[] }) {
           return (
             <div
               key={flag.requirementId}
-              className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/5 dark:bg-white/[0.03]"
+              className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/5 dark:bg-card/[0.03]"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${style.badge}`}>
@@ -989,7 +989,7 @@ function DealBreakersPanel({ flags }: { flags: DealBreakerFlagView[] }) {
                 </span>
               </div>
               <p className="mt-2 text-sm font-semibold text-card-foreground dark:text-muted-foreground">{flag.title}</p>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground dark:text-muted-foreground">{flag.reason}</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{flag.reason}</p>
             </div>
           );
         })}
@@ -1017,16 +1017,16 @@ function GoNoGoScorePanel({ score }: { score: GoNoGoScoreView }) {
   const dimensions = (["objetoAderencia", "riscoHabilitacao", "viabilidadePrazo", "competitividade", "saudeContrato"] as const);
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-border dark:bg-[#0F172A]">
+    <section className="rounded-2xl border border-slate-200 bg-card p-5 shadow-sm dark:border-border dark:bg-background">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground dark:text-muted-foreground">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
             Score Go/No-Go
           </p>
           <h2 className="mt-2 text-lg font-bold text-foreground dark:text-muted-foreground">Avaliação multidimensional</h2>
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-3xl font-bold text-foreground dark:text-muted-foreground">{score.total}<span className="text-base font-normal text-muted-foreground dark:text-muted-foreground">/100</span></span>
+          <span className="text-3xl font-bold text-foreground dark:text-muted-foreground">{score.total}<span className="text-base font-normal text-muted-foreground">/100</span></span>
           <span className={`rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-wide ${tierStyle.badge}`}>
             {score.tier === "alto" ? "Favorável" : score.tier === "medio" ? "Moderado" : "Desfavorável"}
           </span>
@@ -1041,15 +1041,15 @@ function GoNoGoScorePanel({ score }: { score: GoNoGoScoreView }) {
             <div key={key}>
               <div className="flex items-center justify-between text-sm">
                 <span className="font-medium text-foreground dark:text-muted-foreground">{GO_NO_GO_DIMENSION_LABELS[key]}</span>
-                <span className="text-muted-foreground dark:text-muted-foreground">{dim.score}/20</span>
+                <span className="text-muted-foreground">{dim.score}/20</span>
               </div>
-              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-[#1E2D45]">
+              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-card">
                 <div
                   className={`h-full rounded-full ${GO_NO_GO_TIER_STYLE[dimTier].bar}`}
                   style={{ width: `${pct}%` }}
                 />
               </div>
-              <p className="mt-1 text-xs text-muted-foreground dark:text-muted-foreground">{dim.reason}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{dim.reason}</p>
             </div>
           );
         })}
@@ -1306,7 +1306,7 @@ export function FactualAnalysisScreen({
           </button>
           <a
             href="/opportunities"
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-5 py-2.5 text-sm font-semibold text-gray-300 transition hover:bg-white/10"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-card/5 px-5 py-2.5 text-sm font-semibold text-gray-300 transition hover:bg-card/10"
           >
             Voltar
           </a>
@@ -1328,17 +1328,17 @@ function ExecutiveMetric({
   detail: string;
 }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0F172A]/80">
+    <div className="rounded-2xl border border-slate-200 bg-card p-4 shadow-sm dark:border-white/10 dark:bg-background/80">
       <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-muted-foreground dark:bg-white/10 dark:text-muted-foreground">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-muted-foreground dark:bg-card/10 dark:text-muted-foreground">
           {icon}
         </div>
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground dark:text-muted-foreground">{label}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">{label}</p>
           <p className="mt-1 truncate text-base font-bold text-foreground dark:text-muted-foreground">{value}</p>
         </div>
       </div>
-      <p className="mt-3 text-xs leading-5 text-muted-foreground dark:text-muted-foreground">{detail}</p>
+      <p className="mt-3 text-xs leading-5 text-muted-foreground">{detail}</p>
     </div>
   );
 }
@@ -1359,19 +1359,19 @@ function DecisionInsightPanel({
   const ListTag = ordered ? "ol" : "ul";
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-border dark:bg-[#0F172A]">
+    <section className="rounded-2xl border border-slate-200 bg-card p-5 shadow-sm dark:border-border dark:bg-background">
       <div className="flex items-center gap-3">
         {icon}
         <h2 className="text-lg font-bold text-foreground dark:text-muted-foreground">{title}</h2>
       </div>
       {items.length === 0 ? (
-        <p className="mt-4 text-sm leading-6 text-muted-foreground dark:text-muted-foreground">{empty}</p>
+        <p className="mt-4 text-sm leading-6 text-muted-foreground">{empty}</p>
       ) : (
         <ListTag className="mt-4 space-y-3">
           {items.map((item, index) => (
-            <li key={`${title}-${item}`} className="flex gap-3 text-sm leading-6 text-muted-foreground dark:text-muted-foreground">
+            <li key={`${title}-${item}`} className="flex gap-3 text-sm leading-6 text-muted-foreground">
               {ordered ? (
-                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-xs font-semibold text-muted-foreground dark:border-white/10 dark:bg-white/5 dark:text-muted-foreground">
+                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-xs font-semibold text-muted-foreground dark:border-white/10 dark:bg-card/5 dark:text-muted-foreground">
                   {index + 1}
                 </span>
               ) : (
@@ -1398,10 +1398,10 @@ function BasicInfo({
   className?: string;
 }) {
   return (
-    <div className={`rounded-xl border border-slate-200 bg-white p-4 dark:border-border dark:bg-[#111C31] ${className ?? ""}`}>
-      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground dark:text-muted-foreground">{label}</p>
+    <div className={`rounded-xl border border-slate-200 bg-card p-4 dark:border-border dark:bg-card ${className ?? ""}`}>
+      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
       <p className="mt-1 text-sm font-semibold text-foreground dark:text-muted-foreground">{value}</p>
-      {note ? <p className="mt-1 text-xs leading-5 text-muted-foreground dark:text-muted-foreground">{note}</p> : null}
+      {note ? <p className="mt-1 text-xs leading-5 text-muted-foreground">{note}</p> : null}
     </div>
   );
 }
@@ -1497,10 +1497,10 @@ function FactualQualityGatePanel({
   };
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-border dark:bg-[#0F172A]">
+    <section className="rounded-2xl border border-slate-200 bg-card p-6 shadow-sm dark:border-border dark:bg-background">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground dark:text-muted-foreground">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
             Gate factual da análise
           </p>
           <h3 className="mt-2 text-lg font-bold text-foreground dark:text-muted-foreground">
@@ -1513,15 +1513,15 @@ function FactualQualityGatePanel({
       </div>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-[#111C31]">
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-card">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Passou</p>
           <p className="mt-1 text-xl font-bold text-foreground dark:text-muted-foreground">{passedSections.length}</p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-[#111C31]">
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-card">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Atenção</p>
           <p className="mt-1 text-xl font-bold text-foreground dark:text-muted-foreground">{attentionSections.length}</p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-[#111C31]">
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-card">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Bloqueio</p>
           <p className="mt-1 text-xl font-bold text-foreground dark:text-muted-foreground">{blockedSections.length}</p>
         </div>
@@ -1552,7 +1552,7 @@ function FactualQualityGatePanel({
               className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
                 !onlyBlocked
                   ? "border-sky-300 bg-sky-50 text-sky-700 dark:border-sky-500/40 dark:bg-sky-500/10 dark:text-sky-300"
-                  : "border-slate-300 bg-white text-muted-foreground dark:border-white/10 dark:bg-[#111C31] dark:text-muted-foreground"
+                  : "border-slate-300 bg-card text-muted-foreground dark:border-white/10 dark:bg-card dark:text-muted-foreground"
               }`}
             >
               Todas as seções
@@ -1563,7 +1563,7 @@ function FactualQualityGatePanel({
               className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
                 onlyBlocked
                   ? "border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300"
-                  : "border-slate-300 bg-white text-muted-foreground dark:border-white/10 dark:bg-[#111C31] dark:text-muted-foreground"
+                  : "border-slate-300 bg-card text-muted-foreground dark:border-white/10 dark:bg-card dark:text-muted-foreground"
               }`}
             >
               Mostrar só bloqueios
@@ -1577,14 +1577,14 @@ function FactualQualityGatePanel({
           ) : null}
 
           {visibleSections.map((section) => (
-            <article key={section.section} className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-[#111C31]">
+            <article key={section.section} className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-card">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-sm font-semibold text-foreground dark:text-muted-foreground">{section.section}</h4>
                 <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${sectionBadgeClass[section.status]}`}>
                   {section.status}
                 </span>
               </div>
-              <p className="mt-2 text-xs leading-5 text-muted-foreground dark:text-muted-foreground">{section.reason}</p>
+              <p className="mt-2 text-xs leading-5 text-muted-foreground">{section.reason}</p>
             </article>
           ))}
         </div>
@@ -1602,11 +1602,11 @@ function TenSectionAnalysis({ sections }: { sections: SectionAnalysisItem[] }) {
   };
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-border dark:bg-[#0F172A] print:border print:border-[#CBD5E1] print:bg-white print:shadow-none">
+    <section className="rounded-2xl border border-slate-200 bg-card p-6 shadow-sm dark:border-border dark:bg-background print:border print:border-[#CBD5E1] print:bg-card print:shadow-none">
       <h3 className="text-lg font-bold text-foreground dark:text-muted-foreground print:text-foreground">
         Análise por seções
       </h3>
-      <p className="mt-1 text-sm text-muted-foreground dark:text-muted-foreground print:text-muted-foreground">
+      <p className="mt-1 text-sm text-muted-foreground print:text-muted-foreground">
         Leitura estruturada em 10 seções com base nos documentos oficiais.
       </p>
       <div className="mt-4 grid gap-4">
@@ -1615,7 +1615,7 @@ function TenSectionAnalysis({ sections }: { sections: SectionAnalysisItem[] }) {
           return (
             <div
               key={item.section}
-              className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 dark:border-border dark:bg-[#111C31]/50 print:border print:border-[#E2E8F0] print:bg-white"
+              className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 dark:border-border dark:bg-card/50 print:border print:border-[#E2E8F0] print:bg-card"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -1637,13 +1637,13 @@ function TenSectionAnalysis({ sections }: { sections: SectionAnalysisItem[] }) {
                   </span>
                 </div>
               </div>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground dark:text-muted-foreground print:text-[#1E293B]">
+              <p className="mt-2 text-sm leading-6 text-muted-foreground print:text-[#1E293B]">
                 {item.summary}
               </p>
               {item.evidence.length > 0 && (
                 <ul className="mt-2 space-y-1">
                   {item.evidence.map((evidence, j) => (
-                    <li key={j} className="flex gap-2 text-xs text-muted-foreground dark:text-muted-foreground print:text-muted-foreground">
+                    <li key={j} className="flex gap-2 text-xs text-muted-foreground print:text-muted-foreground">
                       <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-slate-400" />
                       {evidence}
                     </li>

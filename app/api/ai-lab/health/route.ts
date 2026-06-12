@@ -29,7 +29,7 @@ export async function GET(request: Request) {
       return NextResponse.json({
         status: "unhealthy",
         aiLabEnabled: true,
-        error: "Chave de API do AI Lab nao configurada.",
+        error: "Chave de API do AI Lab não configurada.",
         latencyMs: Date.now() - startedAt,
       });
     }

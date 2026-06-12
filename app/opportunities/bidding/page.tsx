@@ -40,9 +40,9 @@ export default async function OpportunityBiddingPage() {
     return (
       <WorkspacePage>
         <WorkspaceHeader
-          eyebrow="Ferramentas de pregao"
-          title="Lance automatico com guardrails"
-          description="Recurso premium para execucao de lances com estrategia e controle de risco."
+          eyebrow="Ferramentas de pregão"
+          title="Lance automático com guardrails"
+          description="Recurso premium para execução de lances com estratégia e controle de risco."
           actions={
             <Button asChild className="bg-primary text-primary-foreground hover:bg-primary/95">
               <Link href="/pricing">Fazer upgrade</Link>
@@ -51,20 +51,20 @@ export default async function OpportunityBiddingPage() {
         />
 
         <SectionCard
-          title="Modulo bloqueado no plano atual"
+          title="Módulo bloqueado no plano atual"
           subtitle={`Disponível a partir do plano ${bidRequirement.requiredPlanLabel}.`}
         >
-          <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-background px-5 py-5 dark:border-[#2B3A55] dark:bg-[#111C31]">
+          <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-background px-5 py-5 dark:border-border dark:bg-card">
             <div className="flex items-start gap-3">
-              <span className="rounded-lg border border-[#CBD5E1] bg-white p-2 text-muted-foreground dark:border-[#2B3A55] dark:bg-[#0F172A] dark:text-[#94A3B8]">
+              <span className="rounded-lg border border-[#CBD5E1] bg-card p-2 text-muted-foreground dark:border-border dark:bg-background dark:text-muted-foreground">
                 <Lock className="h-4 w-4" />
               </span>
               <div>
-                <p className="text-sm font-semibold text-foreground dark:text-[#E2E8F0]">
-                  Automacao de lances indisponivel no plano atual
+                <p className="text-sm font-semibold text-foreground">
+                  Automação de lances indisponível no plano atual
                 </p>
-                <p className="mt-1 text-sm text-muted-foreground dark:text-[#94A3B8]">
-                  Faca upgrade para liberar simulacao automatica, configuracao de estrategia e modo live
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Faça upgrade para liberar simulação automática, configuração de estratégia e modo live
                   com guardrails.
                 </p>
                 <Button asChild size="sm" className="mt-3 bg-primary text-primary-foreground hover:bg-primary/95">
@@ -107,14 +107,14 @@ export default async function OpportunityBiddingPage() {
   return (
     <WorkspacePage>
       <WorkspaceHeader
-        eyebrow="Ferramentas de pregao"
-        title="Lance automatico com guardrails"
-        description="Configure estrategia por licitacao, rode simulacao e habilite modo live com limites de risco."
+        eyebrow="Ferramentas de pregão"
+        title="Lance automático com guardrails"
+        description="Configure estratégia por licitação, rode simulação e habilite modo live com limites de risco."
         actions={
           <Button asChild className="bg-success text-success-foreground hover:bg-success/90">
             <Link href="/opportunities/new" className="gap-2">
               <Plus className="h-4 w-4" />
-              Nova licitacao
+              Nova licitação
             </Link>
           </Button>
         }
@@ -123,14 +123,14 @@ export default async function OpportunityBiddingPage() {
       <OpportunityBidAutomationStatus initialSummary={automationSummary} />
 
       <SectionCard
-        title="Modulo de lances"
-        subtitle="Sem fluxo paralelo: esta tela reutiliza a mesma estrategia de lances da analise da licitacao."
+        title="Módulo de lances"
+        subtitle="Sem fluxo paralelo: esta tela reutiliza a mesma estratégia de lances da análise da licitação."
       >
         {options.length === 0 ? (
           <EmptyState
             icon={Gavel}
-            title="Nenhuma licitacao disponivel"
-            description="Crie uma licitacao primeiro para liberar simulacao e configuracao de lance automatico."
+            title="Nenhuma licitação disponível"
+            description="Crie uma licitação primeiro para liberar simulação e configuração de lance automático."
           />
         ) : (
           <OpportunityBiddingModule opportunities={options} />

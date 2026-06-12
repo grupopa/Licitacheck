@@ -118,7 +118,7 @@ function readOpportunityItemSignals(value: unknown) {
         itemDescription:
           typeof record.itemDescription === "string"
             ? record.itemDescription.trim()
-            : "Descricao nao informada",
+            : "Descrição não informada",
         quantity: typeof record.quantity === "number" ? record.quantity : null,
         unit: typeof record.unit === "string" ? record.unit.trim() || null : null,
         confidence: typeof record.confidence === "number" ? record.confidence : 0.5

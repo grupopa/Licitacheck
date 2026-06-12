@@ -472,7 +472,7 @@ async function getOpportunityWithAssessment(userId: string, analysisId: string) 
 
   if (!analysis) {
     throw new AppError({
-      message: "Analise nao localizada para esta conta.",
+      message: "Análise não localizada para esta conta.",
       code: "OPPORTUNITY_NOT_FOUND",
       statusCode: 404,
       exposeMessage: true

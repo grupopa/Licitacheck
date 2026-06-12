@@ -160,7 +160,7 @@ async function ensureAnalysisAccess(userId: string, analysisId: string): Promise
 
   if (!analysis) {
     throw new AppError({
-      message: "Analise nao encontrada para este usuario.",
+      message: "Análise não encontrada para este usuário.",
       code: "ANALYSIS_NOT_FOUND",
       statusCode: 404,
       exposeMessage: true
@@ -179,7 +179,7 @@ async function ensureAnalysisAccess(userId: string, analysisId: string): Promise
   }
 
   throw new AppError({
-    message: "Voce nao possui permissao para acessar o chat desta analise.",
+    message: "Você não possui permissão para acessar o chat desta análise.",
     code: "CHAT_ANALYSIS_ACCESS_DENIED",
     statusCode: 403,
     exposeMessage: true
@@ -200,7 +200,7 @@ async function ensureSessionAccess(input: {
 
   if (!session) {
     throw new AppError({
-      message: "Sessao de chat nao encontrada para esta analise.",
+      message: "Sessão de chat não encontrada para esta análise.",
       code: "CHAT_SESSION_NOT_FOUND",
       statusCode: 404,
       exposeMessage: true
@@ -212,7 +212,7 @@ async function ensureSessionAccess(input: {
   }
 
   throw new AppError({
-    message: "Voce nao possui permissao para acessar esta sessao de chat.",
+    message: "Você não possui permissão para acessar esta sessão de chat.",
     code: "CHAT_SESSION_ACCESS_DENIED",
     statusCode: 403,
     exposeMessage: true

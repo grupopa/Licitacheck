@@ -165,7 +165,7 @@ function ToolIndexCard({
       }`}
     >
       <div className="flex items-start gap-3">
-        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-slate-300 transition-colors group-hover:text-blue-200">
+        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-card/[0.04] text-slate-300 transition-colors group-hover:text-blue-200">
           <Icon className="h-5 w-5" />
         </span>
         <div className="min-w-0">
@@ -178,7 +178,7 @@ function ToolIndexCard({
                 isComingSoon
                   ? "border-amber-400/30 bg-amber-400/10 text-amber-200"
                   : isLocked
-                  ? "border-white/20 bg-white/[0.04] text-slate-300"
+                  ? "border-white/20 bg-card/[0.04] text-slate-300"
                   : "border-emerald-400/30 bg-emerald-400/10 text-emerald-200"
               }`}
             >

@@ -227,8 +227,8 @@ function buildAgendaReminderEmail(input: { items: ReminderItem[]; reminderKey: s
         <tr>
           <td style="padding:14px 0;border-bottom:1px solid #e5e7eb;">
             <div style="font-weight:700;color:#111827;font-size:15px;line-height:1.35;">${escapeHtml(item.title)}</div>
-            <div style="margin-top:6px;color:#475569;font-size:13px;">${escapeHtml(formatTime(item.eventDate))} · ${escapeHtml(item.location ?? "Local nao informado")}</div>
-            <div style="margin-top:4px;color:#64748b;font-size:13px;">${escapeHtml(item.agency ?? "Orgao nao informado")} · ${escapeHtml(formatCurrency(item.estimatedValue))}</div>
+            <div style="margin-top:6px;color:#475569;font-size:13px;">${escapeHtml(formatTime(item.eventDate))} · ${escapeHtml(item.location ?? "Local não informado")}</div>
+            <div style="margin-top:4px;color:#64748b;font-size:13px;">${escapeHtml(item.agency ?? "Órgão não informado")} · ${escapeHtml(formatCurrency(item.estimatedValue))}</div>
             ${
               actionUrl
                 ? `<a href="${escapeHtml(actionUrl)}" style="display:inline-block;margin-top:10px;border-radius:8px;background:#0f172a;color:#ffffff;text-decoration:none;padding:9px 12px;font-size:13px;font-weight:700;">Abrir oportunidade</a>`
@@ -256,7 +256,7 @@ function buildAgendaReminderEmail(input: { items: ReminderItem[]; reminderKey: s
     "",
     ...input.items.map(
       (item) =>
-        `${formatTime(item.eventDate)} - ${item.title} - ${item.location ?? "Local nao informado"} - ${item.radarUrl ?? item.officialUrl ?? ""}`
+        `${formatTime(item.eventDate)} - ${item.title} - ${item.location ?? "Local não informado"} - ${item.radarUrl ?? item.officialUrl ?? ""}`
     ),
     "",
     `Agenda: ${buildAgendaUrl()}`
@@ -283,7 +283,7 @@ function formatTime(value: Date) {
 
 function formatCurrency(value: number | null) {
   if (typeof value !== "number" || !Number.isFinite(value)) {
-    return "Valor nao informado";
+    return "Valor não informado";
   }
 
   return new Intl.NumberFormat("pt-BR", {
@@ -491,7 +491,7 @@ function buildImmediateAgendaReminderEmail(input: { items: ReminderItem[] }) {
           <td style="padding:14px 0;border-bottom:1px solid #e5e7eb;">
             <div style="font-weight:700;color:#111827;font-size:15px;line-height:1.35;">${escapeHtml(item.title)}</div>
             <div style="margin-top:6px;color:#cf222e;font-size:13px;font-weight:bold;">🕒 Começa às ${escapeHtml(formatTime(item.eventDate))}</div>
-            <div style="margin-top:4px;color:#475569;font-size:13px;">${escapeHtml(item.location ?? "Local nao informado")} · ${escapeHtml(item.agency ?? "Orgao nao informado")}</div>
+            <div style="margin-top:4px;color:#475569;font-size:13px;">${escapeHtml(item.location ?? "Local não informado")} · ${escapeHtml(item.agency ?? "Órgão não informado")}</div>
             ${
               actionUrl
                 ? `<a href="${escapeHtml(actionUrl)}" style="display:inline-block;margin-top:10px;border-radius:8px;background:#cf222e;color:#ffffff;text-decoration:none;padding:9px 12px;font-size:13px;font-weight:700;">Acessar Licitação</a>`
@@ -518,7 +518,7 @@ function buildImmediateAgendaReminderEmail(input: { items: ReminderItem[] }) {
     "",
     ...input.items.map(
       (item) =>
-        `${formatTime(item.eventDate)} - ${item.title} - ${item.location ?? "Local nao informado"} - ${item.radarUrl ?? item.officialUrl ?? ""}`
+        `${formatTime(item.eventDate)} - ${item.title} - ${item.location ?? "Local não informado"} - ${item.radarUrl ?? item.officialUrl ?? ""}`
     )
   ].join("\n");
 
