@@ -83,6 +83,7 @@ import {
   fetchRadarImportFiles,
   readRadarPrefetchCache
 } from "@/server/services/radar/radar-opportunity-service";
+import { generatePreliminaryAiAnalysis } from "@/server/services/radar/radar-preliminary-ai-analysis";
 
 const radarLogger = logger.child({
   scope: "radar-analysis-pipeline"
@@ -262,6 +263,37 @@ async function primeRadarOpportunityInBackground(input: {
       files,
       items,
       sessionDate: input.sessionDate
+    });
+
+    // Fire-and-forget: DeepSeek preliminary AI analysis (CNPJ + CNAEs context)
+    void generatePreliminaryAiAnalysis({
+      analysisId: input.analysisId,
+      userId: input.userId,
+      pncpMetadata: {
+        objeto: detail.objetoCompra ?? "",
+        orgao: detail.orgaoEntidade?.razaoSocial ?? "",
+        modalidade: detail.modalidadeNome ?? null,
+        valorEstimado: detail.valorTotalEstimado ?? null,
+        uf: detail.unidadeOrgao?.ufSigla ?? null,
+        municipio: detail.unidadeOrgao?.municipioNome ?? null,
+        criterioJulgamento: null,
+        modoDisputa: detail.modoDisputaNome ?? null,
+        dataAberturaProposta: detail.dataAberturaProposta ?? null,
+        dataEncerramentoProposta: detail.dataEncerramentoProposta ?? null,
+        exclusivoMeEpp: null,
+        registroPreco: typeof detail.registroPreco === "boolean" ? detail.registroPreco : null,
+        items: (items ?? []).slice(0, 20).map((it) => ({
+          descricao: it.descricao ?? "",
+          quantidade: typeof it.quantidade === "number" ? it.quantidade : null,
+          valorUnitario: typeof it.valorUnitarioEstimado === "number" ? it.valorUnitarioEstimado : null,
+          unidade: it.unidadeMedida ?? null,
+        })),
+      },
+    }).catch((err) => {
+      radarLogger.warn("Preliminary AI analysis (DeepSeek) failed, non-blocking.", {
+        analysisId: input.analysisId,
+        error: (err as Error).message,
+      });
     });
 
 
@@ -909,9 +941,9 @@ async function buildRadarAnalysisStatusResult(input: {
     hasAnalysisSnapshot,
   });
   const lifecycleStatus =
-    pipelineStatus === "ANALYZED"
+    professionalReportData
       ? "completed"
-      : reportReady
+      : pipelineStatus === "ANALYZED"
         ? "completed_preliminary"
         : "processing";
 
@@ -1270,9 +1302,13 @@ async function processRadarImportDocumentsInBackground(input: {
         error
       });
       try {
+        // Skip AI Lab in fallback — the rerunAnalysis above already dispatched
+        // a request to AI Lab that may still be processing. Calling again would
+        // result in a duplicate request that returns empty {}.
         const report = await refreshAnalysisSnapshot(input.userId, input.analysisId, {
-          aiMode: "AI_ONLY",
-          requireAiInsight: false
+          aiMode: "DEFAULT",
+          requireAiInsight: false,
+          skipAiLab: true,
         });
 
         if (report) {

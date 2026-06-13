@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { cleanupExpiredRejectedOpportunities } from "@/server/services/analysis-service";
+import { cleanupExpiredRejectedOpportunities, cleanupExpiredAndRejectedOpportunities } from "@/server/services/analysis-service";
 import { assertCronAuthorized, getCronHealthSnapshot } from "@/server/security/cron-auth";
 import { cleanupExpiredPrivacyRecords } from "@/server/services/privacy/privacy-service";
 
@@ -68,8 +68,12 @@ export async function POST(request: NextRequest) {
     }
 
     // Fallback: run inline (original behavior)
-    const [opportunityCleanup, lgpdCleanup] = await Promise.all([
+    const [opportunityCleanup, expiredCleanup, lgpdCleanup] = await Promise.all([
       cleanupExpiredRejectedOpportunities({
+        userId,
+        dryRun
+      }),
+      cleanupExpiredAndRejectedOpportunities({
         userId,
         dryRun
       }),
@@ -82,6 +86,7 @@ export async function POST(request: NextRequest) {
       {
         success: true,
         opportunities: opportunityCleanup,
+        expiredOpportunities: expiredCleanup,
         lgpd: lgpdCleanup
       },
       {

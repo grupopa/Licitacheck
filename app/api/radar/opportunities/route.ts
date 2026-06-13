@@ -847,10 +847,10 @@ function summarizeRadarDecisionSignals(
 
   for (const item of items) {
     if (typeof item.decisionConfidence === "number" && Number.isFinite(item.decisionConfidence)) {
-      const normalizedConfidence = Math.max(0, Math.min(1, item.decisionConfidence));
+      const normalizedConfidence = Math.max(0, Math.min(100, item.decisionConfidence));
       totalConfidence += normalizedConfidence;
       confidenceCount += 1;
-      if (normalizedConfidence >= 0.75) {
+      if (normalizedConfidence >= 75) {
         highConfidenceCount += 1;
       }
     }
@@ -1369,7 +1369,7 @@ export async function GET(request: Request) {
         closingAt: readOptionalDateTimeField(item, "closingAt"),
         status: item.status,
         decisionAction: decision.action,
-        decisionConfidence: decision.confidence,
+        decisionConfidence: Math.round(decision.confidence * 100),
         decisionReasons: decision.reasons,
         aiRelevanceScore,
         aiRelevanceJustification,
@@ -1389,7 +1389,7 @@ export async function GET(request: Request) {
         ...item,
         aiRelevanceScore,
         aiRelevanceJustification,
-        decisionConfidence: decision.confidence,
+        decisionConfidence: Math.round(decision.confidence * 100),
         decisionAction: decision.action,
         decisionReasons: decision.reasons,
         decisionAudit: decision.audit,

@@ -244,7 +244,7 @@ export function AppShellClient({
               setMobileMenuOpen((current) => !current);
             }}
           />
-          <main id="main-content" className="flex-1 overflow-x-auto bg-gray-50 print:p-0 dark:bg-background">
+          <main id="main-content" className="flex-1 overflow-x-hidden bg-gray-50 print:p-0 dark:bg-background">
             <div className="page-shell">
               {children}
             </div>

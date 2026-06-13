@@ -301,6 +301,11 @@ export function buildStructuredExtractionOutput(input: {
       warrantyRequirement: outputField(fields, "observacoes_relevantes"),
       technicalVisitRequirement: outputField(fields, "habilitacao_resumo")
     },
+    submission: {
+      method: outputField(fields, "submission_method"),
+      url: outputField(fields, "submission_url"),
+      email: outputField(fields, "submission_email")
+    },
     habilitation: classifyRequirements(input.requirements),
     items: input.items,
     itemsPreview: intelligence?.itemsPreview ?? null,

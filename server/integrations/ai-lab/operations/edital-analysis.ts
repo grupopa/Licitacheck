@@ -41,10 +41,23 @@ export async function runEditalAnalysis(
         return normalizedMimeType === "application/pdf" || doc.filename.toLowerCase().endsWith(".pdf");
       }) ?? input.documents[0];
 
+    // Ensure filename has a proper extension so AI Lab can detect the file type.
+    // PNCP URLs often produce numeric-only filenames (e.g. "7") without extension.
+    const resolvedFilename = (() => {
+      const name = primaryDocument.filename ?? "edital";
+      const hasExtension = /\.[a-z0-9]{2,5}$/i.test(name);
+      if (hasExtension) return name;
+      const mime = (primaryDocument.mimeType ?? "").toLowerCase();
+      if (mime === "application/pdf" || mime.includes("pdf")) return `${name}.pdf`;
+      if (mime.includes("word") || mime.includes("docx")) return `${name}.docx`;
+      // Default to .pdf since most editals are PDFs
+      return `${name}.pdf`;
+    })();
+
     operationLogger.info("Enviando edital para análise via AI Lab.", {
       analysisId: input.analysisId,
       documentCount: input.documents.length,
-      primaryFilename: primaryDocument.filename,
+      primaryFilename: resolvedFilename,
       primaryMimeType: primaryDocument.mimeType,
     });
 
@@ -67,7 +80,7 @@ export async function runEditalAnalysis(
       files: [
         {
           buffer: primaryDocument.buffer,
-          filename: primaryDocument.filename,
+          filename: resolvedFilename,
           mimeType: primaryDocument.mimeType,
         },
       ],

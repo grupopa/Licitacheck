@@ -924,6 +924,23 @@ export const opportunityBidSimulationSchema = z.object({
   rounds: z.coerce.number().int().min(3).max(30).optional()
 });
 
+export const pipelineAiChatSchema = z.object({
+  message: z
+    .string()
+    .trim()
+    .min(4, "Digite uma pergunta com pelo menos 4 caracteres.")
+    .max(4000, "Use no maximo 4.000 caracteres na pergunta."),
+  history: z
+    .array(
+      z.object({
+        role: z.enum(["user", "assistant"]),
+        content: z.string().trim().max(4000)
+      })
+    )
+    .max(12)
+    .default([])
+});
+
 export const analysisAssistantPromptSchema = z.object({
   question: z
     .string()

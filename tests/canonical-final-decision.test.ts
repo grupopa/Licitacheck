@@ -43,6 +43,10 @@ function baseOpportunityAnalysis(overrides: Partial<AnalysisDetail> = {}) {
       ],
       requiredDocumentHighlights: [],
       technicalQualificationNote: "Documento pendente.",
+      submissionMethod: "UNKNOWN",
+      submissionUrl: null,
+      submissionEmail: null,
+      submissionInstructions: null,
       createdAt: new Date("2026-04-26T12:00:00.000Z"),
       updatedAt: new Date("2026-04-26T12:00:00.000Z")
     },

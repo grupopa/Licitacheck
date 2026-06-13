@@ -6,7 +6,8 @@
       "Bash(python3 .Kpalabz *)",
       "Bash(python3 *)",
       "WebFetch(domain:www.licitacheck.com.br)",
-      "WebSearch"
+      "WebSearch",
+      "Bash(gcloud builds submit *)"
     ]
   }
 }

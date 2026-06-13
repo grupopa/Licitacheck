@@ -70,7 +70,9 @@ export async function POST(request: Request) {
       analysisId: result.analysisId,
       analysisRunId: statusDetail?.analysisRunId ?? null,
       jobId: statusDetail?.jobId ?? null,
-      status: result.status === "ANALYZED" ? "completed" : "processing",
+      status: result.status === "ANALYZED"
+        ? (statusDetail?.professionalReport ? "completed" : "processing")
+        : "processing",
       pipelineStatus: result.status,
       reportSource: statusDetail?.reportSource ?? null,
       message: result.message

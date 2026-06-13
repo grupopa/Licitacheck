@@ -69,6 +69,10 @@ export type OpportunityPipelineBoardItem = {
     commercialScore: number | null;
     estimatedTotalValueCents: number | null;
     executiveStatus: ExecutiveStatusValue;
+    submissionMethod: "ONLINE" | "EMAIL" | "IN_PERSON" | "UNKNOWN" | null;
+    submissionUrl: string | null;
+    submissionEmail: string | null;
+    submissionInstructions: string | null;
   } | null;
   isProcessing?: boolean;
 };
@@ -467,7 +471,7 @@ export function OpportunityPipelineBoard({
         className={cn(
           "mx-auto grid w-full max-w-[1700px] gap-4",
           viewport.showRightPanel && panelVisible && selectedSummary
-            ? "xl:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_380px]"
+            ? "grid-cols-[minmax(0,1fr)_clamp(360px,28vw,460px)]"
             : "grid-cols-1"
         )}
       >
@@ -808,8 +812,8 @@ export function OpportunityPipelineBoard({
         </section>
 
         {viewport.showRightPanel && panelVisible && selectedSummary ? (
-          <aside className="min-w-0">
-            <div className="sticky top-28">
+          <aside className="relative min-w-0">
+            <div className="sticky top-6 max-h-[calc(100vh-4rem)] overflow-y-auto rounded-2xl">
               <IntelligencePanel
                 selectedItem={selectedSummary}
                 detail={detail}
