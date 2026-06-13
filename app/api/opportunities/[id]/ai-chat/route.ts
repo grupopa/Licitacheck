@@ -13,7 +13,9 @@ import {
 import {
   askPipelineChat,
   generatePipelineSummary,
-  generateSmartActions
+  generateRiskAlerts,
+  generateSmartActions,
+  interpretSmartSearchQuery
 } from "@/server/services/ai/pipeline-chat-service";
 import { assertAiWriteAllowed, resolveRequestIpAddress } from "@/server/security/ai-throttle";
 
@@ -43,8 +45,19 @@ export async function GET(request: Request, { params }: Params) {
       return NextResponse.json({ actions });
     }
 
+    if (action === "risk-alerts") {
+      const alerts = await generateRiskAlerts(id);
+      return NextResponse.json({ alerts });
+    }
+
+    if (action === "smart-search") {
+      const query = url.searchParams.get("query") ?? "";
+      const filters = await interpretSmartSearchQuery(query);
+      return NextResponse.json({ filters });
+    }
+
     return NextResponse.json(
-      { error: "Ação inválida. Use ?action=summary ou ?action=actions." },
+      { error: "Ação inválida. Use ?action=summary, ?action=actions, ?action=risk-alerts ou ?action=smart-search." },
       { status: 400 }
     );
   } catch (error) {

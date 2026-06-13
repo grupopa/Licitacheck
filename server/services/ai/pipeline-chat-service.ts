@@ -458,6 +458,257 @@ INSTRUÇÕES:
   }
 }
 
+export type RiskAlert = {
+  id: string;
+  title: string;
+  detail: string;
+  severity: "IMPEDITIVO" | "ALTO" | "MEDIO" | "BAIXO";
+  category: string;
+};
+
+export async function generateRiskAlerts(analysisId: string): Promise<RiskAlert[]> {
+  const context = await buildPipelineSystemContext(analysisId);
+
+  if (!context?.opportunityAssessment) {
+    return [];
+  }
+
+  const assessment = context.opportunityAssessment;
+  const alerts: RiskAlert[] = [];
+
+  // Deal-breaker flags from DB
+  const dealBreakers = Array.isArray(assessment.dealBreakerFlags)
+    ? assessment.dealBreakerFlags
+    : [];
+
+  for (const flag of dealBreakers) {
+    const f = flag as { title?: string; risk?: string; reason?: string; category?: string };
+    alerts.push({
+      id: `db-${alerts.length}`,
+      title: f.title ?? "Risco identificado",
+      detail: f.reason ?? "Detalhe não disponível",
+      severity: f.risk === "IMPEDITIVO" ? "IMPEDITIVO" : "ALTO",
+      category: f.category ?? "Habilitação"
+    });
+  }
+
+  // Urgency alerts
+  if (context.sessionDate) {
+    const sessionMs = new Date(context.sessionDate).getTime();
+    const nowMs = Date.now();
+    const hoursLeft = (sessionMs - nowMs) / (1000 * 60 * 60);
+
+    if (hoursLeft <= 0) {
+      alerts.push({
+        id: "deadline-expired",
+        title: "Prazo expirado",
+        detail: "A sessão já ocorreu ou está ocorrendo",
+        severity: "IMPEDITIVO",
+        category: "Prazo"
+      });
+    } else if (hoursLeft <= 24) {
+      alerts.push({
+        id: "deadline-critical",
+        title: "Prazo crítico",
+        detail: `Faltam ${Math.ceil(hoursLeft)} hora(s) para a sessão`,
+        severity: "IMPEDITIVO",
+        category: "Prazo"
+      });
+    } else if (hoursLeft <= 72) {
+      alerts.push({
+        id: "deadline-urgent",
+        title: "Atenção ao prazo",
+        detail: `Faltam ${Math.ceil(hoursLeft / 24)} dia(s) para a sessão`,
+        severity: "ALTO",
+        category: "Prazo"
+      });
+    }
+  }
+
+  // High risk without analysis
+  if (context.overallRisk === "HIGH" && dealBreakers.length === 0) {
+    alerts.push({
+      id: "high-risk-generic",
+      title: "Risco elevado",
+      detail: "Análise indica risco alto — verifique detalhes na coluna de Inteligência",
+      severity: "ALTO",
+      category: "Geral"
+    });
+  }
+
+  // Missing documents
+  const docs = context.uploadedDocuments ?? [];
+  if (docs.length === 0) {
+    alerts.push({
+      id: "no-docs",
+      title: "Nenhum documento processado",
+      detail: "Faça upload do edital e anexos para análise completa",
+      severity: "MEDIO",
+      category: "Documentos"
+    });
+  }
+
+  // Unclassified requirements
+  const requirements = context.extractedRequirements ?? [];
+  const pendingReqs = requirements.filter(
+    (r) => !r.requirementMatch || r.requirementMatch.status === "MANUAL_REVIEW"
+  );
+  if (pendingReqs.length > 0) {
+    alerts.push({
+      id: "pending-requirements",
+      title: `${pendingReqs.length} requisito(s) sem classificação`,
+      detail: "Requisitos aguardando análise de conformidade",
+      severity: "MEDIO",
+      category: "Requisitos"
+    });
+  }
+
+  return alerts.slice(0, 5);
+}
+
+export type SmartSearchFilters = {
+  keywords: string[];
+  agencies: string[];
+  riskLevels: ("LOW" | "MEDIUM" | "HIGH")[];
+  stages: string[];
+  minScore: number | null;
+  maxScore: number | null;
+  hasUrgentDeadline: boolean | null;
+  hasDealBreakers: boolean | null;
+};
+
+export async function interpretSmartSearchQuery(query: string): Promise<SmartSearchFilters> {
+  const provider = await getRuntimeAiProvider();
+
+  if (!isRuntimeAiProviderRunnable(provider)) {
+    // Deterministic fallback: extract simple keywords
+    return {
+      keywords: query.toLowerCase().split(/\s+/).filter((w) => w.length > 2),
+      agencies: [],
+      riskLevels: [],
+      stages: [],
+      minScore: null,
+      maxScore: null,
+      hasUrgentDeadline: null,
+      hasDealBreakers: null
+    };
+  }
+
+  try {
+    const systemPrompt = `Você é um assistente que interpreta buscas em português para um sistema de licitações públicas.
+
+Dada uma busca do usuário, extraia filtros estruturados. Responda APENAS com JSON válido (sem markdown, sem crases).
+
+Exemplos de buscas e seus filtros:
+
+"pregões de TI" → {"keywords":["pregão","TI"],"agencies":[],"riskLevels":[],"stages":[],"minScore":null,"maxScore":null,"hasUrgentDeadline":null,"hasDealBreakers":null}
+
+"licitações com prazo urgente" → {"keywords":[],"agencies":[],"riskLevels":[],"stages":[],"minScore":null,"maxScore":null,"hasUrgentDeadline":true,"hasDealBreakers":null}
+
+"riscos altos" → {"keywords":[],"agencies":[],"riskLevels":["HIGH"],"stages":[],"minScore":null,"maxScore":null,"hasUrgentDeadline":null,"hasDealBreakers":null}
+
+"saúde ou educação" → {"keywords":["saúde","educação"],"agencies":[],"riskLevels":[],"stages":[],"minScore":null,"maxScore":null,"hasUrgentDeadline":null,"hasDealBreakers":null}
+
+"vamos participar" → {"keywords":[],"agencies":[],"riskLevels":[],"stages":["APROVADA"],"minScore":null,"maxScore":null,"hasUrgentDeadline":null,"hasDealBreakers":null}
+
+"análise pendente" → {"keywords":[],"agencies":[],"riskLevels":[],"stages":["EM_ANALISE"],"minScore":null,"maxScore":null,"hasUrgentDeadline":null,"hasDealBreakers":null}
+
+"com score alto" → {"keywords":[],"agencies":[],"riskLevels":[],"stages":[],"minScore":70,"maxScore":null,"hasUrgentDeadline":null,"hasDealBreakers":null}
+
+"com deal breakers" → {"keywords":[],"agencies":[],"riskLevels":[],"stages":[],"minScore":null,"maxScore":null,"hasUrgentDeadline":null,"hasDealBreakers":true}
+
+"prefeitura de São Paulo" → {"keywords":[],"agencies":["São Paulo"],"riskLevels":[],"stages":[],"minScore":null,"maxScore":null,"hasUrgentDeadline":null,"hasDealBreakers":null}
+
+"tecnologia da informação" → {"keywords":["tecnologia","informação"],"agencies":[],"riskLevels":[],"stages":[],"minScore":null,"maxScore":null,"hasUrgentDeadline":null,"hasDealBreakers":null}
+
+Campos disponíveis:
+- keywords: palavras-chave para buscar no objeto, nome do caso, edital
+- agencies: órgãos para filtrar (match parcial)
+- riskLevels: LOW, MEDIUM, HIGH
+- stages: EM_TRIAGEM, EM_ANALISE, APROVADA, DESCARTADA, ACOMPANHAMENTO, GANHA, NOVA_OPORTUNIDADE
+- minScore: score comercial mínimo (0-100)
+- maxScore: score comercial máximo (0-100)
+- hasUrgentDeadline: true se mencionar urgência, prazo, vencendo
+- hasDealBreakers: true se mencionar riscos, problemas, impedimentos
+
+Responda APENAS com o JSON.`;
+
+    const baseUrl =
+      provider === "deepseek" ? serverEnv.DEEPSEEK_BASE_URL :
+      provider === "openai" ? serverEnv.OPENAI_BASE_URL :
+      serverEnv.GROQ_BASE_URL;
+
+    const apiKey =
+      provider === "deepseek" ? serverEnv.deepseekApiKey :
+      provider === "openai" ? serverEnv.openaiApiKey :
+      serverEnv.groqApiKey;
+
+    if (!apiKey) {
+      throw new Error(`Missing API key for provider: ${provider}`);
+    }
+
+    const model =
+      provider === "deepseek" ? serverEnv.DEEPSEEK_MODEL :
+      provider === "openai" ? serverEnv.OPENAI_MODEL :
+      serverEnv.GROQ_MODEL;
+
+    const response = await generateOpenAiChatCompletion({
+      baseUrl,
+      apiKey,
+      model,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: query }
+      ],
+      timeoutMs: 15_000,
+      maxTokens: 300,
+      temperature: 0.1
+    });
+
+    const parsed = JSON.parse(response.content) as SmartSearchFilters;
+    return {
+      keywords: Array.isArray(parsed.keywords) ? parsed.keywords : [],
+      agencies: Array.isArray(parsed.agencies) ? parsed.agencies : [],
+      riskLevels: Array.isArray(parsed.riskLevels) ? parsed.riskLevels : [],
+      stages: Array.isArray(parsed.stages) ? parsed.stages : [],
+      minScore: typeof parsed.minScore === "number" ? parsed.minScore : null,
+      maxScore: typeof parsed.maxScore === "number" ? parsed.maxScore : null,
+      hasUrgentDeadline: typeof parsed.hasUrgentDeadline === "boolean" ? parsed.hasUrgentDeadline : null,
+      hasDealBreakers: typeof parsed.hasDealBreakers === "boolean" ? parsed.hasDealBreakers : null
+    };
+  } catch (error) {
+    pipelineChatLogger.warn("Smart search AI failed, using deterministic fallback.", {
+      query,
+      error: error instanceof Error ? error.message : String(error)
+    });
+
+    // Deterministic fallback
+    const lowerQuery = query.toLowerCase();
+    const keywords = lowerQuery.split(/\s+/).filter((w) => w.length > 2);
+    const riskLevels: ("LOW" | "MEDIUM" | "HIGH")[] = [];
+    const stages: string[] = [];
+
+    if (lowerQuery.includes("alto") || lowerQuery.includes("risco")) riskLevels.push("HIGH");
+    if (lowerQuery.includes("médio") || lowerQuery.includes("medio")) riskLevels.push("MEDIUM");
+    if (lowerQuery.includes("baixo")) riskLevels.push("LOW");
+    if (lowerQuery.includes("análise") || lowerQuery.includes("analise")) stages.push("EM_ANALISE");
+    if (lowerQuery.includes("aprovad")) stages.push("APROVADA");
+    if (lowerQuery.includes("descartad")) stages.push("DESCARTADA");
+    if (lowerQuery.includes("acompanh")) stages.push("ACOMPANHAMENTO");
+
+    return {
+      keywords,
+      agencies: [],
+      riskLevels,
+      stages,
+      minScore: null,
+      maxScore: null,
+      hasUrgentDeadline: lowerQuery.includes("urgent") || lowerQuery.includes("prazo") || lowerQuery.includes("venc"),
+      hasDealBreakers: lowerQuery.includes("risco") || lowerQuery.includes("problema") || lowerQuery.includes("imped")
+    };
+  }
+}
+
 export async function generateSmartActions(analysisId: string): Promise<string[]> {
   const context = await buildPipelineSystemContext(analysisId);
 

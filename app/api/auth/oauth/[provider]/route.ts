@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 
-import { buildAppAuthUrl } from "@/server/auth/auth-url";
 import { getRequestMetadata } from "@/server/auth/session";
 import {
   createOAuthStart,
@@ -46,9 +45,7 @@ function applyOAuthCookie(
 
 function buildErrorRedirect(intent: "login" | "register", error: string) {
   const pathname = intent === "register" ? "/register" : "/login";
-  const url = new URL(buildAppAuthUrl(pathname));
-  url.searchParams.set("oauthError", error);
-  return url;
+  return `${pathname}?oauthError=${encodeURIComponent(error)}`;
 }
 
 export async function GET(request: Request, { params }: Params) {

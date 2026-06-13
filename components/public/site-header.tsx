@@ -3,14 +3,13 @@ import Link from "next/link";
 
 import { LicitacheckLogo } from "@/components/public/brand-logo";
 import { Button } from "@/components/ui/button";
-import { buildAppAuthUrl } from "@/server/auth/auth-url";
 
 export function SiteHeader({
   isAuthenticated = false
 }: {
   isAuthenticated?: boolean;
 }) {
-  const dashboardUrl = buildAppAuthUrl("/inicio");
+  const dashboardUrl = "/inicio";
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/10 bg-[#0A1929]/95 backdrop-blur-md supports-[backdrop-filter]:bg-[#0A1929]/80">

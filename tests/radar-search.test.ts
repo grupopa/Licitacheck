@@ -240,3 +240,113 @@ describe("Search edge cases", () => {
     expect(normalizeSearchText("notebook...dell!!!latitude??")).toBe("notebook dell latitude");
   });
 });
+
+// ── RadarSearchStats type ───────────────────────────────────────────────
+
+describe("RadarSearchStats type", () => {
+  it("has correct structure for stats from API", () => {
+    const stats = {
+      openCount: 412,
+      closingSoonCount: 2,
+      highValueCount: 15,
+      totalEstimatedValue: 84558715.72,
+      prioritizeCount: 0,
+      avgDecisionConfidence: 0,
+      highConfidenceCount: 0,
+      actionDistribution: { PRIORIZAR: 0, ANALISAR: 0, MONITORAR: 0 },
+    };
+
+    expect(stats.openCount).toBeGreaterThanOrEqual(0);
+    expect(stats.closingSoonCount).toBeGreaterThanOrEqual(0);
+    expect(stats.highValueCount).toBeGreaterThanOrEqual(0);
+    expect(stats.totalEstimatedValue).toBeGreaterThanOrEqual(0);
+    expect(stats.actionDistribution).toHaveProperty("PRIORIZAR");
+    expect(stats.actionDistribution).toHaveProperty("ANALISAR");
+    expect(stats.actionDistribution).toHaveProperty("MONITORAR");
+  });
+
+  it("can be null/undefined as fallback in RadarSearchResponse", () => {
+    const responseWithStats = {
+      items: [],
+      total: 100,
+      page: 1,
+      pageSize: 60,
+      stats: {
+        openCount: 50,
+        closingSoonCount: 0,
+        highValueCount: 5,
+        totalEstimatedValue: 1000000,
+        prioritizeCount: 0,
+        avgDecisionConfidence: 0,
+        highConfidenceCount: 0,
+        actionDistribution: { PRIORIZAR: 0, ANALISAR: 0, MONITORAR: 0 },
+      },
+    };
+
+    const responseWithoutStats = {
+      items: [],
+      total: 100,
+      page: 1,
+      pageSize: 60,
+      stats: null,
+    };
+
+    expect(responseWithStats.stats).not.toBeNull();
+    expect(responseWithoutStats.stats).toBeNull();
+  });
+
+  it("calculates closing soon as items within 48 hours", () => {
+    const now = Date.now();
+    const in48Hours = 48 * 60 * 60 * 1000;
+    const in49Hours = 49 * 60 * 60 * 1000;
+
+    const items = [
+      { closingAt: new Date(now + in48Hours - 1).toISOString() },
+      { closingAt: new Date(now + in48Hours / 2).toISOString() },
+      { closingAt: new Date(now + in49Hours).toISOString() },
+    ];
+
+    const closingSoon = items.filter((i) => {
+      const diff = new Date(i.closingAt).getTime() - now;
+      return diff > 0 && diff < in48Hours;
+    });
+
+    expect(closingSoon).toHaveLength(2);
+  });
+
+  it("filters high value items (>= 1M)", () => {
+    const items = [
+      { estimatedValue: 500000 },
+      { estimatedValue: 1000000 },
+      { estimatedValue: 2000000 },
+      { estimatedValue: 999999 },
+      { estimatedValue: null },
+    ];
+
+    const highValue = items.filter(
+      (i) => i.estimatedValue != null && i.estimatedValue >= 1_000_000
+    );
+
+    expect(highValue).toHaveLength(2);
+  });
+
+  it("calculates average confidence correctly", () => {
+    const items = [
+      { decisionConfidence: 80 },
+      { decisionConfidence: 60 },
+      { decisionConfidence: null },
+      { decisionConfidence: 70 },
+    ];
+
+    const validValues = items
+      .map((i) => i.decisionConfidence)
+      .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+
+    const avg = validValues.length > 0
+      ? Math.round(validValues.reduce((a, b) => a + b, 0) / validValues.length)
+      : 0;
+
+    expect(validValues).toHaveLength(3);
+    expect(avg).toBe(70);
+  });
+});

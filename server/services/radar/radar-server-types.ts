@@ -299,11 +299,23 @@ export type RadarOpportunityDetail = RadarOpportunity & {
   warnings: string[];
 };
 
+export type RadarSearchStats = {
+  openCount: number;
+  closingSoonCount: number;
+  highValueCount: number;
+  totalEstimatedValue: number;
+  prioritizeCount: number;
+  avgDecisionConfidence: number;
+  highConfidenceCount: number;
+  actionDistribution: { PRIORIZAR: number; ANALISAR: number; MONITORAR: number };
+};
+
 export type RadarSearchResult = {
   items: RadarOpportunity[];
   total: number;
   page: number;
   pageSize: number;
+  stats?: RadarSearchStats | null;
 };
 
 export type RadarImportResult = {

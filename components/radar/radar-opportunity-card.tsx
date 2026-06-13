@@ -203,7 +203,7 @@ function OpportunityCardMenu({
       </summary>
       <div className="absolute right-0 z-20 mt-2 w-44 overflow-hidden rounded-xl border border-border/70 bg-card p-1.5 shadow-lg dark:bg-card">
         <MenuLink href={detailHref} onClick={onOpenDetail}>Detalhes</MenuLink>
-        <MenuExternalLink href={pncpUrl}>Portal PNCP</MenuExternalLink>
+        <MenuExternalLink href={pncpUrl}>Portal oficial</MenuExternalLink>
         <MenuExternalLink href={processUrl}>Processo</MenuExternalLink>
         <button
           type="button"

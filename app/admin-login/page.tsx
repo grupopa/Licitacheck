@@ -9,7 +9,6 @@ import { getAdminPermissionSet } from "@/server/admin/admin-permission-service";
 import { resolveAdminPortalHomePath } from "@/server/auth/admin-portal";
 import {
   buildAdminPortalUrl,
-  buildAppAuthUrl,
   isAdminPortalHost
 } from "@/server/auth/auth-url";
 import { getCurrentUser } from "@/server/auth/session";
@@ -33,7 +32,7 @@ export default async function AdminLoginPage() {
   }
 
   if (currentUser) {
-    redirect(buildAppAuthUrl("/inicio") as Route);
+    redirect("/inicio" as Route);
   }
 
   return (

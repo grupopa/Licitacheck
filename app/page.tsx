@@ -230,7 +230,7 @@ const faqs = [
   {
     question: "De onde vêm os editais?",
     answer:
-      "O radar busca principalmente no PNCP (Portal Nacional de Contratações Públicas) e em outros portais oficiais. Novos portais são integrados conforme disponibilidade.",
+      "O radar busca em portais oficiais de contratações públicas federais, estaduais e municipais. Novos portais são integrados conforme disponibilidade.",
   },
   {
     question: "Posso usar para qualquer segmento?",
@@ -437,7 +437,7 @@ export default async function EnterpriseLandingPage() {
                       </div>
                       <div className="flex items-center gap-2 text-xs text-neutral-500">
                         <Shield className="h-3 w-3" />
-                        <span>Dados públicos do PNCP e portais oficiais.</span>
+                        <span>Dados de portais oficiais de contratações públicas.</span>
                       </div>
                     </div>
                   </div>

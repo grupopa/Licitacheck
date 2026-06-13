@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { AuthPageShell } from "@/components/auth/auth-page-shell";
 import { ResetPasswordForm } from "@/components/auth/reset-password-form";
 import { Button } from "@/components/ui/button";
-import { buildAppAuthUrl } from "@/server/auth/auth-url";
 import { getCurrentUser, resolveAuthenticatedAppEntryPath } from "@/server/auth/session";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +18,7 @@ export default async function ResetPasswordPage({
 
   if (currentUser) {
     const redirectPath = await resolveAuthenticatedAppEntryPath(currentUser.id);
-    redirect(buildAppAuthUrl(redirectPath) as Route);
+    redirect(redirectPath as Route);
   }
 
   const params = await searchParams;

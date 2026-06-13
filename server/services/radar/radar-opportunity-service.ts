@@ -1012,25 +1012,46 @@ async function searchRadarOpportunitiesFromIndex(
 
   const skip = Math.max(0, (input.page - 1) * input.pageSize);
   const take = Math.max(1, input.pageSize);
-  const [total, rows] = await prisma.$transaction([
-    prisma.radarOpportunityIndex.count({
-      where
-    }),
+  const now = new Date();
+  const closingSoonUpper = new Date(now.getTime() + 48 * 60 * 60 * 1000);
+
+  const [total, rows, openCount, closingSoonCount, highValueAgg] = await prisma.$transaction([
+    prisma.radarOpportunityIndex.count({ where }),
     prisma.radarOpportunityIndex.findMany({
       where,
       orderBy: [
-        {
-          dataPublicacaoPncp: "desc"
-        },
-        {
-          dataAberturaProposta: "asc"
-        },
-        {
-          createdAt: "desc"
-        }
+        { dataPublicacaoPncp: "desc" },
+        { dataAberturaProposta: "asc" },
+        { createdAt: "desc" }
       ],
       skip,
       take
+    }),
+    prisma.radarOpportunityIndex.count({
+      where: {
+        AND: [
+          where,
+          {
+            OR: [
+              { dataEncerramentoProposta: { gt: now } },
+              { dataEncerramentoProposta: null }
+            ]
+          }
+        ]
+      }
+    }),
+    prisma.radarOpportunityIndex.count({
+      where: {
+        AND: [
+          where,
+          { dataEncerramentoProposta: { gt: now, lt: closingSoonUpper } }
+        ]
+      }
+    }),
+    prisma.radarOpportunityIndex.aggregate({
+      where: { AND: [where, { valorTotalEstimado: { not: null } }] },
+      _sum: { valorTotalEstimado: true },
+      _count: { _all: true }
     })
   ]);
 
@@ -1038,7 +1059,17 @@ async function searchRadarOpportunitiesFromIndex(
     items: rows.map((item) => mapIndexedOpportunityToRadarCard(item)),
     total,
     page: input.page,
-    pageSize: input.pageSize
+    pageSize: input.pageSize,
+    stats: {
+      openCount,
+      closingSoonCount,
+      highValueCount: highValueAgg._count._all,
+      totalEstimatedValue: highValueAgg._sum.valorTotalEstimado ?? 0,
+      prioritizeCount: 0,
+      avgDecisionConfidence: 0,
+      highConfidenceCount: 0,
+      actionDistribution: { PRIORIZAR: 0, ANALISAR: 0, MONITORAR: 0 }
+    }
   };
 }
 
