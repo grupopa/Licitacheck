@@ -28,7 +28,10 @@ export type StructuredFieldKey =
   | "local_execucao"
   | "pagamento_resumo"
   | "habilitacao_resumo"
-  | "observacoes_relevantes";
+  | "observacoes_relevantes"
+  | "submission_method"
+  | "submission_url"
+  | "submission_email";
 
 export type StructuredFieldValue = string | number | boolean | string[] | null;
 

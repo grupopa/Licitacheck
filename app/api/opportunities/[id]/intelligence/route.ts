@@ -79,24 +79,28 @@ const opportunityIntelligenceSelect = {
   sourceReferences: true,
   status: true,
   overallRisk: true,
-  opportunityAssessment: {
-    select: {
-      procurementObject: true,
-      procurementContext: true,
-      competitionLevel: true,
-      competitionSummary: true,
-      executiveStatus: true,
-      commercialScore: true,
-      commercialRecommendation: true,
-      pricingPositioningSummary: true,
-      marketSourceSummary: true,
-      estimatedTotalValueCents: true,
-      clarificationPoints: true,
-      impugnationPoints: true,
-      strategyActions: true,
-      requiredDocumentHighlights: true,
-      technicalQualificationNote: true,
-      dealBreakerFlags: true
+      opportunityAssessment: {
+        select: {
+          procurementObject: true,
+          procurementContext: true,
+          competitionLevel: true,
+          competitionSummary: true,
+          executiveStatus: true,
+          commercialScore: true,
+          commercialRecommendation: true,
+          pricingPositioningSummary: true,
+          marketSourceSummary: true,
+          estimatedTotalValueCents: true,
+          clarificationPoints: true,
+          impugnationPoints: true,
+          strategyActions: true,
+          requiredDocumentHighlights: true,
+          technicalQualificationNote: true,
+          dealBreakerFlags: true,
+          submissionMethod: true,
+          submissionUrl: true,
+          submissionEmail: true,
+          submissionInstructions: true
     }
   },
   analysisSnapshots: {
@@ -368,7 +372,11 @@ function buildIntelligenceResponse(
             goNoGoScore: null,
             dealBreakerFlags: readDealBreakerFlagsFromJson(
               analysis.opportunityAssessment.dealBreakerFlags
-            )
+            ),
+            submissionMethod: analysis.opportunityAssessment.submissionMethod ?? "UNKNOWN",
+            submissionUrl: analysis.opportunityAssessment.submissionUrl ?? null,
+            submissionEmail: analysis.opportunityAssessment.submissionEmail ?? null,
+            submissionInstructions: analysis.opportunityAssessment.submissionInstructions ?? null
           }
         : null,
       publicSourceChecks: [],

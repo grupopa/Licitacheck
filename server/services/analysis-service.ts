@@ -1040,7 +1040,11 @@ export async function listOpportunityAnalyses(userId: string) {
           estimatedTotalValueCents: true,
           executiveStatus: true,
           itemsSnapshot: true,
-          pricingInsights: true
+          pricingInsights: true,
+          submissionMethod: true,
+          submissionUrl: true,
+          submissionEmail: true,
+          submissionInstructions: true
         }
       },
       analysisSnapshots: {
@@ -2121,6 +2125,111 @@ export async function cleanupExpiredRejectedOpportunities(input?: {
   return {
     retentionDays: OPPORTUNITY_REJECTION_RETENTION_DAYS,
     cutoffAt: thresholdDate.toISOString(),
+    candidateCount: staleAnalyses.length,
+    deletedCount: staleAnalyses.length,
+    dryRun: false
+  };
+}
+
+/**
+ * Remove oportunidades que já passaram do prazo (sessionDate no passado)
+ * e foram descartadas ou marcadas como não participar.
+ * Isso evita poluição na tela "Minhas Licitações".
+ */
+export async function cleanupExpiredAndRejectedOpportunities(input?: {
+  userId?: string;
+  dryRun?: boolean;
+  now?: Date;
+}) {
+  const now = input?.now ?? new Date();
+
+  const where: Prisma.AnalysisWhereInput = {
+    kind: "OPPORTUNITY_SCOUT",
+    OR: [
+      // Descartadas (qualquer data)
+      { opportunityPipelineStage: "DESCARTADA" },
+      // Sessão já passou E não está em estágios ativos
+      {
+        sessionDate: { lt: now },
+        opportunityPipelineStage: {
+          notIn: ["APROVADA", "ACOMPANHAMENTO", "GANHA"]
+        }
+      }
+    ],
+    ...(input?.userId ? { userId: input.userId } : {})
+  };
+
+  const staleAnalyses = await prisma.analysis.findMany({
+    where,
+    select: {
+      id: true,
+      userId: true,
+      caseName: true,
+      sessionDate: true,
+      opportunityPipelineStage: true,
+      uploadedDocuments: {
+        select: {
+          storagePath: true
+        }
+      }
+    }
+  });
+
+  if (staleAnalyses.length === 0) {
+    return {
+      candidateCount: 0,
+      deletedCount: 0,
+      dryRun: input?.dryRun ?? false
+    };
+  }
+
+  if (input?.dryRun) {
+    analysisLogger.info("Dry-run cleanup for expired/rejected opportunities.", {
+      userId: input.userId ?? null,
+      candidateCount: staleAnalyses.length
+    });
+
+    return {
+      candidateCount: staleAnalyses.length,
+      deletedCount: 0,
+      dryRun: true,
+      candidates: staleAnalyses.map((a) => ({
+        id: a.id,
+        caseName: a.caseName,
+        sessionDate: a.sessionDate.toISOString(),
+        stage: a.opportunityPipelineStage
+      }))
+    };
+  }
+
+  await prisma.analysis.deleteMany({
+    where: {
+      id: {
+        in: staleAnalyses.map((analysis) => analysis.id)
+      }
+    }
+  });
+
+  for (const analysis of staleAnalyses) {
+    await Promise.all(
+      analysis.uploadedDocuments.map((document) =>
+        fileStorage.remove(document.storagePath).catch((error) => {
+          analysisLogger.warn("Failed to remove file after expired cleanup.", {
+            analysisId: analysis.id,
+            storagePath: document.storagePath,
+            error
+          });
+        })
+      )
+    );
+  }
+
+  analysisLogger.info("Removed expired/rejected opportunities.", {
+    userId: input?.userId ?? null,
+    deletedCount: staleAnalyses.length
+  });
+
+  return {
     candidateCount: staleAnalyses.length,
     deletedCount: staleAnalyses.length,
     dryRun: false
@@ -3661,7 +3770,11 @@ export async function rerunAnalysis(
         ),
         technicalQualificationNote: opportunityResult.technicalQualificationNote,
         goNoGoScore: toPrismaJsonValue(adjustedGoNoGoScore),
-        dealBreakerFlags: toPrismaJsonValue(dealBreakerFlags)
+        dealBreakerFlags: toPrismaJsonValue(dealBreakerFlags),
+        submissionMethod: resolveSubmissionMethod(frozen.parsedDocument),
+        submissionUrl: resolveSubmissionUrl(frozen.parsedDocument),
+        submissionEmail: resolveSubmissionEmail(frozen.parsedDocument),
+        submissionInstructions: resolveSubmissionInstructions(frozen.parsedDocument)
       },
       update: {
         procurementObject: opportunityResult.procurementObject,
@@ -3688,7 +3801,11 @@ export async function rerunAnalysis(
         ),
         technicalQualificationNote: opportunityResult.technicalQualificationNote,
         goNoGoScore: toPrismaJsonValue(adjustedGoNoGoScore),
-        dealBreakerFlags: toPrismaJsonValue(dealBreakerFlags)
+        dealBreakerFlags: toPrismaJsonValue(dealBreakerFlags),
+        submissionMethod: resolveSubmissionMethod(frozen.parsedDocument),
+        submissionUrl: resolveSubmissionUrl(frozen.parsedDocument),
+        submissionEmail: resolveSubmissionEmail(frozen.parsedDocument),
+        submissionInstructions: resolveSubmissionInstructions(frozen.parsedDocument)
       }
     });
 
@@ -3947,12 +4064,56 @@ function resolveOpportunityOutcome(input: {
   };
 }
 
+function readExtractionField(parsedDocument: ParsedDocument | null | undefined, section: string, field: string): string | null {
+  if (!parsedDocument?.extractionJson || typeof parsedDocument.extractionJson !== "object") return null;
+  const json = parsedDocument.extractionJson as Record<string, unknown>;
+  const sectionData = json[section];
+  if (!sectionData || typeof sectionData !== "object") return null;
+  const value = (sectionData as Record<string, unknown>)[field];
+  return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
+}
+
+function resolveSubmissionMethod(parsedDocument: ParsedDocument | null | undefined): "ONLINE" | "EMAIL" | "IN_PERSON" | "UNKNOWN" {
+  const method = readExtractionField(parsedDocument, "submission", "method");
+  if (method === "EMAIL" || method === "ONLINE" || method === "IN_PERSON") return method;
+  return "UNKNOWN";
+}
+
+function resolveSubmissionUrl(parsedDocument: ParsedDocument | null | undefined): string | null {
+  return readExtractionField(parsedDocument, "submission", "url");
+}
+
+function resolveSubmissionEmail(parsedDocument: ParsedDocument | null | undefined): string | null {
+  return readExtractionField(parsedDocument, "submission", "email");
+}
+
+function resolveSubmissionInstructions(parsedDocument: ParsedDocument | null | undefined): string | null {
+  const platform = readExtractionField(parsedDocument, "identification", "sourcePortal");
+  const method = resolveSubmissionMethod(parsedDocument);
+  const email = resolveSubmissionEmail(parsedDocument);
+  const url = resolveSubmissionUrl(parsedDocument);
+
+  const parts: string[] = [];
+  if (method === "EMAIL" && email) {
+    parts.push(`Enviar proposta por email para: ${email}`);
+  } else if (method === "ONLINE" && url) {
+    parts.push(`Enviar proposta via portal: ${url}`);
+  } else if (method === "ONLINE" && platform) {
+    parts.push(`Enviar proposta via ${platform}`);
+  } else if (method === "IN_PERSON") {
+    parts.push("Entregar proposta presencialmente no local indicado no edital");
+  }
+
+  return parts.length > 0 ? parts.join(". ") : null;
+}
+
 export async function refreshAnalysisSnapshot(
   userId: string,
   analysisId: string,
   input?: {
     aiMode?: "DEFAULT" | "AI_ONLY";
     requireAiInsight?: boolean;
+    skipAiLab?: boolean;
   }
 ) {
   const detail = await getAnalysisDetail(userId, analysisId);
@@ -4032,7 +4193,7 @@ export async function refreshAnalysisSnapshot(
   let aiInsight: AiAnalysisInsight | null = null;
 
   // AI Lab fast path: quando habilitado, usa o serviço externo antes do provider legado
-  if (!aiInsight && serverEnv.AI_ANALYSIS_ENABLED) {
+  if (!aiInsight && serverEnv.AI_ANALYSIS_ENABLED && !input?.skipAiLab) {
     const aiLabInsight = await generateAiLabInsight({
       analysisId,
       detail,
@@ -4058,7 +4219,7 @@ export async function refreshAnalysisSnapshot(
     }
   }
 
-  if (serverEnv.AI_ANALYSIS_ENABLED) {
+  if (serverEnv.AI_ANALYSIS_ENABLED && !aiInsight) {
     if (cachedAiInsight?.inputHash === aiInputHash) {
       aiInsight = cachedAiInsight;
       recordAiOrchestrationEvent({

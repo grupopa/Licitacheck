@@ -34,13 +34,13 @@ function resolveViewportLayout(width: number, height: number): ViewportLayout {
     };
   }
 
-  if (width < 1366) {
+  if (width < 1440) {
     return {
       layoutMode: "COMPACT_NOTEBOOK",
       isCompact: true,
       showRightPanel: false,
       sidebarMode: "collapsed",
-      columnWidth: 292,
+      columnWidth: 310,
       width,
       height
     };

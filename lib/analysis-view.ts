@@ -313,7 +313,11 @@ function readOpportunityAssessment(detail: AnalysisDetail): OpportunityAssessmen
     requiredDocumentHighlights: readStringArray(assessment.requiredDocumentHighlights),
     technicalQualificationNote: assessment.technicalQualificationNote,
     goNoGoScore: readGoNoGoScore(assessment.goNoGoScore),
-    dealBreakerFlags: readDealBreakerFlags(assessment.dealBreakerFlags)
+    dealBreakerFlags: readDealBreakerFlags(assessment.dealBreakerFlags),
+    submissionMethod: assessment.submissionMethod ?? "UNKNOWN",
+    submissionUrl: assessment.submissionUrl ?? null,
+    submissionEmail: assessment.submissionEmail ?? null,
+    submissionInstructions: assessment.submissionInstructions ?? null
   };
 }
 

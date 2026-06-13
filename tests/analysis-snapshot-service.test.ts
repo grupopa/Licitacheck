@@ -157,6 +157,10 @@ describe("buildAnalysisSnapshot", () => {
         technicalQualificationNote: "Atestado merece atencao.",
         goNoGoScore: null,
         dealBreakerFlags: null,
+        submissionMethod: "UNKNOWN",
+        submissionUrl: null,
+        submissionEmail: null,
+        submissionInstructions: null,
         createdAt: new Date(),
         updatedAt: new Date()
       },
@@ -285,6 +289,10 @@ describe("buildAnalysisSnapshot", () => {
         technicalQualificationNote: "Habilitação técnica pede atestado compatível.",
         goNoGoScore: null,
         dealBreakerFlags: null,
+        submissionMethod: "UNKNOWN",
+        submissionUrl: null,
+        submissionEmail: null,
+        submissionInstructions: null,
         createdAt: new Date(),
         updatedAt: new Date()
       },
@@ -390,6 +398,10 @@ describe("buildAnalysisSnapshot", () => {
         technicalQualificationNote: null,
         goNoGoScore: null,
         dealBreakerFlags: null,
+        submissionMethod: "UNKNOWN",
+        submissionUrl: null,
+        submissionEmail: null,
+        submissionInstructions: null,
         createdAt: new Date(),
         updatedAt: new Date()
       },

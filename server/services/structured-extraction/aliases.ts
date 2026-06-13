@@ -29,7 +29,10 @@ export const FIELD_ALIASES: Record<StructuredFieldKey, string[]> = {
   local_execucao: ["local de execucao", "local da prestacao", "local de entrega", "endereco", "municipio"],
   pagamento_resumo: ["pagamento", "parcela unica", "liquidacao", "recebimento definitivo"],
   habilitacao_resumo: ["habilitacao", "qualificacao tecnica", "regularidade fiscal", "sicaf"],
-  observacoes_relevantes: ["subcontratacao", "visita tecnica", "garantia", "prazo curto", "exclusivo", "pagamento"]
+  observacoes_relevantes: ["subcontratacao", "visita tecnica", "garantia", "prazo curto", "exclusivo", "pagamento"],
+  submission_method: ["modalidade de proposta", "forma de envio", "meio de envio", "forma de apresentacao", "como enviar proposta", "como submeter"],
+  submission_url: ["portal de submissao", "sistema de proposta", "sistema eletronico de proposta", "endereço eletronico", "endereco eletronico", "link de envio", "url de envio", "portal de propostas"],
+  submission_email: ["email para envio", "e-mail para envio", "endereco eletronico para envio", "endereço eletrônico para envio", "envio por e-mail", "envio por email", "proposta por email", "proposta por e-mail", "mendix@compras", "email de proposta"]
 };
 
 export function normalizeForMatch(value: string) {

@@ -260,6 +260,10 @@ export type OpportunityAssessmentView = {
   technicalQualificationNote: string | null;
   goNoGoScore: GoNoGoScoreView | null;
   dealBreakerFlags: DealBreakerFlagView[];
+  submissionMethod: "ONLINE" | "EMAIL" | "IN_PERSON" | "UNKNOWN" | null;
+  submissionUrl: string | null;
+  submissionEmail: string | null;
+  submissionInstructions: string | null;
 };
 
 export type AnalysisDetailView = {

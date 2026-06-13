@@ -9,10 +9,10 @@ import type { OpportunityPipelineBoardItem } from "@/components/opportunities/op
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 
-const OpportunityPipelineBoard = dynamic(
+const ParticipationCommandCenter = dynamic(
   () =>
-    import("@/components/opportunities/opportunity-pipeline-board").then(
-      (mod) => mod.OpportunityPipelineBoard
+    import("@/components/opportunities/participation-command-center").then(
+      (mod) => mod.ParticipationCommandCenter
     ),
   {
     ssr: false,
@@ -52,7 +52,7 @@ export function OpportunityPipelineWorkspace({
           }
         />
       ) : (
-        <OpportunityPipelineBoard initialItems={filteredItems} />
+        <ParticipationCommandCenter initialItems={filteredItems} />
       )}
     </div>
   );

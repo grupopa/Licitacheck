@@ -581,6 +581,86 @@ function extractSimpleLabeledFields(blocks: SemanticBlock[], candidates: Evidenc
       });
     }
 
+    // MÉTODO DE SUBMISSÃO DE PROPOSTA
+    // Detecta se a proposta deve ser enviada por email, portal online ou presencialmente.
+    const hasEmailSubmission = /envio\s+por\s+e?-?mail|proposta\s+por\s+e?-?mail|endereco\s+eletronico\s+para|endereço\s+eletrônico\s+para|enviar\s+para\s+[\w.-]+@[\w.-]+\.\w{2,}/i.test(context);
+    const hasOnlineSubmission = /portal\s+de\s+submissao|sistema\s+(eletronico\s+)?de\s+proposta|sistema\s+de\s+envio|plataforma\s+de\s+proposta|compras\.?\s*gov|comprasnet|pregao\s+eletronico|via\s+(compras|portal|sistema)/i.test(context);
+    const hasInPersonSubmission = /encaminhar\s+(ao|a)\s+(endereco|setor|unidade)|entregar\s+(no|na|em)\s+(endereco|setor|unidade)|apresentar\s+(no|na|em)\s+(endereco|setor|sede)/i.test(context);
+
+    if (hasEmailSubmission) {
+      pushCandidate(candidates, {
+        field: "submission_method",
+        value: "EMAIL",
+        sourceText: context,
+        page: block.page,
+        score: 7,
+        label: "método de submissão",
+        reason: "Proposta deve ser enviada por email.",
+        blockId: block.id
+      });
+    } else if (hasOnlineSubmission) {
+      pushCandidate(candidates, {
+        field: "submission_method",
+        value: "ONLINE",
+        sourceText: context,
+        page: block.page,
+        score: 7,
+        label: "método de submissão",
+        reason: "Proposta deve ser enviada via portal eletrônico.",
+        blockId: block.id
+      });
+    } else if (hasInPersonSubmission) {
+      pushCandidate(candidates, {
+        field: "submission_method",
+        value: "IN_PERSON",
+        sourceText: context,
+        page: block.page,
+        score: 7,
+        label: "método de submissão",
+        reason: "Proposta deve ser entregue presencialmente.",
+        blockId: block.id
+      });
+    }
+
+    // EMAIL DE ENVIO DE PROPOSTA
+    const emailMatch = context.match(
+      /(?:(?:enviar|envio|remetente|para|e?-?mail|email|endereco\s+eletronico|endereço\s+eletrônico)\s*[:;]?\s*)?(?<email>[\w.-]+@[\w.-]+\.\w{2,})/i
+    );
+    if (emailMatch?.groups?.email) {
+      const email = emailMatch.groups.email.toLowerCase();
+      // Filtra emails genéricos do sistema (não são de submissão)
+      const isSystemEmail = /noreply|no-reply|suporte|admin|contato|feedback/i.test(email);
+      if (!isSystemEmail) {
+        pushCandidate(candidates, {
+          field: "submission_email",
+          value: email,
+          sourceText: context,
+          page: block.page,
+          score: 6,
+          label: "email de proposta",
+          reason: "Endereço de email para envio de proposta identificado.",
+          blockId: block.id
+        });
+      }
+    }
+
+    // URL DE SUBMISSÃO DE PROPOSTA
+    const submissionUrlMatch = context.match(
+      /(?<url>https?:\/\/[^\s<>")]+(?:proposta|envio|submissao|lote|edital|pregao)[^\s<>")]+)/i
+    );
+    if (submissionUrlMatch?.groups?.url) {
+      pushCandidate(candidates, {
+        field: "submission_url",
+        value: submissionUrlMatch.groups.url.trim(),
+        sourceText: context,
+        page: block.page,
+        score: 6,
+        label: "URL de submissão",
+        reason: "URL de submissão de proposta identificada no edital.",
+        blockId: block.id
+      });
+    }
+
     // MODO DE DISPUTA
     // Agora aceita também: "sessão pública", "etapa competitiva" e contexto de modalidade que implica modo.
     const dispute = context.match(

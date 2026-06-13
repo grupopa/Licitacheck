@@ -45,6 +45,10 @@ export default async function AgendaPage() {
         commercialScore: analysis.opportunityAssessment?.commercialScore ?? null,
         estimatedTotalValueCents: analysis.opportunityAssessment?.estimatedTotalValueCents ?? null,
         executiveStatus: analysis.opportunityAssessment?.executiveStatus ?? null,
+        submissionMethod: analysis.opportunityAssessment?.submissionMethod ?? "UNKNOWN",
+        submissionUrl: analysis.opportunityAssessment?.submissionUrl ?? null,
+        submissionEmail: analysis.opportunityAssessment?.submissionEmail ?? null,
+        submissionInstructions: analysis.opportunityAssessment?.submissionInstructions ?? null
       },
     };
   });

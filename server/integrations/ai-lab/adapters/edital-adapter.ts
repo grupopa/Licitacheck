@@ -74,17 +74,52 @@ export function adaptEditalResponse(
     exigenciasRelevantes?: string[];
     professionalReport?: Record<string, unknown>;
     documentSelection?: Record<string, unknown>;
+    analysis?: {
+      decision?: string;
+      confidence?: number;
+      summary?: string;
+      operationalRisks?: string[];
+      legalRisks?: string[];
+      restrictiveClauses?: string[];
+      requiredDocuments?: string[];
+    };
   };
 
+  // Resolve status: AI Lab sync responses don't include an explicit "status" field.
+  // If we have an analysisRunId or a professionalReport, consider it completed.
+  const hasContent = !!(raw.analysisRunId || result.professionalReport || raw.professionalReport || result.analysis);
+  const resolvedStatus = raw.status === "completed" || (!raw.status && hasContent)
+    ? "completed"
+    : "failed";
+
+  // Extract decision/confidence from nested analysis object (sync response format)
+  const analysis = result.analysis;
+  const decisao = result.decisao ?? analysis?.decision;
+  const confianca = result.confianca ?? (typeof analysis?.confidence === "number" ? analysis.confidence : undefined);
+  const resumo = result.resumoExecutivo ?? analysis?.summary ?? "";
+
+  // Merge risks from multiple possible locations
+  const risks = extractStringArray(result.riscos).length > 0
+    ? extractStringArray(result.riscos)
+    : [
+        ...extractStringArray(analysis?.operationalRisks),
+        ...extractStringArray(analysis?.legalRisks),
+        ...extractStringArray(analysis?.restrictiveClauses),
+      ];
+
+  const requirements = extractStringArray(result.exigenciasRelevantes).length > 0
+    ? extractStringArray(result.exigenciasRelevantes)
+    : extractStringArray(analysis?.requiredDocuments);
+
   return {
-    status: raw.status === "completed" ? "completed" : "failed",
+    status: resolvedStatus,
     analysisRunId: raw.analysisRunId ?? null,
     jobId: raw.jobId ?? null,
-    decision: mapDecision(result.decisao),
-    confidence: typeof result.confianca === "number" ? result.confianca : 0,
-    summary: typeof result.resumoExecutivo === "string" ? result.resumoExecutivo : "",
-    risks: extractStringArray(result.riscos),
-    requirements: extractStringArray(result.exigenciasRelevantes),
+    decision: mapDecision(decisao),
+    confidence: typeof confianca === "number" ? confianca : 0,
+    summary: typeof resumo === "string" ? resumo : "",
+    risks,
+    requirements,
     professionalReport: result.professionalReport ?? raw.professionalReport ?? undefined,
     documentSelection: result.documentSelection ?? raw.documentSelection ?? undefined,
     rawResponse: raw as unknown as Record<string, unknown>,

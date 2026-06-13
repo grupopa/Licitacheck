@@ -50,7 +50,11 @@ export default async function OpportunitiesPage() {
       commercialScore: analysis.opportunityAssessment?.commercialScore ?? null,
       estimatedTotalValueCents:
         analysis.opportunityAssessment?.estimatedTotalValueCents ?? null,
-      executiveStatus: analysis.opportunityAssessment?.executiveStatus ?? null
+      executiveStatus: analysis.opportunityAssessment?.executiveStatus ?? null,
+      submissionMethod: analysis.opportunityAssessment?.submissionMethod ?? "UNKNOWN",
+      submissionUrl: analysis.opportunityAssessment?.submissionUrl ?? null,
+      submissionEmail: analysis.opportunityAssessment?.submissionEmail ?? null,
+      submissionInstructions: analysis.opportunityAssessment?.submissionInstructions ?? null
     },
     aiFinalDecision: latestAiInsight?.finalDecision?.decision ?? null,
     isProcessing: !analysis.opportunityAssessment
