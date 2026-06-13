@@ -2,7 +2,6 @@ import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 
 import { adminUserLifecycleActionSchema } from "@/lib/validators";
-import { buildAppAuthUrl } from "@/server/auth/auth-url";
 import { getRequestMetadata, setCurrentSessionCookie } from "@/server/auth/session";
 import { recordAdminAuditLog } from "@/server/admin/admin-audit-service";
 import { requireAdminPermissionForApi } from "@/server/admin/admin-permission-service";
@@ -139,7 +138,7 @@ export async function POST(request: Request, { params }: Params) {
         return NextResponse.json(
           {
             ok: true,
-            redirectTo: buildAppAuthUrl("/dashboard")
+            redirectTo: "/dashboard"
           },
           {
             headers: {

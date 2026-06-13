@@ -2490,3 +2490,130 @@ model OfficialGazetteAlert {
   @@index([userId, status])
   @@index([monitorId, status])
 }
+
+// ══════════════════════════════════════════════════════════════════════════════
+// SCORING - Score History para audit trail
+// ══════════════════════════════════════════════════════════════════════════════
+
+model ScoreHistory {
+  id                String   @id @default(cuid())
+  oportunidadeId    String
+  usuarioId         String
+
+  // Score calculado
+  score             Float
+  risco             String   // baixo, medio, alto
+  topFatores        Json     // Array<{ nome, peso, direcao }>
+
+  // Snapshot das features
+  features          Json
+  modeloVersao      String   @default("v1_weighted_2025")
+
+  // Auditoria
+  calculadoEm       DateTime @default(now())
+
+  @@index([oportunidadeId])
+  @@index([usuarioId])
+  @@index([calculadoEm])
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// RULES ENGINE - Log de execução de regras
+// ══════════════════════════════════════════════════════════════════════════════
+
+model RuleActionLog {
+  id                String   @id @default(cuid())
+  ruleId            String
+  oportunidadeId    String?
+  usuarioId         String?
+
+  // Evento
+  eventType         String
+  resultado         String   // sucesso, erro
+  erro              String?
+  detalhes          Json
+
+  // Auditoria
+  executadoEm       DateTime @default(now())
+
+  @@index([executadoEm])
+  @@index([resultado])
+  @@index([ruleId])
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// WEBHOOKS - Sistema de webhooks outbound
+// ══════════════════════════════════════════════════════════════════════════════
+
+model WebhookSubscription {
+  id                String    @id @default(cuid())
+  empresaId         String
+  userId            String
+  url               String
+  eventosInscritos  String[]  @default([])
+  ativo             Boolean   @default(true)
+  testedEm          DateTime?
+  ultimoEnvioEm     DateTime?
+  criadoEm          DateTime  @default(now())
+  atualizadoEm      DateTime  @updatedAt
+
+  @@index([empresaId])
+  @@index([ativo])
+  @@index([userId])
+}
+
+model WebhookLog {
+  id                String    @id @default(cuid())
+  empresaId         String
+  url               String
+  tipo              String
+  oportunidadeId    String?
+
+  // Payload e resposta
+  payload           Json?
+  statusHttp        Int?
+  resposta          String?
+
+  // Retries
+  tentativa         Int       @default(1)
+  sucesso           Boolean   @default(false)
+
+  // Auditoria
+  criadoEm          DateTime  @default(now())
+
+  @@index([empresaId])
+  @@index([criadoEm])
+  @@index([sucesso])
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// KIT DE PARTICIPAÇÃO - Histórico de kits gerados
+// ══════════════════════════════════════════════════════════════════════════════
+
+model KitHistory {
+  id                String   @id @default(cuid())
+  kitId             String   @unique
+  oportunidadeId    String
+  usuarioId         String
+  empresaId         String
+
+  // Conteúdo
+  checklist         Json     // ChecklistItem[]
+  proposta          Json     // { id, versao }
+
+  // Arquivo
+  fileSize          Int
+  fileSHA256        String
+
+  // Manifesto completo
+  manifest          Json
+
+  // Auditoria
+  geradoEm          DateTime @default(now())
+  downloadedEm      DateTime?
+  downloadCount     Int      @default(0)
+
+  @@index([oportunidadeId])
+  @@index([usuarioId])
+  @@index([geradoEm])
+}

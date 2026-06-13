@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 
 import {
   buildAdminPortalUrl,
-  buildAppAuthUrl,
   isAdminPortalHost
 } from "@/server/auth/auth-url";
 import type { AdminPermissionKey } from "@/lib/admin-permissions";
@@ -51,7 +50,7 @@ export async function requireAdminPortalPageAccess(
   }
 
   if (user.role !== "ADMIN") {
-    redirect(buildAppAuthUrl("/dashboard") as Route);
+    redirect("/dashboard" as Route);
   }
 
   if (requiredPermission) {

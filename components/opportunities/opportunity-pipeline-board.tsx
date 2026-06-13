@@ -33,6 +33,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { useViewportLayout } from "@/components/opportunities/use-viewport-layout";
+import { AiRiskAlerts } from "@/components/opportunities/ai-risk-alerts";
 import { formatCurrencyBRL } from "@/lib/format";
 import {
   resolveDecisionLabel,
@@ -985,6 +986,11 @@ function OpportunityDecisionCard({
         >
           {urgency.tone === "danger" ? "Prazo crítico" : decision.verdict.replaceAll("_", " ")}
         </span>
+      </div>
+
+      {/* AI Risk Alerts */}
+      <div className="mt-2">
+        <AiRiskAlerts analysisId={item.id} />
       </div>
 
       <div className="mt-3 border-t border-white/10 pt-3">

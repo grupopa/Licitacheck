@@ -1,7 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { AlertTriangle, CheckCircle2, Loader2, RefreshCw, XCircle } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  AlertTriangle,
+  CalendarClock,
+  CheckCircle2,
+  FileSearch,
+  Loader2,
+  RefreshCw,
+  ShieldAlert,
+  Sparkles,
+  XCircle
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
@@ -14,6 +25,78 @@ type SummaryResult = {
   provider: string;
   model: string | null;
 };
+
+type ExecutiveChip = {
+  label: string;
+  value: string;
+  tone: "success" | "warning" | "danger" | "neutral";
+  icon: React.ReactNode;
+};
+
+function extractExecutiveChips(text: string): ExecutiveChip[] {
+  const upper = text.toUpperCase();
+  const chips: ExecutiveChip[] = [];
+
+  // Risk chip
+  if (upper.includes("NÃO PARTICIPAR") || upper.includes("NAO PARTICIPAR") || upper.includes("RISCO ALTO")) {
+    chips.push({
+      label: "Risco",
+      value: "Alto",
+      tone: "danger",
+      icon: <ShieldAlert className="h-3 w-3" />
+    });
+  } else if (upper.includes("ATENÇÃO") || upper.includes("CAUTELA") || upper.includes("COM ATENÇÃO")) {
+    chips.push({
+      label: "Risco",
+      value: "Médio",
+      tone: "warning",
+      icon: <AlertTriangle className="h-3 w-3" />
+    });
+  } else if (upper.includes("PARTICIPAR")) {
+    chips.push({
+      label: "Risco",
+      value: "Baixo",
+      tone: "success",
+      icon: <CheckCircle2 className="h-3 w-3" />
+    });
+  }
+
+  // Deadline chip - look for time references
+  if (upper.includes("URGENTE") || upper.includes("CRÍTICO") || upper.includes("CRITICO") || upper.includes("IMEDIAT")) {
+    chips.push({
+      label: "Prazo",
+      value: "Urgente",
+      tone: "danger",
+      icon: <CalendarClock className="h-3 w-3" />
+    });
+  } else if (upper.includes("POUCO TEMPO") || upper.includes("PRÓXIMO") || upper.includes("PROXIMO") || upper.includes("ATTENÇÃO AO PRAZO")) {
+    chips.push({
+      label: "Prazo",
+      value: "Atenção",
+      tone: "warning",
+      icon: <CalendarClock className="h-3 w-3" />
+    });
+  }
+
+  // Action chip - extract first action-like sentence
+  const actionPatterns = [
+    /(?:HOJE|AGORA|IMEDIATAMENTE|INICIAR|PREPARAR|VERIFICAR|ENVIAR|ANALISAR|REVISAR)\s[^.!]{5,60}/i
+  ];
+  for (const pattern of actionPatterns) {
+    const match = text.match(pattern);
+    if (match) {
+      chips.push({
+        label: "Ação hoje",
+        value: match[0].slice(0, 50) + (match[0].length > 50 ? "..." : ""),
+        tone: "neutral",
+        icon: <Sparkles className="h-3 w-3" />
+      });
+      break;
+    }
+  }
+
+  return chips.slice(0, 3);
+}
 
 function resolveDecisionIcon(text: string) {
   const upper = text.toUpperCase();
@@ -30,6 +113,7 @@ function resolveDecisionIcon(text: string) {
 }
 
 export function AiSmartSummary({ analysisId }: Props) {
+  const router = useRouter();
   const [summary, setSummary] = useState<SummaryResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,18 +144,34 @@ export function AiSmartSummary({ analysisId }: Props) {
     return () => { cancelled = true; };
   }, [analysisId, refreshKey]);
 
+  const executiveChips = useMemo(
+    () => (summary ? extractExecutiveChips(summary.reply) : []),
+    [summary]
+  );
+
+  // Skeleton loading state
   if (isLoading && !summary) {
     return (
-      <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" />
-        <span>Gerando resumo inteligente...</span>
+      <div className="space-y-3">
+        {/* Chip skeletons */}
+        <div className="flex flex-wrap gap-2">
+          <div className="h-6 w-16 animate-pulse rounded-full bg-slate-700/50" />
+          <div className="h-6 w-20 animate-pulse rounded-full bg-slate-700/50" />
+          <div className="h-6 w-24 animate-pulse rounded-full bg-slate-700/50" />
+        </div>
+        {/* Text skeletons */}
+        <div className="space-y-2">
+          <div className="h-4 w-full animate-pulse rounded bg-slate-700/40" />
+          <div className="h-4 w-4/5 animate-pulse rounded bg-slate-700/40" />
+          <div className="h-4 w-3/5 animate-pulse rounded bg-slate-700/40" />
+        </div>
       </div>
     );
   }
 
   if (error && !summary) {
     return (
-      <div className="space-y-2 py-4">
+      <div className="space-y-2">
         <p className="text-sm text-destructive">{error}</p>
         <Button variant="outline" size="sm" onClick={() => setRefreshKey((k) => k + 1)} disabled={isLoading}>
           <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
@@ -85,22 +185,50 @@ export function AiSmartSummary({ analysisId }: Props) {
 
   const firstLine = summary.reply.split("\n")[0] ?? "";
 
+  const chipToneClasses: Record<string, string> = {
+    success: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400",
+    warning: "border-amber-500/30 bg-amber-500/10 text-amber-400",
+    danger: "border-red-500/30 bg-red-500/10 text-red-400",
+    neutral: "border-white/[0.06] bg-slate-800/60 text-slate-400"
+  };
+
   return (
-    <div className="space-y-3">
-      <div className="flex items-start gap-2">
+    <div className="space-y-4">
+      {/* Executive chips */}
+      {executiveChips.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {executiveChips.map((chip, i) => (
+            <div
+              key={i}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${chipToneClasses[chip.tone]}`}
+              title={`${chip.label}: ${chip.value}`}
+            >
+              {chip.icon}
+              <span className="text-[9px] font-medium uppercase tracking-wider opacity-70">
+                {chip.label}
+              </span>
+              <span>{chip.value}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Summary text with decision icon */}
+      <div className="flex items-start gap-2.5">
         {resolveDecisionIcon(firstLine)}
-        <div className="whitespace-pre-wrap text-sm leading-6 text-foreground">
+        <div className="whitespace-pre-wrap text-[13px] leading-6 text-slate-200">
           {summary.reply}
         </div>
       </div>
 
-      <div className="flex items-center gap-3">
+      {/* Actions */}
+      <div className="flex items-center gap-3 pt-1">
         <Button
           variant="ghost"
           size="sm"
           onClick={() => setRefreshKey((k) => k + 1)}
           disabled={isLoading}
-          className="h-7 text-xs"
+          className="h-7 text-xs text-slate-400 hover:text-slate-200"
         >
           {isLoading ? (
             <Loader2 className="mr-1 h-3 w-3 animate-spin" />
@@ -110,9 +238,21 @@ export function AiSmartSummary({ analysisId }: Props) {
           Atualizar
         </Button>
 
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            router.push(`/ai-lab-report/${analysisId}`);
+          }}
+          className="h-7 text-xs"
+        >
+          <FileSearch className="mr-1 h-3 w-3" />
+          Analisar Edital
+        </Button>
+
         {summary.provider !== "deterministic" && (
-          <span className="text-xs text-muted-foreground">
-            via {summary.provider}{summary.model ? ` · ${summary.model}` : ""}
+          <span className="ml-auto text-[10px] text-slate-600">
+            Via AI LAB
           </span>
         )}
       </div>

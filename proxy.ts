@@ -13,6 +13,8 @@ import {
 const isProduction = process.env.NODE_ENV === "production";
 
 const DEFAULT_BASE_URL = "http://localhost:3000";
+const APEX_HOSTNAME = "licitacheck.com.br";
+const CANONICAL_WWW_HOSTNAME = "www.licitacheck.com.br";
 const PUBLIC_FILE_REGEX = /\/[^/?]+\.[a-z0-9]+$/i;
 const PUBLIC_SITE_PATHS = new Set([
   "/",
@@ -65,6 +67,28 @@ function parseBaseUrl(input: string | undefined, fallback: string) {
   } catch {
     return new URL(fallback);
   }
+}
+
+function isLocalhostLikeUrl(value: URL) {
+  return isLocalHostname(value.hostname);
+}
+
+function resolveRuntimeBaseUrl(base: URL, request: NextRequest) {
+  if (!isLocalhostLikeUrl(base)) {
+    return base;
+  }
+
+  const requestHostname = getRequestHostname(request);
+
+  if (!requestHostname || isLocalHostname(requestHostname)) {
+    return base;
+  }
+
+  const runtimeBase = new URL(request.url);
+  runtimeBase.pathname = "/";
+  runtimeBase.search = "";
+  runtimeBase.hash = "";
+  return runtimeBase;
 }
 
 function isLocalHostname(hostname: string) {
@@ -248,13 +272,28 @@ export function proxy(request: NextRequest) {
   const requestHostname = getRequestHostname(request);
 
   if (
+    isProduction &&
+    requestHostname === APEX_HOSTNAME &&
+    (request.method === "GET" || request.method === "HEAD")
+  ) {
+    const canonicalUrl = new URL(request.url);
+    canonicalUrl.protocol = "https:";
+    canonicalUrl.hostname = CANONICAL_WWW_HOSTNAME;
+    return applySecurityHeaders(NextResponse.redirect(canonicalUrl, 301));
+  }
+
+  const publicSiteBase = resolveRuntimeBaseUrl(PUBLIC_SITE_BASE, request);
+  const appAuthBase = resolveRuntimeBaseUrl(APP_AUTH_BASE, request);
+  const adminPortalBase = resolveRuntimeBaseUrl(ADMIN_PORTAL_BASE, request);
+
+  if (
     requestHostname &&
     (request.method === "GET" || request.method === "HEAD") &&
     !shouldBypassDomainRouting(pathname)
   ) {
-    const publicHostname = PUBLIC_SITE_BASE.hostname.toLowerCase();
-    const appHostname = APP_AUTH_BASE.hostname.toLowerCase();
-    const adminHostname = ADMIN_PORTAL_BASE.hostname.toLowerCase();
+    const publicHostname = publicSiteBase.hostname.toLowerCase();
+    const appHostname = appAuthBase.hostname.toLowerCase();
+    const adminHostname = adminPortalBase.hostname.toLowerCase();
     const publicAndAppAreSameHost = publicHostname === appHostname;
     const adminSharesLocalAppHost =
       isLocalHostname(requestHostname) &&
@@ -264,31 +303,31 @@ export function proxy(request: NextRequest) {
     if (!adminSharesLocalAppHost && (requestHostname === adminHostname || isAdminHostname(requestHostname))) {
       if (!isAllowedAdminPortalPath(pathname)) {
         return applySecurityHeaders(
-          NextResponse.redirect(buildHostRedirectUrl(ADMIN_PORTAL_BASE, "/admin-login", ""))
+          NextResponse.redirect(buildHostRedirectUrl(adminPortalBase, "/admin-login", ""))
         );
       }
     } else if (!publicAndAppAreSameHost && requestHostname === appHostname) {
       if (pathname === "/") {
         return applySecurityHeaders(
-          NextResponse.redirect(buildHostRedirectUrl(APP_AUTH_BASE, "/dashboard", ""))
+          NextResponse.redirect(buildHostRedirectUrl(appAuthBase, "/dashboard", ""))
         );
       }
 
       if (isPublicSitePath(pathname)) {
         return applySecurityHeaders(
-          NextResponse.redirect(buildHostRedirectUrl(PUBLIC_SITE_BASE, pathname, search))
+          NextResponse.redirect(buildHostRedirectUrl(publicSiteBase, pathname, search))
         );
       }
     } else if (!publicAndAppAreSameHost && requestHostname === publicHostname) {
       if (isAdminRoutePath(pathname)) {
         return applySecurityHeaders(
-          NextResponse.redirect(buildHostRedirectUrl(ADMIN_PORTAL_BASE, pathname, search))
+          NextResponse.redirect(buildHostRedirectUrl(adminPortalBase, pathname, search))
         );
       }
 
       if (!isPublicSitePath(pathname)) {
         return applySecurityHeaders(
-          NextResponse.redirect(buildHostRedirectUrl(APP_AUTH_BASE, pathname, search))
+          NextResponse.redirect(buildHostRedirectUrl(appAuthBase, pathname, search))
         );
       }
     }

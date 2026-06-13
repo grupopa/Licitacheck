@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 
-import { buildAppAuthUrl } from "@/server/auth/auth-url";
 import {
   authenticateOAuthProfile,
   OAUTH_CODE_VERIFIER_COOKIE_NAME,
@@ -50,9 +49,9 @@ function clearOAuthCookies(response: NextResponse) {
   response.cookies.set(OAUTH_INTENT_COOKIE_NAME, "", clearOptions);
 }
 
-function buildErrorRedirect(intent: "login" | "register", error: string) {
+function buildErrorRedirect(intent: "login" | "register", error: string, requestUrl: string) {
   const pathname = intent === "register" ? "/register" : "/login";
-  const url = new URL(buildAppAuthUrl(pathname));
+  const url = new URL(pathname, requestUrl);
   url.searchParams.set("oauthError", error);
   return url;
 }
@@ -139,7 +138,7 @@ export async function GET(request: Request, { params }: Params) {
     await setCurrentSessionCookie(authResult.session.token, authResult.session.expiresAt);
 
     const redirectPath = await resolveAuthenticatedAppEntryPath(authResult.user.id);
-    const response = NextResponse.redirect(buildAppAuthUrl(redirectPath));
+    const response = NextResponse.redirect(new URL(redirectPath, request.url));
     clearOAuthCookies(response);
 
     return response;
@@ -153,7 +152,7 @@ export async function GET(request: Request, { params }: Params) {
       error
     });
 
-    const response = NextResponse.redirect(buildErrorRedirect(intent, "callback"));
+    const response = NextResponse.redirect(buildErrorRedirect(intent, "callback", request.url));
     clearOAuthCookies(response);
 
     return response;

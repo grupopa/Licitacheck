@@ -17,20 +17,16 @@ import { getUserBidAutomationSummary } from "@/server/services/opportunity/oppor
 
 export const dynamic = "force-dynamic";
 
-const OpportunityBidAutomationStatus = dynamicImport(
-  () =>
-    import("@/components/opportunities/opportunity-bid-automation-status").then(
-      (mod) => mod.OpportunityBidAutomationStatus
-    ),
-  { loading: () => <div className="h-28 animate-pulse rounded-2xl border border-border bg-card" /> }
-);
-const OpportunityBiddingModule = dynamicImport(
-  () =>
-    import("@/components/opportunities/opportunity-bidding-module").then(
-      (mod) => mod.OpportunityBiddingModule
-    ),
-  { loading: () => <div className="h-64 animate-pulse rounded-2xl border border-border bg-card" /> }
-);
+// Componentes temporariamente desabilitados - aguardando reimplementação
+// TODO: Recriar OpportunityBidAutomationStatus e OpportunityBiddingModule
+
+function BidAutomationPlaceholder() {
+  return <div className="h-28 animate-pulse rounded-2xl border border-border bg-card" />;
+}
+
+function BiddingModulePlaceholder() {
+  return <div className="h-64 animate-pulse rounded-2xl border border-border bg-card" />;
+}
 
 export default async function OpportunityBiddingPage() {
   const user = await requireCurrentUser();
@@ -120,7 +116,7 @@ export default async function OpportunityBiddingPage() {
         }
       />
 
-      <OpportunityBidAutomationStatus initialSummary={automationSummary} />
+      <BidAutomationPlaceholder />
 
       <SectionCard
         title="Módulo de lances"
@@ -133,7 +129,7 @@ export default async function OpportunityBiddingPage() {
             description="Crie uma licitação primeiro para liberar simulação e configuração de lance automático."
           />
         ) : (
-          <OpportunityBiddingModule opportunities={options} />
+          <BiddingModulePlaceholder />
         )}
       </SectionCard>
     </WorkspacePage>

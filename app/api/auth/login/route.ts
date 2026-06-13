@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 
 import { loginSchema } from "@/lib/validators";
 import { authenticateUser } from "@/server/auth/auth-service";
-import { buildAppAuthUrl } from "@/server/auth/auth-url";
 import {
   resolveAuthenticatedAppEntryPath,
   getRequestMetadata,
@@ -11,18 +10,8 @@ import {
 import { DEFAULT_DASHBOARD_PATH } from "@/lib/constants";
 import { handleApiRouteError } from "@/server/http/api-response";
 import { logger } from "@/server/logging/logger";
-import { serverEnv } from "@/server/config/env";
 
 const loginLogger = logger.child({ scope: "auth-login" });
-
-function isLocalOrCloudRunHostname(hostname: string) {
-  const normalized = hostname.toLowerCase().trim();
-  return (
-    normalized === "localhost" ||
-    normalized === "127.0.0.1" ||
-    normalized === "0.0.0.0"
-  );
-}
 
 export async function POST(request: Request) {
   try {
@@ -47,16 +36,11 @@ export async function POST(request: Request) {
       });
       return DEFAULT_DASHBOARD_PATH;
     });
-    const requestUrl = new URL(request.url);
-    const redirectTo =
-      serverEnv.NODE_ENV !== "production"
-        ? new URL(redirectPath, requestUrl.origin).toString()
-        : buildAppAuthUrl(redirectPath);
 
     return NextResponse.json(
       {
         ok: true,
-        redirectTo
+        redirectTo: redirectPath
       },
       {
         headers: {

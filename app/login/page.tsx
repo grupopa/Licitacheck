@@ -3,7 +3,6 @@ import type { Route } from "next";
 
 import { AuthPageShell } from "@/components/auth/auth-page-shell";
 import { LoginForm } from "@/components/auth/login-form";
-import { buildAppAuthUrl } from "@/server/auth/auth-url";
 import { getEnabledOAuthProviders } from "@/server/auth/oauth-availability";
 import { getCurrentUser, resolveAuthenticatedAppEntryPath } from "@/server/auth/session";
 
@@ -14,7 +13,7 @@ export default async function LoginPage() {
 
   if (currentUser) {
     const redirectPath = await resolveAuthenticatedAppEntryPath(currentUser.id);
-    redirect(buildAppAuthUrl(redirectPath) as Route);
+    redirect(redirectPath as Route);
   }
 
   return (

@@ -599,6 +599,22 @@ function collectRuntimeGuardIssues(env: ParsedServerEnv) {
   const isProduction = env.NODE_ENV === "production";
 
   const isAppBaseUrlLocalhost = isLocalhostLikeUrl(env.APP_BASE_URL);
+  const appAuthBaseUrl = env.APP_AUTH_BASE_URL;
+  const isAppAuthBaseUrlLocalhost = appAuthBaseUrl
+    ? isLocalhostLikeUrl(appAuthBaseUrl)
+    : false;
+
+  if (isProduction && isAppBaseUrlLocalhost) {
+    issues.push(
+      "APP_BASE_URL points to localhost in production. Set it to the public HTTPS domain to avoid redirect loops."
+    );
+  }
+
+  if (isProduction && isAppAuthBaseUrlLocalhost) {
+    issues.push(
+      "APP_AUTH_BASE_URL points to localhost in production. Set it to the auth/public domain used by the deployed app."
+    );
+  }
 
   if (!isBlank(env.UPSTASH_REDIS_REST_URL) !== !isBlank(env.UPSTASH_REDIS_REST_TOKEN)) {
     issues.push(

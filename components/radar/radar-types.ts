@@ -95,11 +95,23 @@ export type AnalysisPipelineState = {
   analysisId: string | null;
 };
 
+export type RadarSearchStats = {
+  openCount: number;
+  closingSoonCount: number;
+  highValueCount: number;
+  totalEstimatedValue: number;
+  prioritizeCount: number;
+  avgDecisionConfidence: number;
+  highConfidenceCount: number;
+  actionDistribution: { PRIORIZAR: number; ANALISAR: number; MONITORAR: number };
+};
+
 export type RadarSearchResponse = {
   items: RadarOpportunity[];
   total: number;
   page: number;
   pageSize: number;
+  stats?: RadarSearchStats | null;
   selectedCatalog?: CatalogSuggestion | null;
   expandedCatalogQuery?: string | null;
   personalization?: {

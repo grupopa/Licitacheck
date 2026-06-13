@@ -443,6 +443,10 @@ export function RadarOpportunitiesPanel() {
 
     return Math.max(1, Math.ceil(allItemsTotal / pageSize));
   }, [allItemsTotal, pageSize]);
+
+  // Show numeric pagination only when there are 10 or fewer pages
+  const showPaginationNumbers = totalPages <= 10 && canPaginateResults && !refineQuery.trim();
+
   const availablePages = useMemo(
     () => Array.from({ length: totalPages }, (_, index) => index + 1),
     [totalPages]
@@ -1916,6 +1920,37 @@ export function RadarOpportunitiesPanel() {
           response={response}
           visibleItems={categoryFilteredItems}
           className="mt-5"
+          onOpenClosingSoon={() => {
+            setQuickPreset("critical");
+            setResultScope("all");
+            setClosingSoonFilter(false);
+            setRefineQuery("");
+            setPage(1);
+            requestAnimationFrame(() => {
+              document.getElementById("radar-results-start")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            });
+          }}
+          onHighConfidence={() => {
+            setQuickPreset("high_confidence_ai");
+            setResultScope("all");
+            requestAnimationFrame(() => {
+              document.getElementById("radar-results-start")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            });
+          }}
+          onHighValue={() => {
+            setQuickPreset("high_value");
+            setResultScope("all");
+            requestAnimationFrame(() => {
+              document.getElementById("radar-results-start")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            });
+          }}
+          onOpenAll={() => {
+            setQuickPreset("all");
+            setResultScope("all");
+            setClosingSoonFilter(false);
+            setRefineQuery("");
+            setPage(1);
+          }}
         />
 
         <RadarCategoryBreakdown
@@ -2120,12 +2155,23 @@ export function RadarOpportunitiesPanel() {
             >
               <div className="min-w-0">
                 <p className="px-1 text-sm font-semibold text-foreground">
-                  {renderedCount.toLocaleString("pt-BR")} de {visibleTotal.toLocaleString("pt-BR")} oportunidades
+                  {bgFetchProgress && bgFetchProgress.loaded < bgFetchProgress.total
+                    ? <>Carregando {bgFetchProgress.loaded.toLocaleString("pt-BR")} de {bgFetchProgress.total.toLocaleString("pt-BR")}</>
+                    : <>{renderedCount.toLocaleString("pt-BR")} de {visibleTotal.toLocaleString("pt-BR")} oportunidades</>
+                  }
                   {potentialCount > 0 ? <span className="font-normal text-muted-foreground"> · <span className="text-emerald-400 font-semibold">{potentialCount}</span> com potencial</span> : null}
                   {query.trim() ? <span className="font-normal text-muted-foreground"> · <span className="text-blue-300">&quot;{query.trim()}&quot;</span></span> : null}
                   {uf ? <span className="font-normal text-muted-foreground"> · {uf}</span> : null}
                   {daysBack !== String(RADAR_DEFAULT_DAYS_BACK) ? <span className="font-normal text-muted-foreground"> · {daysBack} dias</span> : null}
                 </p>
+                {bgFetchProgress && bgFetchProgress.loaded < bgFetchProgress.total && (
+                  <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-blue-500/10">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-blue-500 to-blue-400 transition-all duration-300"
+                      style={{ width: `${Math.round((bgFetchProgress.loaded / Math.max(bgFetchProgress.total, 1)) * 100)}%` }}
+                    />
+                  </div>
+                )}
                 <div className="mt-2 flex flex-wrap gap-1.5" role="tablist" aria-label="Filtrar por status">
                 {dashboardTabs.map((tab) => (
                   <button
@@ -2211,7 +2257,7 @@ export function RadarOpportunitiesPanel() {
                   <Bell className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">Criar alerta</span>
                 </button>
-                {canPaginateResults && !refineQuery.trim() ? (
+                {showPaginationNumbers ? (
                   <RadarPaginationControls
                     currentPage={response.page}
                     totalPages={totalPages}
@@ -2407,7 +2453,7 @@ export function RadarOpportunitiesPanel() {
             )}
           </div>
 
-          {canPaginateResults && !refineQuery.trim() ? (
+          {showPaginationNumbers ? (
             <>
               <div ref={loadMoreRef} className="h-4" />
               {isLoadingMore && (

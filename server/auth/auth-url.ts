@@ -1,8 +1,31 @@
 import { serverEnv } from "@/server/config/env";
 
 const APP_PUBLIC_BASE = new URL(serverEnv.APP_BASE_URL);
-const APP_AUTH_BASE = new URL(serverEnv.appAuthBaseUrl);
+const APP_AUTH_BASE = resolveAppAuthBaseUrl();
 const APP_ADMIN_BASE = resolveAdminPortalBaseUrl();
+
+function isLocalhostLikeHostname(hostname: string) {
+  const normalized = hostname.toLowerCase().trim();
+  return normalized === "localhost" || normalized === "127.0.0.1" || normalized === "0.0.0.0";
+}
+
+function isLocalhostLikeUrl(value: string) {
+  try {
+    return isLocalhostLikeHostname(new URL(value).hostname);
+  } catch {
+    return true;
+  }
+}
+
+function resolveAppAuthBaseUrl() {
+  const configuredAuthBase = new URL(serverEnv.appAuthBaseUrl);
+
+  if (serverEnv.NODE_ENV === "production" && isLocalhostLikeUrl(serverEnv.appAuthBaseUrl)) {
+    return new URL(serverEnv.APP_BASE_URL);
+  }
+
+  return configuredAuthBase;
+}
 
 function isLocalHostname(hostname: string) {
   const normalized = hostname.toLowerCase().trim();

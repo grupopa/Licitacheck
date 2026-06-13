@@ -1,522 +1,321 @@
-# CLAUDE.md — LicitaCheck
+# CLAUDE.md — LicitaCheck v2.0
 
 ## Projeto
 
-Este repositório é o LicitaCheck, um SaaS brasileiro para busca, análise e gestão de licitações públicas.
+**LicitaCheck** é um SaaS brasileiro para análise e gestão de licitações públicas.
 
-O objetivo do sistema é ajudar empresas a encontrar editais, analisar documentos, identificar riscos e decidir rapidamente se devem participar ou não de uma licitação.
-
-O produto deve funcionar como um analista de licitações experiente, entregando conclusões claras, objetivas e acionáveis.
+O sistema ajuda empresas a encontrar editais, analisar documentos, calcular preços, tomar decisões e preparar propostas com confiança.
 
 ---
 
-## Regra principal
+## Regra Principal
 
-Antes de criar qualquer coisa nova, procure no projeto se já existe algo parecido.
+Antes de criar algo novo, procure se já existe algo parecido no projeto.
 
-Não duplique módulos, engines, serviços, rotas ou componentes.
-
-Preserve o que já funciona.
+Não duplique módulos, engines, serviços ou componentes.
 
 Quando houver duas implementações para a mesma função, consolide em uma única solução limpa.
 
-Não criar prova de conceito solta. Toda alteração deve entrar no fluxo real do produto.
+---
+
+## Stack
+
+- **Runtime**: Node.js 20+
+- **Framework**: Next.js 16 (App Router)
+- **Banco**: PostgreSQL + Prisma
+- **UI**: React 19 + Tailwind CSS + shadcn/ui
+- **IA**: AI Lab (API própria) + DeepSeek
+- **E-mail**: Brevo
+- **Pagamentos**: Asaas
+- **Deploy**: Google Cloud Run
 
 ---
 
-## Stack provável do projeto
+## Estrutura do Projeto
 
-O projeto usa:
-
-- Node.js
-- TypeScript
-- Next.js
-- Prisma
-- PostgreSQL
-- Railway
-- Brevo para e-mails
-- PNCP como uma das fontes principais
-- PDF.js / pdfjs-dist para leitura de PDFs
-- scripts com tsx
-
-Nunca expor, commitar ou imprimir segredos de `.env`.
-
----
-
-## Produto
-
-O LicitaCheck deve ter módulos como:
-
-- Radar de oportunidades
-- Busca de editais
-- Pipeline de análise
-- Análise de edital
-- Análise de habilitação
-- Análise de itens e especificações
-- Kanban de licitações
-- Relatórios
-- Digest por e-mail
-- Monitoramento de portais e movimentações
-
-O sistema deve parecer um SaaS premium, empresarial e confiável.
-
-Evite linguagem de “IA genérica” na interface. Priorize valor de negócio.
-
----
-
-## Diferença importante
-
-Existem dois contextos diferentes:
-
-1. LicitaCheck SaaS  
-Produto comercial amplo para clientes.
-
-2. Robô interno de busca/download de editais  
-Ferramenta interna com filtros próprios por perfil.
-
-Não misturar regras pessoais do robô interno dentro do SaaS sem autorização.
-
-No SaaS, não excluir automaticamente áreas como ERP, saúde, gestão escolar ou outros nichos apenas porque não servem para um perfil interno.
+```
+LicitaCheck/
+├── app/                    # Next.js App Router (páginas + API routes)
+│   ├── api/               # API routes
+│   │   ├── auth/          # Autenticação
+│   │   ├── radar/         # Radar de oportunidades
+│   │   ├── opportunities/ # Pipeline e propostas
+│   │   ├── ai-lab/        # Análise com IA
+│   │   ├── admin/         # Painel admin
+│   │   ├── billing/       # Pagamentos
+│   │   ├── monitoring/    # Monitoramento
+│   │   └── ...
+│   └── [páginas]          # Páginas públicas e autenticadas
+│
+├── components/            # Componentes React
+│   ├── ui/               # shadcn/ui base
+│   ├── opportunities/    # Pipeline e bidding
+│   ├── dashboard/        # Dashboards
+│   ├── monitoring/       # Monitoramento
+│   └── ...
+│
+├── lib/                   # Utilitários client-side
+│   ├── analytics/        # PostHog events
+│   ├── format.ts         # Formatação
+│   └── ...
+│
+├── server/                # Lógica server-side
+│   ├── services/         # Serviços de negócio
+│   │   ├── scoring/      # Scoring Engine (v2)
+│   │   ├── rules/        # Rules Engine (v2)
+│   │   ├── webhooks/     # Webhook Manager (v2)
+│   │   ├── kit/          # Kit Generator (v2)
+│   │   ├── radar/        # Radar e busca
+│   │   ├── analysis/     # Análise de editais
+│   │   ├── pricing/      # Precificação
+│   │   ├── proposal/     # Propostas
+│   │   ├── compliance/   # Compliance
+│   │   └── ...
+│   ├── auth/             # Autenticação
+│   ├── config/           # Configurações
+│   ├── security/         # Segurança
+│   └── ...
+│
+├── prisma/
+│   └── schema.prisma     # Schema do banco
+│
+└── scripts/              # Scripts de manutenção
+```
 
 ---
 
-## Análise de editais
+## Módulos Principais (v2.0)
 
-A análise deve extrair informações reais do edital e dos anexos, não gerar texto genérico.
+### 1. Scoring Engine (`server/services/scoring/`)
+- Score 0-10 para oportunidades
+- Explicabilidade: top 3 fatores que influenciaram
+- Cache Redis (placeholder)
+- Histórico no banco para audit trail
+- Fallback determinístico quando ML indisponível
 
-Sempre tentar identificar:
+### 2. Rules Engine (`server/services/rules/`)
+- Badge urgente (48h antes do encerramento)
+- Auto-limpeza da agenda
+- Monitoramento visível só para quem decidiu participar
+- Notificações críticas de prazo
+- Log de auditoria
 
-- órgão
-- modalidade
-- número do processo
-- número do pregão, dispensa ou concorrência
-- objeto
-- itens ou lotes
-- valor estimado
-- critério de julgamento
-- portal da disputa
-- data de publicação
-- início de recebimento de propostas
-- fim de recebimento de propostas
-- data e hora da sessão pública
-- data da disputa
-- prazo para impugnação
-- prazo para esclarecimentos
-- prazo de entrega
-- local de entrega
-- vigência contratual
-- garantia
-- obrigações de instalação, treinamento ou suporte
+### 3. Webhook Manager (`server/services/webhooks/`)
+- Webhooks outbound para Zapier/Make
+- Assinatura HMAC-SHA256
+- Retries exponenciais (max 3)
+- Dashboard de sucesso/falha
+- Logs no banco
 
-Nunca confundir início de cadastro de proposta com data da sessão.
+### 4. Kit Generator (`server/services/kit/`)
+- Checklist de documentos obrigatórios
+- Validação de vencimento
+- Manifesto JSON com checksum
+- ZIP para download
+- Auditoria completa
 
-A data operacional mais importante normalmente é a sessão pública, disputa ou fim de recebimento de propostas.
-
-Se houver divergência entre PNCP e edital, mostrar a divergência.
-
----
-
-## Habilitação
-
-Separar documentos comuns de exigências específicas.
-
-Documentos comuns:
-
-- contrato social
-- CNPJ
-- regularidade federal
-- regularidade estadual
-- regularidade municipal
-- FGTS
-- trabalhista
-- falência/concordata
-- balanço patrimonial
-- declarações legais
-
-Destacar exigências incomuns ou restritivas, como:
-
-- CREA
-- CAU
-- alvará sanitário
-- Anvisa
-- registro em conselho profissional
-- atestado técnico com quantitativo mínimo
-- atestado exigindo fornecimento e instalação
-- equipe técnica específica
-- certificação ISO
-- carta do fabricante
-- assistência autorizada
-- catálogo técnico
-- amostra
-- vistoria técnica
-- capital social mínimo
-- patrimônio líquido mínimo
-- índices contábeis específicos
+### 5. Analytics (`lib/analytics/`)
+- PostHog para telemetria (com GDPR)
+- Eventos: score_viewed, filter_applied, action_taken, decision_made
+- Segment para data pipeline
 
 ---
 
-## Decisão da análise
+## Padrões de Código
 
-Toda análise deve terminar com uma decisão clara:
+### Arquitetura de Serviços
 
-- PARTICIPAR
-- PARTICIPAR COM ATENÇÃO
-- NÃO PARTICIPAR
-- PEDIR ESCLARECIMENTO
-- IMPUGNAR
-- ANÁLISE INSUFICIENTE
+```typescript
+// server/services/exemplo/exemplo-types.ts
+export interface ExemploInput { ... }
+export interface ExemploResult { ... }
 
-A decisão deve considerar:
+// server/services/exemplo/exemplo-service.ts
+export async function fazerExemplo(input: ExemploInput): Promise<ExemploResult> {
+  // lógica
+}
 
-- aderência do objeto
-- valor estimado
-- risco documental
-- risco de entrega
-- prazo
-- exigências incomuns
-- especificação restritiva
-- margem provável
-- viabilidade operacional
+// server/services/exemplo/index.ts
+export * from "./exemplo-types";
+export * from "./exemplo-service";
+```
 
-Evitar respostas vagas.
+### API Routes
 
-Não usar excesso de frases como:
+```typescript
+// app/api/recurso/route.ts
+import { NextResponse } from "next/server";
+import { requireCurrentUser } from "@/server/auth/session";
+import { fazerExemplo } from "@/server/services/exemplo";
 
-- talvez
-- pode ser que
-- recomenda-se verificar
-- consulte o edital
-- é importante analisar
+export async function POST(request: Request) {
+  const user = await requireCurrentUser();
+  const body = await request.json();
+  const result = await fazerExemplo(body);
+  return NextResponse.json(result);
+}
+```
 
-Quando a informação estiver no edital, afirmar com segurança.
+### Componentes React
 
-Quando não estiver, dizer claramente: “Não localizado no edital analisado.”
+```typescript
+// components/exemplo/exemplo-card.tsx
+"use client";
+
+interface ExemploCardProps {
+  titulo: string;
+  onAction: () => void;
+}
+
+export function ExemploCard({ titulo, onAction }: ExemploCardProps) {
+  return (
+    <Card>
+      <CardHeader>{titulo}</CardHeader>
+      <CardFooter>
+        <Button onClick={onAction}>Ação</Button>
+      </CardFooter>
+    </Card>
+  );
+}
+```
 
 ---
 
-## Linguagem desejada nas análises
+## Regras de Negócio
 
-Usar linguagem direta, comercial e útil.
+### Decisões de Análise
 
-Exemplos:
+Toda análise deve terminar com decisão clara:
 
-- PARTICIPAR — objeto compatível e risco documental normal.
-- PARTICIPAR COM ATENÇÃO — prazo de entrega curto e exige instalação.
-- NÃO PARTICIPAR — exigência técnica incompatível com o perfil informado.
-- IMPUGNAR — especificação indica possível direcionamento de marca.
-- PEDIR ESCLARECIMENTO — edital não informa local de entrega com clareza.
-- RISCO ALTO — exige atestado com quantitativo mínimo e instalação comprovada.
+- **PARTICIPAR** — objeto compatível, risco documental normal
+- **PARTICIPAR COM ATENÇÃO** — prazo curto ou exigência específica
+- **NÃO PARTICIPAR** — exigência incompatível com perfil
+- **PEDIR ESCLARECIMENTO** — informação ausente no edital
+- **IMPUGNAR** — especificação indica direcionamento
 
-O sistema deve decidir, não apenas listar informações.
+### Scoring
 
----
+Score de 0-10 baseado em:
+- Taxa de sucesso no órgão (histórico)
+- Fit tecnológico com objeto
+- Fit setorial (CNAE)
+- Prazo disponível
+- Complexidade do edital
+- Risco político do órgão
 
-## PDF e extração de texto
+### Requisitos de Habilitação
 
-A leitura de PDF é crítica.
+**Comuns** (sempre pedir):
+- CNPJ, contrato social
+- Certidões federal, estadual, municipal
+- FGTS, trabalhista
+- Falência/concordata
 
-Ao mexer nisso, garantir:
-
-- extração de texto de PDFs normais
-- normalização com `.normalize('NFKC')`
-- tratamento de ligaduras e caracteres quebrados
-- detecção de páginas vazias
-- detecção de PDF protegido ou criptografado
-- OCR apenas quando necessário
-- OCR com detecção de orientação quando possível
-- logs claros de falha
-- fallback quando PDF.js falhar
-- não travar a análise inteira por erro em uma página
-
-Erro conhecido:
-
-`Setting up fake worker failed: Cannot find module pdf.worker.mjs`
-
-Corrigir a causa raiz no uso de PDF.js em ambiente Next/server, sem criar gambiarra frágil.
+**Especiais** (destacar):
+- CREA/CAU, alvará sanitário
+- Atestado técnico com quantitativo
+- Certificação ISO
+- Carta do fabricante
+- Vistoria técnica
 
 ---
 
 ## Performance
 
-O sistema deve ser rápido.
+Meta: resposta em até 30 segundos para análise inicial.
 
-Meta: análise inicial em até 30 segundos quando possível.
-
-Estratégia correta:
-
-1. Usar metadados do PNCP ou portal para preencher rapidamente objeto, órgão, datas, valor e modalidade.
-2. Baixar anexos em paralelo.
-3. Extrair texto dos documentos.
-4. Fazer análise profunda apenas do que precisa de edital: habilitação, entrega, sanções, especificações e obrigações.
-5. Atualizar resultado conforme novas informações forem processadas.
-
-Não depender da leitura completa do PDF para mostrar dados que já vêm do PNCP.
-
----
-
-## PNCP e fontes
-
-O PNCP é importante, mas não cobre tudo.
-
-A busca deve tratar:
-
-- acentos
-- plural e singular
-- variações de termos
-- sinônimos
-- caixa alta e baixa
-
-Quando a API do PNCP tiver baixa aderência, usar fallback por HTML ou estratégia alternativa já existente.
-
-Não quebrar a integração atual com PNCP.
-
-Futuras fontes podem incluir:
-
-- ComprasGov
-- BLL
-- BNC
-- Licitanet
-- ComprasMG
-- portais municipais
-- diários oficiais
-- APIs estaduais
-
-Cada fonte deve ter adapter próprio e normalizar os dados para um formato comum.
-
----
-
-## Radar de oportunidades
-
-O radar deve mostrar oportunidades úteis.
-
-Cada card deve exibir:
-
-- objeto resumido
-- órgão
-- UF ou município
-- modalidade
-- valor estimado
-- data da sessão
-- fonte
-- score de aderência
-- motivo do score
-- status de análise
-- botão para ver detalhes
-- botão para adicionar ao pipeline
-
-Não enviar tudo automaticamente para análise pesada.
-
-Primeiro mostrar detalhes rápidos. Depois o usuário decide adicionar ao pipeline.
-
----
-
-## Pipeline
-
-O pipeline deve seguir etapas claras:
-
-1. oportunidade encontrada
-2. detalhes carregados
-3. documentos baixados
-4. texto extraído
-5. análise inicial
-6. análise profunda
-7. decisão final
-8. checklist de ações
-9. acompanhamento
-
-Em caso de erro, mostrar mensagem específica:
-
-- Falha ao baixar anexo
-- PDF protegido
-- Nenhum texto extraído
-- OCR necessário
-- Link externo exige download manual
-- Data da sessão não localizada
-
-Evitar mensagem genérica de erro interno quando for possível explicar.
-
----
-
-## Kanban
-
-O Kanban deve ser limpo, profissional e responsivo.
-
-Colunas sugeridas:
-
-- Radar
-- Em análise
-- Aguardando documentos
-- Preparar proposta
-- Enviada
-- Disputa
-- Ganha
-- Perdida
-- Arquivada
-
-Cards devem mostrar:
-
-- órgão
-- objeto resumido
-- data da sessão
-- valor
-- risco
-- decisão
-- próxima ação
-- responsável
-- status documental
-
-O layout deve se adaptar ao tamanho do monitor.
-
----
-
-## Relatórios
-
-Relatórios devem ter aparência premium e consultiva.
-
-Estrutura recomendada:
-
-1. decisão final
-2. resumo executivo
-3. dados da licitação
-4. datas críticas
-5. objeto e itens
-6. habilitação
-7. exigências incomuns
-8. entrega e execução
-9. riscos
-10. oportunidades
-11. pedidos de esclarecimento ou impugnação
-12. checklist de próximas ações
-
-Também deve existir versão curta para e-mail ou WhatsApp.
-
----
-
-## E-mails
-
-O projeto usa envio de e-mails, possivelmente com Brevo.
-
-Ao alterar e-mails:
-
-- preservar templates existentes
-- não expor credenciais
-- manter logs claros
-- permitir teste manual
-- manter compatibilidade com Railway
-- não quebrar digest de oportunidades
-
----
-
-## UI e UX
-
-A interface deve parecer SaaS premium.
-
-Prioridades:
-
-- visual limpo
-- cards bem organizados
-- hierarquia clara
-- badges de risco, decisão e prazo
-- tabelas legíveis
-- botões objetivos
-- responsividade
-- menos poluição visual
-- menos texto genérico
-
-Evitar layout amador ou excesso de informação em um único card.
-
----
-
-## Monitoramento
-
-O sistema deve permitir monitorar licitações após o usuário decidir participar.
-
-O monitoramento pode acompanhar:
-
-- chat do portal
-- mensagens do pregoeiro
-- convocações
-- diligências
-- pedidos de documentação
-- intenção de recurso
-- adjudicação
-- homologação
-
-Alertas desejados:
-
-- painel
-- som no navegador
-- e-mail
-- WhatsApp
-
-Não modificar monitoramento ComprasGov existente sem necessidade. Para novos portais, criar adapters separados.
+Estratégia:
+1. Usar metadados do PNCP primeiro
+2. Baixar anexos em paralelo
+3. Extrair texto em background
+4. Análise incremental conforme dados chegam
 
 ---
 
 ## Segurança
 
-Nunca expor:
-
+Nunca expor em logs ou respostas:
 - chaves de API
 - tokens
 - senhas
-- cookies
-- credenciais de portal
-- arquivos `.env`
-- dados sensíveis de clientes
+- credenciais
+- `.env`
 
-Não registrar segredos em logs.
+Sempre usar timing-safe comparison para secrets.
 
 ---
 
-## Padrão de trabalho esperado
+## Deploy (Google Cloud)
 
-Ao receber uma tarefa:
+```bash
+# Deploy completo
+./scripts/deploy-v2.sh production
 
-1. Inspecionar o código existente.
-2. Identificar o fluxo real usado pelo sistema.
-3. Implementar no lugar correto.
-4. Evitar duplicidade.
-5. Corrigir a causa raiz.
-6. Manter compatibilidade com o que já funciona.
-7. Testar TypeScript, build e fluxo afetado quando possível.
-8. Entregar alteração funcional, não apenas explicação.
+# Apenas build
+npm run build
 
-Não criar “próximos passos” sem implementar quando a tarefa pedir execução.
+# Health check
+curl https://licitacheck-web.run.app/api/health
+```
 
----
-
-## Problemas conhecidos
-
-Atenção especial para:
-
-- análise lenta
-- datas de sessão extraídas errado
-- confusão entre início de propostas e fim de propostas
-- falha de PDF.js worker
-- PDFs normais retornando texto vazio
-- relatórios genéricos
-- dois motores de análise gerando conclusões conflitantes
-- radar mostrando oportunidade sem dado útil
-- pipeline pesado antes de mostrar dados básicos
+### Variáveis obrigatórias no GCP:
+- `DATABASE_URL` (Cloud SQL)
+- `NEXT_PUBLIC_APP_URL`
+- `AI_LAB_API_KEY`
+- `BREVO_API_KEY`
+- `ASAAS_API_KEY`
 
 ---
 
-## Objetivo final
+## Workflow Git
 
-O LicitaCheck deve reduzir tempo, erro e risco para quem participa de licitações.
+```
+main (produção) ← dev (homologação) ← feature/xyz
+```
 
-O cliente deve conseguir:
+1. Criar branch de feature
+2. Desenvolver e testar localmente
+3. Mergear em dev
+4. Testar em produção (após deploy)
+5. Mergear em main para produção
 
-1. encontrar oportunidades;
-2. entender rapidamente se vale a pena;
-3. analisar edital e anexos;
-4. saber documentos necessários;
-5. identificar riscos;
-6. preparar proposta;
-7. acompanhar no Kanban;
-8. monitorar mensagens e movimentações;
-9. receber alertas;
-10. tomar decisão com segurança.
+---
 
-O sistema precisa ser direto, rápido, confiável e com aparência profissional.
+## Comandos Úteis
+
+```bash
+# Setup local
+npm install
+cp .env.example .env
+npm run prisma:push
+npm run prisma:seed
+
+# Desenvolvimento
+npm run dev
+
+# Validação
+npm run validate  # typecheck + lint + test + build
+
+# Deploy
+./scripts/deploy-v2.sh staging
+./scripts/deploy-v2.sh production
+```
+
+---
+
+## Problemas Conhecidos
+
+- Análise lenta em PDFs grandes (>50 páginas)
+- Datas de sessão podem variar entre PNCP e edital
+- PDF.js worker pode falhar em serverless
+- OCR pode precisar de revisão manual
+
+---
+
+## Referências
+
+- [PostHog](https://posthog.com) — Analytics
+- [AI Lab](https://ai-lab.run.app) — Análise de editais
+- [PNCP](https://pncp.gov.br) — Portal Nacional de Compras Públicas
+- [Asaas](https://asaas.com) — Pagamentos
+- [Brevo](https://brevo.com) — E-mail marketing

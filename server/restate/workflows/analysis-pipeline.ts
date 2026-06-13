@@ -5,6 +5,7 @@ import os from "node:os";
 
 import { prisma } from "@/server/db";
 import { logger } from "@/server/logging/logger";
+import { serverEnv } from "@/server/config/env";
 
 const pipelineLogger = logger.child({ scope: "restate-analysis-pipeline" });
 
@@ -278,7 +279,7 @@ export const analysisPipelineService = restate.service({
           : combinedText;
 
         const response = await fetch(
-          `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/api/analysis/status/${analysisId}`,
+          `${serverEnv.APP_BASE_URL.replace(/\/+$/, "")}/api/analysis/status/${analysisId}`,
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },

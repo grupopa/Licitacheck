@@ -80,8 +80,11 @@ export function LoginForm({
     try {
       const parsed = new URL(trimmedRedirect, window.location.origin);
 
-      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-        window.location.assign(parsed.toString());
+      if (
+        (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+        parsed.origin === window.location.origin
+      ) {
+        window.location.assign(`${parsed.pathname}${parsed.search}${parsed.hash}`);
         return;
       }
     } catch {
