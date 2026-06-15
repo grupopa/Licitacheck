@@ -1230,7 +1230,7 @@ export function RadarOpportunitiesPanel() {
         setBgFetchProgress(null);
         setRefineQuery("");
         const totalPages = payload.pageSize > 0 ? Math.ceil(payload.total / payload.pageSize) : 1;
-        const BG_FETCH_MAX_TOTAL = 500;
+        const BG_FETCH_MAX_TOTAL = 2000;
         if (totalPages > 1 && payload.total <= BG_FETCH_MAX_TOTAL) {
           setBgFetchProgress({ loaded: payload.items.length, total: payload.total });
           void (async () => {

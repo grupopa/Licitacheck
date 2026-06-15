@@ -1012,8 +1012,8 @@ async function searchRadarOpportunitiesFromIndex(
 
   const skip = Math.max(0, (input.page - 1) * input.pageSize);
   const take = Math.max(1, input.pageSize);
-  const now = new Date();
-  const closingSoonUpper = new Date(now.getTime() + 48 * 60 * 60 * 1000);
+  const statsNow = new Date();
+  const closingSoonUpper = new Date(statsNow.getTime() + 48 * 60 * 60 * 1000);
 
   const [total, rows, openCount, closingSoonCount, highValueAgg] = await prisma.$transaction([
     prisma.radarOpportunityIndex.count({ where }),
@@ -1033,7 +1033,7 @@ async function searchRadarOpportunitiesFromIndex(
           where,
           {
             OR: [
-              { dataEncerramentoProposta: { gt: now } },
+              { dataEncerramentoProposta: { gt: statsNow } },
               { dataEncerramentoProposta: null }
             ]
           }
@@ -1044,7 +1044,7 @@ async function searchRadarOpportunitiesFromIndex(
       where: {
         AND: [
           where,
-          { dataEncerramentoProposta: { gt: now, lt: closingSoonUpper } }
+          { dataEncerramentoProposta: { gt: statsNow, lt: closingSoonUpper } }
         ]
       }
     }),
