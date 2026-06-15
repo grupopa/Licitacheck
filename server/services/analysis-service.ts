@@ -4312,6 +4312,14 @@ export async function refreshAnalysisSnapshot(
 
   aiInsight = enforceCanonicalReportDecision(aiInsight ?? persistedAiInsight, snapshot);
 
+  // DEBUG: Log before creating snapshot
+  analysisLogger.info("About to create/update snapshot.", {
+    analysisId,
+    hasAiInsight: !!aiInsight,
+    hasProfessionalReport: !!(aiInsight && (aiInsight as any).professionalReport),
+    aiInsightKeys: aiInsight ? Object.keys(aiInsight) : [],
+  });
+
   const contentSnapshot = aiInsight
     ? {
         ...snapshot,
@@ -4352,6 +4360,17 @@ export async function refreshAnalysisSnapshot(
       generatedAt: new Date(),
       storagePath: reportPath
     }
+  });
+
+  // DEBUG: Log after snapshot upsert
+  const savedContentSnapshot = report.contentSnapshot as Record<string, any>;
+  const savedAiInsight = savedContentSnapshot?.aiInsight as Record<string, any> | undefined;
+  analysisLogger.info("Snapshot upserted.", {
+    analysisId,
+    snapshotId: report.id,
+    hasAiInsight: !!savedAiInsight,
+    hasProfessionalReport: !!(savedAiInsight && savedAiInsight.professionalReport),
+    savedAiInsightKeys: savedAiInsight ? Object.keys(savedAiInsight) : [],
   });
 
   if (aiInsight?.finalDecision?.decision) {
@@ -4938,9 +4957,32 @@ async function generateAiLabInsight(input: {
     apiKey,
   );
 
-  if (!result || result.status === "failed") {
+  if (!result) {
     return null;
   }
+
+  // CRITICAL FIX: Even if AI Lab returns status "failed", if we have a professionalReport,
+  // we should still use the result. The AI Lab may have completed the analysis but returned
+  // a failed status for other reasons (timeout, partial failure, etc.)
+  if (result.status === "failed" && !result.professionalReport) {
+    analysisLogger.warn("AI Lab returned failed status without professionalReport, discarding.", {
+      analysisId: input.analysisId,
+    });
+    return null;
+  }
+
+  // DEBUG: Log professionalReport from AI Lab response
+  analysisLogger.info("AI Lab result received.", {
+    analysisId: input.analysisId,
+    status: result.status,
+    decision: result.decision,
+    hasProfessionalReport: !!result.professionalReport,
+    professionalReportType: result.professionalReport ? typeof result.professionalReport : null,
+    professionalReportKeys: result.professionalReport && typeof result.professionalReport === "object"
+      ? Object.keys(result.professionalReport)
+      : null,
+    resultKeys: Object.keys(result),
+  });
 
   // Mapeia a resposta do AI Lab para o formato AiAnalysisInsight
   const insight: AiAnalysisInsight = {
@@ -4956,6 +4998,13 @@ async function generateAiLabInsight(input: {
     cautionNote: "Análise gerada via AI Lab. Valide os pontos críticos no edital oficial.",
     sectionAnalyses: [],
   };
+
+  // DEBUG: Log insight before returning
+  analysisLogger.info("AI Lab insight built.", {
+    analysisId: input.analysisId,
+    hasProfessionalReport: !!insight.professionalReport,
+    professionalReportKeys: insight.professionalReport ? Object.keys(insight.professionalReport) : [],
+  });
 
   return insight;
 }

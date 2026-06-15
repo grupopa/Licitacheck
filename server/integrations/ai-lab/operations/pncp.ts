@@ -66,16 +66,38 @@ export async function runPncpAnalysis(
         apiKey,
       });
 
+      // DEBUG: Log raw polling result
+      operationLogger.info("PNCP polling result raw.", {
+        analysisId: input.analysisId,
+        jobId: rawResponse.jobId,
+        hasResult: !!result,
+        resultKeys: result ? Object.keys(result) : [],
+        hasResultField: !!(result && (result as any).result),
+        resultResultKeys: (result && (result as any).result) ? Object.keys((result as any).result) : [],
+        hasProfessionalReportAtTop: !!(result && (result as any).professionalReport),
+        hasProfessionalReportInResult: !!(result && (result as any).result?.professionalReport),
+      });
+
       if (!result) {
         return null;
       }
 
-      // Polling concluído — passa o resultado direto, igual ao caminho síncrono
-      const adapted = adaptEditalResponse(result as any, input.analysisId);
+      // Normalize: extract professionalReport from result.result if present and not at top level
+      const pollResult = result as any;
+      const professionalReportFromTop = pollResult.professionalReport;
+      const professionalReportFromResult = pollResult.result?.professionalReport;
+      const normalizedResult = professionalReportFromResult && !professionalReportFromTop
+        ? { ...pollResult, professionalReport: professionalReportFromResult }
+        : pollResult;
+
+      // Polling concluído — passa o resultado normalizado
+      const adapted = adaptEditalResponse(normalizedResult as any, input.analysisId);
 
       operationLogger.info("Análise PNCP AI Lab concluída (async).", {
         analysisId: input.analysisId,
         jobId: rawResponse.jobId,
+        hasProfessionalReport: !!adapted.professionalReport,
+        professionalReportKeys: adapted.professionalReport ? Object.keys(adapted.professionalReport) : [],
         latencyMs: Date.now() - startTime,
       });
 
@@ -86,8 +108,15 @@ export async function runPncpAnalysis(
       };
     }
 
-    // Resposta síncrona — passa o rawResponse diretamente
+    // Resposta síncrona
     const adapted = adaptEditalResponse(rawResponse as any, input.analysisId);
+
+    // DEBUG: Log raw sync response
+    operationLogger.info("PNCP sync response raw.", {
+      analysisId: input.analysisId,
+      hasProfessionalReport: !!adapted.professionalReport,
+      professionalReportKeys: adapted.professionalReport ? Object.keys(adapted.professionalReport) : [],
+    });
 
     operationLogger.info("Análise PNCP AI Lab concluída (sync).", {
       analysisId: input.analysisId,
