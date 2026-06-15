@@ -66,6 +66,7 @@ export async function runEditalAnalysis(
       status?: string;
       jobId?: string;
       analysisRunId?: string;
+      professionalReport?: Record<string, unknown>;
       result?: {
         decisao?: string;
         confianca?: number;
@@ -104,6 +105,7 @@ export async function runEditalAnalysis(
       const pollResult = await aiLabPollJob<{
         status?: string;
         analysisRunId?: string;
+        professionalReport?: Record<string, unknown>;
         result?: {
           decisao?: string;
           confianca?: number;
@@ -141,6 +143,8 @@ export async function runEditalAnalysis(
         analysisId: input.analysisId,
         jobId: rawResponse.jobId,
         decision: adapted.decision,
+        hasProfessionalReport: !!adapted.professionalReport,
+        professionalReportKeys: adapted.professionalReport ? Object.keys(adapted.professionalReport) : [],
         latencyMs: Date.now() - startTime,
       });
 
@@ -161,6 +165,8 @@ export async function runEditalAnalysis(
     operationLogger.info("Análise de edital AI Lab concluída (sync).", {
       analysisId: input.analysisId,
       decision: adapted.decision,
+      hasProfessionalReport: !!adapted.professionalReport,
+      professionalReportKeys: adapted.professionalReport ? Object.keys(adapted.professionalReport) : [],
       latencyMs: Date.now() - startTime,
     });
 

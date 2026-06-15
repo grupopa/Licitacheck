@@ -1023,12 +1023,39 @@ async function startRadarOpportunityAnalysisUnchecked(input: {
       };
     }
 
-    void rerunAnalysis(input.userId, existing.id).catch((error) => {
+    const rerunTimeoutMs = 5 * 60 * 1000; // 5 minutos — limite duro para evitar hang infinito
+    const rerunTimeoutPromise = new Promise<never>((_, reject) => {
+      setTimeout(() => reject(new Error("Radar reanalysis timed out after 5 minutes")), rerunTimeoutMs);
+    });
+    Promise.race([rerunAnalysis(input.userId, existing.id), rerunTimeoutPromise]).catch(async (error) => {
+      const reason = error instanceof Error ? error.message : String(error);
       radarLogger.error("Radar reanalysis failed after explicit start request.", {
         analysisId: existing.id,
         numeroControlePncp: control,
         error
       });
+      // Marca o edital como falho para o polling sair do estado "processing".
+      // Erros aqui são silenciosos: não queremos loop de erro.
+      try {
+        await prisma.analysis.update({
+          where: { id: existing.id, userId: input.userId },
+          data: {
+            opportunityPipelineStage: "FAILED",
+            opportunityAssessment: existing.opportunityAssessment
+              ? {
+                  update: {
+                    strategyActions: [`analysis_run_failed:${reason}`]
+                  }
+                }
+              : undefined
+          }
+        });
+      } catch (markError) {
+        radarLogger.error("Failed to mark radar analysis as FAILED.", {
+          analysisId: existing.id,
+          error: markError
+        });
+      }
     });
 
     return {
@@ -1121,6 +1148,10 @@ function resolveRadarAnalysisPipelineStatus(input: {
   updatedAt?: Date | string | null;
 }): RadarAnalysisPipelineStatus {
   if (input.opportunityPipelineStage === "DESCARTADA") {
+    return "NOT_ANALYZED";
+  }
+
+  if (input.opportunityPipelineStage === "FAILED") {
     return "NOT_ANALYZED";
   }
 
@@ -1667,9 +1698,25 @@ async function triggerAiLabPncpAnalysis(input: {
     numeroControlePNCP: input.numeroControlePNCP,
     status: result.status,
     hasResult: !!result.result,
+    resultStatus: result.result?.status,
     hasProfessionalReport: !!(result.result && (result.result as any).professionalReport),
     resultKeys: result.result ? Object.keys(result.result as object).slice(0, 10) : [],
   });
+
+  // DEBUG: Log detailed result structure
+  if (result.result) {
+    const r = result.result as any;
+    radarLogger.info("PNCP result structure debug.", {
+      analysisId: input.analysisId,
+      decision: r.decision,
+      summary: r.summary ? r.summary.substring(0, 100) : null,
+      risksCount: r.risks?.length ?? 0,
+      requirementsCount: r.requirements?.length ?? 0,
+      hasProfessionalReport: !!r.professionalReport,
+      professionalReportType: typeof r.professionalReport,
+      professionalReportKeys: typeof r.professionalReport === 'object' && r.professionalReport ? Object.keys(r.professionalReport) : null,
+    });
+  }
 
   // Persist the AI Lab result into an analysis snapshot so the rich
   // AiLabReport component can render professionalReport.
