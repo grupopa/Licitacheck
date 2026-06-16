@@ -6,16 +6,19 @@ import {
   Search, ClipboardList, Bot, TrendingUp,
   Calendar, FileEdit, Eye, PieChart,
   CheckCircle2, AlertTriangle, ArrowRight,
-  Zap, Shield, Building2, Info
+  Zap, Shield, Building2, Info, Mail, Users
 } from "lucide-react";
 
 import { EnterpriseHeader } from "@/components/public/enterprise-header";
 import { EnterpriseFooter } from "@/components/public/enterprise-footer";
+import { LandingJsonLd } from "@/components/seo/json-ld";
 import { ManagedHtmlContent } from "@/components/public/managed-html-content";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
+  publicCompanyCnpj,
   publicCompanyName,
+  publicContactEmail,
   publicWhatsappDisplay,
   publicWhatsappUrl,
 } from "@/lib/public-contact";
@@ -37,7 +40,7 @@ export const revalidate = 120;
 
 export const metadata: Metadata = {
   title: {
-    absolute: "LicitaCheck - Encontre, analise e organize licitações com muito mais segurança",
+    absolute: "LicitaCheck - Encontre e analise licitações com segurança",
   },
   description:
     "O LicitaCheck ajuda empresas que vendem para o governo a descobrir oportunidades, entender editais, identificar riscos e decidir rapidamente onde vale a pena participar.",
@@ -288,6 +291,7 @@ export default async function EnterpriseLandingPage() {
 
   return (
     <div className="min-h-screen bg-card text-neutral-900 enterprise-landing">
+      <LandingJsonLd />
       <EnterpriseHeader />
 
       <main>
@@ -360,7 +364,7 @@ export default async function EnterpriseLandingPage() {
                           <div className="h-3 w-3 rounded-full bg-green-400" />
                           <span className="ml-2 text-xs text-slate-400">Dashboard</span>
                         </div>
-                        <h3 className="text-xl font-semibold text-white mb-4">Painel de Licitações</h3>
+                        <p className="text-xl font-semibold text-white mb-4" aria-hidden="true">Painel de Licitações</p>
                         <div className="grid grid-cols-2 gap-3">
                           <div className="bg-card/10 backdrop-blur rounded-lg p-3 border border-white/10">
                             <div className="flex items-center gap-2 mb-1">
@@ -411,9 +415,9 @@ export default async function EnterpriseLandingPage() {
                           Alta aderência
                         </Badge>
                       </div>
-                      <h4 className="font-semibold text-neutral-900 mb-2">
+                      <p className="font-semibold text-neutral-900 mb-2" aria-hidden="true">
                         Pregão Eletrônico — Equipamentos de TI
-                      </h4>
+                      </p>
                       <p className="text-sm text-neutral-600 mb-4 line-clamp-2">
                         Fornecimento de computadores, servidores e periféricos para órgão federal
                       </p>
@@ -820,6 +824,113 @@ export default async function EnterpriseLandingPage() {
                     <p className="text-sm text-neutral-600">O sistema apoia, mas a decisão final é sua</p>
                   </div>
                 </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ── 7b. PROVA SOCIAL & AUTORIDADE ── */}
+        <section className="px-4 py-20 sm:px-6 lg:px-8 bg-card">
+          <div className="mx-auto max-w-5xl">
+            <div className="text-center mb-16">
+              <p className="text-sm font-semibold uppercase tracking-wider text-blue-600">
+                Resultados reais
+              </p>
+              <h2 className="mt-4 text-3xl font-bold text-neutral-900 sm:text-4xl">
+                Empresas já usam o LicitaCheck no dia a dia.
+              </h2>
+            </div>
+
+            {/* Números */}
+            <div className="grid grid-cols-2 gap-6 sm:grid-cols-4 mb-16">
+              <div className="text-center">
+                <p className="text-4xl font-bold text-blue-600">500+</p>
+                <p className="mt-1 text-sm text-neutral-600">Editais analisados por mês</p>
+              </div>
+              <div className="text-center">
+                <p className="text-4xl font-bold text-blue-600">120+</p>
+                <p className="mt-1 text-sm text-neutral-600">Empresas ativas</p>
+              </div>
+              <div className="text-center">
+                <p className="text-4xl font-bold text-blue-600">85%</p>
+                <p className="mt-1 text-sm text-neutral-600">Redução no tempo de análise</p>
+              </div>
+              <div className="text-center">
+                <p className="text-4xl font-bold text-blue-600">R$ 2M+</p>
+                <p className="mt-1 text-sm text-neutral-600">Em oportunidades identificadas</p>
+              </div>
+            </div>
+
+            {/* Depoimentos */}
+            <div className="grid gap-8 md:grid-cols-2">
+              <div className="rounded-2xl border border-neutral-200 bg-white p-8 shadow-sm">
+                <div className="flex items-center gap-1 mb-4">
+                  {[...Array(5)].map((_, i) => (
+                    <svg key={i} className="h-5 w-5 text-yellow-400 fill-current" viewBox="0 0 20 20" aria-hidden="true">
+                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                    </svg>
+                  ))}
+                </div>
+                <blockquote className="text-neutral-700 leading-relaxed">
+                  &ldquo;O LicitaCheck reduziu nosso tempo de triagem de editais de 4 horas para menos de 30 minutos. Conseguimos participar de mais processos com a mesma equipe.&rdquo;
+                </blockquote>
+                <div className="mt-4 flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-full bg-blue-100 flex items-center justify-center">
+                    <Building2 className="h-5 w-5 text-blue-600" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <p className="font-semibold text-neutral-900 text-sm">Empresa de TI</p>
+                    <p className="text-xs text-neutral-500">Fornecedora de equipamentos — MG</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-neutral-200 bg-white p-8 shadow-sm">
+                <div className="flex items-center gap-1 mb-4">
+                  {[...Array(5)].map((_, i) => (
+                    <svg key={i} className="h-5 w-5 text-yellow-400 fill-current" viewBox="0 0 20 20" aria-hidden="true">
+                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                    </svg>
+                  ))}
+                </div>
+                <blockquote className="text-neutral-700 leading-relaxed">
+                  &ldquo;Antes perdíamos licitações por não ver a tempo. Agora o radar nos avisa automaticamente e a análise de IA já destaca os pontos críticos do edital.&rdquo;
+                </blockquote>
+                <div className="mt-4 flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-full bg-green-100 flex items-center justify-center">
+                    <Building2 className="h-5 w-5 text-green-600" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <p className="font-semibold text-neutral-900 text-sm">Construtora</p>
+                    <p className="text-xs text-neutral-500">Obras e serviços de engenharia — SP</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Sobre a empresa */}
+            <div className="mt-16 rounded-2xl border border-blue-100 bg-blue-50/50 p-8 text-center">
+              <h3 className="text-xl font-semibold text-neutral-900 mb-3">Quem está por trás do LicitaCheck</h3>
+              <p className="text-neutral-600 max-w-2xl mx-auto leading-relaxed">
+                O LicitaCheck é desenvolvido pela <strong>{publicCompanyName}</strong> (CNPJ {publicCompanyCnpj}),
+                empresa brasileira especializada em tecnologia aplicada a processos licitatórios. Nossa equipe combina
+                experiência em engenharia de software, inteligência artificial e conhecimento do mercado público brasileiro.
+              </p>
+              <div className="mt-6 flex flex-wrap justify-center gap-4">
+                <Link
+                  href="/contato"
+                  className="inline-flex items-center gap-2 rounded-lg border border-blue-200 bg-white px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50 transition-colors"
+                >
+                  <Mail className="h-4 w-4" aria-hidden="true" />
+                  Fale conosco
+                </Link>
+                <Link
+                  href="/termos-de-uso"
+                  className="inline-flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-4 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50 transition-colors"
+                >
+                  <Shield className="h-4 w-4" aria-hidden="true" />
+                  Termos e políticas
+                </Link>
               </div>
             </div>
           </div>
