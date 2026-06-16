@@ -1,0 +1,42 @@
+# LicitaCheck
+
+> LicitaCheck é uma plataforma para busca, análise e organização de licitações públicas no Brasil. Ajuda empresas que vendem para o governo a encontrar oportunidades, entender editais, identificar riscos e decidir onde vale a pena participar.
+
+## Sobre
+
+- Nome: LicitaCheck
+- Empresa: ALTATERRA ENGENHARIA & TECNOLOGIA
+- CNPJ: 66.437.101/0001-32
+- Site: https://www.licitacheck.com.br
+- Contato: contato@licitacheck.com.br
+- WhatsApp: +55 38 92000-7215
+
+## Funcionalidades principais
+
+- Busca inteligente de licitações públicas (federal, estadual, municipal)
+- Análise de editais com inteligência artificial
+- Identificação de riscos e requisitos de habilitação
+- Organização de oportunidades por relevância
+- Geração de propostas comerciais
+- Monitoramento de novas licitações por segmento
+- Radar de oportunidades personalizado
+- Ferramentas de análise de concorrência
+
+## Público-alvo
+
+Empresas brasileiras que participam de licitações públicas e desejam:
+- Encontrar editais relevantes com mais eficiência
+- Reduzir tempo de análise de documentos
+- Aumentar taxa de sucesso em processos licitatórios
+- Organizar e acompanhar múltiplas oportunidades
+
+## Planos
+
+O LicitaCheck oferece planos para diferentes tamanhos de empresa, desde profissionais autônomos até grandes corporações.
+
+## Links úteis
+
+- Página inicial: https://www.licitacheck.com.br
+- Política de Privacidade: https://www.licitacheck.com.br/politica-de-privacidade
+- Termos de Uso: https://www.licitacheck.com.br/termos-de-uso
+- Política de Cookies: https://www.licitacheck.com.br/politica-de-cookies
