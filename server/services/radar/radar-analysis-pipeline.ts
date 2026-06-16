@@ -12,6 +12,7 @@ import {
   extractRadarAnalysisRunId,
   extractRadarJobId,
   resolveRadarAnalysisReportSource,
+  validateAnalysisState,
   type RadarAnalysisReportSource
 } from "@/lib/radar-analysis";
 import { parseAnalysisSnapshot } from "@/lib/analysis-snapshot";
@@ -939,6 +940,7 @@ async function buildRadarAnalysisStatusResult(input: {
   const reportSource = resolveRadarAnalysisReportSource({
     reportReady,
     hasAnalysisSnapshot,
+    hasProfessionalReport: Boolean(professionalReportData),
   });
   const lifecycleStatus =
     professionalReportData
@@ -946,6 +948,24 @@ async function buildRadarAnalysisStatusResult(input: {
       : pipelineStatus === "ANALYZED"
         ? "completed_preliminary"
         : "processing";
+
+  // Validate analysis state coherence
+  const validation = validateAnalysisState({
+    id: analysis.id,
+    status: lifecycleStatus,
+    professionalReport: professionalReportData,
+    pipelineStatus,
+    startedAt: analysis.updatedAt,
+  });
+
+  if (!validation.valid) {
+    radarLogger.warn("Analysis state validation failed.", {
+      analysisId: analysis.id,
+      error: validation.error,
+      lifecycleStatus,
+      hasProfessionalReport: Boolean(professionalReportData),
+    });
+  }
 
   return {
     analysisId: analysis.id,
@@ -1761,15 +1781,23 @@ async function triggerAiLabPncpAnalysis(input: {
               finalDecision: {
                 decision,
                 summary,
-                basicInfo: {},
+                basicInfo: {
+                  objeto: null,
+                  orgao: null,
+                  dataSessao: null,
+                  valorEstimado: null,
+                },
                 favorPoints: result.result.requirements ?? [],
                 attentionPoints: result.result.risks ?? [],
+                sourceVersion: "v2",
               },
               nextSteps: [],
               criticalFindings: result.result.risks ?? [],
               evidenceHighlights: result.result.requirements ?? [],
               manualReviewFocus: [],
               sectionAnalyses: [],
+              appealSupportPoints: [],
+              cautionNote: "Leitura assistiva gerada por IA. Valide os pontos críticos no edital oficial, anexos e documentos internos antes de protocolar proposta.",
             },
           } as any,
         },
