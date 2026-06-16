@@ -2,7 +2,7 @@ export type RadarAnalysisPipelineStatus = "NOT_ANALYZED" | "PROCESSING" | "ANALY
 
 export type RadarAnalysisLifecycleStatus = "processing" | "completed" | "completed_preliminary" | "failed";
 
-export type RadarAnalysisReportSource = "none" | "local_preliminary";
+export type RadarAnalysisReportSource = "none" | "local_preliminary" | "ai_lab";
 
 export function parsePncpAnalysisPayload(numeroControlePNCP: string, sequencialArquivo?: number) {
   const control = numeroControlePNCP.trim();
@@ -141,9 +141,14 @@ export function resolveRadarAnalysisReportSource(payload: {
   reportSource?: unknown;
   reportReady?: unknown;
   hasAnalysisSnapshot?: unknown;
+  hasProfessionalReport?: unknown;
 }): RadarAnalysisReportSource {
-  if (payload.reportSource === "local_preliminary" || payload.reportSource === "none") {
+  if (payload.reportSource === "local_preliminary" || payload.reportSource === "none" || payload.reportSource === "ai_lab") {
     return payload.reportSource;
+  }
+
+  if (payload.hasProfessionalReport === true) {
+    return "ai_lab";
   }
 
   if (payload.reportReady === true || payload.hasAnalysisSnapshot === true) {
@@ -160,5 +165,55 @@ export function shouldTreatRadarAnalysisAsCompleted(payload: {
   hasAnalysisSnapshot?: unknown;
 }) {
   const reportSource = resolveRadarAnalysisReportSource(payload);
-  return reportSource === "local_preliminary" || payload.hasAnalysisSnapshot === true;
+  return reportSource === "local_preliminary" || reportSource === "ai_lab" || payload.hasAnalysisSnapshot === true;
+}
+
+/**
+ * GUARDRAIL: Valida se o estado de uma análise é coerente.
+ */
+export interface AnalysisStateValidation {
+  valid: boolean;
+  error?: string;
+}
+
+export function validateAnalysisState(analysis: {
+  id: string;
+  status: string;
+  professionalReport?: Record<string, unknown> | null;
+  pipelineStatus?: string;
+  startedAt?: Date | number | null;
+}): AnalysisStateValidation {
+  const hasProfessionalReport = Boolean(
+    analysis.professionalReport &&
+      typeof analysis.professionalReport === "object" &&
+      Object.keys(analysis.professionalReport).length > 0
+  );
+
+  if (analysis.status === "completed" && !hasProfessionalReport) {
+    return {
+      valid: false,
+      error: `[CRITICAL] Status completed sem professionalReport. analysisId=${analysis.id}`,
+    };
+  }
+
+  if (analysis.status === "completed_preliminary" && hasProfessionalReport) {
+    return {
+      valid: false,
+      error: `[WARNING] Estado misto: completed_preliminary mas tem professionalReport. analysisId=${analysis.id}`,
+    };
+  }
+
+  if (analysis.status === "processing" && analysis.startedAt) {
+    const startedAt = analysis.startedAt instanceof Date
+      ? analysis.startedAt.getTime()
+      : analysis.startedAt;
+    const elapsed = Date.now() - startedAt;
+    if (elapsed > 2 * 60 * 1000) {
+      console.warn(
+        `[SLOW] Analysis em processing por ${(elapsed / 1000).toFixed(0)}s. analysisId=${analysis.id}`
+      );
+    }
+  }
+
+  return { valid: true };
 }
