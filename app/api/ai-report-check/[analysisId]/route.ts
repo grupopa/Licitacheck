@@ -11,6 +11,19 @@ export async function GET(request: Request) {
   }
 
   try {
+    const analysis = await prisma.analysis.findUnique({
+      where: { id: analysisId },
+      select: { opportunityPipelineStage: true }
+    });
+
+    if (analysis?.opportunityPipelineStage === "FAILED") {
+      return NextResponse.json({
+        ok: false,
+        failed: true,
+        message: "Analise falhou no pipeline. Tente reenviar o edital para nova tentativa."
+      });
+    }
+
     const snapshots = await prisma.analysisSnapshot.findMany({
       where: { analysisId },
       orderBy: { createdAt: "desc" },

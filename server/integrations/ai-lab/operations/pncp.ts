@@ -47,6 +47,7 @@ export async function runPncpAnalysis(
         analysisId: input.analysisId,
       },
       apiKey,
+      timeoutMs: 5 * 60 * 1000,
     });
 
     // Se retornou um job assíncrono, faz polling
@@ -92,6 +93,52 @@ export async function runPncpAnalysis(
 
       // Polling concluído — passa o resultado normalizado
       const adapted = adaptEditalResponse(normalizedResult as any, input.analysisId);
+
+      // RETRY: Se o resultado não tem professionalReport, tenta mais uma vez
+      if (!adapted.professionalReport && adapted.status === "completed") {
+        operationLogger.warn("AI Lab retornou completed sem professionalReport, retrying.", {
+          analysisId: input.analysisId,
+          jobId: rawResponse.jobId,
+        });
+
+        const retryResult = await aiLabPollJob<{
+          status?: string;
+          analysisRunId?: string;
+          result?: Record<string, unknown>;
+        }>({
+          jobId: rawResponse.jobId,
+          endpoint: "/api/v1/analyze-edital/job",
+          apiKey,
+        });
+
+        if (retryResult) {
+          const retryPollResult = retryResult as any;
+          const retryReportFromTop = retryPollResult.professionalReport;
+          const retryReportFromResult = retryPollResult.result?.professionalReport;
+          const retryNormalized = retryReportFromResult && !retryReportFromTop
+            ? { ...retryPollResult, professionalReport: retryReportFromResult }
+            : retryPollResult;
+
+          const retryAdapted = adaptEditalResponse(retryNormalized as any, input.analysisId);
+          if (retryAdapted.professionalReport) {
+            operationLogger.info("Retry successful: got professionalReport.", {
+              analysisId: input.analysisId,
+              jobId: rawResponse.jobId,
+            });
+
+            return {
+              status: "completed",
+              jobId: rawResponse.jobId,
+              result: retryAdapted,
+            };
+          }
+        }
+
+        operationLogger.warn("Retry did not produce professionalReport, using fallback.", {
+          analysisId: input.analysisId,
+          jobId: rawResponse.jobId,
+        });
+      }
 
       operationLogger.info("Análise PNCP AI Lab concluída (async).", {
         analysisId: input.analysisId,
