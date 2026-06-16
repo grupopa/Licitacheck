@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useEffect } from "react";
 import {
+  AlertCircle,
   AlertTriangle,
   ArrowRight,
   CalendarClock,
@@ -1137,6 +1138,7 @@ export function FactualAnalysisScreen({
   const [hasAiReport, setHasAiReport] = useState(!!aiInsight?.professionalReport);
   const [isPolling, setIsPolling] = useState(!aiInsight?.professionalReport && !hasStructuredData);
   const [pollTimeout, setPollTimeout] = useState(false);
+  const [analysisFailed, setAnalysisFailed] = useState(false);
 
   useEffect(() => {
     if (hasAiReport || hasStructuredData) return;
@@ -1150,6 +1152,11 @@ export function FactualAnalysisScreen({
         const json = await res.json();
         if (json.ok && json.professionalReport) {
           setHasAiReport(true);
+          setIsPolling(false);
+          return;
+        }
+        if (json.failed) {
+          setAnalysisFailed(true);
           setIsPolling(false);
           return;
         }
@@ -1285,6 +1292,38 @@ export function FactualAnalysisScreen({
 
   // Sem professionalReport — aguardar AI Lab ou informar que não está disponível.
   // Sem fallback de "análise preliminar" — somente o relatório do AI Lab é válido.
+  if (analysisFailed) {
+    return (
+      <div className="min-h-screen bg-[#030712] flex items-center justify-center">
+        <div className="text-center max-w-md">
+          <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-rose-500/10">
+            <AlertCircle className="h-8 w-8 text-rose-400" />
+          </div>
+          <h2 className="text-xl font-bold text-white mb-2">Análise não concluída</h2>
+          <p className="text-gray-400 text-sm leading-6 mb-6">
+            O pipeline de análise encontrou um problema e não conseguiu gerar o relatório. Tente reenviar o edital para nova tentativa. Se o problema persistir, verifique os logs do servidor.
+          </p>
+          <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+            >
+              Tentar novamente
+            </button>
+            <button
+              type="button"
+              onClick={() => window.history.back()}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-700 px-5 py-2.5 text-sm font-semibold text-gray-200 transition hover:bg-gray-800"
+            >
+              Voltar
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#030712] flex items-center justify-center">
       <div className="text-center max-w-md">

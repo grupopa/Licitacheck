@@ -86,11 +86,23 @@ export function adaptEditalResponse(
   };
 
   // Resolve status: AI Lab sync responses don't include an explicit "status" field.
-  // If we have an analysisRunId or a professionalReport, consider it completed.
-  const hasContent = !!(raw.analysisRunId || result.professionalReport || raw.professionalReport || result.analysis);
-  const resolvedStatus = raw.status === "completed" || (!raw.status && hasContent)
-    ? "completed"
-    : "failed";
+  // Only mark as "completed" if we actually have a professionalReport.
+  // An analysisRunId alone is NOT sufficient — it means the job was submitted, not that it produced a report.
+  const hasProfessionalReport = Boolean(
+    result.professionalReport || raw.professionalReport
+  );
+  const hasContent = !!(raw.analysisRunId || hasProfessionalReport || result.analysis);
+  const resolvedStatus: "completed" | "failed" = raw.status === "completed"
+    ? (hasProfessionalReport ? "completed" : "failed")
+    : (!raw.status && hasProfessionalReport)
+      ? "completed"
+      : "failed";
+
+  if (hasContent && !hasProfessionalReport && resolvedStatus !== "failed") {
+    console.warn(
+      `[AI LAB ADAPTER] Análise sem professionalReport. analysisId=${analysisId}, analysisRunId=${raw.analysisRunId ?? "null"}`
+    );
+  }
 
   // Extract decision/confidence from nested analysis object (sync response format)
   const analysis = result.analysis;

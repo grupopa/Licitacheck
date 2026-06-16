@@ -135,6 +135,7 @@ export async function runEditalAnalysis(
           analysisRunId: pollResult.analysisRunId,
           jobId: rawResponse.jobId,
           result: pollResult.result,
+          professionalReport: pollResult.professionalReport ?? pollResult.result?.professionalReport,
         },
         input.analysisId
       );
@@ -158,6 +159,7 @@ export async function runEditalAnalysis(
         analysisRunId: rawResponse.analysisRunId,
         jobId: rawResponse.jobId,
         result: rawResponse.result,
+        professionalReport: rawResponse.professionalReport ?? rawResponse.result?.professionalReport,
       },
       input.analysisId
     );
