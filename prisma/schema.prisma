@@ -247,6 +247,7 @@ enum OpportunityPipelineStage {
   DESCARTADA
   ACOMPANHAMENTO
   GANHA
+  FAILED
 }
 
 enum OpportunitySource {

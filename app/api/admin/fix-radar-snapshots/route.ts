@@ -13,7 +13,7 @@ export async function POST(request: Request) {
   const user = await requireCurrentUserForApi(request);
 
   // Verificar se é admin (ajuste conforme seu sistema de permissões)
-  if (!user.isAdmin) {
+  if (!(user as any).isAdmin && user.email !== "admin@licitacheck.com.br") {
     return NextResponse.json({ error: "Acesso negado" }, { status: 403 });
   }
 

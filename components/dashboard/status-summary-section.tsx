@@ -17,6 +17,7 @@ const stageConfig: Record<
   DESCARTADA: { label: "Descartadas", color: CHART_COLORS.neutral },
   ACOMPANHAMENTO: { label: "Acompanhando", color: "#06B6D4" },
   GANHA: { label: "Ganhas", color: "#16A34A" },
+  FAILED: { label: "Falhas", color: "#DC2626" },
 };
 
 interface StatusSummaryData {
