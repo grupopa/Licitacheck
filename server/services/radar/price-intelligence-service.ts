@@ -29,8 +29,8 @@ const STOP_WORDS = new Set([
 ]);
 
 const DEFAULT_PRICE_LOOKBACK_MONTHS = 24;
-const MAX_PNCP_ITEM_ENRICHMENTS_PER_SEARCH = 20;
-const MAX_PNCP_SUPPLIER_ENRICHMENTS_ON_CACHE_HIT = 25;
+const MAX_PNCP_ITEM_ENRICHMENTS_PER_SEARCH = 8;
+const MAX_PNCP_SUPPLIER_ENRICHMENTS_ON_CACHE_HIT = 12;
 const PNCP_HISTORICAL_PAGE_RETRIES = 2;
 
 export function normalizeItemDescription(text: string | null | undefined) {
@@ -355,10 +355,12 @@ async function searchPncpHistoricalPrices(
   piLogger.info("Searching PNCP historical prices.", { query, uf: searchTerms.uf });
 
   const results: HistoricalPriceResult[] = [];
-  const maxPages = 5;
+  const maxPages = 3;
   let enrichments = 0;
   const itemsCache = new Map<string, Promise<PncpPurchaseItem[]>>();
   const itemResultsCache = new Map<string, Promise<PncpPurchaseItemResult[]>>();
+  const searchStartedAt = Date.now();
+  const MAX_SEARCH_DURATION_MS = 25_000;
 
   for (let page = 1; page <= maxPages; page++) {
     let pageSucceeded = false;
@@ -381,6 +383,11 @@ async function searchPncpHistoricalPrices(
         }
 
         for (const item of items) {
+          if (Date.now() - searchStartedAt > MAX_SEARCH_DURATION_MS) {
+            piLogger.info("PNCP historical price search time limit reached.", { query, enrichments, resultsCount: results.length });
+            break;
+          }
+
           const mapped = mapPncpIntegratedItemToHistoricalResult(item, searchTerms);
           if (!mapped) continue;
 
@@ -416,12 +423,18 @@ async function searchPncpHistoricalPrices(
     if (!pageSucceeded) {
       continue;
     }
+
+    if (Date.now() - searchStartedAt > MAX_SEARCH_DURATION_MS) {
+      piLogger.info("PNCP historical price search stopping early due to time limit.", { query, page });
+      break;
+    }
   }
 
   piLogger.info("PNCP historical price search completed.", {
     query,
     totalFound: results.length,
-    pagesFetched: maxPages
+    pagesFetched: maxPages,
+    elapsedMs: Date.now() - searchStartedAt
   });
 
   return results;

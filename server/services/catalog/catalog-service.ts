@@ -486,52 +486,21 @@ export async function searchCatalogSuggestions(query: string, limit = 8) {
 
   if (numericCode) return localSuggestions;
 
-  try {
-    const [matResult, servResult] = await Promise.allSettled([
-      fetchOfficialCatalog<CatalogMaterialApiItem>("CATMAT", {
-        pagina: 1,
-        tamanhoPagina: 10,
-        descricao: trimmedQuery,
-        situacao: "Ativo"
-      }),
-      fetchOfficialCatalog<CatalogServiceApiItem>("CATSER", {
-        pagina: 1,
-        tamanhoPagina: 10,
-        descricao: trimmedQuery,
-        situacao: "Ativa"
-      })
-    ]);
+  // NOTE: A API ComprasGov Dados Abertos NÃO suporta filtro por descrição textual.
+  // O parâmetro "descricao" é ignorado — a API retorna todos os registros sem filtrar.
+  // Portanto, a busca depende inteiramente do banco local populado via sync.
+  // Se o banco local estiver vazio, retornamos vazio e logamos um aviso.
+  catalogLogger.info("Catálogo local sem resultados para busca. Execute sync para popular.", {
+    query: trimmedQuery,
+    normalized,
+  });
 
-    const apiItems: CatalogSuggestion[] = [];
-
-    if (matResult.status === "fulfilled" && matResult.value.resultado) {
-      for (const item of matResult.value.resultado.slice(0, 5)) {
-        await upsertMaterial(item);
-        const dbItem = await prisma.catalogMaterial.findUnique({ where: { code: item.codigoItem } });
-        if (dbItem) apiItems.push(materialToSuggestion(dbItem, trimmedQuery));
-      }
-    }
-
-    if (servResult.status === "fulfilled" && servResult.value.resultado) {
-      for (const item of servResult.value.resultado.slice(0, 5)) {
-        await upsertServiceItem(item);
-        const dbItem = await prisma.catalogServiceItem.findUnique({ where: { code: item.codigoServico } });
-        if (dbItem) apiItems.push(serviceToSuggestion(dbItem, trimmedQuery));
-      }
-    }
-
-    return dedupeCatalogSuggestions(apiItems)
-      .filter((item) => hasCatalogQueryEvidence(item, trimmedQuery))
-      .sort((left, right) => right.score - left.score)
-      .slice(0, limit);
-  } catch {
-    return [];
-  }
+  return [];
 }
 
 export async function syncCatalog(options: CatalogSyncOptions) {
   const startPage = options.page ?? 1;
-  const maxPages = Math.max(1, Math.min(options.maxPages ?? 1, 50));
+  const maxPages = Math.max(1, Math.min(options.maxPages ?? 1, 200));
   const pageSize = Math.max(10, Math.min(options.pageSize ?? 500, 500));
   let pagesSynced = 0;
   let recordsRead = 0;
