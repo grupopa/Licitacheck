@@ -19,6 +19,27 @@ import {
   Zap,
 } from "lucide-react";
 
+/**
+ * Normaliza um array que pode conter strings ou objetos para string[].
+ * Objetos são convertidos para uma representação legível usando campos comuns.
+ */
+function normalizeToStringArray(arr: unknown[]): string[] {
+  return arr.map((item) => {
+    if (typeof item === "string") return item;
+    if (item && typeof item === "object") {
+      const obj = item as Record<string, unknown>;
+      // Tenta extrair campo "nome" ou "descricao" ou "titulo" primeiro
+      const label = obj.nome || obj.descricao || obj.titulo || obj.name || obj.description || obj.title;
+      if (typeof label === "string" && label.trim()) return label.trim();
+      // Fallback: junta todos os valores string do objeto
+      const parts = Object.values(obj).filter((v) => typeof v === "string" && v.trim());
+      if (parts.length > 0) return parts.join(" — ");
+      return JSON.stringify(obj);
+    }
+    return String(item);
+  }).filter((s) => s.length > 0);
+}
+
 export default function AiLabReportPage() {
   const params = useParams();
   const analysisId = params?.analysisId as string;
@@ -95,11 +116,17 @@ export default function AiLabReportPage() {
   const proximoPasso = e.proximo_passo_imediato || f.proximo_passo_imediato || "";
   const fraseFinal = e.frase_final || f.frase_final || "";
 
-  const entregas = Array.isArray(r.entregas_esperadas)
-    ? r.entregas_esperadas
-    : r.objeto_escopo_tecnico?.entregas_esperadas || [];
-  const habilitacao = Array.isArray(r.habilitacao_exigida) ? r.habilitacao_exigida : [];
-  const riscos = Array.isArray(r.inconsistencias_saneamento) ? r.inconsistencias_saneamento : [];
+  const entregas = normalizeToStringArray(
+    Array.isArray(r.entregas_esperadas)
+      ? r.entregas_esperadas
+      : r.objeto_escopo_tecnico?.entregas_esperadas || []
+  );
+  const habilitacao = normalizeToStringArray(
+    Array.isArray(r.habilitacao_exigida) ? r.habilitacao_exigida : []
+  );
+  const riscos = normalizeToStringArray(
+    Array.isArray(r.inconsistencias_saneamento) ? r.inconsistencias_saneamento : []
+  );
 
   return (
     <div className="min-h-screen bg-[#030712] text-gray-100 font-sans">

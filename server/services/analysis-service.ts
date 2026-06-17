@@ -4301,6 +4301,22 @@ export async function refreshAnalysisSnapshot(
       exposeMessage: true
     });
   }
+
+  // Se nem AI Lab nem providers legados geraram insight, e não há nada persistido,
+  // marcar como FAILED para que o frontend pare de fazer polling.
+  if (!aiInsight && !persistedAiInsight && serverEnv.AI_ANALYSIS_ENABLED) {
+    analysisLogger.warn("All AI providers failed. Marking analysis as FAILED.", {
+      analysisId,
+      mode: aiMode,
+    });
+    await prisma.analysis.update({
+      where: { id: analysisId },
+      data: { opportunityPipelineStage: "FAILED" },
+    }).catch((err) => {
+      analysisLogger.error("Failed to mark analysis as FAILED.", { analysisId, error: String(err) });
+    });
+  }
+
   const preservedPersistedAiInsight = !aiInsight && Boolean(persistedAiInsight);
 
   if (preservedPersistedAiInsight && persistedAiInsight) {
