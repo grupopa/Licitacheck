@@ -100,12 +100,6 @@ export default async function OpportunityDetailPage({ params }: Params) {
         }
       />
 
-      <FactualAnalysisScreen
-        analysis={analysis}
-        documentUnavailableMessage={documentUnavailableMessage}
-        documentPreparationState={documentPreparationState}
-      />
-
       {/* Seção isolada: análise preliminar + chat interativo */}
       <OpportunityAssistantSection
         analysisId={analysis.id}
@@ -114,6 +108,12 @@ export default async function OpportunityDetailPage({ params }: Params) {
         modality={analysis.publicBiddingModality}
         estimatedValue={opportunity?.estimatedTotalValueCents ? String(opportunity.estimatedTotalValueCents / 100) : null}
         sessionDate={analysis.sessionDate}
+      />
+
+      <FactualAnalysisScreen
+        analysis={analysis}
+        documentUnavailableMessage={documentUnavailableMessage}
+        documentPreparationState={documentPreparationState}
       />
     </WorkspacePage>
   );
