@@ -41,7 +41,7 @@ export const aiAnalysisInsightSchema = z.object({
   generatedAt: z.string().min(1),
   inputHash: z.string().min(16).max(128).optional(),
   executiveHeadline: z.string().min(1).optional(),
-  executiveSummary: z.string().min(1),
+  executiveSummary: z.string(),
   fullReport: z.preprocess(
     (value) => (typeof value === "string" && value.trim() ? value : undefined),
     z.string().min(1).optional()
