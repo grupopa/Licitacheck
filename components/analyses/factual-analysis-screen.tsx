@@ -22,8 +22,6 @@ import {
 import { ReextractDocumentButton, RerunAnalysisButton } from "@/components/analyses/rerun-analysis-button";
 import { CorrectEditalUploadButton } from "@/components/analyses/correct-edital-upload-button";
 import { AiLabReport } from "@/components/analyses/ai-lab-report";
-import { PreliminaryAnalysisCard } from "@/components/analyses/preliminary-analysis-card";
-import { AiPipelineChat } from "@/components/opportunities/ai-pipeline-chat";
 import { formatCurrencyBRL, formatOfficialSessionDateTime } from "@/lib/format";
 import { buildAiLabReportDataFromInsight } from "@/lib/ai-lab-report";
 import type { AnalysisDetailView, DealBreakerFlagView, GoNoGoScoreView } from "@/types/view-models";
@@ -1233,33 +1231,35 @@ export function FactualAnalysisScreen({
     );
   }
 
-  // While AI Lab is still processing and no snapshot yet, show preliminary analysis
+  // While AI Lab is still processing and no snapshot yet, show loading
   if (isPolling) {
     return (
-      <div className="min-h-screen bg-[#030712] px-4 py-8">
-        <div className="max-w-4xl mx-auto space-y-6">
-          {/* Progress indicator */}
-          <div className="rounded-2xl border border-indigo-500/20 bg-indigo-500/[0.03] p-5">
-            <div className="flex items-center gap-3 mb-3">
-              <Loader2 className="w-5 h-5 animate-spin text-indigo-400" />
-              <span className="text-sm font-medium text-indigo-300">Relatório completo em processamento...</span>
+      <div className="min-h-screen bg-[#030712] flex items-center justify-center">
+        <div className="text-center max-w-md">
+          <Loader2 className="w-10 h-10 animate-spin text-indigo-400 mx-auto mb-6" />
+          <h2 className="text-lg font-bold text-white mb-2">Analisando edital com IA</h2>
+          <p className="text-gray-400 text-sm">O AI Lab esta processando o edital. Isso pode levar ate 2 minutos.</p>
+          <div className="mt-6 space-y-2 text-left max-w-xs mx-auto">
+            <div className="flex items-center gap-2 text-xs text-gray-500">
+              <CheckCircle2 className="h-3 w-3 text-emerald-500" />
+              <span>Documento baixado</span>
             </div>
-            <p className="text-xs text-gray-500">O AI Lab está gerando a análise profunda do edital. Enquanto isso, veja a análise preliminar abaixo.</p>
-          </div>
-
-          {/* Preliminary analysis */}
-          <PreliminaryAnalysisCard
-            analysisId={analysis.id}
-            agency={analysis.agency}
-            object={opp?.procurementObject ?? analysis.caseName}
-            modality={analysis.publicBiddingModality}
-            estimatedValue={opp?.estimatedTotalValueCents ? String(opp.estimatedTotalValueCents / 100) : null}
-            sessionDate={analysis.sessionDate}
-          />
-
-          {/* Chat interativo */}
-          <div className="rounded-2xl border border-white/10 bg-card/[0.03] overflow-hidden" style={{ height: "420px" }}>
-            <AiPipelineChat analysisId={analysis.id} />
+            <div className="flex items-center gap-2 text-xs text-gray-500">
+              <Loader2 className="h-3 w-3 text-indigo-400 animate-spin" />
+              <span>Lendo edital completo...</span>
+            </div>
+            <div className="flex items-center gap-2 text-xs text-gray-600">
+              <span className="h-3 w-3" />
+              <span>Extraindo exigencias</span>
+            </div>
+            <div className="flex items-center gap-2 text-xs text-gray-600">
+              <span className="h-3 w-3" />
+              <span>Calculando riscos</span>
+            </div>
+            <div className="flex items-center gap-2 text-xs text-gray-600">
+              <span className="h-3 w-3" />
+              <span>Gerando recomendacao</span>
+            </div>
           </div>
         </div>
       </div>
@@ -1285,10 +1285,6 @@ export function FactualAnalysisScreen({
             </svg>
             Relatório Completo
           </a>
-        </div>
-        {/* Chat interativo — disponível mesmo com relatório pronto */}
-        <div className="max-w-4xl mx-auto mt-6 rounded-2xl border border-white/10 bg-card/[0.03] overflow-hidden" style={{ height: "420px" }}>
-          <AiPipelineChat analysisId={analysis.id} />
         </div>
       </>
     );
@@ -1329,45 +1325,30 @@ export function FactualAnalysisScreen({
   }
 
   return (
-    <div className="min-h-screen bg-[#030712] px-4 py-8">
-      <div className="max-w-4xl mx-auto space-y-6">
-        {/* Header */}
-        <div className="rounded-2xl border border-indigo-500/20 bg-indigo-500/[0.03] p-5">
-          <div className="flex items-center gap-3 mb-3">
-            <Loader2 className="w-5 h-5 animate-spin text-indigo-400" />
-            <span className="text-sm font-medium text-indigo-300">Aguardando relatório completo do AI Lab</span>
-          </div>
-          <p className="text-xs text-gray-500">O relatório profissional está sendo gerado. Enquanto isso, use a análise preliminar e o chat abaixo.</p>
-          <div className="mt-3 flex gap-2">
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition"
-            >
-              Recarregar
-            </button>
-            <a
-              href="/opportunities"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-white/10 text-gray-300 rounded-lg transition hover:bg-white/5"
-            >
-              Voltar
-            </a>
-          </div>
+    <div className="min-h-screen bg-[#030712] flex items-center justify-center">
+      <div className="text-center max-w-md">
+        <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-indigo-500/10">
+          <Loader2 className="h-8 w-8 text-indigo-400 animate-spin" />
         </div>
-
-        {/* Preliminary analysis */}
-        <PreliminaryAnalysisCard
-          analysisId={analysis.id}
-          agency={analysis.agency}
-          object={opp?.procurementObject ?? analysis.caseName}
-          modality={analysis.publicBiddingModality}
-          estimatedValue={opp?.estimatedTotalValueCents ? String(opp.estimatedTotalValueCents / 100) : null}
-          sessionDate={analysis.sessionDate}
-        />
-
-        {/* Chat interativo */}
-        <div className="rounded-2xl border border-white/10 bg-card/[0.03] overflow-hidden" style={{ height: "420px" }}>
-          <AiPipelineChat analysisId={analysis.id} />
+        <h2 className="text-xl font-bold text-white mb-2">Aguardando análise do AI Lab</h2>
+        <p className="text-gray-400 text-sm leading-6 mb-6">
+          O relatório profissional está sendo gerado. Isso pode levar até 2 minutos. A página será atualizada automaticamente quando estiver pronto.
+        </p>
+        <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+          >
+            <Loader2 className="h-4 w-4" />
+            Recarregar
+          </button>
+          <a
+            href="/opportunities"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-card/5 px-5 py-2.5 text-sm font-semibold text-gray-300 transition hover:bg-card/10"
+          >
+            Voltar
+          </a>
         </div>
       </div>
     </div>
