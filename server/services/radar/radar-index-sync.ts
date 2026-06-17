@@ -30,7 +30,8 @@ import {
   radarOpenLookaheadDaysDefault,
   radarPncpSearchSupplementEnabledDefault,
   radarPncpSearchSupplementMaxPagesDefault,
-  radarPncpSearchSupplementPageSizeDefault
+  radarPncpSearchSupplementPageSizeDefault,
+  defaultModalityIds
 } from "@/server/services/radar/radar-constants";
 import type {
   PncpSearchItem,
@@ -140,20 +141,44 @@ async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages
   });
 
   const fetchPage = async (page: number) => {
-    return fetchRadarListingPageWithRetry({
-      somenteAbertas: true,
-      uf: null,
-      modalityId: null,
-      cityIbgeCode: null,
-      startDate: endDate,
-      endDate,
-      page,
-      pageSize: radarIndexSyncPageSize,
-      codigoModoDisputa: null,
-      cnpj: null,
-      codigoUnidadeAdministrativa: null,
-      idUsuario: null
-    });
+    // A API do PNCP exige codigoModalidadeContratacao — iterar por modalidades principais
+    const modalidades = [6, 8, 4, 5, 1, 2, 3]; // pregão, dispensa, concorrência, leilão, etc.
+    const allItems: PncpSearchItem[] = [];
+    let totalPaginas = 1;
+
+    for (const modalityId of modalidades) {
+      try {
+        const response = await fetchRadarListingPageWithRetry({
+          somenteAbertas: true,
+          uf: null,
+          modalityId,
+          cityIbgeCode: null,
+          startDate: endDate,
+          endDate,
+          page,
+          pageSize: radarIndexSyncPageSize,
+          codigoModoDisputa: null,
+          cnpj: null,
+          codigoUnidadeAdministrativa: null,
+          idUsuario: null
+        });
+
+        const items = response.data ?? [];
+        allItems.push(...items);
+        const responseTotalPages = Number(response.totalPaginas);
+        if (Number.isFinite(responseTotalPages) && responseTotalPages > totalPaginas) {
+          totalPaginas = responseTotalPages;
+        }
+      } catch (error) {
+        radarLogger.warn("Sync fetch failed for modality.", { modalityId, page, error });
+      }
+    }
+
+    return {
+      data: allItems,
+      totalPaginas,
+      totalRegistros: allItems.length
+    } as PncpSearchResponse;
   };
 
   try {

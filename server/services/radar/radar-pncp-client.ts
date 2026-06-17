@@ -47,21 +47,19 @@ export function buildRadarPncpSearchUrl(input: {
   codigoUnidadeAdministrativa?: string | null;
   idUsuario?: number | null;
 }) {
-  if (!input.somenteAbertas && typeof input.modalityId !== "number") {
-    throw new Error("A modalidade e obrigatoria para consulta de publicacao no PNCP.");
+  // A API do PNCP agora exige codigoModalidadeContratacao em ambos os endpoints
+  if (typeof input.modalityId !== "number") {
+    throw new Error("A modalidade é obrigatória para consulta no PNCP (codigoModalidadeContratacao).");
   }
 
   const params = new URLSearchParams();
   params.set("dataFinal", input.endDate);
   params.set("pagina", String(input.page));
   params.set("tamanhoPagina", String(input.pageSize));
+  params.set("codigoModalidadeContratacao", String(input.modalityId));
 
   if (!input.somenteAbertas) {
     params.set("dataInicial", input.startDate);
-  }
-
-  if (typeof input.modalityId === "number") {
-    params.set("codigoModalidadeContratacao", String(input.modalityId));
   }
 
   if (!input.somenteAbertas && typeof input.codigoModoDisputa === "number") {
