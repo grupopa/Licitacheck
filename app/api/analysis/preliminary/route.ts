@@ -51,14 +51,6 @@ export async function POST(request: Request) {
             procurementObject: true,
             estimatedTotalValueCents: true,
             competitionLevel: true,
-            items: {
-              select: {
-                description: true,
-                quantity: true,
-                unitValue: true,
-              },
-              take: 20,
-            },
           },
         },
       },
@@ -70,18 +62,13 @@ export async function POST(request: Request) {
 
     // Montar contexto para o DeepSeek via AI Lab chat
     const opp = analysis.opportunityAssessment;
-    const items = opp?.items ?? [];
     const valorEstimado = analysis.pncpEstimatedValue
       ? `R$ ${Number(analysis.pncpEstimatedValue).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`
       : opp?.estimatedTotalValueCents
         ? `R$ ${(opp.estimatedTotalValueCents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`
         : "Não informado";
 
-    const itemsSummary = items.length > 0
-      ? items.slice(0, 10).map((item, i) =>
-          `${i + 1}. ${item.description}${item.quantity ? ` (Qtd: ${item.quantity})` : ""}${item.unitValue ? ` — R$ ${(item.unitValue / 100).toFixed(2)}` : ""}`
-        ).join("\n")
-      : "Itens não disponíveis.";
+    const itemsSummary = "Itens não disponíveis na consulta rápida.";
 
     const message = `Analise rapidamente esta licitação e me dê uma recomendação objetiva:
 
