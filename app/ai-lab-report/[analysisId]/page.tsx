@@ -449,15 +449,15 @@ function FullReportAccordion({ report, executive, final, data }: {
   data: Record<string, any>;
 }) {
   const sections = [
-    executive.veredito_comercial && { title: "Conclusao Executiva", data: executive },
-    report.objeto_escopo_tecnico && { title: "Objeto e Escopo Tecnico", data: report.objeto_escopo_tecnico },
-    report.condicoes_para_participar && { title: "Condicoes para Participar", data: report.condicoes_para_participar },
-    report.habilitacao_documentos && { title: "Habilitacao Tecnica", data: report.habilitacao_documentos },
+    executive.veredito_comercial && { title: "Conclusão Executiva", data: executive },
+    report.objeto_escopo_tecnico && { title: "Objeto e Escopo Técnico", data: report.objeto_escopo_tecnico },
+    report.condicoes_para_participar && { title: "Condições para Participar", data: report.condicoes_para_participar },
+    report.habilitacao_documentos && { title: "Habilitação e Documentos", data: report.habilitacao_documentos },
     report.taxas_custos_emolumentos && { title: "Custos e Pagamento", data: report.taxas_custos_emolumentos },
-    report.pagamento_recebimento_execucao && { title: "Execucao", data: report.pagamento_recebimento_execucao },
-    report.estrategia_preco && { title: "Estrategia de Preco", data: report.estrategia_preco },
-    report.sancoes_riscos_contratuais && { title: "Sancoes e Riscos", data: report.sancoes_riscos_contratuais },
-    final.veredito_comercial && { title: "Conclusao Final", data: final },
+    report.pagamento_recebimento_execucao && { title: "Execução", data: report.pagamento_recebimento_execucao },
+    report.estrategia_preco && { title: "Estratégia de Preço", data: report.estrategia_preco },
+    report.sancoes_riscos_contratuais && { title: "Sanções e Riscos", data: report.sancoes_riscos_contratuais },
+    final.veredito_comercial && { title: "Conclusão Final", data: final },
   ].filter(Boolean) as Array<{ title: string; data: Record<string, any> }>;
 
   if (sections.length === 0 && (!report.fontes_utilizadas || report.fontes_utilizadas.length === 0)) {
@@ -468,7 +468,7 @@ function FullReportAccordion({ report, executive, final, data }: {
     <details className="group">
       <summary className="cursor-pointer flex items-center gap-2 text-xs text-gray-500 hover:text-gray-300 py-2 select-none">
         <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
-        Relatorio completo
+        Relatório completo
       </summary>
       <div className="mt-3 space-y-4">
         {sections.map((section) => (
@@ -476,10 +476,7 @@ function FullReportAccordion({ report, executive, final, data }: {
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-gray-500 mb-3">{section.title}</p>
             <div className="space-y-2">
               {Object.entries(section.data).filter(([, v]) => v).map(([k, v]) => (
-                <div key={k} className="flex items-start gap-2 py-1">
-                  <span className="text-xs text-gray-500 min-w-[120px] capitalize">{k.replace(/_/g, " ")}</span>
-                  <span className="text-sm text-gray-200">{typeof v === "string" ? v : JSON.stringify(v)}</span>
-                </div>
+                <ReportField key={k} label={k} value={v} />
               ))}
             </div>
           </div>
@@ -496,4 +493,135 @@ function FullReportAccordion({ report, executive, final, data }: {
       </div>
     </details>
   );
+}
+
+/**
+ * Renderiza um campo do relatório de forma inteligente.
+ * - Strings: texto direto
+ * - Arrays de objetos: lista formatada com nome/documento como título
+ * - Arrays de strings: lista simples
+ * - Objetos: pares chave-valor
+ * - Booleanos/números: texto
+ */
+function ReportField({ label, value }: { label: string; value: unknown }) {
+  const displayLabel = label.replace(/_/g, " ");
+
+  // String simples
+  if (typeof value === "string") {
+    return (
+      <div className="flex items-start gap-2 py-1">
+        <span className="text-xs text-gray-500 min-w-[120px] capitalize">{displayLabel}</span>
+        <span className="text-sm text-gray-200">{value}</span>
+      </div>
+    );
+  }
+
+  // Boolean ou número
+  if (typeof value === "boolean" || typeof value === "number") {
+    return (
+      <div className="flex items-start gap-2 py-1">
+        <span className="text-xs text-gray-500 min-w-[120px] capitalize">{displayLabel}</span>
+        <span className="text-sm text-gray-200">{String(value)}</span>
+      </div>
+    );
+  }
+
+  // Array
+  if (Array.isArray(value)) {
+    if (value.length === 0) return null;
+
+    // Array de strings
+    if (typeof value[0] === "string") {
+      return (
+        <div className="py-1">
+          <span className="text-xs text-gray-500 capitalize">{displayLabel}</span>
+          <ul className="mt-1 space-y-1 pl-3">
+            {value.map((item, i) => (
+              <li key={i} className="flex items-start gap-2 text-sm text-gray-300">
+                <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-gray-600 flex-shrink-0" />
+                {item}
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+    }
+
+    // Array de objetos
+    return (
+      <div className="py-1">
+        <span className="text-xs text-gray-500 capitalize">{displayLabel} ({value.length})</span>
+        <div className="mt-2 space-y-2">
+          {value.map((item, i) => {
+            if (!item || typeof item !== "object") {
+              return <p key={i} className="text-sm text-gray-300 pl-3">{String(item)}</p>;
+            }
+            const obj = item as Record<string, unknown>;
+            const title = String(obj.nome || obj.documento || obj.descricao || obj.titulo || obj.name || obj.lei || obj.texto || "");
+            const subtitle = obj.ondeAparece || obj.momento || obj.artigo || obj.categoria || obj.fonte;
+            const risk = obj.riscoDocumental || obj.risco;
+            const obs = obj.observacaoPratica || obj.observacao_pratica || obj.impacto || obj.detalhesAdicionais;
+            const urgency = obj.nivelUrgencia;
+            const cost = obj.custoEstimado || obj.valor || obj.percentual;
+            const consequence = obj.consequenciaAusencia || obj.risco_se_nao_apresentar;
+
+            return (
+              <div key={i} className="rounded-lg border border-white/5 bg-white/[0.02] p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-sm font-medium text-gray-200">
+                    {title || `Item ${i + 1}`}
+                  </p>
+                  {risk ? (
+                    <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${
+                      String(risk).toUpperCase() === "ALTO" ? "bg-red-500/20 text-red-400" :
+                      String(risk).toUpperCase() === "MEDIO" ? "bg-amber-500/20 text-amber-400" :
+                      "bg-emerald-500/20 text-emerald-400"
+                    }`}>
+                      {String(risk)}
+                    </span>
+                  ) : null}
+                </div>
+                <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5">
+                  {subtitle ? (
+                    <span className="text-xs text-gray-500">{String(subtitle)}</span>
+                  ) : null}
+                  {urgency ? (
+                    <span className="text-xs text-gray-500">⏱ {String(urgency).replace(/_/g, " ")}</span>
+                  ) : null}
+                  {cost && String(cost) !== "Não especificado" ? (
+                    <span className="text-xs text-gray-500">💰 {String(cost)}</span>
+                  ) : null}
+                </div>
+                {obs ? (
+                  <p className="mt-1 text-xs text-gray-400">{String(obs)}</p>
+                ) : null}
+                {consequence && String(consequence) !== "Risco não identificado no edital analisado." ? (
+                  <p className="mt-0.5 text-xs text-red-400/80">⚠ {String(consequence)}</p>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  // Objeto simples
+  if (value && typeof value === "object") {
+    return (
+      <div className="py-1">
+        <span className="text-xs text-gray-500 capitalize">{displayLabel}</span>
+        <div className="mt-1 pl-3 space-y-1">
+          {Object.entries(value as Record<string, unknown>).filter(([, v]) => v).map(([k, v]) => (
+            <div key={k} className="flex items-start gap-2 text-sm">
+              <span className="text-xs text-gray-500 min-w-[100px] capitalize">{k.replace(/_/g, " ")}</span>
+              <span className="text-gray-300">{typeof v === "string" ? v : JSON.stringify(v)}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return null;
 }
