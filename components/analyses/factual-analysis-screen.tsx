@@ -23,6 +23,7 @@ import { ReextractDocumentButton, RerunAnalysisButton } from "@/components/analy
 import { CorrectEditalUploadButton } from "@/components/analyses/correct-edital-upload-button";
 import { AiLabReport } from "@/components/analyses/ai-lab-report";
 import { PreliminaryAnalysisCard } from "@/components/analyses/preliminary-analysis-card";
+import { AiPipelineChat } from "@/components/opportunities/ai-pipeline-chat";
 import { formatCurrencyBRL, formatOfficialSessionDateTime } from "@/lib/format";
 import { buildAiLabReportDataFromInsight } from "@/lib/ai-lab-report";
 import type { AnalysisDetailView, DealBreakerFlagView, GoNoGoScoreView } from "@/types/view-models";
@@ -1255,6 +1256,11 @@ export function FactualAnalysisScreen({
             estimatedValue={opp?.estimatedTotalValueCents ? String(opp.estimatedTotalValueCents / 100) : null}
             sessionDate={analysis.sessionDate}
           />
+
+          {/* Chat interativo */}
+          <div className="rounded-2xl border border-white/10 bg-card/[0.03] overflow-hidden" style={{ height: "420px" }}>
+            <AiPipelineChat analysisId={analysis.id} />
+          </div>
         </div>
       </div>
     );
@@ -1279,6 +1285,10 @@ export function FactualAnalysisScreen({
             </svg>
             Relatório Completo
           </a>
+        </div>
+        {/* Chat interativo — disponível mesmo com relatório pronto */}
+        <div className="max-w-4xl mx-auto mt-6 rounded-2xl border border-white/10 bg-card/[0.03] overflow-hidden" style={{ height: "420px" }}>
+          <AiPipelineChat analysisId={analysis.id} />
         </div>
       </>
     );
