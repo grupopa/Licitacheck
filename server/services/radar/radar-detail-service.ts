@@ -265,7 +265,7 @@ export async function fetchPncpPurchaseItems(parsedControl: {
       `https://pncp.gov.br/api/pncp/v1/orgaos/${parsedControl.cnpj}/compras/${parsedControl.ano}/${parsedControl.sequencial}/itens`,
       {
         provider: "pncp-radar-items",
-        timeoutMs: 20_000
+        timeoutMs: 10_000
       }
     );
   } catch (error) {

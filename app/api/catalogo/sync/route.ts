@@ -9,7 +9,7 @@ import { syncCatalog } from "@/server/services/catalog/catalog-service";
 const catalogSyncSchema = z.object({
   type: z.enum(["CATMAT", "CATSER"]),
   page: z.coerce.number().int().min(1).optional().default(1),
-  maxPages: z.coerce.number().int().min(1).max(50).optional().default(1),
+  maxPages: z.coerce.number().int().min(1).max(200).optional().default(50),
   pageSize: z.coerce.number().int().min(10).max(500).optional().default(500),
 });
 
