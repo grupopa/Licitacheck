@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
 import { FactualAnalysisScreen } from "@/components/analyses/factual-analysis-screen";
+import { OpportunityAssistantSection } from "@/components/opportunities/opportunity-assistant-section";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
 import { WorkspaceHeader, WorkspacePage } from "@/components/workspace/ops-components";
 import { Button } from "@/components/ui/button";
@@ -103,6 +104,16 @@ export default async function OpportunityDetailPage({ params }: Params) {
         analysis={analysis}
         documentUnavailableMessage={documentUnavailableMessage}
         documentPreparationState={documentPreparationState}
+      />
+
+      {/* Seção isolada: análise preliminar + chat interativo */}
+      <OpportunityAssistantSection
+        analysisId={analysis.id}
+        agency={analysis.agency}
+        object={opportunity?.procurementObject ?? analysis.caseName}
+        modality={analysis.publicBiddingModality}
+        estimatedValue={opportunity?.estimatedTotalValueCents ? String(opportunity.estimatedTotalValueCents / 100) : null}
+        sessionDate={analysis.sessionDate}
       />
     </WorkspacePage>
   );
