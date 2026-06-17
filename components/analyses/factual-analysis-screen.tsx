@@ -22,6 +22,7 @@ import {
 import { ReextractDocumentButton, RerunAnalysisButton } from "@/components/analyses/rerun-analysis-button";
 import { CorrectEditalUploadButton } from "@/components/analyses/correct-edital-upload-button";
 import { AiLabReport } from "@/components/analyses/ai-lab-report";
+import { PreliminaryAnalysisCard } from "@/components/analyses/preliminary-analysis-card";
 import { formatCurrencyBRL, formatOfficialSessionDateTime } from "@/lib/format";
 import { buildAiLabReportDataFromInsight } from "@/lib/ai-lab-report";
 import type { AnalysisDetailView, DealBreakerFlagView, GoNoGoScoreView } from "@/types/view-models";
@@ -1231,36 +1232,29 @@ export function FactualAnalysisScreen({
     );
   }
 
-  // While AI Lab is still processing and no snapshot yet, show loading
+  // While AI Lab is still processing and no snapshot yet, show preliminary analysis
   if (isPolling) {
     return (
-      <div className="min-h-screen bg-[#030712] flex items-center justify-center">
-        <div className="text-center max-w-md">
-          <Loader2 className="w-10 h-10 animate-spin text-indigo-400 mx-auto mb-6" />
-          <h2 className="text-lg font-bold text-white mb-2">Analisando edital com IA</h2>
-          <p className="text-gray-400 text-sm">O AI Lab esta processando o edital. Isso pode levar ate 2 minutos.</p>
-          <div className="mt-6 space-y-2 text-left max-w-xs mx-auto">
-            <div className="flex items-center gap-2 text-xs text-gray-500">
-              <CheckCircle2 className="h-3 w-3 text-emerald-500" />
-              <span>Documento baixado</span>
+      <div className="min-h-screen bg-[#030712] px-4 py-8">
+        <div className="max-w-4xl mx-auto space-y-6">
+          {/* Progress indicator */}
+          <div className="rounded-2xl border border-indigo-500/20 bg-indigo-500/[0.03] p-5">
+            <div className="flex items-center gap-3 mb-3">
+              <Loader2 className="w-5 h-5 animate-spin text-indigo-400" />
+              <span className="text-sm font-medium text-indigo-300">Relatório completo em processamento...</span>
             </div>
-            <div className="flex items-center gap-2 text-xs text-gray-500">
-              <Loader2 className="h-3 w-3 text-indigo-400 animate-spin" />
-              <span>Lendo edital completo...</span>
-            </div>
-            <div className="flex items-center gap-2 text-xs text-gray-600">
-              <span className="h-3 w-3" />
-              <span>Extraindo exigencias</span>
-            </div>
-            <div className="flex items-center gap-2 text-xs text-gray-600">
-              <span className="h-3 w-3" />
-              <span>Calculando riscos</span>
-            </div>
-            <div className="flex items-center gap-2 text-xs text-gray-600">
-              <span className="h-3 w-3" />
-              <span>Gerando recomendacao</span>
-            </div>
+            <p className="text-xs text-gray-500">O AI Lab está gerando a análise profunda do edital. Enquanto isso, veja a análise preliminar abaixo.</p>
           </div>
+
+          {/* Preliminary analysis */}
+          <PreliminaryAnalysisCard
+            analysisId={analysis.id}
+            agency={analysis.agency}
+            object={opp?.procurementObject ?? analysis.caseName}
+            modality={analysis.publicBiddingModality}
+            estimatedValue={opp?.estimatedTotalValueCents ? String(opp.estimatedTotalValueCents / 100) : null}
+            sessionDate={analysis.sessionDate}
+          />
         </div>
       </div>
     );
