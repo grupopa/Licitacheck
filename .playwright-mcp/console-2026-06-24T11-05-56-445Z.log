@@ -1,0 +1,355 @@
+[     365ms] [ERROR] Executing inline script violates the following Content Security Policy directive 'script-src 'nonce-K6TS/IPmBceocX7tDNA8ig==' 'strict-dynamic' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com'. Note that 'unsafe-inline' is ignored if either a hash or nonce value is present in the source list. The action has been blocked. @ http://localhost:3000/radar:0
+[     365ms] [ERROR] Executing inline script violates the following Content Security Policy directive 'script-src 'nonce-K6TS/IPmBceocX7tDNA8ig==' 'strict-dynamic' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com'. Note that 'unsafe-inline' is ignored if either a hash or nonce value is present in the source list. The action has been blocked. @ http://localhost:3000/radar:5
+[    1842ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/next-devtools/shared/forward-logs-shared.js:27
+[    2106ms] [LOG] [HMR] connected @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/next-devtools/shared/forward-logs-shared.js:27
+[    2506ms] [ERROR] A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:
+
+- A server/client branch `if (typeof window !== 'undefined')`.
+- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.
+- Date formatting in a user's locale which doesn't match the server.
+- External changing data without sending a snapshot of it along with the HTML.
+- Invalid HTML tag nesting.
+
+It can also happen if the client has a browser extension installed which messes with the HTML before React loaded.
+
+%s%s https://react.dev/link/hydration-mismatch 
+
+  ...
+    <HTTPAccessFallbackBoundary notFound={undefined} forbidden={undefined} unauthorized={undefined}>
+      <RedirectBoundary>
+        <RedirectErrorBoundary router={{...}}>
+          <InnerLayoutRouter url="/radar" tree={[...]} params={{}} cacheNode={{rsc:{...}, ...}} segmentPath={[...]} ...>
+            <SegmentViewNode type="page" pagePath="radar/page...">
+              <SegmentTrieNode>
+              <RadarPage>
+                <WorkspacePage>
+                  <div className="page-shell...">
+                    <LoadableComponent>
+                      <Suspense fallback={<div>}>
+                        ...
+                          <div className="min-h-scre...">
+                            <header className="flex flex-...">
+                              <div className="flex items...">
+                                <div>
+                                <div className="hidden sm:...">
+                                  <_c>
+                                  <_c>
+                                  <_c type="button" variant="outline" className="h-9 rounde..." ...>
+                                    <button
++                                     className="inline-flex items-center justify-center gap-2 font-medium transition-..."
+-                                     className="inline-flex items-center justify-center gap-2 font-medium transition-..."
+                                      ref={null}
+                                      type="button"
+                                      onClick={function onClick}
+-                                     data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1..."}
+                                    >
+                                  ...
+                                    <Slot.SlotClone className="inline-fle..." ref={null}>
+                                      <LinkComponent href="/opportuni..." className="inline-fle..." ref={null}>
+                                        <a
++                                         className="inline-flex items-center justify-center gap-2 font-medium transit..."
+-                                         className="inline-flex items-center justify-center gap-2 font-medium transit..."
+                                          ref={function}
+                                          onClick={function onClick}
+                                          onMouseEnter={function onMouseEnter}
+                                          onTouchStart={function onTouchStart}
+                                          href="/opportunities/new"
+-                                         data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-ty..."}
+                                        >
++                                         Analisar novo edital
+                                  ...
+                                    <Slot.SlotClone className="inline-fle..." ref={null}>
+                                      <LinkComponent href="/onboarding" className="inline-fle..." ref={null}>
+                                        <a
++                                         className="inline-flex items-center justify-center gap-2 font-medium transit..."
+-                                         className="inline-flex items-center justify-center gap-2 font-medium transit..."
+                                          ref={function}
+                                          onClick={function onClick}
+                                          onMouseEnter={function onMouseEnter}
+                                          onTouchStart={function onTouchStart}
+                                          href="/onboarding"
+-                                         data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-ty..."}
+                                        >
++                                         Personalizar empresa
+                              <RadarLocationBanner>
+                              <div className="flex flex-...">
+                                <RadarSearchBar>
+                                <div className="flex sm:hi...">
+                                  <_c type="button" variant="outline" className="h-9 rounde..." ...>
+                                    <button
++                                     className="inline-flex items-center justify-center gap-2 font-medium transition-..."
+-                                     className="inline-flex items-center justify-center gap-2 font-medium transition-..."
+                                      ref={null}
+                                      type="button"
+                                      onClick={function onClick}
+-                                     data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1..."}
+                                    >
+                                  ...
+                                    <Slot.SlotClone className="inline-fle..." ref={null}>
+                                      <LinkComponent href="/opportuni..." className="inline-fle..." ref={null}>
+                                        <a
++                                         className="inline-flex items-center justify-center gap-2 font-medium transit..."
+-                                         className="inline-flex items-center justify-center gap-2 font-medium transit..."
+                                          ref={function}
+                                          onClick={function onClick}
+                                          onMouseEnter={function onMouseEnter}
+                                          onTouchStart={function onTouchStart}
+                                          href="/opportunities/new"
+-                                         data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-ty..."}
+                                        >
++                                         Analisar novo edital
+                            <RadarStatsBar>
+                            <RadarCategoryBreakdown>
+                            <div>
+                            <div className="transition...">
+                              <div className="rounded-3x...">
+                                <div className="flex flex-...">
+                                  <FilterSelect label="Modalidade" value="" onChange={function onChange} options={[...]}>
+                                    <label
++                                     className="min-w-36 flex-1 text-xs font-medium text-muted-foreground"
+-                                     className="min-w-36 flex-1 text-xs font-medium text-muted-foreground visual-edit..."
+-                                     data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1..."}
+                                    >
+                                  <FilterSelect label="Localização" value="" onChange={function onChange} options={[...]}>
+                                    <label
++                                     className="min-w-36 flex-1 text-xs font-medium text-muted-foreground"
+-                                     className="min-w-36 flex-1 text-xs font-medium text-muted-foreground visual-edit..."
+-                                     data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1..."}
+                                    >
+                                  <div className="min-w-40 f...">
+                                    <label
++                                     className="text-xs font-medium text-muted-foreground"
+-                                     className="text-xs font-medium text-muted-foreground visual-edit-candidate"
+-                                     data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1..."}
+                                    >
++                                     Cidade
+                                    ...
+                                  <div className="flex gap-2">
+                                    <div className="min-w-28">
+                                      <label
++                                       className="text-xs font-medium text-muted-foreground"
+-                                       className="text-xs font-medium text-muted-foreground visual-edit-candidate"
+-                                       data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type..."}
+                                      >
++                                       Valor mín. (R$)
+                                      ...
+                                    <div className="min-w-28">
+                                      <label
++                                       className="text-xs font-medium text-muted-foreground"
+-                                       className="text-xs font-medium text-muted-foreground visual-edit-candidate"
+-                                       data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type..."}
+                                      >
++                                       Valor máx. (R$)
+                                      ...
+                                  <div>
+                                    <p
++                                     className="mb-2 text-xs font-medium text-muted-foreground"
+-                                     className="mb-2 text-xs font-medium text-muted-foreground visual-edit-candidate"
+-                                     data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1..."}
+                                    >
++                                     Período
+                                    <div className="flex gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={function onClick}
++                                       className="h-10 rounded-2xl border px-3 text-xs font-medium transition border-..."
+-                                       className="h-10 rounded-2xl border px-3 text-xs font-medium transition border-..."
+-                                       data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type..."}
+                                      >
++                                       24h
+                                      <button
+                                        type="button"
+                                        onClick={function onClick}
++                                       className="h-10 rounded-2xl border px-3 text-xs font-medium transition border-..."
+-                                       className="h-10 rounded-2xl border px-3 text-xs font-medium transition border-..."
+-                                       data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type..."}
+                                      >
++                                       7d
+                                      <button
+                                        type="button"
+                                        onClick={function onClick}
++                                       className="h-10 rounded-2xl border px-3 text-xs font-medium transition border-..."
+-                                       className="h-10 rounded-2xl border px-3 text-xs font-medium transition border-..."
+-                                       data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type..."}
+                                      >
++                                       15d
+                                      <button
+                                        type="button"
+                                        onClick={function onClick}
++                                       className="h-10 rounded-2xl border px-3 text-xs font-medium transition border-..."
+-                                       className="h-10 rounded-2xl border px-3 text-xs font-medium transition border-..."
+-                                       data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type..."}
+                                      >
++                                       30d
+                                      <button
+                                        type="button"
+                                        onClick={function onClick}
++                                       className="h-10 rounded-2xl border px-3 text-xs font-medium transition border-..."
+-                                       className="h-10 rounded-2xl border px-3 text-xs font-medium transition border-..."
+-                                       data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type..."}
+                                      >
++                                       60d
+                                      <button
+                                        type="button"
+                                        onClick={function onClick}
++                                       className="h-10 rounded-2xl border px-3 text-xs font-medium transition border-..."
+-                                       className="h-10 rounded-2xl border px-3 text-xs font-medium transition border-..."
+-                                       data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type..."}
+                                      >
++                                       90d
+                                <LoadableComponent>
+                                <div className="mt-3 flex ...">
+                                  <button
+                                    type="button"
+                                    onClick={function onClick}
++                                   className="flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-..."
+-                                   className="flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-..."
+-                                   data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>..."}
+                                  >
+                                <div className="mt-4 flex ...">
+                                  <_c type="button" size="sm" className="rounded-2xl" onClick={function onClick} ...>
+                                    <button
++                                     className="inline-flex items-center justify-center gap-2 font-medium transition-..."
+-                                     className="inline-flex items-center justify-center gap-2 font-medium transition-..."
+                                      ref={null}
+                                      type="button"
+                                      onClick={function onClick}
+                                      disabled={false}
+-                                     data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1..."}
+                                    >
+                                  <_c type="button" size="sm" variant="ghost" className="rounded-2x..." ...>
+                                    <button
++                                     className="inline-flex items-center justify-center gap-2 font-medium transition-..."
+-                                     className="inline-flex items-center justify-center gap-2 font-medium transition-..."
+                                      ref={null}
+                                      type="button"
+                                      onClick={function clearRadarFilters}
+-                                     data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1..."}
+                                    >
++                                     Limpar filtros
+                                  <button
+                                    type="button"
+                                    onClick={function onClick}
++                                   className="inline-flex items-center gap-1.5 rounded-2xl border border-white/15 px-..."
+-                                   className="inline-flex items-center gap-1.5 rounded-2xl border border-white/15 px-..."
+-                                   data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>..."}
+                                  >
+                            <section className="mt-5">
+                              <div className="min-w-0">
+                                <div id="radar-resu..." className="mb-4 flex ...">
+                                  <div className="min-w-0">
+                                    <p
++                                     className="px-1 text-sm font-semibold text-foreground"
+-                                     className="px-1 text-sm font-semibold text-foreground visual-edit-candidate"
+-                                     data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1..."}
+                                    >
+                                    <div className="mt-2 flex ..." role="tablist" aria-label="Filtrar po...">
+                                      <button
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={true}
+                                        onClick={function onClick}
++                                       className="whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold tran..."
+-                                       className="whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold tran..."
+-                                       data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type..."}
+                                      >
+                                      <button
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={false}
+                                        onClick={function onClick}
++                                       className="whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold tran..."
+-                                       className="whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold tran..."
+-                                       data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type..."}
+                                      >
+                                      <button
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={false}
+                                        onClick={function onClick}
++                                       className="whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold tran..."
+-                                       className="whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold tran..."
+-                                       data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type..."}
+                                      >
+                                      <button
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={false}
+                                        onClick={function onClick}
++                                       className="whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold tran..."
+-                                       className="whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold tran..."
+-                                       data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type..."}
+                                      >
+                                      <button
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={false}
+                                        onClick={function onClick}
++                                       className="whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold tran..."
+-                                       className="whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold tran..."
+-                                       data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type..."}
+                                      >
+                                      <button
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={false}
+                                        onClick={function onClick}
++                                       className="whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold tran..."
+-                                       className="whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold tran..."
+-                                       data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type..."}
+                                      >
+                                  <div className="flex flex-...">
+                                    <select>
+                                    <button>
+                                    <button
+                                      type="button"
+                                      aria-label="Criar alerta desta busca"
+                                      title="Criar alerta"
++                                     className="flex h-8 items-center gap-1.5 rounded-xl border border-white/10 px-2...."
+-                                     className="flex h-8 items-center gap-1.5 rounded-xl border border-white/10 px-2...."
+                                      onClick={function onClick}
+-                                     data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1..."}
+                                    >
+                                    ...
+                                <div className="rounded-3x...">
+                                  <div>
+                                  <h2
++                                   className="mt-5 text-xl font-bold text-foreground"
+-                                   className="mt-5 text-xl font-bold text-foreground visual-edit-candidate"
+-                                   data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>..."}
+                                  >
++                                   Nenhuma oportunidade encontrada
+                                  <p
++                                   className="mx-auto mt-3 max-w-md text-sm leading-6 text-muted-foreground"
+-                                   className="mx-auto mt-3 max-w-md text-sm leading-6 text-muted-foreground visual-ed..."
+-                                   data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>..."}
+                                  >
++                                   Amplie o período ou tente outra palavra-chave.
+                                  <div className="mt-6 flex ...">
+                                    <button
+                                      type="button"
++                                     className="rounded-xl bg-[#2563EB] px-5 py-2.5 text-sm font-semibold text-white ..."
+-                                     className="rounded-xl bg-[#2563EB] px-5 py-2.5 text-sm font-semibold text-white ..."
+                                      onClick={function clearRadarFilters}
+-                                     data-visual-edit-path={"div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1..."}
+                                    >
++                                     Limpar todos os filtros
+            ...
+          ...
+ @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/next-devtools/userspace/app/errors/intercept-console-error.js:57
+[    5921ms] [WARNING] The resource http://localhost:3000/_next/static/media/e4af272ccee01ff0-s.p.woff2?v=1782299156600 was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ http://localhost:3000/radar:0
+[    5922ms] [WARNING] The resource http://localhost:3000/_next/static/media/636a5ac981f94f8b-s.p.woff2?v=1782299156600 was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ http://localhost:3000/radar:0
+[    8761ms] [LOG] [Fast Refresh] rebuilding @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/next-devtools/shared/forward-logs-shared.js:27
+[   11600ms] [LOG] [Fast Refresh] rebuilding @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/next-devtools/shared/forward-logs-shared.js:27
+[   11749ms] [LOG] [Fast Refresh] done in 149ms @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/next-devtools/shared/forward-logs-shared.js:27
+[   12513ms] [LOG] [Fast Refresh] done in 913ms @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/next-devtools/shared/forward-logs-shared.js:27
+[   13718ms] [LOG] [Fast Refresh] rebuilding @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/next-devtools/shared/forward-logs-shared.js:27
+[   14866ms] [LOG] [Fast Refresh] done in 1148ms @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/next-devtools/shared/forward-logs-shared.js:27
+[   15049ms] [LOG] [Fast Refresh] rebuilding @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/next-devtools/shared/forward-logs-shared.js:27
+[   15676ms] [LOG] [Fast Refresh] done in 628ms @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/next-devtools/shared/forward-logs-shared.js:27
+[   16353ms] [WARNING] The resource http://localhost:3000/_next/static/media/e4af272ccee01ff0-s.p.woff2?v=1782299156600 was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ http://localhost:3000/radar:0
+[   16353ms] [WARNING] The resource http://localhost:3000/_next/static/media/636a5ac981f94f8b-s.p.woff2?v=1782299156600 was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ http://localhost:3000/radar:0
+[   25057ms] [WARNING] The resource http://localhost:3000/_next/static/media/e4af272ccee01ff0-s.p.woff2?v=1782299156600 was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ http://localhost:3000/radar?modo=preferencias:0
+[   25057ms] [WARNING] The resource http://localhost:3000/_next/static/media/636a5ac981f94f8b-s.p.woff2?v=1782299156600 was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ http://localhost:3000/radar?modo=preferencias:0
+[   65337ms] [WARNING] The resource http://localhost:3000/_next/static/media/e4af272ccee01ff0-s.p.woff2?v=1782299156600 was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ http://localhost:3000/radar?modo=preferencias:0
+[   65337ms] [WARNING] The resource http://localhost:3000/_next/static/media/636a5ac981f94f8b-s.p.woff2?v=1782299156600 was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ http://localhost:3000/radar?modo=preferencias:0

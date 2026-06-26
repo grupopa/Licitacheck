@@ -1,0 +1,502 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e3]:
+    - banner [ref=e4]:
+      - generic [ref=e5]:
+        - link "LicitaCheck" [ref=e6] [cursor=pointer]:
+          - /url: /
+          - generic "LicitaCheck" [ref=e7]:
+            - img "LicitaCheck" [ref=e8]
+            - generic [ref=e9]: LicitaCheck
+        - navigation [ref=e10]:
+          - link "Produto" [ref=e11] [cursor=pointer]:
+            - /url: /#produto
+          - link "Como funciona" [ref=e12] [cursor=pointer]:
+            - /url: /#como-funciona
+          - link "Benefícios" [ref=e13] [cursor=pointer]:
+            - /url: /#beneficios
+          - link "Confiança" [ref=e14] [cursor=pointer]:
+            - /url: /#confianca
+          - link "FAQ" [ref=e15] [cursor=pointer]:
+            - /url: /#faq
+        - link "Entrar na lista" [ref=e17] [cursor=pointer]:
+          - /url: /#waitlist
+    - main [ref=e18]:
+      - generic [ref=e20]:
+        - generic [ref=e21]:
+          - generic [ref=e22]:
+            - img [ref=e23]
+            - text: Em breve — Nova versão
+          - heading "Encontre, analise e organize licitações com muito mais segurança." [level=1] [ref=e25]
+          - paragraph [ref=e26]: O LicitaCheck ajuda empresas que vendem para o governo a descobrir oportunidades, entender editais, identificar riscos e decidir rapidamente onde vale a pena participar.
+          - generic [ref=e28]:
+            - textbox [ref=e29]
+            - generic [ref=e30]:
+              - generic [ref=e31]: E-mail
+              - textbox "E-mail" [ref=e32]:
+                - /placeholder: Seu melhor e-mail
+            - generic [ref=e33]:
+              - generic [ref=e34]:
+                - generic [ref=e35]: Nome
+                - textbox "Nome" [ref=e36]:
+                  - /placeholder: Seu nome (opcional)
+              - generic [ref=e37]:
+                - generic [ref=e38]: Empresa
+                - textbox "Empresa" [ref=e39]:
+                  - /placeholder: Sua empresa (opcional)
+            - button "Entrar na lista de espera" [ref=e40] [cursor=pointer]:
+              - text: Entrar na lista de espera
+              - img [ref=e41]
+            - paragraph [ref=e43]: Sem compromisso. Você será o primeiro a saber quando lançarmos.
+        - generic [ref=e46]:
+          - generic [ref=e51]:
+            - generic [ref=e56]: Dashboard
+            - paragraph [ref=e57]: Painel de Licitações
+            - generic [ref=e58]:
+              - generic [ref=e59]:
+                - paragraph [ref=e62]: Oportunidades
+                - paragraph [ref=e63]: "24"
+                - paragraph [ref=e64]: +8 esta semana
+              - generic [ref=e65]:
+                - paragraph [ref=e68]: Em análise
+                - paragraph [ref=e69]: "7"
+                - paragraph [ref=e70]: 3 com prazo próximo
+              - generic [ref=e71]:
+                - paragraph [ref=e74]: Propostas
+                - paragraph [ref=e75]: "3"
+                - paragraph [ref=e76]: 1 enviada hoje
+              - generic [ref=e77]:
+                - paragraph [ref=e80]: Aprovação
+                - paragraph [ref=e81]: 68%
+                - paragraph [ref=e82]: +12% vs mês anterior
+          - generic [ref=e84]:
+            - generic [ref=e85]:
+              - generic [ref=e86]:
+                - img [ref=e87]
+                - text: ANÁLISE PRONTA
+              - generic [ref=e90]: Alta aderência
+            - paragraph [ref=e91]: Pregão Eletrônico — Equipamentos de TI
+            - paragraph [ref=e92]: Fornecimento de computadores, servidores e periféricos para órgão federal
+            - generic [ref=e93]:
+              - generic [ref=e94]:
+                - paragraph [ref=e95]: Valor estimado
+                - paragraph [ref=e96]: R$ 148.000,00
+              - generic [ref=e97]:
+                - paragraph [ref=e98]: Prazo
+                - paragraph [ref=e99]: 08/05/2026
+              - generic [ref=e100]:
+                - paragraph [ref=e101]: Risco
+                - paragraph [ref=e102]: Médio
+              - generic [ref=e103]:
+                - paragraph [ref=e104]: Recomendação
+                - paragraph [ref=e105]: Participar
+            - generic [ref=e106]:
+              - img [ref=e107]
+              - generic [ref=e109]: Dados de portais oficiais de contratações públicas.
+      - generic [ref=e111]:
+        - generic [ref=e112]:
+          - paragraph [ref=e113]: O custo do edital errado
+          - heading "Participar sem análise rápida custa caro." [level=2] [ref=e114]
+          - paragraph [ref=e115]: Uma decisão ruim quase nunca aparece no início. Ela aparece quando sua equipe já gastou horas lendo edital, perdeu prazo ou descobriu tarde uma exigência que inviabiliza a disputa.
+        - generic [ref=e116]:
+          - generic [ref=e117]:
+            - img [ref=e119]
+            - heading "Editais longos e confusos" [level=3] [ref=e122]
+            - paragraph [ref=e123]: Horas de leitura antes de saber se o processo combina com a sua operação.
+            - generic [ref=e124]:
+              - img [ref=e125]
+              - paragraph [ref=e128]: A análise extrai objeto, prazos, exigências e riscos em minutos.
+          - generic [ref=e129]:
+            - img [ref=e131]
+            - heading "Exigências escondidas" [level=3] [ref=e134]
+            - paragraph [ref=e135]: Certidões, atestados e comprovações que aparecem tarde e derrubam a participação.
+            - generic [ref=e136]:
+              - img [ref=e137]
+              - paragraph [ref=e140]: O sistema mapeia cada documento necessário e alerta sobre o que falta.
+          - generic [ref=e141]:
+            - img [ref=e143]
+            - heading "Prazos apertados" [level=3] [ref=e146]
+            - paragraph [ref=e147]: Decidir rápido sobre um edital que chegou há dois dias e disputa amanhã.
+            - generic [ref=e148]:
+              - img [ref=e149]
+              - paragraph [ref=e152]: Resumo imediato com prazos críticos organizados por ordem de urgência.
+          - generic [ref=e153]:
+            - img [ref=e155]
+            - heading "Oportunidades fora do perfil" [level=3] [ref=e159]
+            - paragraph [ref=e160]: Processos que parecem interessantes mas não combinam com o que sua empresa entrega.
+            - generic [ref=e161]:
+              - img [ref=e162]
+              - paragraph [ref=e165]: "Decisão clara: participar, analisar com cuidado ou não priorizar antes de gastar tempo."
+          - generic [ref=e166]:
+            - img [ref=e168]
+            - heading "Falta de controle dos processos" [level=3] [ref=e170]
+            - paragraph [ref=e171]: Licitações espalhadas em planilha, e-mail e anotações sem uma visão centralizada.
+            - generic [ref=e172]:
+              - img [ref=e173]
+              - paragraph [ref=e176]: Minhas Licitações organiza tudo em um pipeline com prazos e próximas ações.
+      - generic [ref=e178]:
+        - generic [ref=e179]:
+          - paragraph [ref=e180]: Do edital à decisão
+          - heading "Da oportunidade à decisão em poucos minutos." [level=2] [ref=e181]
+          - paragraph [ref=e182]: O LicitaCheck reúne as etapas do processo em módulos integrados. Sem planilhas paralelas, sem informação perdida.
+        - generic [ref=e183]:
+          - generic [ref=e184] [cursor=pointer]:
+            - img [ref=e186]
+            - heading "Radar de Oportunidades" [level=3] [ref=e189]
+            - paragraph [ref=e190]: Encontre editais aderentes ao perfil da sua empresa e priorize o que realmente merece análise.
+          - generic [ref=e191] [cursor=pointer]:
+            - img [ref=e193]
+            - heading "Análise de Edital" [level=3] [ref=e196]
+            - paragraph [ref=e197]: Objeto, prazos, valor, exigências e riscos em uma só tela.
+          - generic [ref=e198] [cursor=pointer]:
+            - img [ref=e200]
+            - heading "AI LAB" [level=3] [ref=e203]
+            - paragraph [ref=e204]: Respostas sobre o edital sem precisar ler o documento inteiro.
+          - generic [ref=e205] [cursor=pointer]:
+            - img [ref=e207]
+            - heading "Minhas Licitações" [level=3] [ref=e210]
+            - paragraph [ref=e211]: Pipeline com etapas, decisões e próximas ações.
+          - generic [ref=e212] [cursor=pointer]:
+            - img [ref=e214]
+            - heading "Agenda de Prazos" [level=3] [ref=e216]
+            - paragraph [ref=e217]: Prazos e sessões organizados por data.
+          - generic [ref=e218] [cursor=pointer]:
+            - img [ref=e220]
+            - heading "Propostas" [level=3] [ref=e224]
+            - paragraph [ref=e225]: Estruture e revise propostas com dados do edital.
+          - generic [ref=e226] [cursor=pointer]:
+            - img [ref=e228]
+            - heading "Monitoramento" [level=3] [ref=e231]
+            - paragraph [ref=e232]: Acompanhe mensagens, convocações e movimentações após participar.
+          - generic [ref=e233] [cursor=pointer]:
+            - img [ref=e235]
+            - heading "Análises" [level=3] [ref=e238]
+            - paragraph [ref=e239]: Análise de desempenho e insights para melhoria contínua.
+      - generic [ref=e241]:
+        - generic [ref=e242]:
+          - paragraph [ref=e243]: Três passos para sair da dúvida
+          - heading "Três passos para sair da dúvida e entrar no controle." [level=2] [ref=e244]
+          - paragraph [ref=e245]: O fluxo foi pensado para reduzir leitura manual, organizar riscos e transformar cada edital em uma decisão clara.
+        - generic [ref=e246]:
+          - generic [ref=e247]:
+            - generic [ref=e248]:
+              - generic [ref=e249]: "01"
+              - heading "Encontre oportunidades" [level=3] [ref=e250]
+              - paragraph [ref=e251]: Use o radar para localizar editais aderentes ao perfil da sua empresa e separar o que merece análise.
+            - img [ref=e253]
+          - generic [ref=e255]:
+            - generic [ref=e256]:
+              - generic [ref=e257]: "02"
+              - heading "Analise exigências e riscos" [level=3] [ref=e258]
+              - paragraph [ref=e259]: Revise prazos, habilitação, pontos críticos, margem e requisitos antes de comprometer o time.
+            - img [ref=e261]
+          - generic [ref=e264]:
+            - generic [ref=e265]: "03"
+            - heading "Decida e acompanhe" [level=3] [ref=e266]
+            - paragraph [ref=e267]: Registre a decisão comercial, organize próximas ações e mantenha o processo em Minhas Licitações.
+      - generic [ref=e269]:
+        - generic [ref=e270]:
+          - paragraph [ref=e271]: Exemplo de análise
+          - heading "Veja o que o LicitaCheck entrega em cada oportunidade." [level=2] [ref=e272]
+          - paragraph [ref=e273]: Objeto resumido, valor estimado, prazo, aderência, riscos, habilitação e próximos passos — tudo sem precisar ler o edital do zero.
+        - generic [ref=e275]:
+          - generic [ref=e276]:
+            - generic [ref=e277]:
+              - generic [ref=e278]:
+                - heading "Pregão Eletrônico — Equipamentos de TI" [level=3] [ref=e279]
+                - paragraph [ref=e280]: Processo nº 12345/2026
+              - generic [ref=e281]: ANÁLISE PRONTA
+            - generic [ref=e282]:
+              - generic [ref=e283]:
+                - paragraph [ref=e284]: Decisão
+                - paragraph [ref=e285]: Participar
+              - generic [ref=e286]:
+                - paragraph [ref=e287]: Valor estimado
+                - paragraph [ref=e288]: R$ 148.000,00
+              - generic [ref=e289]:
+                - paragraph [ref=e290]: Aderência
+                - paragraph [ref=e291]: Alta
+              - generic [ref=e292]:
+                - paragraph [ref=e293]: Risco
+                - paragraph [ref=e294]: Médio
+              - generic [ref=e295]:
+                - paragraph [ref=e296]: Habilitação
+                - paragraph [ref=e297]: Atenção
+              - generic [ref=e298]:
+                - paragraph [ref=e299]: Prazo da disputa
+                - paragraph [ref=e300]: 08/05/2026
+            - generic [ref=e301]:
+              - paragraph [ref=e302]: Próxima ação
+              - paragraph [ref=e303]: Separar documentação e validar fornecedor antes da disputa.
+          - generic [ref=e304]:
+            - generic [ref=e305]:
+              - generic [ref=e306]:
+                - img [ref=e307]
+                - paragraph [ref=e309]: Riscos encontrados
+              - list [ref=e310]:
+                - listitem [ref=e311]:
+                  - img [ref=e312]
+                  - generic [ref=e314]: Atestado de capacidade técnica exigido
+                - listitem [ref=e315]:
+                  - img [ref=e316]
+                  - generic [ref=e318]: Prazo de entrega curto — 15 dias corridos
+                - listitem [ref=e319]:
+                  - img [ref=e320]
+                  - generic [ref=e322]: Conferir validade das certidões antes da sessão
+            - generic [ref=e323]:
+              - generic [ref=e324]:
+                - img [ref=e325]
+                - paragraph [ref=e328]: Pontos fortes
+              - list [ref=e329]:
+                - listitem [ref=e330]:
+                  - img [ref=e331]
+                  - generic [ref=e334]: Objeto compatível com perfil da empresa
+                - listitem [ref=e335]:
+                  - img [ref=e336]
+                  - generic [ref=e339]: Margem de lucro estimada adequada
+                - listitem [ref=e340]:
+                  - img [ref=e341]
+                  - generic [ref=e344]: Órgão com histórico de pagamentos em dia
+      - generic [ref=e346]:
+        - generic [ref=e347]:
+          - paragraph [ref=e348]: Transformação na rotina
+          - heading "Antes e depois do LicitaCheck." [level=2] [ref=e349]
+          - paragraph [ref=e350]: Veja como a rotina de licitações muda com a plataforma.
+        - generic [ref=e351]:
+          - generic [ref=e352]:
+            - generic [ref=e353]:
+              - img [ref=e355]
+              - heading "Antes do LicitaCheck" [level=3] [ref=e357]
+            - generic [ref=e358]:
+              - paragraph [ref=e361]: Planilhas espalhadas e desatualizadas
+              - paragraph [ref=e364]: Editais difíceis de ler e interpretar
+              - paragraph [ref=e367]: Decisão sem padrão definido
+              - paragraph [ref=e370]: Prazos perdidos por falta de organização
+              - paragraph [ref=e373]: Propostas feitas manualmente com retrabalho
+          - generic [ref=e374]:
+            - generic [ref=e375]:
+              - img [ref=e377]
+              - heading "Depois do LicitaCheck" [level=3] [ref=e380]
+            - generic [ref=e381]:
+              - paragraph [ref=e384]: Oportunidades centralizadas e atualizadas
+              - paragraph [ref=e387]: Análise resumida em minutos
+              - paragraph [ref=e390]: Riscos destacados antes da decisão
+              - paragraph [ref=e393]: Prazos organizados com alertas
+              - paragraph [ref=e396]: Propostas padronizadas e eficientes
+      - generic [ref=e398]:
+        - paragraph [ref=e399]: Transparência e seriedade
+        - heading "Controle para sua empresa decidir melhor. Não promessa mágica." [level=2] [ref=e400]
+        - generic [ref=e402]:
+          - generic [ref=e403]:
+            - img [ref=e404]
+            - generic [ref=e406]:
+              - heading "Leitura jurídica final" [level=3] [ref=e407]
+              - paragraph [ref=e408]: O LicitaCheck não substitui a leitura do edital
+          - generic [ref=e409]:
+            - img [ref=e410]
+            - generic [ref=e412]:
+              - heading "Participação direta" [level=3] [ref=e413]
+              - paragraph [ref=e414]: Sua empresa participa nos portais oficiais
+          - generic [ref=e415]:
+            - img [ref=e416]
+            - generic [ref=e418]:
+              - heading "Origem oficial" [level=3] [ref=e419]
+              - paragraph [ref=e420]: Sempre consulte a fonte oficial antes de participar
+          - generic [ref=e421]:
+            - img [ref=e422]
+            - generic [ref=e424]:
+              - heading "Decisão sua" [level=3] [ref=e425]
+              - paragraph [ref=e426]: O sistema apoia, mas a decisão final é sua
+      - generic [ref=e428]:
+        - generic [ref=e429]:
+          - paragraph [ref=e430]: Resultados reais
+          - heading "Empresas já usam o LicitaCheck no dia a dia." [level=2] [ref=e431]
+        - generic [ref=e432]:
+          - generic [ref=e433]:
+            - paragraph [ref=e434]: 500+
+            - paragraph [ref=e435]: Editais analisados por mês
+          - generic [ref=e436]:
+            - paragraph [ref=e437]: 120+
+            - paragraph [ref=e438]: Empresas ativas
+          - generic [ref=e439]:
+            - paragraph [ref=e440]: 85%
+            - paragraph [ref=e441]: Redução no tempo de análise
+          - generic [ref=e442]:
+            - paragraph [ref=e443]: R$ 2M+
+            - paragraph [ref=e444]: Em oportunidades identificadas
+        - generic [ref=e445]:
+          - generic [ref=e446]:
+            - generic [ref=e447]:
+              - img [ref=e448]
+              - img [ref=e450]
+              - img [ref=e452]
+              - img [ref=e454]
+              - img [ref=e456]
+            - blockquote [ref=e458]: “O LicitaCheck reduziu nosso tempo de triagem de editais de 4 horas para menos de 30 minutos. Conseguimos participar de mais processos com a mesma equipe.”
+            - generic [ref=e459]:
+              - img [ref=e461]
+              - generic [ref=e465]:
+                - paragraph [ref=e466]: Empresa de TI
+                - paragraph [ref=e467]: Fornecedora de equipamentos — MG
+          - generic [ref=e468]:
+            - generic [ref=e469]:
+              - img [ref=e470]
+              - img [ref=e472]
+              - img [ref=e474]
+              - img [ref=e476]
+              - img [ref=e478]
+            - blockquote [ref=e480]: “Antes perdíamos licitações por não ver a tempo. Agora o radar nos avisa automaticamente e a análise de IA já destaca os pontos críticos do edital.”
+            - generic [ref=e481]:
+              - img [ref=e483]
+              - generic [ref=e487]:
+                - paragraph [ref=e488]: Construtora
+                - paragraph [ref=e489]: Obras e serviços de engenharia — SP
+        - generic [ref=e490]:
+          - heading "Quem está por trás do LicitaCheck" [level=3] [ref=e491]
+          - paragraph [ref=e492]:
+            - text: O LicitaCheck é desenvolvido pela
+            - strong [ref=e493]: ALTATERRA ENGENHARIA & TECNOLOGIA
+            - text: (CNPJ 66.437.101/0001-32), empresa brasileira especializada em tecnologia aplicada a processos licitatórios. Nossa equipe combina experiência em engenharia de software, inteligência artificial e conhecimento do mercado público brasileiro.
+          - generic [ref=e494]:
+            - link "Fale conosco" [ref=e495] [cursor=pointer]:
+              - /url: /contato
+              - img [ref=e496]
+              - text: Fale conosco
+            - link "Termos e políticas" [ref=e499] [cursor=pointer]:
+              - /url: /termos-de-uso
+              - img [ref=e500]
+              - text: Termos e políticas
+      - generic [ref=e503]:
+        - generic [ref=e504]:
+          - paragraph [ref=e505]: O que você terá acesso
+          - heading "Tudo que sua empresa precisa num só lugar." [level=2] [ref=e506]
+          - paragraph [ref=e507]: Ferramentas completas para encontrar, analisar e decidir sobre licitações públicas com segurança e velocidade.
+        - generic [ref=e508]:
+          - generic [ref=e509]:
+            - img [ref=e511]
+            - heading "Radar de Oportunidades" [level=3] [ref=e514]
+            - paragraph [ref=e515]: Encontre editais aderentes ao perfil da sua empresa automaticamente.
+          - generic [ref=e516]:
+            - img [ref=e518]
+            - heading "Análise de Edital" [level=3] [ref=e521]
+            - paragraph [ref=e522]: Objeto, prazos, valor, exigências e riscos em uma só tela.
+          - generic [ref=e523]:
+            - img [ref=e525]
+            - heading "AI LAB" [level=3] [ref=e528]
+            - paragraph [ref=e529]: Tire dúvidas sobre o edital sem precisar ler o documento inteiro.
+          - generic [ref=e530]:
+            - img [ref=e532]
+            - heading "Minhas Licitações" [level=3] [ref=e535]
+            - paragraph [ref=e536]: Pipeline completo com etapas, decisões e próximas ações.
+          - generic [ref=e537]:
+            - img [ref=e539]
+            - heading "Agenda de Prazos" [level=3] [ref=e541]
+            - paragraph [ref=e542]: Prazos e sessões organizados por data e urgência.
+          - generic [ref=e543]:
+            - img [ref=e545]
+            - heading "Propostas" [level=3] [ref=e549]
+            - paragraph [ref=e550]: Estruture e revise propostas com dados do edital já organizados.
+          - generic [ref=e551]:
+            - img [ref=e553]
+            - heading "Monitoramento" [level=3] [ref=e556]
+            - paragraph [ref=e557]: Acompanhe mensagens, convocações e movimentações após participar.
+          - generic [ref=e558]:
+            - img [ref=e560]
+            - heading "Análises" [level=3] [ref=e563]
+            - paragraph [ref=e564]: Insights de desempenho para melhoria contínua nas licitações.
+        - paragraph [ref=e566]: Planos e preços serão divulgados no lançamento oficial.
+      - generic [ref=e568]:
+        - generic [ref=e569]:
+          - paragraph [ref=e570]: Perguntas frequentes
+          - heading "Antes de começar." [level=2] [ref=e571]
+          - paragraph [ref=e572]: Respostas diretas sobre o que o LicitaCheck faz e o que fica com sua empresa.
+        - generic [ref=e573]:
+          - group [ref=e574]:
+            - generic "O LicitaCheck participa da licitação por mim?" [ref=e575] [cursor=pointer]:
+              - generic [ref=e576]: O LicitaCheck participa da licitação por mim?
+              - generic [ref=e577]: +
+          - group [ref=e578]:
+            - generic "Ele substitui a leitura do edital?" [ref=e579] [cursor=pointer]:
+              - generic [ref=e580]: Ele substitui a leitura do edital?
+              - generic [ref=e581]: +
+          - group [ref=e582]:
+            - generic "De onde vêm os editais?" [ref=e583] [cursor=pointer]:
+              - generic [ref=e584]: De onde vêm os editais?
+              - generic [ref=e585]: +
+          - group [ref=e586]:
+            - generic "Posso usar para qualquer segmento?" [ref=e587] [cursor=pointer]:
+              - generic [ref=e588]: Posso usar para qualquer segmento?
+              - generic [ref=e589]: +
+          - group [ref=e590]:
+            - generic "O sistema gera proposta?" [ref=e591] [cursor=pointer]:
+              - generic [ref=e592]: O sistema gera proposta?
+              - generic [ref=e593]: +
+          - group [ref=e594]:
+            - generic "Quando o LicitaCheck estará disponível?" [ref=e595] [cursor=pointer]:
+              - generic [ref=e596]: Quando o LicitaCheck estará disponível?
+              - generic [ref=e597]: +
+          - group [ref=e598]:
+            - generic "Preciso pagar para entrar na lista?" [ref=e599] [cursor=pointer]:
+              - generic [ref=e600]: Preciso pagar para entrar na lista?
+              - generic [ref=e601]: +
+      - generic [ref=e603]:
+        - heading "Garanta sua vaga na lista de espera." [level=2] [ref=e604]
+        - paragraph [ref=e605]: Assim que o LicitaCheck lançar, você será o primeiro a saber. Não perca essa oportunidade.
+        - generic [ref=e607]:
+          - textbox [ref=e608]
+          - textbox "Seu melhor e-mail" [ref=e609]
+          - button "Entrar na lista" [ref=e610] [cursor=pointer]:
+            - text: Entrar na lista
+            - img [ref=e611]
+        - link "Falar no WhatsApp +55 38 92000-7215" [ref=e614] [cursor=pointer]:
+          - /url: https://wa.me/5538920007215?text=Ol%C3%A1%2C%20quero%20falar%20com%20o%20LicitaCheck%20sobre%20d%C3%BAvidas%2C%20vendas%20ou%20suporte.
+        - paragraph [ref=e615]: Sem compromisso. Você será notificado assim que lançarmos.
+        - paragraph [ref=e616]: ALTATERRA ENGENHARIA & TECNOLOGIA
+    - contentinfo [ref=e617]:
+      - generic [ref=e618]:
+        - generic [ref=e619]:
+          - generic [ref=e620]:
+            - generic "LicitaCheck" [ref=e621]:
+              - img "LicitaCheck" [ref=e622]
+              - generic [ref=e623]: LicitaCheck
+            - paragraph [ref=e624]: Plataforma inteligente para busca e análise de editais, verificação de competidores, revisão documental e organização de indícios para decisão em licitações.
+            - generic [ref=e625]:
+              - paragraph [ref=e626]: ALTATERRA ENGENHARIA & TECNOLOGIA
+              - paragraph [ref=e627]: CNPJ 66.437.101/0001-32
+          - generic [ref=e628]:
+            - heading "Soluções" [level=3] [ref=e629]
+            - navigation [ref=e630]:
+              - link "Produto" [ref=e631] [cursor=pointer]:
+                - /url: /#produto
+              - link "Como funciona" [ref=e632] [cursor=pointer]:
+                - /url: /#como-funciona
+              - link "Benefícios" [ref=e633] [cursor=pointer]:
+                - /url: /#beneficios
+              - link "Lista de Espera" [ref=e634] [cursor=pointer]:
+                - /url: /#waitlist
+              - link "Contato" [ref=e635] [cursor=pointer]:
+                - /url: /contato
+          - generic [ref=e636]:
+            - heading "Suporte & Legal" [level=3] [ref=e637]
+            - navigation [ref=e638]:
+              - link "Termos de uso" [ref=e639] [cursor=pointer]:
+                - /url: /termos-de-uso
+              - link "Política de privacidade" [ref=e640] [cursor=pointer]:
+                - /url: /politica-de-privacidade
+              - link "Política de cookies" [ref=e641] [cursor=pointer]:
+                - /url: /politica-de-cookies
+              - link "FAQ" [ref=e642] [cursor=pointer]:
+                - /url: /faq
+        - generic [ref=e644]:
+          - paragraph [ref=e645]: © 2026 ALTATERRA ENGENHARIA & TECNOLOGIA. Todos os direitos reservados.
+          - generic [ref=e646]:
+            - link "contato@licitacheck.com.br" [ref=e647] [cursor=pointer]:
+              - /url: mailto:contato@licitacheck.com.br
+              - img [ref=e648]
+              - text: contato@licitacheck.com.br
+            - link "WhatsApp +55 38 92000-7215" [ref=e651] [cursor=pointer]:
+              - /url: https://wa.me/5538920007215?text=Ol%C3%A1%2C%20quero%20falar%20com%20o%20LicitaCheck%20sobre%20d%C3%BAvidas%2C%20vendas%20ou%20suporte.
+              - img [ref=e652]
+              - text: WhatsApp +55 38 92000-7215
+  - region "Notifications alt+T"
+  - button "Open Next.js Dev Tools" [ref=e659] [cursor=pointer]:
+    - img [ref=e660]

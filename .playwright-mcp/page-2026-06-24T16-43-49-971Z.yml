@@ -1,0 +1,122 @@
+- generic [active] [ref=e1]:
+  - link "Pular para o conteúdo principal" [ref=e2] [cursor=pointer]:
+    - /url: "#main-content"
+  - generic [ref=e4]:
+    - complementary "Navegação principal" [ref=e5]:
+      - link "LicitaCheck" [ref=e7] [cursor=pointer]:
+        - /url: /inicio
+        - generic "LicitaCheck" [ref=e8]:
+          - img "LicitaCheck" [ref=e9]
+          - generic [ref=e10]: LicitaCheck
+      - generic [ref=e11]:
+        - generic [ref=e12]:
+          - paragraph [ref=e13]: Operação
+          - navigation [ref=e14]:
+            - link "Início G H" [ref=e15] [cursor=pointer]:
+              - /url: /inicio
+              - img [ref=e16]
+              - generic [ref=e19]: Início
+              - generic [ref=e20]:
+                - generic [ref=e21]: G
+                - generic [ref=e22]: H
+            - link "Oportunidades G R" [ref=e23] [cursor=pointer]:
+              - /url: /radar
+              - img [ref=e24]
+              - generic [ref=e27]: Oportunidades
+              - generic [ref=e28]:
+                - generic [ref=e29]: G
+                - generic [ref=e30]: R
+            - link "Minhas Licitações G L" [ref=e31] [cursor=pointer]:
+              - /url: /opportunities
+              - img [ref=e32]
+              - generic [ref=e36]: Minhas Licitações
+              - generic [ref=e37]:
+                - generic [ref=e38]: G
+                - generic [ref=e39]: L
+            - link "Agenda G A" [ref=e40] [cursor=pointer]:
+              - /url: /agenda
+              - img [ref=e41]
+              - generic [ref=e43]: Agenda
+              - generic [ref=e44]:
+                - generic [ref=e45]: G
+                - generic [ref=e46]: A
+        - generic [ref=e48]:
+          - paragraph [ref=e49]: Módulos
+          - navigation [ref=e50]:
+            - link "Propostas G P" [ref=e51] [cursor=pointer]:
+              - /url: /ferramentas/propostas
+              - img [ref=e52]
+              - generic [ref=e55]: Propostas
+              - generic [ref=e56]:
+                - generic [ref=e57]: G
+                - generic [ref=e58]: P
+            - link "Monitoramento G M" [ref=e59] [cursor=pointer]:
+              - /url: /monitoring
+              - img [ref=e60]
+              - generic [ref=e62]: Monitoramento
+              - generic [ref=e63]:
+                - generic [ref=e64]: G
+                - generic [ref=e65]: M
+            - link "Análises G I" [ref=e66] [cursor=pointer]:
+              - /url: /analyses
+              - img [ref=e67]
+              - generic [ref=e70]: Análises
+              - generic [ref=e71]:
+                - generic [ref=e72]: G
+                - generic [ref=e73]: I
+            - link "Ferramentas G D" [ref=e74] [cursor=pointer]:
+              - /url: /ferramentas
+              - img [ref=e75]
+              - generic [ref=e77]: Ferramentas
+              - generic [ref=e78]:
+                - generic [ref=e79]: G
+                - generic [ref=e80]: D
+        - generic [ref=e81]:
+          - paragraph [ref=e82]: Configurações
+          - navigation [ref=e83]:
+            - link "Admin" [ref=e84] [cursor=pointer]:
+              - /url: /admin
+              - img [ref=e85]
+              - generic [ref=e88]: Admin
+            - link "Privacidade" [ref=e89] [cursor=pointer]:
+              - /url: /admin/privacy
+              - img [ref=e90]
+              - generic [ref=e92]: Privacidade
+            - link "Configurações" [ref=e93] [cursor=pointer]:
+              - /url: /account
+              - img [ref=e94]
+              - generic [ref=e97]: Configurações
+            - link "Planos" [ref=e98] [cursor=pointer]:
+              - /url: /pricing
+              - img [ref=e99]
+              - generic [ref=e103]: Planos
+      - generic [ref=e104]:
+        - generic [ref=e105]:
+          - paragraph [ref=e106]: Fluxo
+          - paragraph [ref=e107]: Encontrar, avaliar, decidir e agir com trilha operacional clara.
+        - generic [ref=e108]:
+          - generic [ref=e110]: L
+          - generic [ref=e111]:
+            - paragraph [ref=e112]: LicitaCheck
+            - paragraph [ref=e113]: Empresa
+    - generic [ref=e114]:
+      - banner [ref=e115]:
+        - generic [ref=e116]:
+          - generic [ref=e117]:
+            - button "Ocultar menu lateral" [ref=e118] [cursor=pointer]:
+              - img [ref=e119]
+            - heading "Workspace" [level=1] [ref=e123]
+          - generic [ref=e124]:
+            - generic [ref=e126]: Carregando data
+            - button "Alternar tema" [ref=e127] [cursor=pointer]:
+              - img [ref=e128]
+            - button "Notificações" [ref=e131] [cursor=pointer]:
+              - img [ref=e132]
+              - generic [ref=e134]: Notificações
+            - button "L" [ref=e135] [cursor=pointer]:
+              - generic [ref=e137]: L
+      - main [ref=e138]:
+        - paragraph [ref=e143]: Carregando...
+  - region "Notifications alt+T"
+  - button "Open Next.js Dev Tools" [ref=e149] [cursor=pointer]:
+    - img [ref=e150]
