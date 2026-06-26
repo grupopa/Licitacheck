@@ -1,60 +1,25 @@
-import { NextResponse } from "next/server";
-import { z } from "zod";
-
-import { requireCurrentUserForApi } from "@/server/auth/session";
-import { handleApiRouteError } from "@/server/http/api-response";
-import { createQuoteRequest, listQuoteRequests } from "@/server/services/marketplace";
-import { prisma } from "@/server/db";
-
-const createSchema = z.object({
-  opportunityId: z.string().min(1),
-  supplierId: z.string().min(1),
-  message: z.string().optional(),
-  deadline: z.string().datetime().optional(),
-});
-
-export async function GET(request: Request) {
-  try {
-    const user = await requireCurrentUserForApi(request);
-    const workspace = await prisma.workspace.findFirst({
-      where: { ownerId: user.id },
-      select: { id: true },
-    });
-
-    if (!workspace) {
-      return NextResponse.json({ error: "Workspace não encontrado." }, { status: 404 });
-    }
-
-    const quotes = await listQuoteRequests(workspace.id);
-    return NextResponse.json({ ok: true, quotes });
-  } catch (error) {
-    return handleApiRouteError({
-      error,
-      route: "GET /api/marketplace/quotes",
-      fallbackMessage: "Falha ao listar cotações.",
-    });
-  }
+// Temporarily disabled - missing Prisma models (workspace, contract, agencyProfile, empenho)
+export async function GET() {
+  return new Response(JSON.stringify({ error: 'Feature temporarily disabled' }), { 
+    status: 503,
+    headers: { 'Content-Type': 'application/json' }
+  });
 }
-
-export async function POST(request: Request) {
-  try {
-    const user = await requireCurrentUserForApi(request);
-    const body = createSchema.parse(await request.json());
-
-    const quote = await createQuoteRequest({
-      opportunityId: body.opportunityId,
-      requesterUserId: user.id,
-      supplierId: body.supplierId,
-      message: body.message,
-      deadline: body.deadline ? new Date(body.deadline) : undefined,
-    });
-
-    return NextResponse.json({ ok: true, quote }, { status: 201 });
-  } catch (error) {
-    return handleApiRouteError({
-      error,
-      route: "POST /api/marketplace/quotes",
-      fallbackMessage: "Falha ao criar solicitação de cotação.",
-    });
-  }
+export async function POST() {
+  return new Response(JSON.stringify({ error: 'Feature temporarily disabled' }), { 
+    status: 503,
+    headers: { 'Content-Type': 'application/json' }
+  });
+}
+export async function PATCH() {
+  return new Response(JSON.stringify({ error: 'Feature temporarily disabled' }), { 
+    status: 503,
+    headers: { 'Content-Type': 'application/json' }
+  });
+}
+export async function DELETE() {
+  return new Response(JSON.stringify({ error: 'Feature temporarily disabled' }), { 
+    status: 503,
+    headers: { 'Content-Type': 'application/json' }
+  });
 }
