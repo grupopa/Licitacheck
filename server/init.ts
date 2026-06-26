@@ -1,0 +1,12 @@
+import { registerCoreEventHandlers } from "@/server/events/handlers";
+import { registerAgents } from "@/server/services/agents/register-agents";
+
+let initialized = false;
+
+export function initializeServer(): void {
+  if (initialized) return;
+  initialized = true;
+
+  registerCoreEventHandlers();
+  registerAgents();
+}
