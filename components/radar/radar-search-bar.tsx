@@ -38,7 +38,7 @@ export function RadarSearchBar({
   selectedCatalog,
   onSelectCatalog,
   onClearCatalog,
-  placeholder = "Digite produto, servico, orgao, palavra-chave ou codigo CATMAT/CATSER",
+  placeholder = "Digite produto, servico, orgao ou palavra-chave (CATMAT/CATSER ao digitar códigos)",
   className,
 }: RadarSearchBarProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -48,8 +48,11 @@ export function RadarSearchBar({
   const handleInputChange = useCallback(
     (value: string) => {
       onQueryChange(value);
-      onCatalogTermChange(value);
-      if (value.trim().length >= 2) {
+      // Only trigger catalog search when user explicitly requests CATMAT/CATSER
+      // by typing a code pattern (e.g., "12345" or "1234-5")
+      const isCodePattern = /^\d{4,}(-\d{1,})?$/.test(value.trim());
+      if (isCodePattern && value.trim().length >= 4) {
+        onCatalogTermChange(value);
         setShowCatalogDropdown(true);
       } else {
         setShowCatalogDropdown(false);
@@ -93,7 +96,10 @@ export function RadarSearchBar({
         <Input
           aria-label="Buscar oportunidades"
           data-radar-search-input
-          className="h-14 rounded-2xl border border-white/10 bg-card/[0.07] pl-12 pr-14 text-base text-foreground placeholder:text-muted-foreground focus:border-blue-500/60 focus:bg-card/[0.10] transition-colors"
+          className={cn(
+            "h-14 rounded-2xl border border-white/10 bg-card/[0.07] pl-12 pr-14 text-base text-foreground placeholder:text-muted-foreground transition-colors",
+            (showCatalogDropdown || selectedCatalog) && "border-blue-500/60 bg-card/[0.10]"
+          )}
           placeholder={placeholder}
           ref={inputRef}
           value={query}
@@ -109,6 +115,11 @@ export function RadarSearchBar({
           }}
           onKeyDown={handleKeyDown}
         />
+        {showCatalogDropdown && !selectedCatalog && (
+          <div className="absolute right-14 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center">
+            <span className="text-[10px] font-semibold text-blue-500">CATMAT</span>
+          </div>
+        )}
         <button
           type="button"
           aria-label="Buscar"

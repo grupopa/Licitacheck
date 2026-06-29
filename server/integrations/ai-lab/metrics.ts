@@ -5,6 +5,8 @@
  * Rastreia chamadas, latência, erros e uso por capacidade.
  */
 
+import { randomUUID } from "node:crypto";
+
 import { logger } from "@/server/logging/logger";
 
 const metricsLogger = logger.child({ scope: "ai-lab-metrics" });
@@ -195,4 +197,71 @@ export async function measureAiLabLatency<T>(
 
     throw error;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Histórico de métricas (snapshots ao longo do tempo)
+// ---------------------------------------------------------------------------
+
+/**
+ * Snapshot agregado de todas as operações em um instante.
+ */
+export type AiLabMetricsSnapshot = Record<AiLabOperation, Readonly<OperationMetrics>>;
+
+/**
+ * Entrada de histórico: um snapshot carimbado com id e timestamp.
+ */
+export interface AiLabMetricsHistoryEntry {
+  instanceId: string;
+  capturedAt: string;
+  metrics: AiLabMetricsSnapshot;
+}
+
+/** Número máximo de entradas mantidas no histórico. */
+export const AI_LAB_METRICS_HISTORY_LIMIT = 24;
+
+/**
+ * Cria uma entrada de histórico a partir de um snapshot de métricas.
+ */
+export function createHistoryEntry(snapshot: AiLabMetricsSnapshot): AiLabMetricsHistoryEntry {
+  return {
+    instanceId: randomUUID(),
+    capturedAt: new Date().toISOString(),
+    metrics: snapshot,
+  };
+}
+
+/**
+ * Normaliza uma lista de entradas (possivelmente vinda de storage não confiável),
+ * descartando valores nulos ou malformados (sem instanceId ou sem métricas).
+ */
+export function normalizeHistoryEntries(entries: unknown[]): AiLabMetricsHistoryEntry[] {
+  if (!Array.isArray(entries)) {
+    return [];
+  }
+
+  return entries.filter((entry): entry is AiLabMetricsHistoryEntry => {
+    if (!entry || typeof entry !== "object") {
+      return false;
+    }
+    const candidate = entry as Partial<AiLabMetricsHistoryEntry>;
+    return (
+      typeof candidate.instanceId === "string" &&
+      candidate.instanceId.length > 0 &&
+      typeof candidate.metrics === "object" &&
+      candidate.metrics !== null
+    );
+  });
+}
+
+/**
+ * Anexa um novo snapshot ao histórico, mantendo apenas as entradas mais recentes
+ * (até AI_LAB_METRICS_HISTORY_LIMIT).
+ */
+export function appendHistoryEntry(
+  history: AiLabMetricsHistoryEntry[],
+  snapshot: AiLabMetricsSnapshot
+): AiLabMetricsHistoryEntry[] {
+  const next = [...history, createHistoryEntry(snapshot)];
+  return next.slice(-AI_LAB_METRICS_HISTORY_LIMIT);
 }

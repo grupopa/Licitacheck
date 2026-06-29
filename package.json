@@ -80,6 +80,7 @@
     "7zip-bin": "^5.2.0",
     "adm-zip": "^0.5.17",
     "arctic": "^3.7.0",
+    "bcryptjs": "^3.0.3",
     "cheerio": "^1.2.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

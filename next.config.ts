@@ -32,6 +32,7 @@ const nextConfig: NextConfig = {
   typedRoutes: true,
   compress: true,
   poweredByHeader: false,
+  allowedDevOrigins: ["192.168.0.68", "localhost"],
   images: {
     formats: ["image/avif", "image/webp"],
     qualities: [75, 100],

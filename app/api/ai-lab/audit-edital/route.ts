@@ -4,37 +4,67 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+
+import { requireCurrentUserForApi } from "@/server/auth/session";
+import {
+  auditEdital,
+  isEnabled,
+  resolveAiLabApiKey,
+  type AuditEditalInput
+} from "@/server/integrations/ai-lab";
+
+const auditEditalBodySchema = z.object({
+  texto: z.string().min(100, "Texto do edital muito curto.")
+});
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { texto } = body;
+    await requireCurrentUserForApi(request);
 
-    if (!texto || texto.trim().length < 100) {
-      return NextResponse.json({ error: "Texto do edital muito curto." }, { status: 400 });
+    if (!isEnabled()) {
+      return NextResponse.json(
+        { error: "AI Lab esta desabilitado.", code: "AI_LAB_DISABLED" },
+        { status: 503 }
+      );
     }
 
-    const aiLabUrl = process.env.AI_LAB_BASE_URL || "http://localhost:3001";
-    const apiKey = process.env.AI_LAB_API_KEY || "";
-
-    const res = await fetch(`${aiLabUrl}/api/v1/audit/edital/text`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": apiKey,
-      },
-      body: JSON.stringify({ texto }),
-    });
-
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      return NextResponse.json({ error: err.error || "Erro na auditoria" }, { status: res.status });
+    const parsed = auditEditalBodySchema.safeParse(await request.json());
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? "Dados invalidos.", code: "VALIDATION_ERROR" },
+        { status: 400 }
+      );
     }
 
-    const data = await res.json();
-    return NextResponse.json(data);
+    const apiKey = await resolveAiLabApiKey({});
+    if (!apiKey) {
+      return NextResponse.json(
+        { error: "Chave de API do AI Lab nao configurada.", code: "AI_LAB_NO_API_KEY" },
+        { status: 503 }
+      );
+    }
+
+    const input: AuditEditalInput = {
+      texto: parsed.data.texto
+    };
+
+    const result = await auditEdital(input, apiKey);
+    if (!result) {
+      return NextResponse.json(
+        { error: "Erro na auditoria", code: "AI_LAB_AUDIT_FAILED" },
+        { status: 502 }
+      );
+    }
+
+    return NextResponse.json(result);
   } catch (error) {
-    console.error("Erro no proxy audit-edital:", error);
-    return NextResponse.json({ error: "Erro interno ao auditar edital." }, { status: 500 });
+    const status = error instanceof Error && "statusCode" in (error as object)
+      ? Number((error as { statusCode?: unknown }).statusCode) || 500
+      : 500;
+
+    const message = error instanceof Error ? error.message : "Erro interno ao auditar edital.";
+
+    return NextResponse.json({ error: message }, { status });
   }
 }

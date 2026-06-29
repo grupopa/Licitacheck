@@ -1183,11 +1183,35 @@ export function RadarOpportunitiesPanel() {
 
     startTransition(async () => {
       try {
-        const result = await fetch(`/api/radar/opportunities?${params.toString()}`, {
+        // AI Lab é a fonte principal
+        const result = await fetch(`/api/radar/opportunities/ai-lab?${params.toString()}`, {
           method: "GET"
         });
 
         if (!result.ok) {
+          // Fallback para AI Lab com query modificada se falhar
+          // Timeout de 3s para não bloquear a UI
+          const fallbackController = new AbortController();
+          const fallbackTimeout = setTimeout(() => fallbackController.abort(), 3000);
+
+          try {
+            const fallbackResult = await fetch(
+              `/api/radar/opportunities/ai-lab?${params.toString()}&fallback=true`,
+              { method: "GET", signal: fallbackController.signal }
+            );
+
+            if (fallbackResult.ok) {
+              const fallbackPayload = (await fallbackResult.json()) as RadarSearchResponse;
+              setResponse(fallbackPayload);
+              setFiltersCollapsed(true);
+              clearTimeout(fallbackTimeout);
+              return;
+            }
+          } catch {
+            // Fallback falhou ou timeout - ignorar
+          }
+          clearTimeout(fallbackTimeout);
+
           const payload = (await result.json().catch(() => null)) as { error?: string } | null;
           setError(payload?.error ?? "Falha ao carregar licitações do Radar.");
           setAiSearchSummary(null);
@@ -1202,8 +1226,9 @@ export function RadarOpportunitiesPanel() {
         if (mode === "preferencias" && snapshot.query && payload.total === 0) {
           const fallbackParams = new URLSearchParams(params);
           fallbackParams.delete("query");
+          // OTIMIZAÇÃO: Usar rota AI Lab em vez da rota pesada
           const fallbackResult = await fetch(
-            `/api/radar/opportunities?${fallbackParams.toString()}`,
+            `/api/radar/opportunities/ai-lab?${fallbackParams.toString()}`,
             { method: "GET" }
           );
           if (fallbackResult.ok) {
@@ -1222,7 +1247,7 @@ export function RadarOpportunitiesPanel() {
         setAiSearchSummary(aiFeedback.summary);
         setAiSearchSignals(aiFeedback.signals);
 
-        // Pré-carrega todas as páginas em background para o campo "Refinar"
+        // Pré-carrega próximas páginas em background (LIMITADO para não sobrecarregar)
         bgFetchAbortRef.current?.abort();
         const bgController = new AbortController();
         bgFetchAbortRef.current = bgController;
@@ -1231,17 +1256,22 @@ export function RadarOpportunitiesPanel() {
         setRefineQuery("");
         const totalPages = payload.pageSize > 0 ? Math.ceil(payload.total / payload.pageSize) : 1;
         const BG_FETCH_MAX_TOTAL = 2000;
-        if (totalPages > 1 && payload.total <= BG_FETCH_MAX_TOTAL) {
+        // OTIMIZAÇÃO: Limitar pré-carregamento para no máximo 5 páginas seguintes
+        const BG_FETCH_MAX_PAGES = 5;
+        const pagesToPreload = Math.min(totalPages, BG_FETCH_MAX_PAGES + 1);
+        if (totalPages > 1 && payload.total <= BG_FETCH_MAX_TOTAL && pagesToPreload > 1) {
           setBgFetchProgress({ loaded: payload.items.length, total: payload.total });
           void (async () => {
             const accumulated: RadarOpportunity[] = [...dedupeRadarOpportunities(payload.items)];
-            for (let p = 2; p <= totalPages; p++) {
+            // Pré-carrega apenas as próximas 5 páginas (não todas!)
+            for (let p = 2; p <= pagesToPreload; p++) {
               if (bgController.signal.aborted) return;
               try {
                 const pageParams = new URLSearchParams(params);
                 pageParams.set("page", String(p));
+                // OTIMIZAÇÃO: Usar rota AI Lab (rápida) em vez da rota pesada
                 const res = await fetch(
-                  `/api/radar/opportunities?${pageParams.toString()}`,
+                  `/api/radar/opportunities/ai-lab?${pageParams.toString()}`,
                   { signal: bgController.signal }
                 );
                 if (!res.ok || bgController.signal.aborted) break;
@@ -1311,7 +1341,8 @@ export function RadarOpportunitiesPanel() {
     params.set("page", String(nextPage));
     params.set("pageSize", String(RADAR_SEARCH_PAGE_SIZE));
 
-    fetch(`/api/radar/opportunities?${params.toString()}`, { method: "GET" })
+    // OTIMIZAÇÃO: Usar rota AI Lab (rápida) em vez da rota pesada
+    fetch(`/api/radar/opportunities/ai-lab?${params.toString()}`, { method: "GET" })
       .then(async (result) => {
         if (!result.ok) return;
         const payload = (await result.json()) as RadarSearchResponse;

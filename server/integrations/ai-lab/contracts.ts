@@ -23,31 +23,43 @@ export interface AiLabDocumentUpload {
 // ---------------------------------------------------------------------------
 
 export interface RadarSearchInput {
-  q?: string;
+  query?: string;
   source?: string;
   uf?: string;
   modalidade?: number;
   minRelevance?: number;
   limit?: number;
   offset?: number;
+  somenteAbertas?: boolean;
+  daysBack?: number;
 }
 
 export interface RadarOpportunity {
   id: string;
-  numeroControlePNCP: string | null;
   source: string;
-  cnpjOrgao: string | null;
-  razaoSocialOrgao: string | null;
+  externalId?: string;
+  numeroControlePNCP: string | null;
+  orgao: string | null;  // Nome do órgão (e.g. "MUNICIPIO DE MARACANAU")
+  cnpj?: string | null;  // Extraído de rawData.orgaoEntidade.cnpj se disponível
   uf: string;
   municipio: string | null;
   modalidade: string | null;
-  objetoCompra: string;
-  valorEstimado: number | null;
+  numero?: string | null;
+  objeto: string;  // Objeto da compra
+  valorTotalEstimado: number | null;
   dataPublicacao: string | null;
   dataAberturaProposta: string | null;
-  linkSistemaOrigem: string | null;
-  relevanceScore: number | null;
-  filterId: string | null;
+  dataEncerramentoProposta?: string | null;
+  status?: string;
+  linkProcesso?: string | null;  // Link para o processo
+  linkEdital?: string | null;
+  linkSistemaOrigem?: string | null;  // Alias para linkProcesso
+  relevanceScore?: number | null;  // Alias para confidence (0-1)
+  confidence?: number | null;  // Confiança da AI (0-1)
+  filterId?: string | null;
+  rawText?: string | null;
+  rawData?: Record<string, unknown>;
+  queryTextNormalized?: string | null;
   createdAt: string;
 }
 
@@ -240,6 +252,21 @@ export interface AnalyzeEditalOutput {
     model?: string;
     latencyMs?: number;
   };
+}
+
+// ---------------------------------------------------------------------------
+// Compliance: Audit + Due Diligence
+// ---------------------------------------------------------------------------
+
+export interface AuditEditalInput {
+  texto: string;
+}
+
+export interface DueDiligenceInput {
+  cnpj: string;
+  dados_receita?: unknown;
+  ceis?: unknown;
+  cnep?: unknown;
 }
 
 // ---------------------------------------------------------------------------

@@ -4634,7 +4634,7 @@ function buildDocumentNotes(input: {
   return notes.size > 0 ? [...notes].join(" ") : null;
 }
 
-async function getAnalysisOrThrow(userId: string, analysisId: string) {
+export async function getAnalysisOrThrow(userId: string, analysisId: string) {
   const analysis = await prisma.analysis.findUnique({
     where: {
       id: analysisId

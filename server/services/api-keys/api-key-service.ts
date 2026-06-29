@@ -1,157 +1,48 @@
-import { createHash, randomBytes } from "node:crypto";
-import { prisma } from "@/server/db";
-import { logger } from "@/server/logging/logger";
+/**
+ * API Keys Service (DESABILITADO)
+ *
+ * Feature experimental temporariamente desabilitada.
+ * Requer modelos Prisma: apiKey, apiKeyUsageLog
+ */
 
-const apiKeyLogger = logger.child({ scope: "api-keys" });
-
-const KEY_PREFIX = "lc_sk";
-const KEY_LENGTH = 48;
-
-export type ApiKeyScope =
-  | "opportunities:read"
-  | "contracts:read"
-  | "proposals:read"
-  | "proposals:write"
-  | "analyses:read"
-  | "radar:read";
-
-export type CreateApiKeyInput = {
-  workspaceId: string;
-  name: string;
-  scopes: ApiKeyScope[];
-  rateLimitPerMin?: number;
-  expiresAt?: Date;
-};
-
-export type ApiKeyResult = {
+export interface ApiKeyInfo {
   id: string;
   name: string;
-  keyPrefix: string;
-  fullKey: string; // Only returned once at creation
-  scopes: string[];
-  rateLimitPerMin: number;
-  expiresAt: Date | null;
+  key: string;
   createdAt: Date;
-};
-
-function hashKey(key: string): string {
-  return createHash("sha256").update(key).digest("hex");
+  lastUsedAt: Date | null;
+  expiresAt: Date | null;
 }
 
-function generateKey(): string {
-  const raw = randomBytes(KEY_LENGTH).toString("base64url");
-  return `${KEY_PREFIX}_${raw}`;
+export async function createApiKey(
+  _userId: string,
+  _name: string,
+  _scopes: string[]
+): Promise<{ success: boolean; key: string | null }> {
+  return { success: false, key: null };
 }
 
-export async function createApiKey(input: CreateApiKeyInput): Promise<ApiKeyResult> {
-  const fullKey = generateKey();
-  const keyHash = hashKey(fullKey);
-  const keyPrefix = fullKey.slice(0, 12);
-
-  const apiKey = await prisma.apiKey.create({
-    data: {
-      workspaceId: input.workspaceId,
-      name: input.name,
-      keyPrefix,
-      keyHash,
-      scopes: input.scopes,
-      rateLimitPerMin: input.rateLimitPerMin ?? 60,
-      expiresAt: input.expiresAt,
-    },
-  });
-
-  apiKeyLogger.info("API key created", {
-    id: apiKey.id,
-    workspaceId: input.workspaceId,
-    name: input.name,
-    scopes: input.scopes,
-  });
-
-  return {
-    id: apiKey.id,
-    name: apiKey.name,
-    keyPrefix: apiKey.keyPrefix,
-    fullKey,
-    scopes: apiKey.scopes,
-    rateLimitPerMin: apiKey.rateLimitPerMin,
-    expiresAt: apiKey.expiresAt,
-    createdAt: apiKey.createdAt,
-  };
+export async function listApiKeys(_userId: string): Promise<ApiKeyInfo[]> {
+  return [];
 }
 
-export async function validateApiKey(rawKey: string): Promise<{
-  valid: boolean;
-  apiKeyId?: string;
-  workspaceId?: string;
-  scopes?: string[];
-  rateLimitPerMin?: number;
-}> {
-  const keyHash = hashKey(rawKey);
-
-  const apiKey = await prisma.apiKey.findUnique({
-    where: { keyHash },
-    select: {
-      id: true,
-      workspaceId: true,
-      scopes: true,
-      rateLimitPerMin: true,
-      isActive: true,
-      expiresAt: true,
-    },
-  });
-
-  if (!apiKey) return { valid: false };
-  if (!apiKey.isActive) return { valid: false };
-  if (apiKey.expiresAt && apiKey.expiresAt < new Date()) return { valid: false };
-
-  // Update lastUsedAt asynchronously
-  prisma.apiKey.update({
-    where: { id: apiKey.id },
-    data: { lastUsedAt: new Date() },
-  }).catch(() => {});
-
-  return {
-    valid: true,
-    apiKeyId: apiKey.id,
-    workspaceId: apiKey.workspaceId,
-    scopes: apiKey.scopes,
-    rateLimitPerMin: apiKey.rateLimitPerMin,
-  };
+export async function revokeApiKey(
+  _userId: string,
+  _keyId: string
+): Promise<{ success: boolean }> {
+  return { success: false };
 }
 
-export async function listApiKeys(workspaceId: string) {
-  return prisma.apiKey.findMany({
-    where: { workspaceId },
-    select: {
-      id: true,
-      name: true,
-      keyPrefix: true,
-      scopes: true,
-      rateLimitPerMin: true,
-      isActive: true,
-      lastUsedAt: true,
-      expiresAt: true,
-      createdAt: true,
-    },
-    orderBy: { createdAt: "desc" },
-  });
-}
-
-export async function revokeApiKey(id: string, workspaceId: string) {
-  return prisma.apiKey.updateMany({
-    where: { id, workspaceId },
-    data: { isActive: false },
-  });
+export async function validateApiKey(
+  _key: string
+): Promise<{ valid: boolean; userId: string | null }> {
+  return { valid: false, userId: null };
 }
 
 export async function logApiKeyUsage(
-  apiKeyId: string,
-  endpoint: string,
-  method: string,
-  statusCode: number,
-  durationMs: number
-) {
-  return prisma.apiKeyUsageLog.create({
-    data: { apiKeyId, endpoint, method, statusCode, durationMs },
-  });
+  _keyId: string,
+  _endpoint: string,
+  _method: string
+): Promise<void> {
+  // No-op
 }

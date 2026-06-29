@@ -5,7 +5,7 @@ import { aiLabConfig } from "@/server/integrations/ai-lab/config";
 describe("aiLabConfig", () => {
   it("baseUrl returns a string", () => {
     expect(typeof aiLabConfig.baseUrl()).toBe("string");
-    expect(aiLabConfig.baseUrl()).toContain("run.app");
+    expect(aiLabConfig.baseUrl()).toMatch(/^https?:\/\//);
   });
 
   it("apiKey returns a string", () => {
@@ -45,16 +45,16 @@ describe("aiLabConfig", () => {
     expect(aiLabConfig.chatTimeoutMs()).toBeGreaterThan(0);
   });
 
-  it("analysisTimeoutMs returns 10 minutes", () => {
-    expect(aiLabConfig.analysisTimeoutMs()).toBe(600_000);
+  it("analysisTimeoutMs returns 15 minutes", () => {
+    expect(aiLabConfig.analysisTimeoutMs()).toBe(900_000);
   });
 
   it("jobPollIntervalMs is 3 seconds", () => {
     expect(aiLabConfig.jobPollIntervalMs).toBe(3_000);
   });
 
-  it("jobMaxWaitMs is 10 minutes", () => {
-    expect(aiLabConfig.jobMaxWaitMs).toBe(600_000);
+  it("jobMaxWaitMs is 15 minutes", () => {
+    expect(aiLabConfig.jobMaxWaitMs).toBe(900_000);
   });
 
   it("defaultHeaders includes X-API-Key", () => {

@@ -5,6 +5,7 @@ import {
   Calculator,
   ClipboardList,
   FileCheck2,
+  PackageCheck,
   Search,
   ShieldCheck,
   Waves,
@@ -83,6 +84,16 @@ const toolCards: ToolCard[] = [
     description:
       "Consulte TCU, CEIS e CNEP para múltiplos CNPJs de uma vez. Verifique concorrentes ou valide habilitação em lote.",
     href: "/ferramentas/certidoes-tcu",
+    category: "essential"
+  },
+  {
+    id: "recebimento",
+    featureKey: "CONTRACT_RECEIPT",
+    icon: PackageCheck,
+    title: "Monitor de Recebimento Contratual",
+    description:
+      "Acompanhe prazos de recebimento provisório e definitivo (Art. 140, Lei 14.133) com checklist e alertas de vencimento.",
+    href: "/ferramentas/recebimento",
     category: "essential"
   },
   {

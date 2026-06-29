@@ -60,6 +60,14 @@ export const schedules: ScheduleEntry[] = [
     description: "Incremental PNCP sync (every 30 minutes)",
   },
   {
+    id: "radar-sync-ai-lab-incremental",
+    cron: "*/30 * * * *",
+    service: "RadarSyncWorkflow",
+    handler: "runAiLabSync",
+    description: "AI Lab incremental sync (every 30 minutes)",
+    payload: { reason: "scheduled-ai-lab-incremental", incremental: true },
+  },
+  {
     id: "daily-digest",
     cron: "0 10 * * *",
     service: "DigestWorkflow",
