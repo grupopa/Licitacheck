@@ -4,7 +4,21 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CheckCircle2, Loader2, Sparkles } from "lucide-react";
+import {
+  ArrowRight,
+  CheckCircle2,
+  Loader2,
+  Sparkles,
+  MapPin,
+  Tag,
+  Building2,
+  Search,
+  ChevronRight,
+  Info,
+  AlertCircle,
+  Star,
+  Zap
+} from "lucide-react";
 
 import type { BrazilState } from "@/lib/brazil-geo";
 import { formatCnpj, isValidCnpj, normalizeCnpj } from "@/lib/cnpj";
@@ -80,6 +94,14 @@ type RadarOpportunitiesResponse = {
   total?: number;
 };
 
+type OnboardingPreviewResponse = {
+  ok?: boolean;
+  error?: string;
+  items?: OpportunityPreviewItem[];
+  total?: number;
+  withinRadius?: number;
+};
+
 type AlertCreateResponse = {
   error?: string;
   alert?: {
@@ -112,75 +134,36 @@ function normalizePreferences(input: Partial<WizardPreferences> | null | undefin
 }
 
 function formatOpeningDate(value: string | null | undefined) {
-  if (!value) {
-    return "Abertura não informada";
-  }
-
+  if (!value) return "Abertura não informada";
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return "Abertura não informada";
-  }
-
+  if (Number.isNaN(date.getTime())) return "Abertura não informada";
   return date.toLocaleDateString("pt-BR");
 }
 
 function formatDistanceKm(value: number | null | undefined) {
-  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
-    return "Distância não informada";
-  }
-
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return "Distância não informada";
   return `${Math.round(value)} km`;
 }
 
 function decisionLabel(action: OpportunityPreviewItem["decisionAction"]) {
-  if (action === "PRIORIZAR") {
-    return "Alta prioridade";
-  }
-
-  if (action === "ANALISAR") {
-    return "Avaliar restrições";
-  }
-
-  if (action === "MONITORAR") {
-    return "Monitorar";
-  }
-
+  if (action === "PRIORIZAR") return "Alta prioridade";
+  if (action === "ANALISAR") return "Avaliar restrições";
+  if (action === "MONITORAR") return "Monitorar";
   return "Sem recomendação";
 }
 
 function decisionTone(action: OpportunityPreviewItem["decisionAction"]) {
-  if (action === "PRIORIZAR") {
-    return "border-emerald-300 bg-emerald-50 text-emerald-700";
-  }
-
-  if (action === "ANALISAR") {
-    return "border-amber-300 bg-amber-50 text-amber-700";
-  }
-
-  if (action === "MONITORAR") {
-    return "border-blue-300 bg-blue-50 text-blue-700";
-  }
-
+  if (action === "PRIORIZAR") return "border-emerald-300 bg-emerald-50 text-emerald-700";
+  if (action === "ANALISAR") return "border-amber-300 bg-amber-50 text-amber-700";
+  if (action === "MONITORAR") return "border-blue-300 bg-blue-50 text-blue-700";
   return "border-slate-300 bg-slate-50 text-muted-foreground";
 }
 
 function fitTierLabel(tier: OpportunityPreviewItem["profileFitTier"], score: number | null | undefined) {
-  if (tier === "HIGH") {
-    return "Aderência alta";
-  }
-
-  if (tier === "MEDIUM") {
-    return "Aderência média";
-  }
-
-  if (tier === "LOW") {
-    return "Aderência baixa";
-  }
-
-  if (typeof score === "number" && Number.isFinite(score)) {
-    return `${Math.round(score)}% de aderência`;
-  }
-
+  if (tier === "HIGH") return "Aderência alta";
+  if (tier === "MEDIUM") return "Aderência média";
+  if (tier === "LOW") return "Aderência baixa";
+  if (typeof score === "number" && Number.isFinite(score)) return `${Math.round(score)}% de aderência`;
   return "Aderência em análise";
 }
 
@@ -188,14 +171,9 @@ function buildOpportunityReasons(item: OpportunityPreviewItem) {
   const directReasons = [
     ...(item.decisionReasons ?? []),
     ...(item.profileFitReasons ?? [])
-  ]
-    .map((reason) => reason.trim())
-    .filter(Boolean);
+  ].map((reason) => reason.trim()).filter(Boolean);
   const uniqueReasons = Array.from(new Set(directReasons)).slice(0, 3);
-
-  if (uniqueReasons.length > 0) {
-    return uniqueReasons;
-  }
+  if (uniqueReasons.length > 0) return uniqueReasons;
 
   const fallbackReasons: string[] = [];
   if (item.decisionAction === "PRIORIZAR") {
@@ -205,16 +183,21 @@ function buildOpportunityReasons(item: OpportunityPreviewItem) {
   } else if (item.decisionAction === "MONITORAR") {
     fallbackReasons.push("Pode ser útil acompanhar, mas ainda não virou prioridade operacional.");
   }
-
-  if (item.modality) {
-    fallbackReasons.push(`Modalidade ${item.modality} compatível com os filtros salvos.`);
-  }
-
+  if (item.modality) fallbackReasons.push(`Modalidade ${item.modality} compatível com os filtros salvos.`);
   if (typeof item.distanceFromReferenceKm === "number" && Number.isFinite(item.distanceFromReferenceKm)) {
     fallbackReasons.push(`Distância operacional estimada em ${formatDistanceKm(item.distanceFromReferenceKm)}.`);
   }
-
   return fallbackReasons.slice(0, 3);
+}
+
+type StepStatus = "pending" | "current" | "completed";
+
+interface WizardStep {
+  id: string;
+  title: string;
+  description: string;
+  icon: React.ReactNode;
+  instruction: string;
 }
 
 export function RadarTimeToValueWizard({
@@ -245,10 +228,10 @@ export function RadarTimeToValueWizard({
   const [error, setError] = useState<string | null>(null);
   const [isCreatingAlert, setIsCreatingAlert] = useState(false);
   const [alertCreated, setAlertCreated] = useState(false);
+  const [showTooltip, setShowTooltip] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-
     async function hydrateSavedPreferences() {
       try {
         const response = await fetch("/api/radar/preferences", {
@@ -259,9 +242,7 @@ export function RadarTimeToValueWizard({
           | RadarPreferencesHydrationResponse
           | null;
 
-        if (!response.ok || cancelled) {
-          return;
-        }
+        if (!response.ok || cancelled) return;
 
         const normalized = normalizePreferences(payload?.preferences);
         setPreferences(normalized);
@@ -275,25 +256,48 @@ export function RadarTimeToValueWizard({
         // Keep server-provided initial values when client hydration fails.
       }
     }
-
     void hydrateSavedPreferences();
-
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [initialBusinessProfile]);
 
-  const steps = useMemo(
-    () => [
-      "CNPJ e CNAE",
-      "Palavras-chave",
-      "Região e raio",
-      "Licitações iniciais"
-    ],
-    []
-  );
+  const steps: WizardStep[] = useMemo(() => [
+    {
+      id: "cnpj",
+      title: "Sua Empresa",
+      description: "CNPJ e CNAE",
+      icon: <Building2 className="h-5 w-5" />,
+      instruction: "Digite o CNPJ da sua empresa para identificarmos automaticamente seu CNAE e gerarmos palavras-chave relevantes."
+    },
+    {
+      id: "keywords",
+      title: "Segmentos",
+      description: "Palavras-chave",
+      icon: <Tag className="h-5 w-5" />,
+      instruction: "Personalize os segmentos de mercado. Palavras separadas por vírgula ajudam o Radar a encontrar licitações do seu interesse."
+    },
+    {
+      id: "region",
+      title: "Região",
+      description: "UF e cidade",
+      icon: <MapPin className="h-5 w-5" />,
+      instruction: "Selecione os estados onde você atua e defina sua cidade base para priorizarmos oportunidades na sua região."
+    },
+    {
+      id: "results",
+      title: "Resultados",
+      description: "Licitações",
+      icon: <Search className="h-5 w-5" />,
+      instruction: "Visualize as primeiras oportunidades identificadas para você e ative alertas para receber novidades automaticamente."
+    }
+  ], []);
 
   const progressPercent = Math.round(((stepIndex + 1) / steps.length) * 100);
+
+  function getStepStatus(index: number): StepStatus {
+    if (index < stepIndex) return "completed";
+    if (index === stepIndex) return "current";
+    return "pending";
+  }
 
   function toggleUf(uf: string) {
     setPreferences((current) => {
@@ -332,9 +336,7 @@ export function RadarTimeToValueWizard({
       const requestPreferences = normalizePreferences(preferences);
       const response = await fetch("/api/radar/preferences/magic", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           cnpj: normalized,
           apply: true,
@@ -353,7 +355,7 @@ export function RadarTimeToValueWizard({
       setBusinessProfile(payload?.businessProfile ?? null);
       setMagicCnpj(formatCnpj(payload?.businessProfile?.cnpj ?? normalized));
       setStepIndex(1);
-      setFeedback("CNPJ validado e preferências iniciais geradas com base no CNAE.");
+      setFeedback("CNPJ validado! Geramos palavras-chave e preferências automaticamente. Clique em 'Próximo' para continuar.");
     } catch {
       setError("Falha de comunicação ao validar CNPJ.");
     } finally {
@@ -368,11 +370,11 @@ export function RadarTimeToValueWizard({
 
     try {
       const requestPreferences = normalizePreferences(preferences);
+
+      // First save preferences
       const saveResponse = await fetch("/api/radar/preferences", {
         method: "PUT",
-        headers: {
-          "Content-Type": "application/json"
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           keywords: requestPreferences.keywords,
           ufs: requestPreferences.ufs,
@@ -393,67 +395,50 @@ export function RadarTimeToValueWizard({
       const savedPreferences = normalizePreferences(savePayload?.preferences ?? requestPreferences);
       setPreferences(savedPreferences);
 
-      const queryParams = new URLSearchParams();
-      queryParams.set("somenteAbertas", "1");
-      queryParams.set("daysBack", String(savedPreferences.daysBack));
-      queryParams.set("page", "1");
-      queryParams.set("pageSize", "30");
-      if (savedPreferences.keywords.trim()) {
-        queryParams.set("query", savedPreferences.keywords.trim());
-      }
+      // Use AI Lab as the primary source for opportunities
+      const searchParams = new URLSearchParams();
+      searchParams.set("daysBack", String(savedPreferences.daysBack));
+      searchParams.set("page", "1");
+      searchParams.set("pageSize", "10");
+      searchParams.set("somenteAbertas", "true");
+      if (savedPreferences.keywords.trim()) searchParams.set("q", savedPreferences.keywords.trim());
+      if (savedPreferences.city.trim()) searchParams.set("city", savedPreferences.city.trim());
+      for (const uf of savedPreferences.ufs) searchParams.append("uf", uf);
+      for (const modality of savedPreferences.modalities) searchParams.append("modality", modality);
 
-      if (savedPreferences.city.trim()) {
-        queryParams.set("city", savedPreferences.city.trim());
-      }
-      for (const uf of savedPreferences.ufs) {
-        queryParams.append("uf", uf);
-      }
-      for (const modality of savedPreferences.modalities) {
-        queryParams.append("modality", modality);
-      }
-
-      const opportunitiesResponse = await fetch(`/api/radar/opportunities?${queryParams.toString()}`, {
-        method: "GET",
-        cache: "no-store"
+      const previewResponse = await fetch(`/api/radar/opportunities/ai-lab?${searchParams.toString()}`, {
+        method: "GET"
       });
-      const opportunitiesPayload =
-        (await opportunitiesResponse.json().catch(() => null)) as RadarOpportunitiesResponse | null;
+      const previewPayload = (await previewResponse.json().catch(() => null)) as
+        | OnboardingPreviewResponse
+        | null;
 
-      if (!opportunitiesResponse.ok) {
-        setError(opportunitiesPayload?.error ?? "Falha ao buscar licitações para seu perfil.");
+      if (!previewResponse.ok) {
+        setError(previewPayload?.error ?? "Falha ao buscar licitações para seu perfil.");
         return;
       }
 
-      const allItems = opportunitiesPayload?.items ?? [];
-      const radiusFiltered = allItems.filter((item) => {
-        if (typeof item.distanceFromReferenceKm !== "number" || !Number.isFinite(item.distanceFromReferenceKm)) {
-          return true;
-        }
-        return item.distanceFromReferenceKm <= radiusKm;
-      });
-      const prioritized = [...radiusFiltered].sort((left, right) => {
+      const allItems = previewPayload?.items ?? [];
+      const prioritized = [...allItems].sort((left, right) => {
         const leftPriority = left.decisionAction === "PRIORIZAR" ? 2 : left.decisionAction === "ANALISAR" ? 1 : 0;
         const rightPriority = right.decisionAction === "PRIORIZAR" ? 2 : right.decisionAction === "ANALISAR" ? 1 : 0;
-        if (rightPriority !== leftPriority) {
-          return rightPriority - leftPriority;
-        }
-
-        const leftConfidence =
-          typeof left.decisionConfidence === "number" && Number.isFinite(left.decisionConfidence)
-            ? left.decisionConfidence
-            : 0;
-        const rightConfidence =
-          typeof right.decisionConfidence === "number" && Number.isFinite(right.decisionConfidence)
-            ? right.decisionConfidence
-            : 0;
+        if (rightPriority !== leftPriority) return rightPriority - leftPriority;
+        const leftConfidence = typeof left.decisionConfidence === "number" ? left.decisionConfidence : 0;
+        const rightConfidence = typeof right.decisionConfidence === "number" ? right.decisionConfidence : 0;
         return rightConfidence - leftConfidence;
       });
 
-      setPreviewTotal(typeof opportunitiesPayload?.total === "number" ? opportunitiesPayload.total : allItems.length);
-      setPreviewWithinRadius(radiusFiltered.length);
+      setPreviewTotal(typeof previewPayload?.total === "number" ? previewPayload.total : allItems.length);
+      setPreviewWithinRadius(typeof previewPayload?.withinRadius === "number" ? previewPayload.withinRadius : allItems.length);
       setPreviewItems(prioritized.slice(0, 3));
       setStepIndex(3);
-      setFeedback("Primeiro valor entregue: perfil salvo, Radar personalizado e oportunidades iniciais priorizadas.");
+
+      const totalFound = typeof previewPayload?.total === "number" ? previewPayload.total : allItems.length;
+      if (totalFound === 0) {
+        setFeedback("Preferências salvas! Não encontramos licitações com os filtros atuais. Tente ampliar as palavras-chave ou estados.");
+      } else {
+        setFeedback(`Pronto! Encontramos ${totalFound} oportunidades para você. Configure alertas para receber novidades.`);
+      }
       router.refresh();
     } catch {
       setError("Falha de comunicação ao salvar onboarding e buscar licitações.");
@@ -476,9 +461,7 @@ export function RadarTimeToValueWizard({
     try {
       const response = await fetch("/api/alerts", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: "Radar inicial personalizado",
           filters: {
@@ -501,7 +484,7 @@ export function RadarTimeToValueWizard({
       }
 
       setAlertCreated(true);
-      setFeedback("Alerta semanal ativado. O Radar vai reaproveitar estes filtros para novas oportunidades.");
+      setFeedback("Alerta semanal ativado! Você receberá um e-mail toda semana com novas oportunidades.");
     } catch {
       setError("Falha de comunicação ao criar alerta recorrente.");
     } finally {
@@ -510,373 +493,455 @@ export function RadarTimeToValueWizard({
   }
 
   return (
-    <Card className="surface-strong">
-      <CardHeader>
-        <p className="panel-label">Onboarding 5 minutos</p>
-        <CardTitle className="mt-2">Time-to-value imediato</CardTitle>
+    <Card className="surface-strong border-2 border-blue-100 dark:border-blue-900/50">
+      <CardHeader className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30 rounded-t-lg">
+        <div className="flex items-center gap-3">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-600 text-white shadow-lg">
+            <Zap className="h-6 w-6" />
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-blue-600 dark:text-blue-400">Configuração Rápida</p>
+            <CardTitle className="text-xl">Configure seu Radar em 4 passos</CardTitle>
+          </div>
+        </div>
       </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="rounded-xl border border-[#D7DEEA] bg-background px-4 py-3">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Progresso</p>
-            <p className="text-sm font-semibold text-blue-600 dark:text-blue-400">{progressPercent}%</p>
-          </div>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#E2E8F0]">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-[#22C55E] via-[#2563EB] to-[#0EA5E9] transition-all"
-              style={{ width: `${progressPercent}%` }}
-            />
-          </div>
-          <div className="mt-3 grid gap-1 sm:grid-cols-2">
-            {steps.map((step, index) => (
-              <p
-                key={step}
-                className={cn(
-                  "text-xs",
-                  index < stepIndex
-                    ? "font-semibold text-emerald-700"
-                    : index === stepIndex
-                      ? "font-semibold text-blue-600 dark:text-blue-400"
-                      : "text-muted-foreground"
-                )}
-              >
-                {index + 1}. {step}
-              </p>
-            ))}
+      <CardContent className="space-y-6 pt-6">
+        {/* Interactive Stepper */}
+        <div className="relative">
+          <div className="absolute left-6 top-0 h-full w-0.5 bg-gray-200 dark:bg-gray-700" />
+          <div className="relative space-y-4">
+            {steps.map((step, index) => {
+              const status = getStepStatus(index);
+              const isClickable = status === "completed" || (status === "pending" && index === 0);
+              return (
+                <button
+                  key={step.id}
+                  type="button"
+                  disabled={!isClickable}
+                  onClick={() => isClickable && setStepIndex(index)}
+                  className={cn(
+                    "relative flex w-full items-start gap-4 rounded-xl p-4 text-left transition-all duration-300",
+                    status === "current" && "bg-blue-50 dark:bg-blue-950/30 ring-2 ring-blue-500 ring-offset-2",
+                    status === "completed" && "bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/30 cursor-pointer",
+                    status === "pending" && isClickable && "bg-gray-50 dark:bg-gray-800/50 hover:bg-gray-100 dark:hover:bg-gray-700/50 cursor-pointer",
+                    status === "pending" && !isClickable && "opacity-50"
+                  )}
+                >
+                  <div className={cn(
+                    "relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-all duration-300",
+                    status === "current" && "bg-blue-600 text-white shadow-lg shadow-blue-500/30 scale-110",
+                    status === "completed" && "bg-emerald-500 text-white shadow-lg shadow-emerald-500/30",
+                    status === "pending" && "bg-gray-200 text-gray-500 dark:bg-gray-700 dark:text-gray-400"
+                  )}>
+                    {status === "completed" ? (
+                      <CheckCircle2 className="h-6 w-6" />
+                    ) : (
+                      step.icon
+                    )}
+                  </div>
+                  <div className="flex-1 pt-1">
+                    <div className="flex items-center gap-2">
+                      <span className={cn(
+                        "text-sm font-bold",
+                        status === "current" && "text-blue-700 dark:text-blue-300",
+                        status === "completed" && "text-emerald-700 dark:text-emerald-300",
+                        status === "pending" && "text-gray-600 dark:text-gray-400"
+                      )}>
+                        {index + 1}. {step.title}
+                      </span>
+                      {status === "completed" && (
+                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
+                          Concluído
+                        </span>
+                      )}
+                      {status === "current" && (
+                        <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-700 dark:bg-blue-900/50 dark:text-blue-300">
+                          Em progresso
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                      {step.description}
+                    </p>
+                  </div>
+                  {status === "completed" && (
+                    <ChevronRight className="h-5 w-5 text-emerald-500" />
+                  )}
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-2">
-          <div className="space-y-4 rounded-xl border border-border bg-card p-4">
-            <div className="space-y-2">
-              <Label htmlFor="wizard-cnpj">CNPJ</Label>
-              <Input
-                id="wizard-cnpj"
-                placeholder="00.000.000/0000-00"
-                value={magicCnpj}
-                onChange={(event) => setMagicCnpj(event.target.value)}
-                disabled={isGenerating || isSearching}
-              />
-              <Button
-                type="button"
-                className="w-full"
-                disabled={isGenerating || isSearching}
-                onClick={handleGenerateFromCnpj}
-              >
-                {isGenerating ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <Sparkles className="mr-2 h-4 w-4" />
+        {/* Current Step Content */}
+        <div className="rounded-xl border border-border bg-card p-6">
+          <div className="mb-4 flex items-start gap-3 rounded-lg bg-blue-50 p-4 dark:bg-blue-950/30">
+            <Info className="mt-0.5 h-5 w-5 shrink-0 text-blue-600 dark:text-blue-400" />
+            <p className="text-sm text-blue-700 dark:text-blue-300">
+              {steps[stepIndex]?.instruction}
+            </p>
+          </div>
+
+          {/* Step 0: CNPJ */}
+          {stepIndex === 0 && (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="wizard-cnpj" className="text-base font-semibold">
+                    CNPJ da Empresa
+                  </Label>
+                  <button
+                    type="button"
+                    onMouseEnter={() => setShowTooltip("cnpj")}
+                    onMouseLeave={() => setShowTooltip(null)}
+                    className="text-gray-400 hover:text-gray-600"
+                  >
+                    <Info className="h-4 w-4" />
+                  </button>
+                </div>
+                {showTooltip === "cnpj" && (
+                  <div className="rounded-lg bg-gray-100 p-3 text-sm dark:bg-gray-800">
+                    O CNPJ é usado para identificar sua empresa e extrair automaticamente seus CNAEs (atividades econômicas).
+                  </div>
                 )}
-                Validar CNPJ e gerar CNAE
-              </Button>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="wizard-keywords">Palavras-chave do perfil</Label>
-              <Textarea
-                id="wizard-keywords"
-                placeholder="Ex.: software, terceirização, manutenção, notebook, mouse, teclado"
-                value={preferences.keywords}
-                onChange={(event) =>
-                  setPreferences((current) => ({
-                    ...current,
-                    keywords: event.target.value
-                  }))
-                }
-                disabled={stepIndex < 1 || isSearching}
-                rows={4}
-                maxLength={RADAR_KEYWORDS_MAX_LENGTH}
-              />
-              <p className="text-xs text-muted-foreground">
-                Edite livremente as palavras-chave. Separe por vírgula para orientar melhor o Radar e o digest.
-              </p>
-              <p className="text-[11px] text-muted-foreground">
-                {preferences.keywords.length}/{RADAR_KEYWORDS_MAX_LENGTH} caracteres
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="wizard-city">Cidade base (opcional)</Label>
-              <Input
-                id="wizard-city"
-                placeholder="Ex.: São Paulo"
-                value={preferences.city}
-                onChange={(event) =>
-                  setPreferences((current) => ({
-                    ...current,
-                    city: event.target.value
-                  }))
-                }
-                disabled={stepIndex < 1 || isSearching}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="wizard-radius">Raio operacional ({radiusKm} km)</Label>
-              <input
-                id="wizard-radius"
-                type="range"
-                min={50}
-                max={2000}
-                step={50}
-                value={radiusKm}
-                onChange={(event) => setRadiusKm(Number(event.target.value))}
-                disabled={stepIndex < 1 || isSearching}
-                className="w-full accent-[#2563EB]"
-              />
-              <p className="text-xs text-muted-foreground">
-                Usado para ordenar licitações próximas no preview inicial.
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <Label>UFs de atuação</Label>
-              <div className="grid max-h-36 grid-cols-6 gap-1 overflow-y-auto rounded-xl border border-border bg-background p-2">
-                {states.map((state) => {
-                  const selected = preferences.ufs.includes(state.uf);
-                  return (
-                    <button
-                      key={state.uf}
-                      type="button"
-                      disabled={stepIndex < 1 || isSearching}
-                      className={cn(
-                        "rounded-md border px-2 py-1 text-xs transition",
-                        selected
-                          ? "border-[#2563EB]/50 bg-[#DBEAFE] text-[#1E3A8A] dark:bg-primary/25 dark:text-primary-foreground"
-                          : "border-[#D1D5DB] bg-card text-muted-foreground hover:bg-[#F1F5F9] dark:border-border dark:bg-background dark:text-slate-300 dark:hover:bg-[#1E293B]"
-                      )}
-                      onClick={() => toggleUf(state.uf)}
-                    >
-                      {state.uf}
-                    </button>
-                  );
-                })}
+                <Input
+                  id="wizard-cnpj"
+                  placeholder="00.000.000/0000-00"
+                  value={magicCnpj}
+                  onChange={(event) => setMagicCnpj(event.target.value)}
+                  disabled={isGenerating || isSearching}
+                  className="h-12 text-lg font-mono"
+                />
+                <Button
+                  type="button"
+                  className="w-full h-12 text-base font-semibold"
+                  disabled={isGenerating || isSearching || !magicCnpj.trim()}
+                  onClick={handleGenerateFromCnpj}
+                >
+                  {isGenerating ? (
+                    <>
+                      <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                      Buscando dados da empresa...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="mr-2 h-5 w-5" />
+                      Validar CNPJ e gerar CNAE automaticamente
+                    </>
+                  )}
+                </Button>
               </div>
             </div>
+          )}
 
-            <div className="space-y-2">
-              <Label>Modalidades foco</Label>
-              <div className="flex flex-wrap gap-2">
-                {suggestedModalities.map((modality) => {
-                  const selected = preferences.modalities.includes(modality);
-                  return (
-                    <button
-                      key={modality}
-                      type="button"
-                      disabled={stepIndex < 1 || isSearching}
-                      className={cn(
-                        "rounded-full border px-3 py-1 text-xs transition",
-                        selected
-                          ? "border-[#2563EB]/50 bg-[#DBEAFE] text-[#1E3A8A] dark:bg-primary/25 dark:text-primary-foreground"
-                          : "border-[#D1D5DB] bg-card text-muted-foreground hover:bg-[#F1F5F9] dark:border-border dark:bg-background dark:text-slate-300 dark:hover:bg-[#1E293B]"
-                      )}
-                      onClick={() => toggleModality(modality)}
-                    >
-                      {modality}
-                    </button>
-                  );
-                })}
+          {/* Step 1: Keywords */}
+          {stepIndex === 1 && (
+            <div className="space-y-4">
+              {businessProfile && (
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-800/50 dark:bg-emerald-950/30">
+                  <div className="flex items-center gap-2 mb-2">
+                    <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-300">
+                      {businessProfile.tradeName || businessProfile.companyName || "Empresa vinculada"}
+                    </span>
+                  </div>
+                  <div className="grid gap-2 text-sm text-emerald-600 dark:text-emerald-400">
+                    <p>📋 CNAE Principal: {businessProfile.primaryCnaeDescription || "Não identificado"}</p>
+                    <p>📋 CNAEs Secundários: {businessProfile.secondaryCnaeDescriptions.length} encontrados</p>
+                    {businessProfile.locationCity && businessProfile.locationUf && (
+                      <p>📍 Localização: {businessProfile.locationCity} - {businessProfile.locationUf}</p>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <Label htmlFor="wizard-keywords" className="text-base font-semibold">
+                  Palavras-chave do seu negócio
+                </Label>
+                <Textarea
+                  id="wizard-keywords"
+                  placeholder="Ex.: software, terceirização, manutenção de equipamentos, suprimentos para informática"
+                  value={preferences.keywords}
+                  onChange={(event) =>
+                    setPreferences((current) => ({
+                      ...current,
+                      keywords: event.target.value
+                    }))
+                  }
+                  disabled={stepIndex < 1 || isSearching}
+                  rows={4}
+                  maxLength={RADAR_KEYWORDS_MAX_LENGTH}
+                  className="text-base"
+                />
+                <div className="flex items-center justify-between text-xs text-gray-500">
+                  <span>💡 Separe por vírgula para melhor precisão</span>
+                  <span>{preferences.keywords.length}/{RADAR_KEYWORDS_MAX_LENGTH}</span>
+                </div>
               </div>
             </div>
+          )}
 
-            <div className="flex flex-wrap gap-2">
+          {/* Step 2: Region */}
+          {stepIndex === 2 && (
+            <div className="space-y-6">
+              <div className="space-y-2">
+                <Label htmlFor="wizard-city" className="text-base font-semibold">
+                  Cidade base (opcional)
+                </Label>
+                <Input
+                  id="wizard-city"
+                  placeholder="Ex.: São Paulo, Belo Horizonte"
+                  value={preferences.city}
+                  onChange={(event) =>
+                    setPreferences((current) => ({
+                      ...current,
+                      city: event.target.value
+                    }))
+                  }
+                  disabled={stepIndex < 1 || isSearching}
+                  className="h-12 text-base"
+                />
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <Label className="text-base font-semibold">Estados de atuação</Label>
+                  <span className="text-sm text-gray-500">
+                    {preferences.ufs.length} selecionado(s)
+                  </span>
+                </div>
+                <div className="grid max-h-48 grid-cols-4 gap-2 overflow-y-auto rounded-xl border border-border bg-background p-3 sm:grid-cols-6 lg:grid-cols-9">
+                  {states.map((state) => {
+                    const selected = preferences.ufs.includes(state.uf);
+                    return (
+                      <button
+                        key={state.uf}
+                        type="button"
+                        disabled={stepIndex < 1 || isSearching}
+                        className={cn(
+                          "rounded-lg border px-3 py-2 text-sm font-medium transition-all",
+                          selected
+                            ? "border-blue-500 bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300 shadow-sm"
+                            : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700"
+                        )}
+                        onClick={() => toggleUf(state.uf)}
+                      >
+                        {state.uf}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <Label className="text-base font-semibold">Modalidades de interesse</Label>
+                <div className="flex flex-wrap gap-2">
+                  {suggestedModalities.map((modality) => {
+                    const selected = preferences.modalities.includes(modality);
+                    return (
+                      <button
+                        key={modality}
+                        type="button"
+                        disabled={stepIndex < 1 || isSearching}
+                        className={cn(
+                          "rounded-full border px-4 py-2 text-sm font-medium transition-all",
+                          selected
+                            ? "border-blue-500 bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300"
+                            : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700"
+                        )}
+                        onClick={() => toggleModality(modality)}
+                      >
+                        {modality}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Step 3: Results */}
+          {stepIndex === 3 && (
+            <div className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-center dark:border-blue-800/50 dark:bg-blue-950/30">
+                  <p className="text-3xl font-bold text-blue-700 dark:text-blue-300">{previewTotal}</p>
+                  <p className="text-sm text-blue-600 dark:text-blue-400">Total de oportunidades</p>
+                </div>
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-center dark:border-emerald-800/50 dark:bg-emerald-950/30">
+                  <p className="text-3xl font-bold text-emerald-700 dark:text-emerald-300">{previewWithinRadius}</p>
+                  <p className="text-sm text-emerald-600 dark:text-emerald-400">No seu raio</p>
+                </div>
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-center dark:border-amber-800/50 dark:bg-amber-950/30">
+                  <p className="text-3xl font-bold text-amber-700 dark:text-amber-300">
+                    {previewItems.filter((item) => item.decisionAction === "PRIORIZAR").length}
+                  </p>
+                  <p className="text-sm text-amber-600 dark:text-amber-400">Prioritárias</p>
+                </div>
+              </div>
+
+              {previewItems.length > 0 ? (
+                <div className="space-y-3">
+                  <h4 className="font-semibold text-gray-700 dark:text-gray-300">
+                    🎯 Melhores oportunidades para começar
+                  </h4>
+                  {previewItems.map((item, index) => {
+                    const reasons = buildOpportunityReasons(item);
+                    return (
+                      <div
+                        key={item.numeroControlePncp}
+                        className="rounded-xl border border-border bg-background p-4 dark:bg-gray-800/50"
+                      >
+                        <div className="flex items-start gap-3">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-sm font-bold text-white">
+                            {index + 1}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="font-semibold text-gray-900 dark:text-gray-100">{item.caseName}</p>
+                            <p className="mt-1 text-sm text-gray-500">
+                              {item.agency} · {item.city || "Cidade não informada"} / {item.uf}
+                            </p>
+                            <p className="mt-1 text-sm">
+                              <span className={cn(
+                                "inline-block rounded-full px-2 py-0.5 text-xs font-semibold",
+                                decisionTone(item.decisionAction)
+                              )}>
+                                {decisionLabel(item.decisionAction)}
+                              </span>
+                            </p>
+                          </div>
+                        </div>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <Button asChild size="sm" className="h-8 text-xs">
+                            <Link href={`/radar/detalhe?controle=${encodeURIComponent(item.numeroControlePncp)}` as Route}>
+                              Analisar
+                            </Link>
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-gray-300 p-8 text-center text-gray-500">
+                  <Search className="mx-auto mb-2 h-8 w-8 opacity-50" />
+                  <p>Salve suas preferências para ver as primeiras oportunidades</p>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Navigation Buttons */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            {stepIndex > 0 && (
               <Button
                 type="button"
                 variant="outline"
-                disabled={stepIndex < 1 || isSearching}
-                onClick={() => setStepIndex(2)}
+                onClick={() => setStepIndex(stepIndex - 1)}
+                disabled={isGenerating || isSearching}
               >
-                Revisar filtros
+                ← Voltar
               </Button>
-              <Button type="button" disabled={stepIndex < 1 || isSearching} onClick={handleSaveAndSearch}>
-                {isSearching ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                Salvar e buscar licitações
-              </Button>
-            </div>
+            )}
           </div>
-
-          <div className="space-y-4 rounded-xl border border-border bg-background p-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              Primeiras recomendações
-            </p>
-
-            {businessProfile ? (
-              <div className="rounded-xl border border-[#D7DEEA] bg-card p-3 dark:border-border dark:bg-background">
-                <p className="text-sm font-semibold text-foreground">
-                  {businessProfile.tradeName || businessProfile.companyName || "Empresa vinculada"}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  CNAE principal: {businessProfile.primaryCnaeDescription || "Não identificado"}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  CNAEs secundários: {businessProfile.secondaryCnaeDescriptions.length}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  CNPJ: {formatCnpj(businessProfile.cnpj)} · Keywords:{" "}
-                  {businessProfile.keywordHints.length}
-                </p>
-              </div>
-            ) : (
-              <div className="rounded-xl border border-[#D7DEEA] bg-card p-3 text-sm text-muted-foreground dark:border-border dark:bg-background">
-                Valide o CNPJ para montar o perfil automaticamente.
-              </div>
+          <div className="flex flex-wrap gap-2">
+            {stepIndex < 2 && (
+              <Button
+                type="button"
+                onClick={() => setStepIndex(stepIndex + 1)}
+                disabled={stepIndex === 0 || isGenerating || isSearching}
+              >
+                Próximo →
+              </Button>
             )}
-
-            <div className="grid gap-2 sm:grid-cols-3">
-              <MiniMetric label="Base total" value={String(previewTotal)} />
-              <MiniMetric label="No raio" value={String(previewWithinRadius)} />
-              <MiniMetric
-                label="Priorizadas"
-                value={String(previewItems.filter((item) => item.decisionAction === "PRIORIZAR").length)}
-              />
-            </div>
-
-            {previewItems.length > 0 ? (
-              <div className="space-y-3">
-                <div className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-800 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-200">
-                  Estas são as 3 melhores oportunidades para começar agora. O restante fica salvo no Radar personalizado.
-                </div>
-                {previewItems.map((item, index) => {
-                  const detailHref = `/radar/detalhe?controle=${encodeURIComponent(item.numeroControlePncp)}` as Route;
-                  const confidence =
-                    typeof item.decisionConfidence === "number" && Number.isFinite(item.decisionConfidence)
-                      ? `${Math.round(item.decisionConfidence * 100)}%`
-                      : "N/A";
-                  const fitScore =
-                    typeof item.profileFitScore === "number" && Number.isFinite(item.profileFitScore)
-                      ? item.profileFitScore
-                      : null;
-                  const reasons = buildOpportunityReasons(item);
-
-                  return (
-                    <div
-                      key={item.numeroControlePncp}
-                      className="rounded-xl border border-[#D7DEEA] bg-card p-3 dark:border-border dark:bg-background"
-                    >
-                      <div className="flex items-start gap-3">
-                        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-emerald-300 bg-emerald-50 text-xs font-bold text-emerald-700">
-                          {index + 1}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="line-clamp-2 text-sm font-semibold text-foreground">{item.caseName}</p>
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            {item.agency} · {item.city || "Cidade não informada"} / {item.uf || "UF"}
-                          </p>
-                        </div>
-                      </div>
-
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Abertura: {formatOpeningDate(item.openingAt)} ·{" "}
-                        {item.modality ? `${item.modality} · ` : ""}
-                        Valor:{" "}
-                        {typeof item.estimatedValue === "number"
-                          ? formatCurrencyBRL(item.estimatedValue)
-                          : "Não informado"}
-                      </p>
-                      {item.objectSummary ? (
-                        <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">
-                          {item.objectSummary}
-                        </p>
-                      ) : null}
-                      <div className="mt-2 flex flex-wrap items-center gap-2">
-                        <span
-                          className={cn(
-                            "rounded-full border px-2 py-0.5 text-[11px] font-semibold",
-                            decisionTone(item.decisionAction)
-                          )}
-                        >
-                          {decisionLabel(item.decisionAction)}
-                        </span>
-                        <span className="rounded-full border border-[#CBD5E1] bg-background px-2 py-0.5 text-[11px] text-muted-foreground dark:border-border dark:bg-background dark:text-slate-300">
-                          Confiança: {confidence}
-                        </span>
-                        <span className="rounded-full border border-[#CBD5E1] bg-background px-2 py-0.5 text-[11px] text-muted-foreground dark:border-border dark:bg-background dark:text-slate-300">
-                          {fitTierLabel(item.profileFitTier, fitScore)}
-                        </span>
-                        <span className="rounded-full border border-[#CBD5E1] bg-background px-2 py-0.5 text-[11px] text-muted-foreground dark:border-border dark:bg-background dark:text-slate-300">
-                          {formatDistanceKm(item.distanceFromReferenceKm)}
-                        </span>
-                      </div>
-                      {reasons.length > 0 ? (
-                        <ul className="mt-3 space-y-1">
-                          {reasons.map((reason) => (
-                            <li key={reason} className="flex gap-2 text-xs text-muted-foreground">
-                              <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                              <span>{reason}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : null}
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        <Button asChild size="sm" className="h-8 text-xs">
-                          <Link href={detailHref}>Analisar agora</Link>
-                        </Button>
-                        <Button asChild variant="outline" size="sm" className="h-8 text-xs">
-                          <Link href={"/radar" as Route}>Ver similares</Link>
-                        </Button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="rounded-xl border border-[#D7DEEA] bg-card p-3 text-sm text-muted-foreground dark:border-border dark:bg-background">
-                Salve o onboarding para carregar licitações priorizadas no primeiro acesso.
-              </div>
+            {stepIndex === 2 && (
+              <Button
+                type="button"
+                onClick={handleSaveAndSearch}
+                disabled={isSearching || isGenerating}
+                className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700"
+              >
+                {isSearching ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Buscando...
+                  </>
+                ) : (
+                  <>
+                    <Search className="mr-2 h-4 w-4" />
+                    Ver minhas oportunidades
+                  </>
+                )}
+              </Button>
             )}
-
-            {previewItems.length > 0 ? (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200">
-                O Radar ficou configurado para reutilizar estes filtros em buscas futuras e digests de oportunidade.
-              </div>
-            ) : null}
-
-            {previewItems.length > 0 ? (
+            {stepIndex === 3 && previewItems.length > 0 && (
               <Button
                 type="button"
                 variant={alertCreated ? "outline" : "default"}
-                className="w-full"
-                disabled={isCreatingAlert || alertCreated}
                 onClick={handleCreateRecurringAlert}
+                disabled={isCreatingAlert || alertCreated}
+                className={!alertCreated ? "bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700" : ""}
               >
-                {isCreatingAlert ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                {alertCreated ? "Alerta semanal ativado" : "Ativar alerta semanal"}
+                {isCreatingAlert ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Ativando...
+                  </>
+                ) : alertCreated ? (
+                  <>
+                    <CheckCircle2 className="mr-2 h-4 w-4" />
+                    Alerta ativado
+                  </>
+                ) : (
+                  <>
+                    <Star className="mr-2 h-4 w-4" />
+                    Ativar alerta semanal
+                  </>
+                )}
               </Button>
-            ) : null}
-
-            <Button asChild className="w-full">
-              <Link href={"/radar" as Route} className="gap-2">
-                Abrir Radar Personalizado
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </Button>
+            )}
           </div>
         </div>
 
-        {feedback ? (
-          <div className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4" />
-              {feedback}
+        {/* Feedback Messages */}
+        {feedback && (
+          <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 dark:border-emerald-800/50 dark:bg-emerald-950/30">
+            <div className="flex items-center gap-3">
+              <CheckCircle2 className="h-6 w-6 shrink-0 text-emerald-600" />
+              <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">{feedback}</p>
             </div>
           </div>
-        ) : null}
-        {error ? (
-          <div className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-            {error}
+        )}
+        {error && (
+          <div className="rounded-xl border border-rose-300 bg-rose-50 p-4 dark:border-rose-800/50 dark:bg-rose-950/30">
+            <div className="flex items-center gap-3">
+              <AlertCircle className="h-6 w-6 shrink-0 text-rose-600" />
+              <p className="text-sm font-medium text-rose-700 dark:text-rose-300">{error}</p>
+            </div>
           </div>
-        ) : null}
+        )}
+
+        {/* CTA to Radar */}
+        {stepIndex === 3 && previewItems.length > 0 && (
+          <div className="rounded-xl border border-2 border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50 p-6 text-center dark:border-blue-800/50 dark:from-blue-950/30 dark:to-indigo-950/30">
+            <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">
+              🎉 Seu Radar está configurado!
+            </h3>
+            <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+              Explore todas as oportunidades personalizadas no Radar completo.
+            </p>
+            <Button asChild size="lg" className="mt-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700">
+              <Link href={"/radar" as Route} className="gap-2">
+                Abrir Radar Personalizado
+                <ArrowRight className="h-5 w-5" />
+              </Link>
+            </Button>
+          </div>
+        )}
       </CardContent>
     </Card>
-  );
-}
-
-function MiniMetric({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-lg border border-[#D7DEEA] bg-card px-3 py-2 dark:border-border dark:bg-background">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</p>
-      <p className="mt-1 text-sm font-semibold text-foreground">{value}</p>
-    </div>
   );
 }

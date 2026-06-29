@@ -22,6 +22,9 @@ import {
   fetchRadarListingPageWithRetry
 } from "@/server/services/radar/radar-pncp-client";
 import {
+  syncOpportunitiesFromAiLab
+} from "@/server/services/radar/radar-ai-lab-sync";
+import {
   radarIndexSyncStateKey,
   radarIndexSyncPageSize,
   radarIndexSyncMaxPagesDefault,
@@ -111,6 +114,22 @@ async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages
   const isIncremental = options.incremental === true;
   const startedAt = new Date();
   const startedAtIso = startedAt.toISOString();
+
+  // ── AI Lab sync first (primary source) ─────────────────────────────
+  try {
+    const aiLabResult = await syncOpportunitiesFromAiLab({
+      limit: isIncremental ? 500 : 5000,
+    });
+    radarLogger.info("AI Lab sync completed.", {
+      fetched: aiLabResult.fetched,
+      saved: aiLabResult.saved,
+    });
+  } catch (err) {
+    radarLogger.warn("AI Lab sync failed, falling back to PNCP.", {
+      error: (err as Error).message,
+    });
+  }
+
   const syncMaxPages = resolveRadarIndexSyncMaxPages(options.maxPages ?? (isIncremental ? 5 : undefined));
   const syncBatchSize = resolveRadarIndexSyncBatchSize();
   const endDateReference = new Date(startedAt);

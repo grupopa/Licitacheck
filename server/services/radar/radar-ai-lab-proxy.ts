@@ -3,6 +3,7 @@ import {
   type RadarOpportunity as AiLabRadarOpportunity,
   type RadarSearchOutput as AiLabRadarSearchOutput,
 } from "@/server/integrations/ai-lab";
+import { derivePortalNameFromUrl } from "@/server/services/radar/opportunity-portal";
 
 type SelectedCatalogSearch = {
   type: "CATMAT" | "CATSER";
@@ -34,29 +35,18 @@ export async function fetchAiLabRadarOpportunitiesAcrossPages(
   const query = buildCatalogExpandedQuery(input.query, input.selectedCatalog ?? null);
   const collected: AiLabRadarOpportunity[] = [];
   let total = 0;
-  let lastSyncAt: string | null = null;
-  let freshness: AiLabRadarSearchOutput["freshness"] | null = null;
-  let stats: AiLabRadarSearchOutput["stats"] | null = null;
+  // Removed: lastSyncAt, freshness, stats - not in RadarSearchOutput contract
 
   for (let page = 1; collected.length < maxItems; page += 1) {
     const pageResult = await searchRadarOpportunitiesViaAiLab({
-      query,
       uf: input.ufs?.[0] ?? input.uf ?? undefined,
-      city: input.city ?? undefined,
-      modality: input.modalities?.[0] ?? input.modality ?? undefined,
-      somenteAbertas: input.somenteAbertas,
-      closingSoon: input.closingSoon,
-      daysBack: input.daysBack,
-      page,
-      pageSize
+      limit: pageSize,
+      offset: (page - 1) * pageSize
     });
 
     total = typeof pageResult.total === "number" ? pageResult.total : total;
-    lastSyncAt = pageResult.lastSyncAt ?? lastSyncAt;
-    freshness = pageResult.freshness ?? freshness;
-    stats = pageResult.stats ?? stats;
 
-    const pageItems = pageResult.items ?? pageResult.editais ?? [];
+    const pageItems = pageResult.editais ?? [];
     collected.push(...pageItems);
 
     if (
@@ -71,9 +61,6 @@ export async function fetchAiLabRadarOpportunitiesAcrossPages(
   return {
     items: collected.slice(0, maxItems),
     total,
-    lastSyncAt,
-    freshness,
-    stats
   };
 }
 
@@ -109,19 +96,24 @@ function normalizeRelevanceScore(value: number | null | undefined): number | nul
 }
 
 function resolveDecisionConfidence(item: AiLabRadarOpportunity) {
-  const confidence = normalizeConfidence(item.confidence);
-  const relevanceScore = normalizeRelevanceScore(item.relevanceScore);
+  const confidence = item.confidence;
+  const relevance = item.relevanceScore;
 
-  if (relevanceScore != null && confidence != null && confidence >= 99) {
-    return Math.round(relevanceScore * 10);
+  // confidence vem em escala 0-1. Quando NÃO está saturado (<1), é o sinal
+  // mais confiável: escala direto para 0-100.
+  if (typeof confidence === "number" && Number.isFinite(confidence) && confidence < 1) {
+    return Math.max(0, Math.min(100, Math.round(confidence * 100)));
   }
 
-  if (confidence != null) {
-    return confidence;
+  // confidence saturado (==1) é não-informativo: cai para relevanceScore
+  // (escala 0-10) quando disponível.
+  if (typeof relevance === "number" && Number.isFinite(relevance)) {
+    return Math.max(0, Math.min(100, Math.round(relevance * 10)));
   }
 
-  if (relevanceScore != null) {
-    return Math.round(relevanceScore * 10);
+  // só sobrou confidence saturado/ausente: usa o que houver.
+  if (typeof confidence === "number" && Number.isFinite(confidence)) {
+    return Math.max(0, Math.min(100, Math.round(confidence * 100)));
   }
 
   return null;
@@ -168,35 +160,21 @@ function buildCatalogExpandedQuery(
 }
 
 function readOpportunityValue(item: AiLabRadarOpportunity) {
-  return (
-    item.estimatedValue ??
-    item.valorEstimado ??
-    item.valorTotalEstimado ??
-    null
-  );
+  return item.valorTotalEstimado ?? null;
 }
 
 function readOpportunityControlNumber(item: AiLabRadarOpportunity) {
-  return (
-    item.numeroControlePncp ??
-    item.numeroControlePNCP ??
-    item.numero_controle_pncp ??
-    item.externalId ??
-    item.id
-  );
+  return item.numeroControlePNCP ?? item.id;
 }
 
 function buildObjectSummary(item: AiLabRadarOpportunity) {
-  const raw = [
-    item.object ?? item.objeto,
-    item.objetoCompra,
-    item.numero,
-    item.externalId
-  ]
-    .filter((value) => typeof value === "string" && value.trim().length > 0)
-    .join(" - ");
+  return item.objeto?.trim() || "Objeto não informado";
+}
 
-  return raw.trim() || "Objeto não informado";
+function resolveRelevanceScore(item: AiLabRadarOpportunity): number | null {
+  // Try relevanceScore first, then confidence (both are 0-1 scale)
+  const score = item.relevanceScore ?? item.confidence ?? null;
+  return normalizeRelevanceScore(score);
 }
 
 function mapOpportunity(item: AiLabRadarOpportunity) {
@@ -205,7 +183,7 @@ function mapOpportunity(item: AiLabRadarOpportunity) {
   const decisionConfidence = resolveDecisionConfidence(item);
   const confidenceLabel = confidenceBucket(decisionConfidence);
   const decisionAction = decisionActionFromConfidence(decisionConfidence);
-  const relevanceScore = normalizeRelevanceScore(item.relevanceScore);
+  const relevanceScore = resolveRelevanceScore(item);
   const aiRelevanceScore =
     relevanceScore != null
       ? relevanceScore
@@ -213,57 +191,61 @@ function mapOpportunity(item: AiLabRadarOpportunity) {
         ? Number((decisionConfidence / 10).toFixed(2))
         : null;
   const objectSummary = buildObjectSummary(item);
+  // Nome de exibição: objeto + número + identificador externo, quando houver.
+  const caseName =
+    [item.objeto?.trim(), item.numero, item.externalId]
+      .map((value) => (value == null ? "" : String(value).trim()))
+      .filter(Boolean)
+      .join(" - ") || objectSummary;
   const source = normalizeSource(item.source);
-  const openingAt = parseDateTime(item.openingAt ?? item.dataAberturaProposta ?? null);
-  const closingAt = parseDateTime(item.closingAt ?? item.dataEncerramentoProposta ?? null);
-  const publishedAt = parseDateTime(item.publishedAt ?? item.dataPublicacao ?? null);
-  const status = String(item.status ?? "").trim().toUpperCase() || (closingAt && new Date(closingAt).getTime() < Date.now() ? "CLOSED_EXPIRED" : "OPEN");
-  const documentLinks = Array.isArray(item.documentLinks) ? item.documentLinks : [];
-  const editalAvailable =
-    typeof item.editalAvailable === "boolean"
-      ? item.editalAvailable
-      : documentLinks.length > 0 || Boolean(item.linkEdital);
-  const sourceUrl = item.linkSistemaOrigem ?? item.linkProcesso ?? item.linkEdital ?? null;
+  const openingAt = parseDateTime(item.dataAberturaProposta);
+  const closingAt = parseDateTime(item.dataEncerramentoProposta ?? null);
+  const publishedAt = parseDateTime(item.dataPublicacao);
+  const status = closingAt && new Date(closingAt).getTime() < Date.now() ? "CLOSED_EXPIRED" : "OPEN";
+  const sourceUrl = item.linkProcesso ?? item.linkSistemaOrigem ?? null;
+  const editalUrl = item.linkEdital ?? null;
+  // OTIMIZAÇÃO: Extrair nome do portal da URL (ex: BLL, ComprasRJ, ComprasMG)
+  const derivedPortalName = derivePortalNameFromUrl(sourceUrl);
 
   return {
     numeroControlePncp: controlNumber,
     source,
     confidence: confidenceLabel,
-    procurementNumber: item.numero ?? null,
-    publicBiddingLabel: item.numero ?? item.externalId ?? null,
-    publicBiddingNumber: item.numero ?? null,
+    procurementNumber: null,
+    publicBiddingLabel: null,
+    publicBiddingNumber: null,
     publicBiddingYear: publishedAt ? String(new Date(publishedAt).getFullYear()) : null,
-    publicBiddingModality: item.modality ?? item.modalidade ?? null,
-    publicBiddingType: item.modality ?? item.modalidade ?? null,
+    publicBiddingModality: item.modalidade ?? null,
+    publicBiddingType: item.modalidade ?? null,
     publicBiddingIdentitySource: item.source ?? source,
     publicBiddingIdentityConfidence: decisionConfidence != null ? String(decisionConfidence) : null,
-    pncpControlNumber: item.numeroControlePncp ?? item.numeroControlePNCP ?? null,
-    pncpVisibleTitle: objectSummary,
-    caseName: objectSummary,
-    agency: item.agency ?? item.orgao ?? item.razaoSocialOrgao ?? "Órgão não informado",
+    pncpControlNumber: item.numeroControlePNCP ?? null,
+    pncpVisibleTitle: caseName,
+    caseName,
+    agency: item.orgao ?? "Órgão não informado",
     uf: item.uf ?? null,
-    city: item.city ?? item.municipio ?? null,
-    modality: item.modality ?? item.modalidade ?? null,
-    objectRaw: item.object ?? item.objeto ?? item.objetoCompra ?? null,
-    objectClean: item.object ?? item.objeto ?? item.objetoCompra ?? objectSummary,
+    city: item.municipio ?? null,
+    modality: item.modalidade ?? null,
+    objectRaw: item.objeto ?? null,
+    objectClean: item.objeto ?? objectSummary,
     objectSummary,
     estimatedValue: readOpportunityValue(item),
     publishedAt,
     openingAt,
     closingAt,
     status,
-    pncpUrl: item.linkProcesso ?? item.linkSistemaOrigem ?? item.linkEdital ?? "",
+    pncpUrl: item.linkProcesso ?? item.linkSistemaOrigem ?? "",
     sourceUrl,
-    sourceRawText: item.objeto ?? item.object ?? item.objetoCompra ?? null,
-    documentLinks,
-    editalAvailable,
-    externalProcessNumber: item.externalId ?? controlNumber ?? null,
+    sourceRawText: item.objeto ?? null,
+    documentLinks: editalUrl ? [editalUrl] : [],
+    editalAvailable: Boolean(editalUrl ?? sourceUrl),
+    externalProcessNumber: controlNumber ?? null,
     duplicateCandidate: false,
     possibleDuplicateOf: null,
     duplicateReason: null,
     duplicateScore: null,
-    portalStatus: editalAvailable ? "ENRICHED" : "NONE",
-    portalSourceName: null,
+    portalStatus: "NONE",
+    portalSourceName: derivedPortalName,
     portalSourceUrl: sourceUrl,
     portalRawMetadata: null,
     portalEnrichedAt: null,
@@ -386,33 +368,33 @@ export async function searchRadarOpportunitiesFromAiLab(
   input: AiLabRadarSearchContext
 ) {
   const query = buildCatalogExpandedQuery(input.query, input.selectedCatalog ?? null);
+  const offset = Math.max(0, (input.page - 1) * input.pageSize);
   const aiLabResponse: AiLabRadarSearchOutput = await searchRadarOpportunitiesViaAiLab({
-    query,
+    query: query,
     uf: input.ufs?.[0] ?? input.uf ?? undefined,
-    city: input.city ?? undefined,
-    modality: input.modalities?.[0] ?? input.modality ?? undefined,
-    somenteAbertas: input.somenteAbertas,
-    closingSoon: input.closingSoon,
-    daysBack: input.daysBack,
-    page: input.page,
-    pageSize: input.pageSize
+    source: undefined,
+    minRelevance: undefined,
+    limit: input.pageSize,
+    offset
   });
 
-  const items = (aiLabResponse.items ?? aiLabResponse.editais ?? []).map(mapOpportunity);
+  const items = (aiLabResponse.editais ?? []).map(mapOpportunity);
+  // RadarSearchOutput não expõe `stats` (só `bySource`); os agregados são
+  // recalculados localmente por summarizeOpportunityStats a partir dos items.
   const stats = summarizeOpportunityStats(
     items,
-    aiLabResponse.stats?.totalEstimatedValue ?? null,
-    aiLabResponse.stats?.openCount ?? null,
-    aiLabResponse.stats?.closingSoonCount ?? null,
-    aiLabResponse.stats?.highValueCount ?? null,
-    aiLabResponse.stats?.sources
+    null,
+    null,
+    null,
+    null,
+    aiLabResponse.bySource
   );
 
   return {
     items,
     total: typeof aiLabResponse.total === "number" ? aiLabResponse.total : items.length,
-    page: aiLabResponse.page ?? input.page,
-    pageSize: aiLabResponse.pageSize ?? input.pageSize,
+    page: input.page,
+    pageSize: input.pageSize,
     stats,
     selectedCatalog: input.selectedCatalog
       ? {
@@ -430,7 +412,7 @@ export async function searchRadarOpportunitiesFromAiLab(
     expandedCatalogQuery: input.selectedCatalog ? query ?? null : null,
     personalization: null,
     ai: null,
-    lastSyncAt: aiLabResponse.lastSyncAt ?? null,
-    freshness: aiLabResponse.freshness ?? null
+    lastSyncAt: null,
+    freshness: null
   };
 }

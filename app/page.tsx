@@ -1,16 +1,10 @@
-import type { Metadata } from "next";
-import Link from "next/link";
-import { unstable_cache } from "next/cache";
-import {
-  FileText, Ban, Clock, Target, BarChart3,
-  Search, ClipboardList, Bot, TrendingUp,
-  Calendar, FileEdit, Eye, PieChart,
-  CheckCircle2, AlertTriangle, ArrowRight,
-  Zap, Shield, Building2, Info, Mail, Users
-} from "lucide-react";
+import { redirect } from "next/navigation";
 
-import { EnterpriseHeader } from "@/components/public/enterprise-header";
-import { EnterpriseFooter } from "@/components/public/enterprise-footer";
+// O app.licitacheck.com.br deve redirecionar para login
+// A landing page está em licitacheck-landing (www.licitacheck.com.br)
+export default function AppRootPage() {
+  redirect("/login");
+}
 import { LandingJsonLd } from "@/components/seo/json-ld";
 import { ManagedHtmlContent } from "@/components/public/managed-html-content";
 import { Button } from "@/components/ui/button";

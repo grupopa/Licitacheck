@@ -20,40 +20,33 @@ describe("radar-ai-lab-proxy", () => {
 
   it("normalizes a raw AI Lab opportunity into the LicitaCheck shape", async () => {
     const rawClosingAt = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    // O gateway responde no contrato RadarSearchOutput: { editais, bySource }
+    // com campos em português (objeto, modalidade, valorTotalEstimado, ...).
     mocks.searchRadarOpportunities.mockResolvedValueOnce({
-      items: [
+      editais: [
         {
           id: "ai-1",
           source: "licitanet",
           externalId: "EXT-1",
-          numeroControlePncp: "12345678000199-1-000042/2026",
+          numeroControlePNCP: "12345678000199-1-000042/2026",
           orgao: "Secretaria de Saúde",
           uf: "PR",
           municipio: "Curitiba",
-          modality: "Dispensa",
+          modalidade: "Dispensa",
           numero: "42",
-          object: "Aquisição de licença",
-          estimatedValue: 1250.5,
-          openingAt: "2026-06-24T10:00:00.000Z",
-          closingAt: rawClosingAt,
+          objeto: "Aquisição de licença",
+          valorTotalEstimado: 1250.5,
+          dataAberturaProposta: "2026-06-24T10:00:00.000Z",
+          dataEncerramentoProposta: rawClosingAt,
           status: null,
-          editalAvailable: null,
           linkEdital: "https://example.com/edital.pdf",
           confidence: 0.86
         }
       ],
       total: 1,
-      page: 1,
-      pageSize: 20,
-      stats: {
-        openCount: 1,
-        closingSoonCount: 1,
-        highValueCount: 0,
-        totalEstimatedValue: 1250.5,
-        sources: { LICITANET: 1 }
-      },
-      lastSyncAt: "2026-06-23T13:35:11.474Z",
-      freshness: "fresh"
+      limit: 20,
+      offset: 0,
+      bySource: { LICITANET: 1 }
     });
 
     const result = await searchRadarOpportunitiesFromAiLab({
@@ -69,25 +62,19 @@ describe("radar-ai-lab-proxy", () => {
       selectedCatalog: null
     });
 
+    // O proxy chama o gateway no contrato RadarSearchInput (query, uf, limit, offset).
     expect(mocks.searchRadarOpportunities).toHaveBeenCalledWith(
       expect.objectContaining({
         query: "software",
         uf: "PR",
-        city: "Curitiba",
-        modality: "Dispensa",
-        somenteAbertas: true,
-        closingSoon: false,
-        daysBack: 30,
-        page: 1,
-        pageSize: 20
+        limit: 20,
+        offset: 0
       })
     );
 
     expect(result.total).toBe(1);
     expect(result.page).toBe(1);
     expect(result.pageSize).toBe(20);
-    expect(result.lastSyncAt).toBe("2026-06-23T13:35:11.474Z");
-    expect(result.freshness).toBe("fresh");
     expect(result.items[0]).toMatchObject({
       numeroControlePncp: "12345678000199-1-000042/2026",
       source: "LICITANET",
@@ -105,40 +92,38 @@ describe("radar-ai-lab-proxy", () => {
   it("keeps paging until the backend returns a short page", async () => {
     mocks.searchRadarOpportunities
       .mockResolvedValueOnce({
-        items: [
+        editais: [
           {
             id: "ai-1",
             source: "PNCP",
-            numeroControlePncp: "1",
-            object: "A"
+            numeroControlePNCP: "1",
+            objeto: "A"
           },
           {
             id: "ai-2",
             source: "PNCP",
-            numeroControlePncp: "2",
-            object: "B"
+            numeroControlePNCP: "2",
+            objeto: "B"
           }
         ],
         total: 3,
-        page: 1,
-        pageSize: 2,
-        stats: null,
-        freshness: "fresh"
+        limit: 2,
+        offset: 0,
+        bySource: {}
       })
       .mockResolvedValueOnce({
-        items: [
+        editais: [
           {
             id: "ai-3",
             source: "PNCP",
-            numeroControlePncp: "3",
-            object: "C"
+            numeroControlePNCP: "3",
+            objeto: "C"
           }
         ],
         total: 3,
-        page: 2,
-        pageSize: 2,
-        stats: null,
-        freshness: "fresh"
+        limit: 2,
+        offset: 2,
+        bySource: {}
       });
 
     const result = await fetchAiLabRadarOpportunitiesAcrossPages({
@@ -164,29 +149,28 @@ describe("radar-ai-lab-proxy", () => {
 
   it("uses relevanceScore when AI Lab confidence is saturated at 100", async () => {
     mocks.searchRadarOpportunities.mockResolvedValueOnce({
-      items: [
+      editais: [
         {
           id: "ai-saturated-1",
           source: "PNCP",
-          numeroControlePncp: "12345678000199-1-000001/2026",
-          object: "Serviço de manutenção",
+          numeroControlePNCP: "12345678000199-1-000001/2026",
+          objeto: "Serviço de manutenção",
           confidence: 1,
           relevanceScore: 6.2
         },
         {
           id: "ai-saturated-2",
           source: "PNCP",
-          numeroControlePncp: "12345678000199-1-000002/2026",
-          object: "Aquisição de materiais",
+          numeroControlePNCP: "12345678000199-1-000002/2026",
+          objeto: "Aquisição de materiais",
           confidence: 1,
           relevanceScore: 8.9
         }
       ],
       total: 2,
-      page: 1,
-      pageSize: 20,
-      stats: null,
-      freshness: "fresh"
+      limit: 20,
+      offset: 0,
+      bySource: {}
     });
 
     const result = await searchRadarOpportunitiesFromAiLab({

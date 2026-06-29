@@ -19,6 +19,7 @@ interface SyncOptions {
   maxPages?: number;
   force?: boolean;
   reason?: string;
+  incremental?: boolean;
 }
 
 interface PncpItem {
@@ -406,8 +407,11 @@ export const radarSyncService = restate.service({
      */
     runAiLabSync: async (ctx: restate.Context, options: SyncOptions) => {
       const reason = options.reason ?? "restate-scheduled-ai-lab";
+      const isIncremental = options.incremental === true;
+      // Use higher limit for full sync (500) vs incremental (200)
+      const syncLimit = isIncremental ? 200 : 500;
 
-      syncLogger.info("Starting AI Lab radar sync", { reason });
+      syncLogger.info("Starting AI Lab radar sync", { reason, isIncremental, syncLimit });
 
       if (!isCapabilityEnabled("radar")) {
         syncLogger.info("AI Lab radar sync skipped: capability disabled");
@@ -424,22 +428,22 @@ export const radarSyncService = restate.service({
             key: SYNC_STATE_KEY,
             status: "RUNNING",
             lastAttemptAt: new Date(),
-            message: `AI Lab sync started: ${reason}`,
+            message: `AI Lab sync started: ${reason} (${isIncremental ? "incremental" : "full"})`,
           },
           update: {
             status: "RUNNING",
             lastAttemptAt: new Date(),
-            message: `AI Lab sync started: ${reason}`,
+            message: `AI Lab sync started: ${reason} (${isIncremental ? "incremental" : "full"})`,
           },
         });
       }, { maxRetryAttempts: 3 });
 
-      // Run the full sync
+      // Run the full sync with appropriate limit
       const syncResult = await ctx.run("fullAiLabSync", async () => {
         const { fullRadarSyncFromAiLab } = await import(
           "@/server/services/radar/radar-ai-lab-sync"
         );
-        return fullRadarSyncFromAiLab();
+        return fullRadarSyncFromAiLab({ limit: syncLimit });
       }, {
         maxRetryAttempts: 3,
         initialRetryInterval: 5000,
@@ -472,6 +476,8 @@ export const radarSyncService = restate.service({
       syncLogger.info("AI Lab radar sync completed", {
         ...syncResult,
         duration: Date.now() - startedAt.getTime(),
+        isIncremental,
+        syncLimit,
       });
 
       return {

@@ -16,6 +16,7 @@ import { runRecursoAnalysis } from "./operations/recurso-analysis";
 import { runChat } from "./operations/chat";
 import { searchKnowledge, getKnowledgeStats } from "./operations/knowledge";
 import { runPncpAnalysis } from "./operations/pncp";
+import { runAuditEdital, runDueDiligence } from "./operations/compliance";
 import {
   searchOpportunities,
   listContracts,
@@ -41,6 +42,8 @@ export type {
   AnalyzeRecursoOutput,
   AnalyzePncpInput,
   AnalyzePncpOutput,
+  AuditEditalInput,
+  DueDiligenceInput,
   KnowledgeStats,
   AiLabHealthStatus,
   RadarSearchInput,
@@ -160,6 +163,26 @@ export async function analyzePncp(
   apiKey: string
 ) {
   return runPncpAnalysis(input, apiKey);
+}
+
+/**
+ * Executa auditoria de edital (compliance)
+ */
+export async function auditEdital(
+  input: import("./contracts").AuditEditalInput,
+  apiKey: string
+) {
+  return runAuditEdital(input, apiKey);
+}
+
+/**
+ * Executa due diligence de integridade (compliance)
+ */
+export async function dueDiligence(
+  input: import("./contracts").DueDiligenceInput,
+  apiKey: string
+) {
+  return runDueDiligence(input, apiKey);
 }
 
 /**

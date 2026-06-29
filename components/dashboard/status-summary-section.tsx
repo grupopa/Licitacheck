@@ -18,6 +18,13 @@ const stageConfig: Record<
   ACOMPANHAMENTO: { label: "Acompanhando", color: "#06B6D4" },
   GANHA: { label: "Ganhas", color: "#16A34A" },
   FAILED: { label: "Falhas", color: "#DC2626" },
+  PROPOSTA_ENVIADA: { label: "Proposta Enviada", color: "#8B5CF6" },
+  RESULTADO_LICITACAO: { label: "Resultado", color: "#EC4899" },
+  EM_ENTREGA: { label: "Em Entrega", color: "#F59E0B" },
+  CONTRATADA: { label: "Contratada", color: "#10B981" },
+  HOMOLOGADA: { label: "Homologada", color: "#3B82F6" },
+  FINALIZADA: { label: "Finalizada", color: "#6B7280" },
+  PERDIDA: { label: "Perdida", color: "#EF4444" },
 };
 
 interface StatusSummaryData {

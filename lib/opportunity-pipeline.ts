@@ -5,7 +5,15 @@ export const OPPORTUNITY_PIPELINE_STAGES = [
   "APROVADA",
   "DESCARTADA",
   "ACOMPANHAMENTO",
-  "GANHA"
+  "GANHA",
+  "FAILED",
+  "PROPOSTA_ENVIADA",
+  "RESULTADO_LICITACAO",
+  "EM_ENTREGA",
+  "CONTRATADA",
+  "HOMOLOGADA",
+  "FINALIZADA",
+  "PERDIDA"
 ] as const;
 
 export type OpportunityPipelineStage = (typeof OPPORTUNITY_PIPELINE_STAGES)[number];

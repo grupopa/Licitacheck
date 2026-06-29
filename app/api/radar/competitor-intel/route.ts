@@ -6,6 +6,13 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import {
+  gerarInteligenciaConcorrente,
+  gerarComparativoConcorrentes,
+  buscarContratosFornecedor,
+  type ConcorrenteProfile
+} from '@/server/services/radar/competitor-intelligence-service';
+import { consultarSancoes } from '@/server/services/radar/sancoes-service';
 
 // ─── GET /api/radar/competitor-intel?cnpj=XXX ────────────────────────────────
 
@@ -17,10 +24,29 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'CNPJ inválido. Use ?cnpj=00000000000000' }, { status: 400 });
   }
 
-  // TODO: Reimplementar após competitor-intelligence-service estar disponível
-  return NextResponse.json({
-    error: 'Serviço de inteligência de concorrentes em manutenção'
-  }, { status: 503 });
+  try {
+    const cnpjLimpo = cnpj.replace(/\D/g, '');
+    const [contratos, sancoes] = await Promise.all([
+      buscarContratosFornecedor(cnpjLimpo),
+      consultarSancoes(cnpjLimpo)
+    ]);
+
+    const intel = await gerarInteligenciaConcorrente(
+      { cnpj: cnpjLimpo } as ConcorrenteProfile,
+      contratos
+    );
+
+    // Adicionar alertas de sanções
+    const temSancao = Object.values(sancoes).some(s => s?.status === 'COM_SANCAO');
+    if (temSancao) {
+      intel.alertas.unshift('🚫 EMPRESA COM SANÇÕES ATIVAS — verifique CEIS/CNEP/TCU antes de fechar contratos.');
+    }
+
+    return NextResponse.json({ ...intel, sancoes });
+  } catch (error) {
+    console.error('Erro ao gerar inteligência do concorrente:', error);
+    return NextResponse.json({ error: 'Erro ao gerar inteligência do concorrente.' }, { status: 500 });
+  }
 }
 
 // ─── POST /api/radar/competitor-intel — Comparativo de concorrentes ──────────
@@ -38,10 +64,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Máximo de 10 concorrentes por análise.' }, { status: 400 });
     }
 
-    // TODO: Reimplementar após competitor-intelligence-service estar disponível
-    return NextResponse.json({
-      error: 'Serviço de comparativo de concorrentes em manutenção'
-    }, { status: 503 });
+    const meuCnpjLimpo = meu_cnpj.replace(/\D/g, '');
+    const concorrentesLimpos = concorrentes.map(c => c.replace(/\D/g, ''));
+
+    const comparativo = await gerarComparativoConcorrentes(meuCnpjLimpo, concorrentesLimpos);
+
+    // Buscar sanções para todos em paralelo
+    const sancoesPorCnpj = await Promise.all(
+      concorrentesLimpos.map(async (cnpj) => ({ cnpj, sancoes: await consultarSancoes(cnpj) }))
+    );
+    const sancoesMap: Record<string, any> = {};
+    sancoesPorCnpj.forEach(({ cnpj, sancoes }) => {
+      sancoesMap[cnpj] = sancoes;
+    });
+
+    return NextResponse.json({ ...comparativo, sancoes: sancoesMap });
   } catch (error) {
     console.error('Erro ao gerar comparativo de concorrentes:', error);
     return NextResponse.json({ error: 'Erro ao gerar comparativo.' }, { status: 500 });

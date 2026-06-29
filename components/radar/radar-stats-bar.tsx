@@ -16,6 +16,15 @@ import { cn } from "@/lib/utils";
 import { formatCurrency, formatInteger } from "./radar-utils";
 import type { RadarOpportunity, RadarSearchResponse } from "./radar-types";
 
+/**
+ * Normaliza um score de confiança para exibição: nunca negativo e sem casas
+ * decimais. Mantém o valor real (não reescala), apenas aplica piso em 0 e
+ * trunca a fração.
+ */
+export function normalizeRadarConfidenceDisplay(value: number): number {
+  return Math.max(0, Math.floor(value));
+}
+
 type RadarStatsBarProps = {
   response: RadarSearchResponse;
   visibleItems: RadarOpportunity[];
@@ -111,7 +120,7 @@ export function RadarStatsBar({
 
   if (stats.totalItems === 0) return null;
 
-  const confidencePercent = stats.avgConfidence;
+  const confidencePercent = normalizeRadarConfidenceDisplay(stats.avgConfidence);
   const confidenceLabel = confidencePercent >= 70
     ? "Alta confiabilidade"
     : confidencePercent >= 40

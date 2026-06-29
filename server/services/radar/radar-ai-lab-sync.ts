@@ -18,6 +18,7 @@ import {
   normalizeAgencyName,
   normalizeSearchText,
 } from "@/server/services/radar/opportunity-normalization";
+import { derivePortalNameFromUrl } from "@/server/services/radar/opportunity-portal";
 
 const syncLogger = logger.child({ scope: "radar-ai-lab-sync" });
 
@@ -154,9 +155,15 @@ export async function syncPcaFromAiLab(input?: {
   return { fetched, saved };
 }
 
-export async function fullRadarSyncFromAiLab(): Promise<AiLabSyncResult> {
+export async function fullRadarSyncFromAiLab(input?: {
+  limit?: number;
+}): Promise<AiLabSyncResult> {
   const startTime = Date.now();
   const errors: string[] = [];
+  // Default: 500 for full sync, 200 for incremental (override via input.limit)
+  const oppLimit = input?.limit ?? 500;
+  const contractLimit = input?.limit ? Math.floor(input.limit / 5) : 100;
+  const pcaLimit = input?.limit ? Math.floor(input.limit / 5) : 100;
 
   let opportunitiesFetched = 0;
   let opportunitiesSaved = 0;
@@ -166,7 +173,7 @@ export async function fullRadarSyncFromAiLab(): Promise<AiLabSyncResult> {
   let pcaItemsSaved = 0;
 
   try {
-    const oppResult = await syncOpportunitiesFromAiLab({ limit: 500 });
+    const oppResult = await syncOpportunitiesFromAiLab({ limit: oppLimit });
     opportunitiesFetched = oppResult.fetched;
     opportunitiesSaved = oppResult.saved;
   } catch (err) {
@@ -174,7 +181,7 @@ export async function fullRadarSyncFromAiLab(): Promise<AiLabSyncResult> {
   }
 
   try {
-    const contractResult = await syncContractsFromAiLab({ limit: 100 });
+    const contractResult = await syncContractsFromAiLab({ limit: contractLimit });
     contractsFetched = contractResult.fetched;
     contractsSaved = contractResult.saved;
   } catch (err) {
@@ -182,7 +189,7 @@ export async function fullRadarSyncFromAiLab(): Promise<AiLabSyncResult> {
   }
 
   try {
-    const pcaResult = await syncPcaFromAiLab({ limit: 100 });
+    const pcaResult = await syncPcaFromAiLab({ limit: pcaLimit });
     pcaItemsFetched = pcaResult.fetched;
     pcaItemsSaved = pcaResult.saved;
   } catch (err) {
@@ -195,6 +202,7 @@ export async function fullRadarSyncFromAiLab(): Promise<AiLabSyncResult> {
     pcaItemsFetched, pcaItemsSaved,
     errors: errors.length,
     executionMs: Date.now() - startTime,
+    oppLimit, contractLimit, pcaLimit,
   });
 
   return {
@@ -210,42 +218,69 @@ export async function fullRadarSyncFromAiLab(): Promise<AiLabSyncResult> {
 
 async function upsertRadarOpportunityFromAiLab(edital: RadarOpportunity) {
   const pncpId = edital.numeroControlePNCP ?? `ai-lab:${edital.id}`;
-  const agencyNormalized = normalizeAgencyName(edital.razaoSocialOrgao ?? "");
-  const queryText = normalizeSearchText(edital.objetoCompra ?? "");
+  const agencyName = edital.orgao ?? null;
+  const agencyNormalized = normalizeAgencyName(agencyName ?? "");
+
+  // Try to extract CNPJ from rawData if available
+  let cnpj: string | null = null;
+  if (edital.cnpj) {
+    cnpj = edital.cnpj;
+  } else if (edital.rawData && typeof edital.rawData === 'object') {
+    const rawData = edital.rawData as Record<string, unknown>;
+    const orgaoEntidade = rawData.orgaoEntidade as Record<string, unknown> | undefined;
+    if (orgaoEntidade?.cnpj) {
+      cnpj = String(orgaoEntidade.cnpj);
+    }
+  }
+
+  // Use linkProcesso or linkSistemaOrigem
+  const sourceUrl = edital.linkProcesso ?? edital.linkSistemaOrigem ?? null;
+  const queryText = normalizeSearchText(edital.objeto ?? "");
+  const portalName = derivePortalNameFromUrl(sourceUrl);
 
   await prisma.radarOpportunityIndex.upsert({
     where: { numeroControlePncp: pncpId },
     create: {
       numeroControlePncp: pncpId,
       source: (edital.source as any) || "PNCP",
-      cnpj: edital.cnpjOrgao ?? null,
-      agency: edital.razaoSocialOrgao ?? null,
+      cnpj,
+      agency: agencyName,
       agencyNormalized,
       uf: edital.uf ?? "DF",
       city: edital.municipio ?? null,
       modalidadeNome: edital.modalidade ?? null,
-      valorTotalEstimado: edital.valorEstimado ?? null,
+      valorTotalEstimado: edital.valorTotalEstimado ?? null,
       dataPublicacaoPncp: edital.dataPublicacao
         ? new Date(edital.dataPublicacao)
         : null,
       dataAberturaProposta: edital.dataAberturaProposta
         ? new Date(edital.dataAberturaProposta)
         : null,
-      linkSistemaOrigem: edital.linkSistemaOrigem ?? null,
-      objetoCompra: edital.objetoCompra?.slice(0, 1000) ?? null,
+      linkSistemaOrigem: sourceUrl,
+      externalPortalName: portalName,
+      portalSourceName: portalName,
+      objetoCompra: edital.objeto?.slice(0, 1000) ?? null,
       queryTextNormalized: queryText?.slice(0, 2600) ?? null,
       sourceKind: "ai-lab-radar",
       sourceCapturedAt: new Date(),
       processingStage: "BASIC",
     },
     update: {
-      objetoCompra: edital.objetoCompra?.slice(0, 1000) ?? undefined,
+      objetoCompra: edital.objeto?.slice(0, 1000) ?? undefined,
       queryTextNormalized: queryText?.slice(0, 2600) ?? undefined,
-      valorTotalEstimado: edital.valorEstimado ?? undefined,
+      valorTotalEstimado: edital.valorTotalEstimado ?? undefined,
+      linkSistemaOrigem: sourceUrl ?? undefined,
+      externalPortalName: portalName ?? undefined,
+      portalSourceName: portalName ?? undefined,
       sourceCapturedAt: new Date(),
     },
   });
 }
+
+/**
+ * derivePortalNameFromUrl is imported at the top of this file from
+ * "@/server/services/radar/opportunity-portal".
+ */
 
 async function upsertContractFromAiLab(contract: {
   id: string;

@@ -41,6 +41,12 @@ export const TOOL_SUITE_FEATURE_CATALOG = [
     requiredPlanKey: "PRO"
   },
   {
+    key: "CONTRACT_RECEIPT",
+    label: "Monitor de recebimento contratual",
+    shortLabel: "Recebimento",
+    requiredPlanKey: "PRO"
+  },
+  {
     key: "BID_AUTOMATION",
     label: "Automacao de disputa (em breve)",
     shortLabel: "Em breve",

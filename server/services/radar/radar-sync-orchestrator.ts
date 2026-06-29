@@ -1,7 +1,6 @@
 import { prisma } from "@/server/db";
 import { logger } from "@/server/logging/logger";
 import {
-  backfillRadarEstimatedValues,
   getRadarIndexStatusCached,
   syncRadarOpportunityIndex
 } from "@/server/services/radar/radar-index-sync";
@@ -60,16 +59,16 @@ export async function syncRadarSources(options: RadarSourceSyncOptions = {}): Pr
   });
 
   if (isAiLabCapabilityEnabled("radar")) {
+    // Use higher limit for initial/full sync (500) vs incremental (200)
+    const syncLimit = options.incremental ? 200 : 500;
     steps.push(
       await runStep("AI_LAB", async () => {
         const result = await syncOpportunitiesFromAiLab({
-          somenteAbertas: true,
-          limit: 100,
-          maxPages: resolveAiLabSyncMaxPages(options)
+          limit: syncLimit
         });
         aiLabFetched = result.fetched;
         return {
-          found: result.total || result.fetched,
+          found: result.fetched,
           inserted: result.saved,
           errors: 0,
           message: `Indice continuo AI Lab consultado (${result.fetched} recebidas).`
@@ -87,10 +86,6 @@ export async function syncRadarSources(options: RadarSourceSyncOptions = {}): Pr
           force: options.force,
           incremental: options.incremental,
           maxPages: options.maxPages,
-          reason
-        });
-        await backfillRadarEstimatedValues({
-          limit: options.incremental ? 300 : 1000,
           reason
         });
         const status = await getRadarIndexStatusCached();
