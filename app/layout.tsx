@@ -95,7 +95,7 @@ export default async function RootLayout({
   const analyticsNonce = process.env.NODE_ENV === "production" ? nonce : undefined;
 
   return (
-    <html lang="pt-BR" suppressHydrationWarning>
+    <html lang="pt-BR" suppressHydrationWarning data-density="compact">
       <head>
         <script
           suppressHydrationWarning

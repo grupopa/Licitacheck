@@ -122,6 +122,7 @@ import { useRadarImport } from "./use-radar-import";
 import { RadarDashboardCharts } from "./radar-dashboard-charts";
 import { RadarPdfExport } from "./radar-pdf-export";
 import { writeRadarDetailSnapshot } from "@/lib/radar-detail-cache";
+import { RadarOpportunityModal } from "./radar-opportunity-modal";
 
 type SavedProfile = { name: string; q: string; u: string; c: string; m: string; d: string; min: string; max: string; };
 const RADAR_PROFILES_KEY = "lc_radar_profiles";
@@ -198,6 +199,7 @@ export function RadarOpportunitiesPanel() {
   const [magicCnpj, setMagicCnpj] = useState("");
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [detailModalControl, setDetailModalControl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [aiSearchSummary, setAiSearchSummary] = useState<string | null>(null);
   const [aiSearchSignals, setAiSearchSignals] = useState<string[]>([]);
@@ -2464,6 +2466,7 @@ export function RadarOpportunitiesPanel() {
                           onAddToPipeline={() => {
                             toast.success("Adicionado ao pipeline!");
                           }}
+                          onOpenDetail={() => setDetailModalControl(item.numeroControlePncp)}
                         />
                       ) : (
                         <OpportunityCardCompact
@@ -2475,6 +2478,7 @@ export function RadarOpportunitiesPanel() {
                           searchQuery={query}
                           onToggleFavorite={() => toggleFavorite(item)}
                           onStartAnalysis={() => handleImport(item)}
+                          onOpenDetail={() => setDetailModalControl(item.numeroControlePncp)}
                         />
                       )
                     );
@@ -2507,6 +2511,12 @@ export function RadarOpportunitiesPanel() {
           ) : null}
         </section>
       </div>
+
+      {/* Opportunity detail modal — opens in-place instead of navigating */}
+      <RadarOpportunityModal
+        controlNumber={detailModalControl}
+        onClose={() => setDetailModalControl(null)}
+      />
 
       {/* Alert creation modal */}
       {showAlertModal && (

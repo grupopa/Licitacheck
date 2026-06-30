@@ -3,6 +3,58 @@ import { randomBytes } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
+// ─── Scanner / pentest path blocking ─────────────────────────────────────────
+const SCANNER_PATTERNS = [
+  /^\/.env(\b|$)/i,
+  /^\/.git(\/|$)/i,
+  /^\/\.svn(\/|$)/i,
+  /^\/wp-(admin|login|config|content|includes)(\/|$)/i,
+  /^\/administrator(\/|$)/i,
+  /^\/phpmyadmin(\/|$)/i,
+  /^\/phpinfo/i,
+  /^\/xmlrpc\.php/i,
+  /^\/config\.(yml|yaml|json|php|rb|py)/i,
+  /^\/(etc|proc|sys)\//i,
+  /^\/cgi-bin\//i,
+];
+
+function isScannerPath(pathname: string) {
+  return SCANNER_PATTERNS.some((p) => p.test(pathname));
+}
+
+// ─── In-memory rate limit (per-process) for /api/auth/* ──────────────────────
+interface RLBucket { count: number; resetAt: number }
+const RL_STORE = new Map<string, RLBucket>();
+const RL_WINDOW_MS = 60_000;
+const RL_MAX_REQUESTS = 20;
+
+function getRealIp(request: NextRequest): string {
+  return (
+    request.headers.get("fly-client-ip") ??
+    request.headers.get("x-real-ip") ??
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    "unknown"
+  );
+}
+
+function checkAuthRateLimit(request: NextRequest): boolean {
+  const now = Date.now();
+  const ip = getRealIp(request);
+  const key = `auth:${ip}`;
+
+  if (RL_STORE.size > 5000) {
+    for (const [k, v] of RL_STORE) if (v.resetAt < now) RL_STORE.delete(k);
+  }
+
+  const bucket = RL_STORE.get(key);
+  if (!bucket || bucket.resetAt < now) {
+    RL_STORE.set(key, { count: 1, resetAt: now + RL_WINDOW_MS });
+    return true;
+  }
+  bucket.count += 1;
+  return bucket.count <= RL_MAX_REQUESTS;
+}
+
 import {
   buildContentSecurityPolicy,
   getSecurityHeaderEntries,
@@ -256,7 +308,8 @@ function collectAllowedOrigins(request: NextRequest) {
 
 export function proxy(request: NextRequest) {
   const forwardedProto = request.headers.get("x-forwarded-proto") || request.nextUrl.protocol.replace(":", "");
-  
+
+  // HTTPS redirect (antes de qualquer outra lógica)
   if (isProduction && forwardedProto === "http") {
     const httpsUrl = new URL(request.url);
     httpsUrl.protocol = "https:";
@@ -268,6 +321,21 @@ export function proxy(request: NextRequest) {
   }
 
   const pathname = normalizePathname(request.nextUrl.pathname);
+
+  // Bloquear scanners / ferramentas de pentest imediatamente
+  if (isScannerPath(pathname)) {
+    return new NextResponse(null, { status: 404 });
+  }
+
+  // Rate limit em /api/auth/* antes de chegar no banco
+  if (pathname.startsWith("/api/auth/") && request.method !== "GET") {
+    if (!checkAuthRateLimit(request)) {
+      return NextResponse.json(
+        { error: "Muitas tentativas. Tente novamente em alguns minutos." },
+        { status: 429, headers: { "Retry-After": "60" } }
+      );
+    }
+  }
   const search = request.nextUrl.search;
   const requestHostname = getRequestHostname(request);
 

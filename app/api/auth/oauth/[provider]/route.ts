@@ -9,8 +9,10 @@ import {
   OAUTH_PROVIDER_COOKIE_NAME,
   OAUTH_STATE_COOKIE_NAME,
   parseOAuthIntent,
-  parseOAuthProvider
+  parseOAuthProvider,
+  resolveOAuthCookieDomain
 } from "@/server/auth/oauth-service";
+import { buildPublicSiteUrl } from "@/server/auth/auth-url";
 import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
 import {
@@ -34,18 +36,23 @@ function applyOAuthCookie(
   value: string,
   maxAgeSeconds = 10 * 60
 ) {
+  const domain = resolveOAuthCookieDomain();
+
   response.cookies.set(name, value, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     maxAge: maxAgeSeconds,
-    path: OAUTH_COOKIE_PATH
+    path: OAUTH_COOKIE_PATH,
+    ...(domain ? { domain } : {})
   });
 }
 
 function buildErrorRedirect(intent: "login" | "register", error: string) {
   const pathname = intent === "register" ? "/register" : "/login";
-  return `${pathname}?oauthError=${encodeURIComponent(error)}`;
+  const url = new URL(buildPublicSiteUrl(pathname));
+  url.searchParams.set("oauthError", error);
+  return url.toString();
 }
 
 export async function GET(request: Request, { params }: Params) {

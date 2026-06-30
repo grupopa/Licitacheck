@@ -105,3 +105,7 @@ LicitaCheck_Architecture_Audit.Rmd
 
 # Local temp / review artifacts
 /tmp/
+tmp_pncp_*.json
+.playwright-mcp/
+server/services/agents/contract-agent.ts.disabled
+scripts/backfill-radar-ai-lab.ts.disabled

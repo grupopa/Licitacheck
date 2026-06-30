@@ -28,6 +28,17 @@ import {
   getAlertaHealth as getAlertaConnectorHealth,
 } from "./operations/radar";
 
+import {
+  getCompetitorProfile,
+  getOrgaoProfile,
+  getOrgaoGastos as getOrgaoGastosRaw,
+  getOrgaoContratos as getOrgaoContratosRaw,
+  getReferencePrices,
+  type CompetitorProfile,
+  type OrgaoProfile,
+  type ReferencePricesOutput,
+} from "./operations/intelligence";
+
 // Contracts (re-export for consumers)
 export type {
   AiLabDocumentUpload,
@@ -57,6 +68,9 @@ export type {
   GazetteSearchOutput,
   GazetteConnectorHealth,
 } from "./contracts";
+
+// Intelligence types (re-export for consumers)
+export type { CompetitorProfile, OrgaoProfile, ReferencePricesOutput } from "./operations/intelligence";
 
 // Errors (re-export for consumers)
 export { AiLabError, AiLabErrorType } from "./errors";
@@ -203,7 +217,7 @@ export function isEnabled(): boolean {
  * Verifica se uma capacidade específica está habilitada
  */
 export function isCapabilityEnabled(
-  capability: "chat" | "analysis" | "recurso" | "search" | "pncp" | "radar"
+  capability: "chat" | "analysis" | "recurso" | "search" | "pncp" | "radar" | "intelligence"
 ): boolean {
   switch (capability) {
     case "chat":
@@ -218,6 +232,8 @@ export function isCapabilityEnabled(
       return aiLabConfig.pncpEnabled();
     case "radar":
       return aiLabConfig.radarEnabled();
+    case "intelligence":
+      return aiLabConfig.intelligenceEnabled();
     default:
       return false;
   }
@@ -299,4 +315,42 @@ export async function syncRadarAlerta(
  */
 export async function getRadarAlertaHealth() {
   return getAlertaConnectorHealth();
+}
+
+// ─── Intelligence ─────────────────────────────────────────────────────────────
+
+/**
+ * Perfil competitivo completo de um CNPJ:
+ * o que ganhou, entregou, não entregou, sanções e score.
+ */
+export async function getCompetitorIntelligence(cnpj: string) {
+  return getCompetitorProfile(cnpj);
+}
+
+/**
+ * Perfil do órgão comprador: gastos de 3 anos + categorias principais.
+ */
+export async function getOrgaoIntelligence(cnpj: string) {
+  return getOrgaoProfile(cnpj);
+}
+
+/**
+ * Detalhe de despesas de um órgão num ano específico.
+ */
+export async function getOrgaoGastos(cnpj: string, ano?: number) {
+  return getOrgaoGastosRaw(cnpj, ano);
+}
+
+/**
+ * Contratos históricos firmados por um órgão.
+ */
+export async function getOrgaoContratos(cnpj: string, pagina = 1) {
+  return getOrgaoContratosRaw(cnpj, pagina);
+}
+
+/**
+ * Preços de referência combinados TCU + SIASG para um termo.
+ */
+export async function getIntelligencePrices(termo: string) {
+  return getReferencePrices(termo);
 }

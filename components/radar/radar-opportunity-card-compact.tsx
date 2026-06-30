@@ -122,6 +122,8 @@ export type OpportunityCardCompactProps = {
   searchQuery?: string;
   onToggleFavorite: () => void;
   onStartAnalysis: () => void;
+  /** Called when the user wants to open the opportunity detail in a modal. */
+  onOpenDetail?: () => void;
 };
 
 function highlightText(text: string, query: string): ReactNode {
@@ -160,6 +162,7 @@ export function OpportunityCardCompact({
   searchQuery = "",
   onToggleFavorite,
   onStartAnalysis,
+  onOpenDetail,
 }: OpportunityCardCompactProps) {
   const safePncpUrl = normalizeSafeExternalUrl(item.pncpUrl);
   const detailHref = `/radar/detalhe?controle=${encodeURIComponent(item.numeroControlePncp)}` as Route;
@@ -176,9 +179,16 @@ export function OpportunityCardCompact({
   const matchReason = useMemo(() => getMatchReasonLabel(item), [item]);
   const adherence = useMemo(() => getAdherenceLabel(item), [item]);
 
-  const handleOpenDetail = useCallback(() => {
-    writeRadarDetailSnapshot(item);
-  }, [item]);
+  const handleOpenDetail = useCallback(
+    (e: React.MouseEvent) => {
+      writeRadarDetailSnapshot(item);
+      if (onOpenDetail) {
+        e.preventDefault();
+        onOpenDetail();
+      }
+    },
+    [item, onOpenDetail]
+  );
 
   const primaryHref =
     pipelineState.status === "ANALYZED" && pipelineState.analysisId
@@ -212,13 +222,13 @@ export function OpportunityCardCompact({
       </div>
 
       {/* Object title */}
-      <Link
-        href={detailHref}
+      <button
+        type="button"
         onClick={handleOpenDetail}
-        className="mb-2.5 block text-sm font-semibold leading-snug text-foreground line-clamp-4 transition hover:text-blue-300"
+        className="mb-2.5 block w-full text-left text-sm font-semibold leading-snug text-foreground line-clamp-4 transition hover:text-blue-300"
       >
         {highlightText(card.displayTitle || card.shortObject || item.caseName, searchQuery)}
-      </Link>
+      </button>
 
       {/* Agency + Location */}
       <div className="mb-3 flex flex-col gap-2 text-xs text-muted-foreground sm:flex-row sm:items-center sm:gap-3">

@@ -52,7 +52,7 @@ export const AppHeader = memo(function AppHeader({
     <header className="sticky top-0 z-20 border-b border-border bg-background/80 backdrop-blur-md print:hidden">
       <div
         className={cn(
-          "flex min-h-[64px] items-center gap-3 px-4 lg:px-6",
+          "flex min-h-[56px] items-center gap-3 px-4 lg:px-6",
           "justify-between"
         )}
       >
@@ -111,7 +111,7 @@ export const AppHeader = memo(function AppHeader({
         {/* Right: date, notifications, avatar */}
         <div className="flex shrink-0 items-center gap-2">
           {/* Date */}
-          <div className="hidden items-center gap-2 rounded-lg border border-border/60 bg-muted/50 px-3 py-1.5 text-sm text-muted-foreground sm:flex">
+          <div className="hidden items-center gap-2 rounded-lg border border-border/60 bg-muted/40 px-2.5 py-1 text-xs text-muted-foreground sm:flex">
             <span className="capitalize">{today || "Carregando data"}</span>
           </div>
 

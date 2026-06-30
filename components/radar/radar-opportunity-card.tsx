@@ -262,6 +262,10 @@ export type OpportunityCardProps = {
   onAddToPipeline?: () => void;
   onShareWhatsApp?: () => void;
   onCopyLink?: () => void;
+  /** Called when the user wants to open the opportunity detail. When provided,
+   *  clicking the card title/buttons will open the detail in a modal instead
+   *  of navigating to the standalone page. */
+  onOpenDetail?: () => void;
 };
 
 export function OpportunityCard({
@@ -280,6 +284,7 @@ export function OpportunityCard({
   onAddToPipeline,
   onShareWhatsApp = () => {},
   onCopyLink = () => {},
+  onOpenDetail,
 }: OpportunityCardProps) {
   const safePncpUrl = normalizeSafeExternalUrl(item.pncpUrl);
   const safeProcessUrl = normalizeSafeExternalUrl(item.processUrl);
@@ -324,9 +329,21 @@ export function OpportunityCard({
         ? "text-amber-300 font-semibold"
         : "text-amber-200";
 
-  const handleOpenDetail = useCallback(() => {
+  const handleOpenDetail = useCallback(
+    (e: React.MouseEvent) => {
+      writeRadarDetailSnapshot(item);
+      if (onOpenDetail) {
+        e.preventDefault();
+        onOpenDetail();
+      }
+    },
+    [item, onOpenDetail]
+  );
+
+  const openDetail = useCallback(() => {
     writeRadarDetailSnapshot(item);
-  }, [item]);
+    onOpenDetail?.();
+  }, [item, onOpenDetail]);
 
   const handleShareWhatsApp = useCallback(() => {
     const text = encodeURIComponent(
@@ -394,8 +411,8 @@ export function OpportunityCard({
             >
               <Star className={cn("h-3 w-3", isFavorite && "fill-amber-300")} />
             </button>
-            <Button asChild variant="outline" className="h-7 rounded-lg border-white/15 bg-card/[0.03] px-2.5 text-xs text-muted-foreground hover:bg-card/10">
-              <Link href={detailHref} onClick={handleOpenDetail}>Ver</Link>
+            <Button variant="outline" className="h-7 rounded-lg border-white/15 bg-card/[0.03] px-2.5 text-xs text-muted-foreground hover:bg-card/10" onClick={handleOpenDetail}>
+              Ver
             </Button>
             <div className="hidden sm:block">
               <OpportunityCardMenu
@@ -404,7 +421,7 @@ export function OpportunityCard({
                 processUrl={safeProcessUrl}
                 isFavorite={isFavorite}
                 isRejected={isRejected}
-                onOpenDetail={handleOpenDetail}
+                onOpenDetail={openDetail}
                 onToggleFavorite={onToggleFavorite}
                 onToggleRejected={onToggleRejected}
                 onShareWhatsApp={handleShareWhatsApp}
@@ -414,17 +431,16 @@ export function OpportunityCard({
           </div>
         </div>
 
-        {/* Row 2: title */}
-        <Link
-          href={detailHref}
-          className="mt-2 block"
+        <button
+          type="button"
+          className="mt-2 block w-full text-left"
           onClick={handleOpenDetail}
           title={item.objectSummary || item.caseName || card.displayTitle}
         >
           <span className="block text-sm font-semibold leading-snug text-foreground line-clamp-4 transition group-hover:text-[#BFDBFE]">
             <HighlightText text={card.displayTitle} query={searchQuery} />
           </span>
-        </Link>
+        </button>
 
         {/* Row 3: agency + value + deadline */}
         <div className="mt-1.5 flex items-center gap-2">
@@ -512,7 +528,7 @@ export function OpportunityCard({
             processUrl={safeProcessUrl}
             isFavorite={isFavorite}
             isRejected={isRejected}
-            onOpenDetail={handleOpenDetail}
+            onOpenDetail={openDetail}
             onToggleFavorite={onToggleFavorite}
             onToggleRejected={onToggleRejected}
             onShareWhatsApp={handleShareWhatsApp}
@@ -528,9 +544,9 @@ export function OpportunityCard({
       </p>
 
       {/* Object title - MAIN ELEMENT */}
-      <Link
-        href={detailHref}
-        className="mt-2 flex-1 text-foreground transition-colors hover:text-blue-300"
+      <button
+        type="button"
+        className="mt-2 flex-1 text-left text-foreground transition-colors hover:text-blue-300"
         onClick={handleOpenDetail}
         title={item.objectSummary || item.caseName || card.displayTitle}
       >
@@ -542,7 +558,7 @@ export function OpportunityCard({
             {card.displaySubtitle}
           </span>
         ) : null}
-      </Link>
+      </button>
 
       {/* Value + Deadline block - clear separation */}
       <div className="mt-3 grid grid-cols-2 gap-3 rounded-xl border border-white/10 bg-card/[0.04] p-3">
@@ -617,10 +633,8 @@ export function OpportunityCard({
             {card.primaryActionLabel}
           </Button>
         )}
-        <Button asChild variant="ghost" className="h-9 rounded-xl px-3 text-muted-foreground hover:bg-card/10 hover:text-foreground">
-          <Link href={detailHref} onClick={handleOpenDetail}>
-            Detalhes
-          </Link>
+        <Button variant="ghost" className="h-9 rounded-xl px-3 text-muted-foreground hover:bg-card/10 hover:text-foreground" onClick={handleOpenDetail}>
+          Detalhes
         </Button>
       </div>
     </article>

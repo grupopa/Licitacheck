@@ -48,7 +48,10 @@ export const STRUCTURED_FIELD_KEYS: StructuredFieldKey[] = [
   "local_execucao",
   "pagamento_resumo",
   "habilitacao_resumo",
-  "observacoes_relevantes"
+  "observacoes_relevantes",
+  "submission_method",
+  "submission_url",
+  "submission_email"
 ];
 
 const REQUIRED_FIELDS = new Set<StructuredFieldKey>([

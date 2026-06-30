@@ -12,6 +12,7 @@ import {
   TIME,
 } from "./rules-types";
 import { RULES, evaluateRule, prepareContext } from "./rules-definitions";
+import { createUserNotification } from "@/server/services/notifications/user-notification-service";
 
 /**
  * Log de execução de regra
@@ -46,7 +47,8 @@ async function applyRuleAction(
   ruleId: string,
   eventType: string,
   params: Record<string, any>,
-  context: RuleContext
+  context: RuleContext,
+  usuarioId: string
 ): Promise<RuleExecutionResult> {
   const result: RuleExecutionResult = {
     ruleId,
@@ -90,8 +92,14 @@ async function applyRuleAction(
         break;
 
       case "NOTIFICACAO_CRITICA":
-        // Criar notificação para usuário
-        // TODO: Integrar com serviço de notificações
+        // Criar notificação persistida para o usuário
+        await createUserNotification({
+          userId: usuarioId,
+          type: "SYSTEM",
+          title: "Alerta de prazo crítico",
+          message: params.mensagem ?? "Você tem um prazo crítico em uma oportunidade.",
+          linkUrl: `/opportunities/${context.oportunidade.id}`,
+        });
         logger.info("Notificação crítica", {
           oportunidadeId: context.oportunidade.id,
           canais: params.canal,
@@ -201,7 +209,8 @@ export async function executeAllRules(): Promise<void> {
               ruleId,
               rule.eventType,
               rule.eventParams,
-              context
+              context,
+              part.user.id
             );
 
             await logRuleExecution(

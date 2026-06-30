@@ -45,7 +45,8 @@ export async function calculateFeatures(
     calcularTaxaSucesso(cnpjUsuario, oportunidade.cnpj || "", "setor"),
     estimarConcorrentes(
       oportunidade.modalidadeNome || "",
-      Number(oportunidade.valorTotalEstimado) || 0
+      Number(oportunidade.valorTotalEstimado) || 0,
+      oportunidade.agency || ""
     ),
   ]);
 
@@ -127,14 +128,15 @@ async function calcularTaxaSucesso(
 }
 
 /**
- * Estima número de concorrentes baseado em histórico
+ * Estima número de concorrentes combinando base por modalidade com o
+ * histórico real de participações registradas para o órgão.
  */
 async function estimarConcorrentes(
   modalidade: string,
-  valor: number
+  valor: number,
+  agency: string
 ): Promise<number> {
-  // TODO: Implementar com dados históricos reais
-  // Por enquanto, estimativa baseada em modalidade
+  // Estimativa base por modalidade
   const baseConcorrentes: Record<string, number> = {
     pregão: 8,
     concorrência: 5,
@@ -142,7 +144,33 @@ async function estimarConcorrentes(
     dispensa: 2,
   };
 
-  return baseConcorrentes[modalidade.toLowerCase()] || 5;
+  const base = baseConcorrentes[modalidade.toLowerCase()] || 5;
+
+  if (!agency) {
+    return base;
+  }
+
+  try {
+    // Histórico de participações neste órgão: quanto mais o usuário já
+    // participou (e perdeu) aqui, maior a concorrência observada.
+    const historico = await prisma.tenderDecisionFeedback.findMany({
+      where: { agency, participated: true },
+    });
+
+    if (historico.length === 0) {
+      return base;
+    }
+
+    // Cada participação histórica adiciona pressão competitiva sobre a base.
+    // Derrotas pesam mais (sinal de mercado disputado).
+    const derrotas = historico.filter((d) => d.result === "PERDEU").length;
+    const ajuste = historico.length + derrotas;
+
+    return base + ajuste;
+  } catch (error) {
+    logger.error("Erro ao estimar concorrentes", { error, agency });
+    return base;
+  }
 }
 
 /**

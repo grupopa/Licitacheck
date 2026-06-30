@@ -23,6 +23,12 @@ function getScoreCacheKey(oportunidadeId: string, usuarioId: string): string {
 }
 
 /**
+ * Cache in-memory de scores (por processo). Reseta a cada deploy.
+ * TTL definido por SCORING_CACHE_TTL_SECONDS.
+ */
+const scoreCache = new Map<string, { result: ScoringResult; expiresAt: number }>();
+
+/**
  * Salva histórico de score no banco
  */
 async function salvarScoreHistory(
@@ -122,6 +128,16 @@ export async function calculateScore(
   const startTime = Date.now();
 
   try {
+    // 0. Verificar cache antes de recalcular
+    const cached = await getCachedScore(oportunidadeId, usuarioId);
+    if (cached) {
+      logger.info("Score recuperado do cache", {
+        oportunidadeId,
+        usuarioId,
+      });
+      return cached;
+    }
+
     // 1. Calcular features
     const features = await calculateFeatures(oportunidadeId, usuarioId);
 
@@ -173,6 +189,9 @@ export async function calculateScore(
     // 8. Salvar histórico
     await salvarScoreHistory(oportunidadeId, usuarioId, result);
 
+    // 9. Cachear resultado
+    await cacheScore(oportunidadeId, usuarioId, result);
+
     const duration = Date.now() - startTime;
     logger.info("Score calculado", {
       oportunidadeId,
@@ -189,25 +208,38 @@ export async function calculateScore(
 }
 
 /**
- * Busca score do cache (placeholder - implementar com Redis depois)
+ * Busca score do cache in-memory. Retorna null se ausente ou expirado.
  */
 export async function getCachedScore(
   oportunidadeId: string,
   usuarioId: string
 ): Promise<ScoringResult | null> {
-  // TODO: Implementar cache com Redis
-  // Por enquanto, sempre calcula
-  return null;
+  const key = getScoreCacheKey(oportunidadeId, usuarioId);
+  const entry = scoreCache.get(key);
+
+  if (!entry) {
+    return null;
+  }
+
+  if (entry.expiresAt <= Date.now()) {
+    scoreCache.delete(key);
+    return null;
+  }
+
+  return entry.result;
 }
 
 /**
- * Salva score no cache (placeholder - implementar com Redis depois)
+ * Salva score no cache in-memory com TTL (SCORING_CACHE_TTL_SECONDS).
  */
 export async function cacheScore(
   oportunidadeId: string,
   usuarioId: string,
   result: ScoringResult
 ): Promise<void> {
-  // TODO: Implementar cache com Redis
-  // Por enquanto, não faz nada (já salva no history)
+  const key = getScoreCacheKey(oportunidadeId, usuarioId);
+  scoreCache.set(key, {
+    result,
+    expiresAt: Date.now() + SCORING_CACHE_TTL_SECONDS * 1000,
+  });
 }

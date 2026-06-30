@@ -400,7 +400,18 @@ async function main() {
   await bootstrapAdminIfConfigured();
   setupWhatsAppDaemon();
 
-  await run(npxCommand, ["next", "start", "-H", "0.0.0.0", "-p", port]);
+  // Use the standalone server when available (NODE_ENV=production sets output:standalone in next.config.ts).
+  // The standalone server reads PORT and HOSTNAME from env; it does not accept CLI flags.
+  // HOSTNAME=:: binds to both IPv4 and IPv6 (dual-stack), required for Fly.io internal health checks.
+  const standaloneServer = ".next/standalone/server.js";
+  const { existsSync } = await import("node:fs");
+  if (existsSync(standaloneServer)) {
+    process.env.PORT = port;
+    process.env.HOSTNAME = "::";
+    await run(process.execPath, [standaloneServer]);
+  } else {
+    await run(npxCommand, ["next", "start", "-H", "::", "-p", port]);
+  }
 }
 
 main().catch((error) => {

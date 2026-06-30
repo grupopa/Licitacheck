@@ -14,14 +14,10 @@ type ChatMessage = {
   content: string;
 };
 
-type CopilotoResponse = {
-  ok: boolean;
-  reply: string;
-  context?: {
-    opportunities: { total: number; analyzing: number; approved: number; postDecision: number; won: number; lost: number };
-    contracts: { total: number; active: number; totalValueCents: number };
-    documents: { expiringSoon: number; expired: number };
-    upcomingDeadlines: Array<{ id: string; title: string; agency: string; daysUntil: number }>;
+type AiLabChatEnvelope = {
+  success?: boolean;
+  data?: {
+    answer?: string;
   };
   error?: string;
 };
@@ -58,23 +54,40 @@ export function CopilotoChat() {
     setLoading(true);
 
     try {
-      const res = await fetch("/api/copiloto/chat", {
+      const res = await fetch("/api/ai-lab/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: trimmed, pagePath: pathname }),
+        body: JSON.stringify({
+          message: trimmed,
+          pageType: pathname,
+          analysisMode: "quick",
+        }),
       });
 
-      const data: CopilotoResponse = await res.json();
+      const data: AiLabChatEnvelope = await res.json();
 
-      if (!data.ok) {
-        setError(data.error ?? "Erro ao processar");
-        setMessages((prev) => [...prev, { role: "assistant", content: data.reply ?? "Não consegui processar agora." }]);
+      if (!res.ok || !data?.success) {
+        const fallback =
+          data?.error ??
+          "Não consegui processar sua pergunta agora. Tente de novo em alguns instantes.";
+        setError(fallback);
+        setMessages((prev) => [
+          ...prev,
+          { role: "assistant", content: fallback },
+        ]);
       } else {
-        setMessages((prev) => [...prev, { role: "assistant", content: data.reply }]);
+        const answer = data.data?.answer ?? "Sem resposta do assistente.";
+        setMessages((prev) => [
+          ...prev,
+          { role: "assistant", content: answer },
+        ]);
       }
     } catch {
       setError("Erro de conexão");
-      setMessages((prev) => [...prev, { role: "assistant", content: "Erro de conexão. Tente novamente." }]);
+      setMessages((prev) => [
+        ...prev,
+        { role: "assistant", content: "Erro de conexão. Tente novamente." },
+      ]);
     } finally {
       setLoading(false);
     }

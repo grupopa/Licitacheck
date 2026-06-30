@@ -739,6 +739,89 @@ model CatalogSyncLog {
   @@map("catalog_sync_logs")
 }
 
+// PCA - Plano de Contratações Anual (PNCP)
+model PcaItem {
+  id                       String    @id @default(cuid())
+  // Identificação do órgão no PNCP (CNPJ do órgão)
+  orgaoId                  String
+  // Código UASG da unidade
+  uasg                     String
+  // Ano do PCA
+  ano                      Int
+  // Número sequencial do plano
+  sequencialPlano          Int
+  // Identificador completo: {orgaoId}-0-{sequencialPlano}/{ano}
+  pcaId                    String
+  // Número do item dentro do PCA
+  numeroItem               Int
+  // Identificador do item: {uasg}-{sequencialPlano}/{ano}-{numeroItem}
+  itemId                   String    @unique
+
+  // Dados do item
+  descricao                String
+  descricaoDetalhada       String?
+  classeCodigo             String?
+  classeNome               String?
+  grupoContratacaoCodigo   String?
+  grupoContratacaoNome     String?
+  unidadeFornecimento      String?
+  quantidadeEstimada       String?
+  valorUnitarioEstimado    Decimal?  @db.Decimal(19, 4)
+  valorTotalEstimado       Decimal?  @db.Decimal(19, 4)
+  criterioJulgamento       String?
+  naturezaItem             String?   // Material / Serviço / Obra / Serviço de Engenharia
+  categoria                String?   // Comum / Difereciada / Exclusiva / Dispensada
+  estrategiaContratacao    String?   // Lote / Itens / Registro de Preços / Ampliação
+
+  // Metadata do PCA
+  dataPublicacaoPncp       DateTime?
+  cnpjOrgao                String?
+  nomeOrgao                String?
+
+  // Status
+  // 'planejado' = ainda não virou licitação
+  // 'licitado' = já existe contratação no PNCP vinculada
+  // 'cancelado' = item removido do PCA
+  status                   String    @default("planejado")
+  linkedOpportunityId      String?
+
+  // Dados brutos
+  rawData                  Json      @default("{}")
+
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+
+  @@index([orgaoId, ano])
+  @@index([uasg, ano])
+  @@index([numeroItem])
+  @@index([descricao])
+  @@index([status])
+  @@index([naturezaItem])
+  @@index([linkedOpportunityId])
+  @@index([createdAt])
+  @@map("pca_items")
+}
+
+model PcaSyncLog {
+  id              String    @id @default(cuid())
+  orgaoId         String
+  ano             Int
+  sequencial      Int?
+  status          String    // 'started' | 'success' | 'partial' | 'failed'
+  sourceUrl       String
+  itemsRead       Int       @default(0)
+  itemsSaved      Int       @default(0)
+  itemsUpdated    Int       @default(0)
+  errorMessage    String?
+  startedAt       DateTime  @default(now())
+  finishedAt      DateTime?
+
+  @@index([orgaoId, ano])
+  @@index([status])
+  @@index([startedAt])
+  @@map("pca_sync_logs")
+}
+
 model RadarSearchLog {
   id              String   @id @default(cuid())
   userId          String?
@@ -2424,6 +2507,8 @@ model AdminMfaToken {
 enum OfficialGazetteClippingSource {
   QUERIDO_DIARIO
   DOU_INLABS
+  DOE_SP
+  DOE_MG
   OTHER
 }
 

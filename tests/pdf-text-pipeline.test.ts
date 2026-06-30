@@ -227,7 +227,7 @@ describe("pdf-text robust pipeline", () => {
     expect(good.quality.level).toBe("high");
     expect(good.quality.score).toBeGreaterThanOrEqual(75);
     expect(low.quality.level).toBe("low");
-    expect(low.quality.warnings.join(" ")).toContain("Secao de objeto");
+    expect(low.quality.warnings.join(" ")).toContain("Seção de objeto");
   });
 
   it("extracts a lightweight item table preview", () => {

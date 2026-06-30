@@ -130,7 +130,9 @@ function createDoeConnector(
     },
 
     async saveOpportunity(metadata, duplicateMatch) {
-      if (duplicateMatch.kind === "EXACT") {
+      // STRONG é a duplicata mais forte detectada: já existe a mesma
+      // publicação no índice, então não reinserimos.
+      if (duplicateMatch.kind === "STRONG") {
         return;
       }
 
