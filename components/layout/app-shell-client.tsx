@@ -26,6 +26,10 @@ const CommandPalette = dynamic(
   () => import("@/components/layout/command-palette").then((mod) => mod.CommandPalette),
   { ssr: false }
 );
+const CopilotoChat = dynamic(
+  () => import("@/components/copiloto/copiloto-chat").then((mod) => mod.CopilotoChat),
+  { ssr: false }
+);
 
 const PUBLIC_PATHS = new Set([
   "/",
@@ -37,7 +41,11 @@ const PUBLIC_PATHS = new Set([
   "/termos-de-uso",
   "/privacidade",
   "/politica-de-privacidade",
-  "/admin-login"
+  "/admin-login",
+  "/waitlist",
+  "/forgot-password",
+  "/reset-password",
+  "/verify-email"
 ]);
 const WORKSPACE_SIDEBAR_STORAGE_KEY = "licitacheck:workspace-sidebar-collapsed";
 
@@ -244,7 +252,7 @@ export function AppShellClient({
               setMobileMenuOpen((current) => !current);
             }}
           />
-          <main id="main-content" className="flex-1 overflow-x-hidden bg-gray-50 print:p-0 dark:bg-background">
+          <main id="main-content" className="flex-1 overflow-x-hidden bg-background print:p-0">
             <div className="page-shell">
               {children}
             </div>
@@ -252,6 +260,7 @@ export function AppShellClient({
           <NotificationPopupHost />
           <WorkspaceVisualEditor enabled={user.isAdmin && !isAdminRoute} />
           <CommandPalette isAdmin={user.isAdmin} />
+          <CopilotoChat />
         </div>
       </div>
     </div>

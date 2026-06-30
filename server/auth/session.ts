@@ -639,7 +639,8 @@ export async function isInitialOnboardingRequired(userId: string) {
         userId
       },
       select: {
-        cnpj: true
+        cnpj: true,
+        companyName: true
       }
     }),
     prisma.radarPreference.findUnique({
@@ -656,13 +657,15 @@ export async function isInitialOnboardingRequired(userId: string) {
   ]);
 
   const hasBusinessCnpj = Boolean(businessProfile?.cnpj?.trim().length);
+  const hasCompanyName = Boolean(businessProfile?.companyName?.trim().length);
+  const hasBusinessIdentity = hasBusinessCnpj && hasCompanyName;
   const hasRadarSignals =
     Boolean(radarPreference?.keywords?.trim().length) ||
     (radarPreference?.ufs?.length ?? 0) > 0 ||
     (radarPreference?.modalities?.length ?? 0) > 0 ||
     Boolean(radarPreference?.city?.trim().length);
 
-  return !hasBusinessCnpj || !hasRadarSignals;
+  return !hasBusinessIdentity || !hasRadarSignals;
 }
 
 export async function resolveAuthenticatedAppEntryPath(userId: string) {

@@ -67,6 +67,63 @@ export function parseOAuthIntent(value: string | null | undefined): OAuthIntent 
   return value === "register" ? "register" : "login";
 }
 
+function isLocalLikeHostname(hostname: string) {
+  const normalized = hostname.toLowerCase().trim();
+  return (
+    normalized === "localhost" ||
+    normalized === "127.0.0.1" ||
+    normalized === "0.0.0.0" ||
+    normalized === "::1"
+  );
+}
+
+function longestCommonDomainSuffix(a: string, b: string) {
+  const aLabels = a.split(".");
+  const bLabels = b.split(".");
+  const common: string[] = [];
+  let i = aLabels.length - 1;
+  let j = bLabels.length - 1;
+
+  while (i >= 0 && j >= 0 && aLabels[i] === bLabels[j]) {
+    common.unshift(aLabels[i]);
+    i -= 1;
+    j -= 1;
+  }
+
+  return common.join(".");
+}
+
+/**
+ * Resolve o domínio de cookie para que os cookies de state do OAuth sejam
+ * compartilhados entre o site público (www) e o host de autenticação (app).
+ * Retorna undefined em localhost ou quando os hosts são iguais, mantendo o
+ * cookie host-only nesses casos.
+ */
+export function resolveOAuthCookieDomain(): string | undefined {
+  try {
+    const publicHost = new URL(serverEnv.APP_BASE_URL).hostname.toLowerCase();
+    const authHost = new URL(serverEnv.appAuthBaseUrl).hostname.toLowerCase();
+
+    if (isLocalLikeHostname(publicHost) || isLocalLikeHostname(authHost)) {
+      return undefined;
+    }
+
+    if (publicHost === authHost) {
+      return undefined;
+    }
+
+    const sharedSuffix = longestCommonDomainSuffix(publicHost, authHost);
+
+    if (!sharedSuffix || sharedSuffix.split(".").length < 2) {
+      return undefined;
+    }
+
+    return `.${sharedSuffix}`;
+  } catch {
+    return undefined;
+  }
+}
+
 function buildOAuthRedirectUrl(provider: OAuthProvider) {
   return buildAppAuthUrl(`/api/auth/oauth/${provider}/callback`);
 }

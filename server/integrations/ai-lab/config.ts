@@ -37,6 +37,7 @@ export const aiLabConfig = {
   searchEnabled: (): boolean => (serverEnv.AI_LAB_ENABLED ?? false) && (serverEnv.AI_LAB_SEARCH_ENABLED ?? true),
   pncpEnabled: (): boolean => (serverEnv.AI_LAB_ENABLED ?? false) && (serverEnv.AI_LAB_PNCP_ENABLED ?? true),
   radarEnabled: (): boolean => (serverEnv.AI_LAB_ENABLED ?? false) && (serverEnv.AI_LAB_RADAR_ENABLED ?? true),
+  intelligenceEnabled: (): boolean => (serverEnv.AI_LAB_ENABLED ?? false) && (serverEnv.AI_LAB_INTELLIGENCE_ENABLED ?? true),
 
   /**
    * Timeouts

@@ -2,6 +2,8 @@
  * Rotas de Inteligência de Concorrentes e Radar de Recorrência
  *
  * GET  /api/radar/competitor-intel?cnpj=XXX — Inteligência de um concorrente
+ *      → Fonte primária: AI Lab (/intelligence/competitor)
+ *      → Fallback: serviço local
  * POST /api/radar/competitor-intel — Comparativo de concorrentes
  */
 
@@ -13,6 +15,13 @@ import {
   type ConcorrenteProfile
 } from '@/server/services/radar/competitor-intelligence-service';
 import { consultarSancoes } from '@/server/services/radar/sancoes-service';
+import {
+  getCompetitorIntelligence,
+  isCapabilityEnabled
+} from '@/server/integrations/ai-lab';
+import { logger } from '@/server/logging/logger';
+
+const routeLogger = logger.child({ scope: 'competitor-intel' });
 
 // ─── GET /api/radar/competitor-intel?cnpj=XXX ────────────────────────────────
 
@@ -24,8 +33,32 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'CNPJ inválido. Use ?cnpj=00000000000000' }, { status: 400 });
   }
 
+  const cnpjLimpo = cnpj.replace(/\D/g, '');
+
+  // Tenta AI Lab primeiro se disponível
+  if (isCapabilityEnabled('intelligence')) {
+    try {
+      const aiLabProfile = await getCompetitorIntelligence(cnpjLimpo);
+      routeLogger.info('Perfil de concorrente via AI Lab', { cnpj: cnpjLimpo });
+
+      // Enriquecer com sanções locais para ter CEIS/CNEP detalhado
+      const sancoes = await consultarSancoes(cnpjLimpo);
+      const temSancao = Object.values(sancoes).some(s => s?.status === 'COM_SANCAO');
+      if (temSancao) {
+        aiLabProfile.alertas.unshift(
+          '🚫 EMPRESA COM SANÇÕES ATIVAS — verifique CEIS/CNEP/TCU antes de fechar contratos.'
+        );
+      }
+
+      return NextResponse.json({ ...aiLabProfile, sancoes });
+    } catch (error) {
+      routeLogger.warn('AI Lab unavailable for competitor intel, falling back to local', { cnpj: cnpjLimpo, error });
+      // Continua para fallback local
+    }
+  }
+
+  // Fallback: serviço local original
   try {
-    const cnpjLimpo = cnpj.replace(/\D/g, '');
     const [contratos, sancoes] = await Promise.all([
       buscarContratosFornecedor(cnpjLimpo),
       consultarSancoes(cnpjLimpo)
@@ -36,7 +69,6 @@ export async function GET(request: NextRequest) {
       contratos
     );
 
-    // Adicionar alertas de sanções
     const temSancao = Object.values(sancoes).some(s => s?.status === 'COM_SANCAO');
     if (temSancao) {
       intel.alertas.unshift('🚫 EMPRESA COM SANÇÕES ATIVAS — verifique CEIS/CNEP/TCU antes de fechar contratos.');
@@ -44,7 +76,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ ...intel, sancoes });
   } catch (error) {
-    console.error('Erro ao gerar inteligência do concorrente:', error);
+    routeLogger.error('Erro ao gerar inteligência do concorrente (fallback local)', { error, cnpj: cnpjLimpo });
     return NextResponse.json({ error: 'Erro ao gerar inteligência do concorrente.' }, { status: 500 });
   }
 }

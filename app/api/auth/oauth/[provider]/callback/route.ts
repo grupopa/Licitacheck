@@ -9,8 +9,10 @@ import {
   OAUTH_STATE_COOKIE_NAME,
   parseOAuthIntent,
   parseOAuthProvider,
-  resolveOAuthCallbackProfile
+  resolveOAuthCallbackProfile,
+  resolveOAuthCookieDomain
 } from "@/server/auth/oauth-service";
+import { buildAppAuthUrl, buildPublicSiteUrl } from "@/server/auth/auth-url";
 import {
   getRequestMetadata,
   resolveAuthenticatedAppEntryPath,
@@ -40,7 +42,8 @@ function clearOAuthCookies(response: NextResponse) {
     sameSite: "lax" as const,
     secure: serverEnv.NODE_ENV === "production",
     maxAge: 0,
-    path: OAUTH_COOKIE_PATH
+    path: OAUTH_COOKIE_PATH,
+    domain: resolveOAuthCookieDomain()
   };
 
   response.cookies.set(OAUTH_STATE_COOKIE_NAME, "", clearOptions);
@@ -49,9 +52,9 @@ function clearOAuthCookies(response: NextResponse) {
   response.cookies.set(OAUTH_INTENT_COOKIE_NAME, "", clearOptions);
 }
 
-function buildErrorRedirect(intent: "login" | "register", error: string, requestUrl: string) {
+function buildErrorRedirect(intent: "login" | "register", error: string) {
   const pathname = intent === "register" ? "/register" : "/login";
-  const url = new URL(pathname, requestUrl);
+  const url = new URL(buildPublicSiteUrl(pathname));
   url.searchParams.set("oauthError", error);
   return url;
 }
@@ -138,7 +141,7 @@ export async function GET(request: Request, { params }: Params) {
     await setCurrentSessionCookie(authResult.session.token, authResult.session.expiresAt);
 
     const redirectPath = await resolveAuthenticatedAppEntryPath(authResult.user.id);
-    const response = NextResponse.redirect(new URL(redirectPath, request.url));
+    const response = NextResponse.redirect(buildAppAuthUrl(redirectPath));
     clearOAuthCookies(response);
 
     return response;
@@ -152,7 +155,7 @@ export async function GET(request: Request, { params }: Params) {
       error
     });
 
-    const response = NextResponse.redirect(buildErrorRedirect(intent, "callback", request.url));
+    const response = NextResponse.redirect(buildErrorRedirect(intent, "callback"));
     clearOAuthCookies(response);
 
     return response;

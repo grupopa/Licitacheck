@@ -34,6 +34,11 @@ ENV NODE_ENV=production
 COPY --chown=node:node --from=deps /app/node_modules ./node_modules
 COPY --chown=node:node --from=builder /app/.next ./.next
 COPY --chown=node:node --from=builder /app/public ./public
+# The standalone server (.next/standalone/server.js) does process.chdir(__dirname)
+# and resolves static assets relative to its own folder. Copy static + public into
+# the standalone directory so /_next/static/* and public assets are served (not 404).
+COPY --chown=node:node --from=builder /app/.next/static ./.next/standalone/.next/static
+COPY --chown=node:node --from=builder /app/public ./.next/standalone/public
 COPY --chown=node:node --from=builder /app/prisma ./prisma
 COPY --chown=node:node --from=builder /app/scripts ./scripts
 COPY --chown=node:node --from=builder /app/package.json ./package.json

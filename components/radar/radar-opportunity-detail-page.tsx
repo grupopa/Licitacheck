@@ -25,10 +25,14 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
-  Target
+  Target,
+  X
 } from "lucide-react";
 
+import { cn } from "@/lib/utils";
 import { PriceIntelligenceCard } from "@/components/radar/price-intelligence-card";
+import { OpportunityScoreCardApi } from "@/components/radar/opportunity-score-card-api";
+import { AgencyProfileCard } from "@/components/radar/agency-profile-card";
 import { AnalysisProgressModal } from "@/components/shared/analysis-progress-modal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -316,7 +320,20 @@ function findBundleDocument(
   }) ?? null;
 }
 
-export function RadarOpportunityDetailPage() {
+export type RadarOpportunityDetailPageProps = {
+  /** When provided, overrides the `controle` query param (used when rendered inside a modal). */
+  controlNumberOverride?: string;
+  /** Renders the detail in embedded mode (for modal/drawer): no full-width borders, internal scroll handled by container. */
+  embedded?: boolean;
+  /** Called instead of router navigation when the user clicks the back/close button in embedded mode. */
+  onClose?: () => void;
+};
+
+export function RadarOpportunityDetailPage({
+  controlNumberOverride,
+  embedded = false,
+  onClose
+}: RadarOpportunityDetailPageProps = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [isLoading, setIsLoading] = useState(false);
@@ -347,8 +364,8 @@ export function RadarOpportunityDetailPage() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const controlNumber = useMemo(
-    () => (searchParams?.get("controle") ?? "").trim(),
-    [searchParams]
+    () => (controlNumberOverride ?? searchParams?.get("controle") ?? "").trim(),
+    [controlNumberOverride, controlNumberOverride, searchParams]
   );
 
   useEffect(() => {
@@ -893,6 +910,11 @@ export function RadarOpportunityDetailPage() {
     ?? normalizeAnalysisDocumentBundle(analysisStatusDetail?.analysisDocumentBundle);
 
   function handleBack() {
+    if (onClose) {
+      onClose();
+      return;
+    }
+
     if (typeof window !== "undefined" && window.history.length > 1) {
       router.back();
       return;
@@ -943,14 +965,20 @@ export function RadarOpportunityDetailPage() {
   }
 
   return (
-    <div className="space-y-4">
-      <Card className="overflow-hidden rounded-none border-x-0 border-y border-white/5 shadow-none">
-        <div className="border-b border-white/10 px-5 py-3 flex flex-col gap-3">
+    <div className={embedded ? "" : "space-y-4"}>
+      <Card
+        className={
+          embedded
+            ? "border-0 bg-transparent shadow-none"
+            : "overflow-hidden rounded-none border-x-0 border-y border-white/5 shadow-none"
+        }
+      >
+        <div className={cn("border-b border-white/10 flex flex-col gap-3", embedded ? "px-4 py-3 sm:px-5" : "px-5 py-3")}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
               <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5 rounded-lg px-2.5 border-white/15 bg-card/8 text-foreground hover:bg-card/10 shrink-0" onClick={handleBack}>
-                <ArrowLeft className="h-3.5 w-3.5" />
-                Voltar
+                {embedded ? <X className="h-3.5 w-3.5" /> : <ArrowLeft className="h-3.5 w-3.5" />}
+                {embedded ? "Fechar" : "Voltar"}
               </Button>
               {controlNumber ? (
                 <span className="text-[11px] text-muted-foreground">ID: {controlNumber}</span>
@@ -969,51 +997,54 @@ export function RadarOpportunityDetailPage() {
             ) : null}
           </div>
           
-          <CardTitle className="text-xl leading-snug tracking-tight text-[#F8FAFC] break-words max-h-[4.5rem] line-clamp-2 w-full">
+          <CardTitle className={cn(
+            "leading-snug tracking-tight text-[#F8FAFC] break-words w-full",
+            embedded ? "text-base" : "text-xl max-h-[4.5rem] line-clamp-2"
+          )}>
             {item ? (getOpportunityObjectDisplay(item).clean || getOpportunityObjectDisplay(item).summary || item.caseName) : "Detalhe da licitação"}
           </CardTitle>
 
           {item ? (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className={cn("grid grid-cols-2 gap-1.5 sm:grid-cols-4", embedded ? "gap-1" : "gap-2")}>
               {item.estimatedValue != null ? (
                 <div className="group relative flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-card/[0.03] px-2.5 py-2" title={`Valor estimado: ${formatCurrency(item.estimatedValue)}`}>
-                  <DollarSign className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                  <DollarSign className={cn("shrink-0 text-emerald-400", embedded ? "h-3 w-3" : "h-3.5 w-3.5")} />
                   <div className="min-w-0">
-                    <p className="text-[10px] font-medium text-muted-foreground">Valor</p>
-                    <p className="text-sm font-semibold text-emerald-400 truncate">{formatCurrency(item.estimatedValue)}</p>
+                    <p className={cn("font-medium text-muted-foreground", embedded ? "text-[9px]" : "text-[10px]")}>Valor</p>
+                    <p className={cn("font-semibold text-emerald-400 truncate", embedded ? "text-xs" : "text-sm")}>{formatCurrency(item.estimatedValue)}</p>
                   </div>
                 </div>
               ) : null}
               {(item.closingAt || item.openingAt) ? (
                 <div className="group relative flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-card/[0.03] px-2.5 py-2" title={item.closingAt ? `Encerramento: ${formatCompactDateTime(item.closingAt)}` : `Abertura: ${formatCompactDateTime(item.openingAt!)}`}>
-                  <CalendarClock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <CalendarClock className={cn("shrink-0 text-muted-foreground", embedded ? "h-3 w-3" : "h-3.5 w-3.5")} />
                   <div className="min-w-0">
-                    <p className="text-[10px] font-medium text-muted-foreground">Prazo</p>
-                    <p className="text-sm font-semibold text-foreground truncate">{item.closingAt ? formatCompactDateTime(item.closingAt) : formatCompactDateTime(item.openingAt!)}</p>
+                    <p className={cn("font-medium text-muted-foreground", embedded ? "text-[9px]" : "text-[10px]")}>Prazo</p>
+                    <p className={cn("font-semibold text-foreground truncate", embedded ? "text-xs" : "text-sm")}>{item.closingAt ? formatCompactDateTime(item.closingAt) : formatCompactDateTime(item.openingAt!)}</p>
                   </div>
                 </div>
               ) : null}
               {item.modality ? (
                 <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-card/[0.03] px-2.5 py-2" title={`Modalidade: ${item.modality}`}>
-                  <Gavel className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <Gavel className={cn("shrink-0 text-muted-foreground", embedded ? "h-3 w-3" : "h-3.5 w-3.5")} />
                   <div className="min-w-0">
-                    <p className="text-[10px] font-medium text-muted-foreground">Modalidade</p>
-                    <p className="text-sm font-semibold text-foreground truncate">{item.modality}</p>
+                    <p className={cn("font-medium text-muted-foreground", embedded ? "text-[9px]" : "text-[10px]")}>Modalidade</p>
+                    <p className={cn("font-semibold text-foreground truncate", embedded ? "text-xs" : "text-sm")}>{item.modality}</p>
                   </div>
                 </div>
               ) : null}
               <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-card/[0.03] px-2.5 py-2" title={`${item.agency} — ${[item.city, item.uf].filter(Boolean).join(", ") || "Local não informado"}`}>
-                <Building2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                <Building2 className={cn("shrink-0 text-muted-foreground", embedded ? "h-3 w-3" : "h-3.5 w-3.5")} />
                 <div className="min-w-0">
-                  <p className="text-[10px] font-medium text-muted-foreground truncate">{item.agency}</p>
-                  <p className="text-sm font-semibold text-foreground truncate">{[item.city, item.uf].filter(Boolean).join(", ") || "Local não informado"}</p>
+                  <p className={cn("font-medium text-muted-foreground truncate", embedded ? "text-[9px]" : "text-[10px]")}>{item.agency}</p>
+                  <p className={cn("font-semibold text-foreground truncate", embedded ? "text-xs" : "text-sm")}>{[item.city, item.uf].filter(Boolean).join(", ") || "Local não informado"}</p>
                 </div>
               </div>
             </div>
           ) : null}
         </div>
 
-        <CardContent className="space-y-4 p-4">
+        <CardContent className={cn("space-y-4", embedded ? "p-3" : "p-4")}>
           {isLoading ? (
             <div className="flex items-center gap-2 rounded-xl border border-blue-400/25 bg-blue-400/10 px-3 py-2 text-xs text-blue-100">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1081,7 +1112,7 @@ export function RadarOpportunityDetailPage() {
                 />
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 text-[10px] mt-2">
+              <div className={cn("flex flex-wrap items-center gap-1.5 text-[10px]", embedded && "hidden")}>
                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-medium border border-blue-400/30 bg-blue-400/10 text-blue-200">
                   PNCP
                 </span>
@@ -1102,12 +1133,32 @@ export function RadarOpportunityDetailPage() {
                 )}
               </div>
 
-              <section className="grid gap-3 xl:grid-cols-2">
-                <ObjectSummaryCard item={item} analysisState={analysisState} />
-                <OpportunityScoreCard item={item} analysisState={analysisState} />
-              </section>
+              {/* Score real via API — disponível em todas as visualizações } */}
+              {item && (
+                <OpportunityScoreCardApi
+                  oportunidadeId={item.numeroControlePncp}
+                />
+              )}
 
-              <section className="mt-3">
+              {/* Perfil do órgão como comprador (dados reais agregados) */}
+              {item && (
+                <div className="mt-3">
+                  <AgencyProfileCard
+                    agencyCnpj={null}
+                    agencyName={item.agency}
+                    numeroControlePncp={item.numeroControlePncp}
+                  />
+                </div>
+              )}
+
+              {/*
+              ObjectSummaryCard e OpportunityScoreCard originais ocultos.
+              Conteúdo substituído por OpportunityScoreCardApi (score real)
+              e DetailTabs (informações de itens e resumidas).
+              */}
+
+
+              <section className={cn("mt-3", embedded && "hidden")}>
                 <PriceIntelligenceCard numeroControlePncp={item.numeroControlePncp} />
               </section>
 
@@ -1130,6 +1181,7 @@ export function RadarOpportunityDetailPage() {
                   })
                 }
                 onProposal={handleProposalAction}
+                className={embedded ? "pt-0" : ""}
               />
             </>
           ) : null}
@@ -1790,7 +1842,8 @@ function DetailTabs({
   isImporting,
   onAnalyze,
   onAnalyzeDocument,
-  onProposal
+  onProposal,
+  className
 }: {
   item: RadarOpportunity;
   analysisState: { status: AnalysisPipelineStatus; analysisId: string | null };
@@ -1802,6 +1855,7 @@ function DetailTabs({
   onAnalyze: () => void;
   onAnalyzeDocument: (document: RadarOpportunityDocument) => void;
   onProposal: () => void;
+  className?: string;
 }) {
   const displayItems = selectDisplayItems(item);
   const risks = buildRiskItems(item, analysisState);
@@ -1809,7 +1863,7 @@ function DetailTabs({
   const allRiskAndHabilitation = [...habilitationItems, ...risks];
 
   return (
-    <section className="rounded-xl border border-white/10 bg-card/[0.04] p-4 shadow-sm">
+    <section className={cn("rounded-xl border border-white/10 bg-card/[0.04] p-4 shadow-sm", className)}>
       <Tabs defaultValue="overview" className="space-y-3">
         <TabsList className="h-auto flex-wrap justify-start gap-1 p-1">
           <TabsTrigger value="overview">Resumo</TabsTrigger>

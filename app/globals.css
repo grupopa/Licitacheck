@@ -557,11 +557,20 @@
   }
 
   .page-shell {
-    @apply mx-auto w-full max-w-[1480px] space-y-4 py-2 px-3 sm:px-5 lg:px-8;
+    @apply mx-auto w-full max-w-[1480px] space-y-3 py-3 px-4 sm:px-6 lg:px-8;
+  }
+
+  /* Compact mode — global, opt-out via removing data-density on <html> */
+  html[data-density="compact"] .page-shell {
+    @apply space-y-2.5 py-2 px-3 sm:px-4 lg:px-6;
   }
 
   .page-header {
     @apply surface-strong px-4 py-4 sm:px-5 sm:py-5;
+  }
+
+  html[data-density="compact"] .page-header {
+    @apply px-4 py-3 sm:px-5 sm:py-4;
   }
 
   .content-card {
@@ -572,8 +581,30 @@
     @apply flex flex-col gap-3 border-b border-border/70 px-5 py-4 sm:flex-row sm:items-end sm:justify-between;
   }
 
+  html[data-density="compact"] .content-card-header {
+    @apply gap-2 px-4 py-3;
+  }
+
   .content-card-body {
     @apply px-5 py-5;
+  }
+
+  html[data-density="compact"] .content-card-body {
+    @apply px-4 py-4;
+  }
+
+  /* shadcn Card compact — aplica sem mexer nas APIs do componente */
+  html[data-density="compact"] [class*="px-6"][class*="py-6"] {
+    @apply px-4 py-4;
+  }
+  html[data-density="compact"] [class*="border-b"][class*="px-6"][class*="py-4"] {
+    @apply px-4 py-3;
+  }
+  html[data-density="compact"] [class*="border-t"][class*="px-6"][class*="py-4"] {
+    @apply px-4 py-3;
+  }
+  html[data-density="compact"] h3[class*="text-lg"][class*="font-semibold"] {
+    @apply text-base;
   }
 
   .subtle-card {
