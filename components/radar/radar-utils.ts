@@ -621,16 +621,25 @@ function classifyObjectCategory(
 ): NormalizedOpportunityObjectCategory | null {
   const normalized = normalizeObjectRuleText(`${categoryHint ?? ""} ${value}`);
 
-  if (/\b(alcool|alcool gel|papel higienico|sabonete|higiene|limpeza|desinfetante|detergente)\b/.test(normalized)) {
-    if (/\balcool\b/.test(normalized)) return "material_consumo";
+  const countHits = (regexes: RegExp[]) =>
+    regexes.reduce((acc, r) => acc + (r.test(normalized) ? 1 : 0), 0);
+
+  // Hygiene / consumo — high confidence, single regex group suffices.
+  if (/\balcool\b/.test(normalized)) return "material_consumo";
+  if (/\bpapel higienico\b|\bsabonete\b|\bhigiene\b|\blimpeza\b|\bdesinfetante\b|\bdetergente\b/.test(normalized)) {
     return "material_higiene";
   }
 
+  // Material escolar — require canonical terms, not loose keyword matches.
   if (/\bgiz de cera\b|\bgiz\b|\bcaderno\b|\bborracha\b|\bmaterial escolar\b/.test(normalized)) {
     return "material_escolar";
   }
 
-  if (/\bcaneta\b|\blapis\b|\bpapel\b|\benvelope\b|\bpasta\b|\btoner\b|\bmaterial de expediente\b/.test(normalized)) {
+  // Material expediente — require 2+ signals (caneta/lapis/toner/etc.) to avoid
+  // false positives like "pasta de documento" (pasta = generic).
+  if (
+    countHits([/\bcaneta\b/, /\blapis\b/, /\btoner\b/, /\benvelope\b/, /\bmaterial de expediente\b/]) >= 2
+  ) {
     return "material_expediente";
   }
 
@@ -638,15 +647,62 @@ function classifyObjectCategory(
     return "pneus_automotivo";
   }
 
-  if (/\bfita alta fusao\b|\bfita isolante\b|\bdisjuntor\b|\bcabo eletrico\b|\bmaterial eletrico\b|\blampada\b/.test(normalized)) {
+  if (
+    /\bfita alta fusao\b|\bfita isolante\b|\bdisjuntor\b|\bcabo eletrico\b|\bmaterial eletrico\b|\blampada\b/.test(normalized)
+  ) {
     return "material_eletrico";
   }
 
-  if (/\blicenca\b|\blicencas\b|\bsoftware\b|\bsistema\b|\bplataforma\b|\bsaas\b|\bassinat?ura\b/.test(normalized)) {
+  // Software/licenciamento — co-occurrence rule to kill false positives.
+  // "licenca medica", "sistema de ultrasonografia" no longer match.
+  const softwareSignals = [
+    /\bsoftware\b/,
+    /\bsistema\b/,
+    /\bplataforma\b/,
+    /\bsaas\b/,
+    /\bsig\b/,
+    /\berp\b/,
+    /\bcrm\b/,
+    /\bcloud\b/,
+    /\baplicativo\b/,
+    /\bapp\b/
+  ];
+  const licenseSignals = [
+    /\blicen[çc]a[s]?\b/,
+    /\blicenciamento\b/,
+    /\bassinat?ura\b/,
+    /\bsuporte t[ée]cnico\b/
+  ];
+  const softwareHits = countHits(softwareSignals);
+  const licenseHits = countHits(licenseSignals);
+  const softwarePhrase = /\bsoftware\s+(?:de|para|em)\b|\bplataforma\s+(?:de|para|em)\b/.test(
+    normalized
+  );
+  const licensePhrase = /\blicen[çc]a[s]?\s+de\s+(?:software|uso|sistema)/.test(normalized);
+
+  if (
+    softwarePhrase ||
+    licensePhrase ||
+    softwareHits >= 2 ||
+    (licenseHits >= 1 && softwareHits >= 1)
+  ) {
     return "software_licenciamento";
   }
 
-  if (/\bbackup\b|\bstorage\b|\bservidor\b|\bdatacenter\b|\bswitch\b|\broteador\b|\binfraestrutura de ti\b/.test(normalized)) {
+  // Infraestrutura TI — require 2+ device signals (servidor/storage/switch/etc.)
+  // Single word "backup" alone is too weak.
+  if (
+    countHits([
+      /\bservidor\b/,
+      /\bstorage\b/,
+      /\bdatacenter\b/,
+      /\bswitch\b/,
+      /\broteador\b/,
+      /\bfirewall\b/,
+      /\bnobreak\b/,
+      /\bups\b/
+    ]) >= 2
+  ) {
     return "infraestrutura_ti";
   }
 
@@ -910,7 +966,36 @@ function resolveSourceLabel(item: RadarOpportunity) {
     DOE_SP: "DOE SP",
     DOE_MG: "ComprasMG",
     LICITANET: "Licitanet",
-    PORTAL: "Outro portal"
+    PORTAL: "Outro portal",
+    QUERIDO_DIARIO: "Querido Diário",
+    SC: "Portal SC",
+    AL: "Portal AL",
+    DF: "Portal DF",
+    MA: "Portal MA",
+    PI: "Portal PI",
+    SE: "Portal SE",
+    TO: "Portal TO",
+    MT: "Portal MT",
+    RO: "Portal RO",
+    MG: "Portal MG",
+    BA: "Portal BA",
+    PA: "Portal PA",
+    PE: "Portal PE",
+    PB: "Portal PB",
+    AM: "Portal AM",
+    RS: "Portal RS",
+    AC: "Portal AC",
+    AP: "Portal AP",
+    CE: "Portal CE",
+    ES: "Portal ES",
+    GO: "Portal GO",
+    MS: "Portal MS",
+    PR: "Portal PR",
+    RJ: "Portal RJ",
+    RN: "Portal RN",
+    RR: "Portal RR",
+    SP: "Portal SP",
+    LICITARDIGITAL: "Licita Digital"
   };
 
   return sourceLabels[item.source] ?? "Portal não identificado";
@@ -921,7 +1006,7 @@ function buildOpportunityObjectDisplay(item: RadarOpportunity) {
   const objectRaw = item.objectRaw ?? item.sourceRawText ?? item.objectSummary;
   const objectClean = item.objectClean ?? normalizeOpportunityObjectData(objectRaw).clean;
 
-  return normalizeOpportunityObject({
+  const result = normalizeOpportunityObject({
     shortObjectEnriched: item.objectSummary || buildLicenseObjectTitle(objectClean),
     rawObject: objectClean,
     fullObject: objectRaw,
@@ -931,6 +1016,23 @@ function buildOpportunityObjectDisplay(item: RadarOpportunity) {
     category: portalFields.category ?? item.objectCategory ?? item.modality,
     itemName: portalFields.itemName
   });
+
+  // Fix: when normalizeOpportunityObject returns the placeholder but we have real text
+  // available from the item, use that text directly as displayTitle so the card is never empty.
+  if (result.displayTitle === "Objeto não identificado") {
+    const fallbackText =
+      item.objectSummary ||
+      item.objectClean ||
+      item.caseName ||
+      item.objectRaw ||
+      item.sourceRawText;
+    if (fallbackText && fallbackText.trim().length > 0) {
+      result.displayTitle = truncateAtWord(fallbackText.trim(), 340);
+      result.isWeakObjectTitle = true;
+    }
+  }
+
+  return result;
 }
 
 function getAdherenceScore(item: RadarOpportunity) {
@@ -1359,7 +1461,13 @@ export function getFilterModeLabel(mode: FilterMode) {
 
 export function formatOpportunitySource(source: OpportunitySource) {
   const labels: Record<OpportunitySource, string> = {
-    PNCP: "PNCP", DOU: "DOU", DOE_SP: "DOE SP", DOE_MG: "DOE MG", LICITANET: "Licitanet", PORTAL: "Portal"
+    PNCP: "PNCP", DOU: "DOU", DOE_SP: "DOE SP", DOE_MG: "DOE MG", LICITANET: "Licitanet", PORTAL: "Portal",
+    QUERIDO_DIARIO: "Querido Diário",
+    SC: "SC", AL: "AL", DF: "DF", MA: "MA", PI: "PI", SE: "SE", TO: "TO",
+    MT: "MT", RO: "RO", MG: "MG", BA: "BA", PA: "PA", PE: "PE", PB: "PB",
+    AM: "AM", RS: "RS", AC: "AC", AP: "AP", CE: "CE", ES: "ES", GO: "GO",
+    MS: "MS", PR: "PR", RJ: "RJ", RN: "RN", RR: "RR", SP: "SP",
+    LICITARDIGITAL: "Licita Digital"
   };
   return labels[source] ?? "Fonte";
 }

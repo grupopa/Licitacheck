@@ -49,18 +49,24 @@ export function RadarStatsBar({
     const apiStats = response.stats;
 
     if (apiStats) {
-      // Nível 1: universo filtrado (banco)
+      // Nível 1: universo filtrado (API/IA)
       const totalEstimatedValue = apiStats.totalEstimatedValue;
       const openCount = apiStats.openCount;
       const closingSoonCount = apiStats.closingSoonCount;
       const highValueCount = apiStats.highValueCount;
+      const prioritizeCountFromApi = apiStats.prioritizeCount;
+      const avgConfidenceFromApi =
+        typeof apiStats.avgDecisionConfidence === "number" &&
+        Number.isFinite(apiStats.avgDecisionConfidence)
+          ? Math.round(apiStats.avgDecisionConfidence)
+          : null;
 
-      // Nível 2: amostra da página (client-side)
+      // Nível 2: fallback de amostra da página quando API não fornece sinal
       const pagePrioritize = visibleItems.filter((i) => i.decisionAction === "PRIORIZAR").length;
       const pageConfidenceValues = visibleItems
         .map((i) => i.decisionConfidence)
         .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
-      const avgConfidence = pageConfidenceValues.length > 0
+      const avgConfidenceFromPage = pageConfidenceValues.length > 0
         ? Math.round(pageConfidenceValues.reduce((a, b) => a + b, 0) / pageConfidenceValues.length)
         : 0;
 
@@ -70,9 +76,12 @@ export function RadarStatsBar({
         openCount,
         closingSoonCount,
         highValueCount,
-        prioritizeCount: pagePrioritize,
-        avgConfidence,
-        confidenceSampleSize: pageConfidenceValues.length,
+        prioritizeCount: prioritizeCountFromApi > 0 ? prioritizeCountFromApi : pagePrioritize,
+        avgConfidence: avgConfidenceFromApi ?? avgConfidenceFromPage,
+        confidenceSampleSize:
+          avgConfidenceFromApi != null
+            ? Math.max(1, openCount)
+            : pageConfidenceValues.length,
         source: "api+page" as const,
       };
     }
@@ -117,8 +126,6 @@ export function RadarStatsBar({
       source: "page" as const,
     };
   }, [response, visibleItems]);
-
-  if (stats.totalItems === 0) return null;
 
   const confidencePercent = normalizeRadarConfidenceDisplay(stats.avgConfidence);
   const confidenceLabel = confidencePercent >= 70
@@ -354,7 +361,7 @@ export function RadarCategoryBreakdown({ items, selectedCategory, className, onS
     return Array.from(map.entries())
       .map(([name, data]) => ({ name, ...data }))
       .sort((a, b) => b.count - a.count)
-      .slice(0, 8);
+      .slice(0, 20);
   }, [items]);
 
   if (categories.length === 0) return null;

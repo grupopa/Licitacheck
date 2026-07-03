@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import {
   BarChart,
   Bar,
@@ -56,7 +56,7 @@ const CustomTooltip = ({ active, payload, label }: any) => {
   );
 };
 
-export function RadarDashboardCharts({ items, className }: RadarDashboardChartsProps) {
+export const RadarDashboardCharts = memo(function RadarDashboardCharts({ items, className }: RadarDashboardChartsProps) {
   const modalityData = useMemo(() => {
     const map = new Map<string, { count: number; totalValue: number }>();
     for (const item of items) {
@@ -237,4 +237,4 @@ export function RadarDashboardCharts({ items, className }: RadarDashboardChartsP
       </div>
     </div>
   );
-}
+});

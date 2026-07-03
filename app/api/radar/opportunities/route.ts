@@ -1216,10 +1216,12 @@ export async function GET(request: Request) {
     // directly. This catches opportunities where the keyword appears only
     // inside items (e.g. "scanner", "notebook", "nobreak", "licenca").
     const KEYWORD_FALLBACK_THRESHOLD = 5;
+    const phraseMatchedControlNumbers = new Set<string>();
     let itemKeywordSearchMeta: {
       searched: boolean;
       extraFound: number;
       extraMerged: number;
+      phraseMatched?: boolean;
     } = { searched: false, extraFound: 0, extraMerged: 0 };
     if (
       !selectedCatalog &&
@@ -1244,7 +1246,7 @@ export async function GET(request: Request) {
           ? resolveModalityIdsFromText(modalityToken)
           : [];
         try {
-          const itemControlNumbers = await searchRadarItemsByKeywords({
+          const itemKeywordMatches = await searchRadarItemsByKeywords({
             tokens: keywordTokens,
             somenteAbertas: effectivePayload.somenteAbertas !== false,
             selectedUfs: effectiveUfs,
@@ -1252,11 +1254,18 @@ export async function GET(request: Request) {
             daysBack: effectivePayload.daysBack,
             limit: 200
           });
+          const itemControlNumbers = itemKeywordMatches.map((m) => m.opportunityId);
           itemKeywordSearchMeta = {
             searched: true,
             extraFound: itemControlNumbers.length,
-            extraMerged: 0
+            extraMerged: 0,
+            phraseMatched: itemKeywordMatches.some((m) => m.matchedAsPhrase)
           };
+          for (const match of itemKeywordMatches) {
+            if (match.matchedAsPhrase) {
+              phraseMatchedControlNumbers.add(match.opportunityId);
+            }
+          }
           const existingControls = new Set(
             result.items.map((i) => i.numeroControlePncp)
           );
@@ -1397,6 +1406,7 @@ export async function GET(request: Request) {
         catalogMatchCode: catalogEvidence.catalogMatchCode,
         catalogMatchReason: catalogEvidence.catalogMatchReason,
         catalogEvidenceScore: catalogEvidence.catalogEvidenceScore,
+        matchedAsPhrase: phraseMatchedControlNumbers.has(item.numeroControlePncp),
         ...enrichment
       };
     }));
@@ -1479,7 +1489,7 @@ export async function GET(request: Request) {
     const decisionSummary = summarizeRadarDecisionSignals(responseItemsWithAnalysisState);
     const rerankedItemsCount = Object.keys(rerankResult.scoreById).length;
     const rerankCoverage =
-      rerankResult.applied && responseItemsWithAnalysisState.length > 0
+      rerankResult.applied && rerankedItemsCount > 0 && responseItemsWithAnalysisState.length > 0
         ? Number((rerankedItemsCount / responseItemsWithAnalysisState.length).toFixed(2))
         : null;
     const responsePayload = {
