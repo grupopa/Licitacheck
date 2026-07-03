@@ -263,8 +263,8 @@ async function fetchSinglePncpPurchase(
   try {
     const data = await fetchJson<any>(url, {
       provider: "pncp-radar",
-      timeoutMs: 10000,
-      silentStatusCodes: [404]
+      timeoutMs: 8000,
+      silentStatusCodes: [404, 301]
     });
 
     if (!data || !data.numeroControlePNCP) {
@@ -836,24 +836,14 @@ async function searchRadarOpportunitiesFromIndex(
     const queryGroupsWithBigrams = extractRadarQueryGroupsWithBigrams(input.query);
 
     // OR between comma-separated keyword groups; AND within each phrase.
-    // Include bigrams for phrase/proximity matching.
+    // Bigrams are NOT required here (only tokens are mandatory, matching the
+    // filter behavior in radar-search-helpers.ts). Bigrams are used for
+    // scoring/reranking after the query returns results.
     whereClauses.push({
       OR: queryGroupsWithBigrams.map((group) => ({
-        AND: [
-          // All individual tokens must match (AND logic)
-          ...group.tokens.map((token) => ({
-            queryTextNormalized: { contains: token }
-          })),
-          // Bigrams provide bonus match (if any bigram matches, score boost later)
-          // We use OR here to give flexibility - at least one bigram match helps
-          ...(group.bigrams.length > 0
-            ? [{
-                OR: group.bigrams.map((bigram) => ({
-                  queryTextNormalized: { contains: bigram }
-                }))
-              }]
-            : [])
-        ]
+        AND: group.tokens.map((token) => ({
+          queryTextNormalized: { contains: token }
+        }))
       }))
     });
   }
@@ -990,12 +980,18 @@ async function searchRadarOpportunitiesFromIndex(
           ]
         },
         {
+          // Registros sem datas: aceitar apenas se publicado nos últimos 30 dias
           AND: [
             {
               dataEncerramentoProposta: null
             },
             {
               dataAberturaProposta: null
+            },
+            {
+              dataPublicacaoPncp: {
+                gte: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
+              }
             }
           ]
         }
@@ -1122,7 +1118,8 @@ function buildRadarPersistentScope(
     modalityScope,
     daysBack: input.daysBack,
     cacheKey:
-      `${radarPersistentCacheVersion}|UF:${ufScope}|MOD:${modalityScope}|DAYS:${input.daysBack}` +
+      `${radarPersistentCacheVersion}|Q:${(input.query ?? "").trim().toLowerCase() || "ALL"}` +
+      `|UF:${ufScope}|MOD:${modalityScope}|DAYS:${input.daysBack}` +
       `|DEPTH:${options.pagesPerScope}|CITY:${options.cityIbgeCode ?? "ALL"}` +
       `|KIND:${scopeKind}|DISPUTE:${options.codigoModoDisputa ?? "ALL"}` +
       `|CNPJ:${options.cnpj ?? "ALL"}|UNIT:${options.codigoUnidadeAdministrativa ?? "ALL"}` +
@@ -1534,200 +1531,6 @@ function mapPncpIntegratedSearchItemToRadarSearchItem(
     }
   };
 }
-
-/**
- * Searches RadarOpportunityItem for exact CATMAT/CATSER code matches
- * and returns the opportunity control numbers that contain matching items.
- * Used as a primary search path when the user selects a catalog code.
- */
-export async function searchRadarItemsByCatalogCode(params: {
-  catalogCode: string;
-  catalogType: "CATMAT" | "CATSER";
-  somenteAbertas: boolean;
-  selectedUfs: string[];
-  selectedModalityIds: number[];
-  daysBack: number;
-  limit: number;
-}): Promise<string[]> {
-  const codeField = params.catalogType === "CATMAT" ? "catmatCode" : "catserCode";
-  const now = new Date();
-  const daysBackStart = new Date(now);
-  daysBackStart.setDate(daysBackStart.getDate() - params.daysBack);
-
-  try {
-    const matches = await prisma.radarOpportunityItem.findMany({
-      where: {
-        OR: [
-          { [codeField]: params.catalogCode },
-          { catalogCode: params.catalogCode },
-          ...(params.catalogType === "CATMAT"
-            ? [{ catmatCode: params.catalogCode }]
-            : [{ catserCode: params.catalogCode }])
-        ],
-        opportunity: {
-          ...(params.somenteAbertas
-            ? {
-                OR: [
-                  { dataEncerramentoProposta: { gte: now } },
-                  {
-                    AND: [
-                      { dataEncerramentoProposta: null },
-                      { dataAberturaProposta: { gte: now } }
-                    ]
-                  },
-                  {
-                    AND: [
-                      { dataEncerramentoProposta: null },
-                      { dataAberturaProposta: null }
-                    ]
-                  }
-                ]
-              }
-            : {}),
-          ...(params.selectedUfs.length > 0 ? { uf: { in: params.selectedUfs } } : {}),
-          ...(params.selectedModalityIds.length > 0
-            ? { modalidadeId: { in: params.selectedModalityIds } }
-            : {}),
-          OR: [
-            { dataPublicacaoPncp: { gte: daysBackStart } },
-            { dataAberturaProposta: { gte: daysBackStart } },
-            { dataEncerramentoProposta: { gte: daysBackStart } }
-          ]
-        }
-      },
-      select: {
-        opportunityId: true
-      },
-      distinct: ["opportunityId"],
-      take: params.limit
-    });
-
-    radarLogger.info("radar_item_catalog_search_results", {
-      catalogCode: params.catalogCode,
-      catalogType: params.catalogType,
-      matchCount: matches.length
-    });
-
-    return matches.map((m) => m.opportunityId);
-  } catch (error) {
-    radarLogger.warn("radar_item_catalog_search_failed", {
-      catalogCode: params.catalogCode,
-      catalogType: params.catalogType,
-      error
-    });
-    return [];
-  }
-}
-
-/**
- * Fetches RadarOpportunityIndex rows by a list of control numbers.
- */
-export async function fetchRadarIndexByControlNumbers(
-  controlNumbers: string[]
-): Promise<Array<Prisma.RadarOpportunityIndexGetPayload<Record<string, never>>>> {
-  if (controlNumbers.length === 0) {
-    return [];
-  }
-
-  try {
-    return await prisma.radarOpportunityIndex.findMany({
-      where: {
-        numeroControlePncp: { in: controlNumbers }
-      }
-    });
-  } catch (error) {
-    radarLogger.warn("radar_fetch_by_control_numbers_failed", {
-      count: controlNumbers.length,
-      error
-    });
-    return [];
-  }
-}
-
-/**
- * Searches RadarOpportunityItem by keyword tokens in item descriptions.
- * Returns opportunity control numbers that have matching items.
- * Used as a fallback when the main object-level search returns few results.
- */
-export async function searchRadarItemsByKeywords(params: {
-  tokens: string[];
-  somenteAbertas: boolean;
-  selectedUfs: string[];
-  selectedModalityIds: number[];
-  daysBack: number;
-  limit: number;
-}): Promise<string[]> {
-  const filteredTokens = params.tokens.filter((t) => t.length >= 3);
-  if (filteredTokens.length === 0) {
-    return [];
-  }
-
-  const now = new Date();
-  const daysBackStart = new Date(now);
-  daysBackStart.setDate(daysBackStart.getDate() - params.daysBack);
-
-  try {
-    // Build AND conditions: each token must appear in normalizedDescription
-    const descriptionConditions = filteredTokens.map((token) => ({
-      normalizedDescription: { contains: token }
-    }));
-
-    const matches = await prisma.radarOpportunityItem.findMany({
-      where: {
-        AND: descriptionConditions,
-        opportunity: {
-          ...(params.somenteAbertas
-            ? {
-                OR: [
-                  { dataEncerramentoProposta: { gte: now } },
-                  {
-                    AND: [
-                      { dataEncerramentoProposta: null },
-                      { dataAberturaProposta: { gte: now } }
-                    ]
-                  },
-                  {
-                    AND: [
-                      { dataEncerramentoProposta: null },
-                      { dataAberturaProposta: null }
-                    ]
-                  }
-                ]
-              }
-            : {}),
-          ...(params.selectedUfs.length > 0 ? { uf: { in: params.selectedUfs } } : {}),
-          ...(params.selectedModalityIds.length > 0
-            ? { modalidadeId: { in: params.selectedModalityIds } }
-            : {}),
-          OR: [
-            { dataPublicacaoPncp: { gte: daysBackStart } },
-            { dataAberturaProposta: { gte: daysBackStart } },
-            { dataEncerramentoProposta: { gte: daysBackStart } }
-          ]
-        }
-      },
-      select: {
-        opportunityId: true
-      },
-      distinct: ["opportunityId"],
-      take: params.limit
-    });
-
-    radarLogger.info("radar_item_keyword_search_results", {
-      tokens: filteredTokens,
-      matchCount: matches.length
-    });
-
-    return matches.map((m) => m.opportunityId);
-  } catch (error) {
-    radarLogger.warn("radar_item_keyword_search_failed", {
-      tokens: filteredTokens,
-      error
-    });
-    return [];
-  }
-}
-
 function parseIntegerLike(value: string | number | null | undefined) {
   if (typeof value === "number") {
     if (!Number.isFinite(value)) {
@@ -1977,7 +1780,7 @@ export async function fetchRadarImportDetail(
       `https://pncp.gov.br/api/consulta/v1/orgaos/${parsedControl.cnpj}/compras/${parsedControl.ano}/${parsedControl.sequencial}`,
       {
         provider: "pncp-radar",
-        timeoutMs: 25_000
+        timeoutMs: 15_000
       }
     );
   } catch (error) {

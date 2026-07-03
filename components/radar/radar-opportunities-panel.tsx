@@ -2,7 +2,7 @@
 
 import type { Route } from "next";
 import type { CSSProperties } from "react";
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -210,7 +210,7 @@ export function RadarOpportunitiesPanel() {
     importExperience, setImportExperience, handleImport
   } = useRadarImport({ recordScoreFeedback });
 
-  const [rotationOffset, setRotationOffset] = useState(() => Math.floor(Math.random() * 10_000));
+  const [rotationOffset] = useState(() => Math.floor(Math.random() * 10_000));
   const [bootstrapSearchCompleted, setBootstrapSearchCompleted] = useState(false);
   const [restoredSearchState, setRestoredSearchState] = useState<PersistedRadarSearchState | null>(
     null
@@ -448,6 +448,8 @@ export function RadarOpportunitiesPanel() {
 
   // Show numeric pagination only when there are 10 or fewer pages
   const showPaginationNumbers = totalPages <= 10 && canPaginateResults && !refineQuery.trim();
+  // Infinite scroll ONLY when numeric pagination is NOT shown, avoiding double-loading controls
+  const showInfiniteScroll = canPaginateResults && !refineQuery.trim() && !showPaginationNumbers;
 
   const availablePages = useMemo(
     () => Array.from({ length: totalPages }, (_, index) => index + 1),
@@ -609,6 +611,12 @@ export function RadarOpportunitiesPanel() {
           const aiFeedback = summarizeRadarAiFeedback(cachedResponse.response.ai);
           setAiSearchSummary(aiFeedback.summary);
           setAiSearchSignals(aiFeedback.signals);
+          // Show age of stale cache so user knows this is not fresh data
+          if (cachedResponse.savedAt) {
+            const ageMinutes = Math.round((Date.now() - new Date(cachedResponse.savedAt).getTime()) / 60_000);
+            const ageLabel = ageMinutes < 1 ? "alguns segundos" : ageMinutes < 60 ? `${ageMinutes} min` : `${Math.round(ageMinutes / 60)}h`;
+            setNotice(`Mostrando resultado salvo há ${ageLabel} — clique em Buscar para atualizar.`);
+          }
         }
       }
     } catch {
@@ -936,7 +944,7 @@ export function RadarOpportunitiesPanel() {
         card.confidenceLabel,
         card.sourceLabel,
         card.editalStatusLabel,
-        `https://app.licitacheck.com.br/radar/detalhe?controle=${encodeURIComponent(item.numeroControlePncp)}`,
+        `${typeof window !== "undefined" ? window.location.origin : "https://app.licitacheck.com.br"}/radar/detalhe?controle=${encodeURIComponent(item.numeroControlePncp)}`,
       ];
     });
     const csv = [headers, ...rows]
@@ -1244,7 +1252,6 @@ export function RadarOpportunitiesPanel() {
         setResponse(payload);
         setFiltersCollapsed(true);
         persistRadarSearchResponse(mode, snapshot, selectedPage, payload);
-        setRotationOffset(Math.floor(Math.random() * 10_000));
         const aiFeedback = summarizeRadarAiFeedback(payload.ai);
         setAiSearchSummary(aiFeedback.summary);
         setAiSearchSignals(aiFeedback.signals);
@@ -1257,9 +1264,9 @@ export function RadarOpportunitiesPanel() {
         setBgFetchProgress(null);
         setRefineQuery("");
         const totalPages = payload.pageSize > 0 ? Math.ceil(payload.total / payload.pageSize) : 1;
-        const BG_FETCH_MAX_TOTAL = 2000;
-        // OTIMIZAÇÃO: Limitar pré-carregamento para no máximo 5 páginas seguintes
-        const BG_FETCH_MAX_PAGES = 5;
+        const BG_FETCH_MAX_TOTAL = 5000;
+        // Pré-carrega até 10 páginas seguintes para melhorar scroll/busca local
+        const BG_FETCH_MAX_PAGES = 10;
         const pagesToPreload = Math.min(totalPages, BG_FETCH_MAX_PAGES + 1);
         if (totalPages > 1 && payload.total <= BG_FETCH_MAX_TOTAL && pagesToPreload > 1) {
           setBgFetchProgress({ loaded: payload.items.length, total: payload.total });
@@ -1281,7 +1288,7 @@ export function RadarOpportunitiesPanel() {
                 accumulated.push(...dedupeRadarOpportunities(data.items));
                 const unique = dedupeRadarOpportunities(accumulated);
                 setAllFetchedItems(unique);
-                setBgFetchProgress({ loaded: unique.length, total: payload.total });
+                setBgFetchProgress({ loaded: accumulated.length, total: payload.total });
               } catch {
                 break;
               }
@@ -1290,14 +1297,18 @@ export function RadarOpportunitiesPanel() {
           })();
         }
       } catch {
-        if (cachedResponse) {
-          setResponse(cachedResponse.response);
-          const aiFeedback = summarizeRadarAiFeedback(cachedResponse.response.ai);
-          setAiSearchSummary(aiFeedback.summary);
-          setAiSearchSignals(aiFeedback.signals);
-          setNotice("Mostrando resultado salvo localmente enquanto a base oficial não responde.");
-          return;
-        }
+          if (cachedResponse) {
+            setResponse(cachedResponse.response);
+            const aiFeedback = summarizeRadarAiFeedback(cachedResponse.response.ai);
+            setAiSearchSummary(aiFeedback.summary);
+            setAiSearchSignals(aiFeedback.signals);
+            const ageMinutes = cachedResponse.savedAt
+              ? Math.round((Date.now() - new Date(cachedResponse.savedAt).getTime()) / 60_000)
+              : 0;
+            const ageLabel = ageMinutes < 1 ? "alguns segundos" : ageMinutes < 60 ? `${ageMinutes} min` : `${Math.round(ageMinutes / 60)}h`;
+            setNotice(`Mostrando resultado salvo há ${ageLabel} — a base oficial não respondeu.`);
+            return;
+          }
 
         setError("Falha de comunicação ao buscar licitações na base oficial.");
         setAiSearchSummary(null);
@@ -1346,15 +1357,22 @@ export function RadarOpportunitiesPanel() {
     // OTIMIZAÇÃO: Usar rota AI Lab (rápida) em vez da rota pesada
     fetch(`/api/radar/opportunities/ai-lab?${params.toString()}`, { method: "GET" })
       .then(async (result) => {
-        if (!result.ok) return;
+        if (!result.ok) {
+          toast.error("Falha ao carregar mais resultados. Tente novamente.");
+          return;
+        }
         const payload = (await result.json()) as RadarSearchResponse;
         setResponse((prev) => ({
           ...payload,
           items: [...prev.items, ...payload.items],
           page: nextPage,
         }));
+        // Fix: update allFetchedItems so refine search and filters work on all loaded pages
+        setAllFetchedItems((prev) => dedupeRadarOpportunities([...prev, ...payload.items]));
       })
-      .catch(() => {})
+      .catch(() => {
+        toast.error("Erro de conexão ao carregar mais resultados.");
+      })
       .finally(() => setIsLoadingMore(false));
   }
 
@@ -1397,6 +1415,11 @@ export function RadarOpportunitiesPanel() {
 
     setResultScope("all");
     setPage(1);
+    // Warn if user searches with no criteria at all
+    const hasNoCriteria = !query.trim() && !uf.trim() && !city.trim() && !modality.trim();
+    if (hasNoCriteria) {
+      toast.warning("Busca sem filtros pode retornar muitos resultados. Considere adicionar palavras-chave.");
+    }
     fetchRadarData(1);
   }
 
@@ -2374,7 +2397,9 @@ export function RadarOpportunitiesPanel() {
                       ? selectedCatalog
                         ? `Nenhuma oportunidade com ${selectedCatalog.type} ${selectedCatalog.code}`
                         : `Nenhum resultado para "${query.trim()}"`
-                      : "Nenhuma oportunidade encontrada"}
+                      : quickPreset !== "all"
+                        ? `Nenhuma oportunidade nesta categoria`
+                        : "Nenhuma oportunidade encontrada"}
                 </h2>
                 <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-muted-foreground">
                   {refineQuery.trim()
@@ -2383,9 +2408,13 @@ export function RadarOpportunitiesPanel() {
                       ? `O código ${selectedCatalog.type} ${selectedCatalog.code} ("${selectedCatalog.description.slice(0, 80)}") não foi encontrado. Tente ampliar o período.`
                       : query.trim()
                         ? "Tente palavras mais curtas, remova filtros ou amplie o período de busca."
-                        : uf || modality
-                          ? "Tente remover os filtros de localização ou modalidade."
-                          : "Amplie o período ou tente outra palavra-chave."}
+                        : quickPreset !== "all"
+                          ? `Nenhum resultado no filtro "${quickPreset}". Clique para limpar o filtro de categoria.`
+                          : filterMode === "favoritos"
+                            ? "Você ainda não salvou nenhuma oportunidade. Clique no ícone de estrela para começar."
+                            : uf || modality
+                              ? "Tente remover os filtros de localização ou modalidade."
+                              : "Amplie o período ou tente outra palavra-chave."}
                 </p>
                 <div className="mt-6 flex items-center justify-center gap-3">
                   {refineQuery.trim() ? (
@@ -2395,6 +2424,14 @@ export function RadarOpportunitiesPanel() {
                       onClick={() => setRefineQuery("")}
                     >
                       Limpar refinamento
+                    </button>
+                  ) : quickPreset !== "all" ? (
+                    <button
+                      type="button"
+                      className="rounded-xl bg-[#2563EB] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1D4ED8]"
+                      onClick={() => setQuickPreset("all")}
+                    >
+                      Limpar filtro de categoria
                     </button>
                   ) : (
                     <button
@@ -2463,9 +2500,6 @@ export function RadarOpportunitiesPanel() {
                           onToggleFavorite={() => toggleFavorite(item)}
                           onToggleRejected={() => toggleRejected(item)}
                           onStartAnalysis={() => handleImport(item)}
-                          onAddToPipeline={() => {
-                            toast.success("Adicionado ao pipeline!");
-                          }}
                           onOpenDetail={() => setDetailModalControl(item.numeroControlePncp)}
                         />
                       ) : (
@@ -2474,6 +2508,7 @@ export function RadarOpportunitiesPanel() {
                           item={item}
                           pipelineState={pipelineState}
                           isFavorite={isFavorite(item.numeroControlePncp)}
+                          isRejected={isRejected(item.numeroControlePncp)}
                           isStartingAnalysis={Boolean(importingControls[item.numeroControlePncp])}
                           searchQuery={query}
                           onToggleFavorite={() => toggleFavorite(item)}
@@ -2488,27 +2523,29 @@ export function RadarOpportunitiesPanel() {
             )}
           </div>
 
-          {showPaginationNumbers ? (
-            <>
-              <div ref={loadMoreRef} className="h-4" />
-              {isLoadingMore && (
-                <div className="flex items-center justify-center gap-2 py-4">
-                  <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-                  <span className="text-sm text-muted-foreground">Carregando mais resultados...</span>
-                </div>
-              )}
-              <div className="mt-2 rounded-3xl border border-white/10 bg-card/[0.06] px-4 py-4 shadow-[0_20px_50px_-38px_rgba(0,0,0,0.9)]">
-                <RadarPaginationControls
-                  currentPage={response.page}
-                  totalPages={totalPages}
-                  isPending={isPending}
-                  onPageChange={handleChangeResultsPage}
-                  showPageNumbers
-                  className="justify-center sm:justify-between"
-                />
-              </div>
-            </>
-          ) : null}
+          {showInfiniteScroll && (
+            <div ref={loadMoreRef} className="h-4" />
+          )}
+          {showInfiniteScroll && isLoadingMore && (
+            <div className="flex items-center justify-center gap-2 py-4">
+              <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+              <span className="text-sm text-muted-foreground">Carregando mais resultados...</span>
+            </div>
+          )}
+          {showPaginationNumbers && (
+            <div className="mt-2 rounded-3xl border border-white/10 bg-card/[0.06] px-4 py-4 shadow-[0_20px_50px_-38px_rgba(0,0,0,0.9)]">
+              <RadarPaginationControls
+                currentPage={response.page}
+                totalPages={totalPages}
+                isPending={isPending}
+                onPageChange={handleChangeResultsPage}
+                showPageNumbers
+                totalItems={visibleTotal}
+                pageSize={pageSize}
+                className="justify-center sm:justify-between"
+              />
+            </div>
+          )}
         </section>
       </div>
 
@@ -2612,7 +2649,7 @@ export function RadarOpportunitiesPanel() {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="mt-4 grid gap-4" style={{ gridTemplateColumns: `repeat(${Math.min(compareItems.length, 3)}, minmax(0, 1fr))` }}>
+            <div className="mt-4 grid gap-4" style={{ gridTemplateColumns: `repeat(${Math.min(compareItems.length, 4)}, minmax(0, 1fr))` }}>
               {compareItems.map((controlId) => {
                 const item = renderItems.find((i) => i.numeroControlePncp === controlId);
                 if (!item) return null;

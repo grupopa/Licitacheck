@@ -118,6 +118,7 @@ export type OpportunityCardCompactProps = {
   item: RadarOpportunity;
   pipelineState: AnalysisPipelineState;
   isFavorite: boolean;
+  isRejected?: boolean;
   isStartingAnalysis: boolean;
   searchQuery?: string;
   onToggleFavorite: () => void;
@@ -158,6 +159,7 @@ export function OpportunityCardCompact({
   item,
   pipelineState,
   isFavorite,
+  isRejected = false,
   isStartingAnalysis,
   searchQuery = "",
   onToggleFavorite,
@@ -197,7 +199,12 @@ export function OpportunityCardCompact({
 
   return (
     <article
-      className="group relative flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0B1728] p-4 transition hover:border-blue-500/30 hover:bg-[#0E1C31]"
+      className={cn(
+        "group relative flex flex-col overflow-hidden rounded-2xl border bg-[#0B1728] p-4 transition hover:border-blue-500/30 hover:bg-[#0E1C31]",
+        isRejected
+          ? "border-rose-500/20 opacity-60 hover:border-rose-500/40 hover:opacity-80"
+          : "border-white/10"
+      )}
       style={cardStyle}
       aria-label={`Oportunidade: ${card.displayTitle || card.shortObject || item.caseName} — ${item.agency}`}
     >

@@ -203,16 +203,16 @@ function createPersistentRedisConnection(reconnectAttempts = 0): RedisConnection
   return conn;
 }
 
+let redisConnPromise: Promise<RedisConnection | null> | null = null;
+
 function getOrCreateRedisConnection(): RedisConnection | null {
   if (!redisUrlEnabled) return null;
-  if (!redisConn) {
-    try {
-      redisConn = createPersistentRedisConnection(0);
-    } catch {
-      return null;
-    }
+  if (redisConn) return redisConn;
+  try {
+    return createPersistentRedisConnection(0);
+  } catch {
+    return null;
   }
-  return redisConn;
 }
 
 async function sendRedisCommandPooled(parts: string[]): Promise<string | null> {

@@ -61,11 +61,20 @@ const RADAR_STOP_WORDS = new Set([
   "que"
 ]);
 
+// Siglas curtas válidas em editais que não devem ser descartadas pelo filtro de comprimento
+const KNOWN_SHORT_ACRONYMS = new Set([
+  "tv", "pc", "ip", "os", "ti", "ar", "ac", "rj", "sp", "mg", "rs", "pr",
+  "go", "ba", "pe", "ce", "pa", "sc", "ma", "es", "ms", "mt", "ro", "am",
+  "to", "se", "al", "rn", "pb", "pi", "ap", "rr", "df",
+  "led", "ups", "cpu", "gpu", "ram", "hd", "ssd", "dvr", "nvr",
+  "pdf", "cnh", "cpf", "oab", "crc", "crea", "iso"
+]);
+
 export function tokenizePhrase(phrase: string): string[] {
   return phrase
     .split(/\s+/)
     .map((t) => t.trim())
-    .filter((t) => t.length >= 3 && !RADAR_STOP_WORDS.has(t));
+    .filter((t) => t.length > 0 && !RADAR_STOP_WORDS.has(t) && (t.length >= 3 || KNOWN_SHORT_ACRONYMS.has(t)));
 }
 
 /**
@@ -102,12 +111,15 @@ export function extractRadarQueryGroupsWithBigrams(value: string | undefined): Q
 
   for (const seg of segments) {
     const tokens = [...new Set(tokenizePhrase(seg))];
-    if (tokens.length > 0) {
-      groups.push({
-        tokens,
-        bigrams: extractBigrams(tokens)
-      });
-    }
+    if (tokens.length === 0) continue;
+
+    // Generate bigrams from the original segment words (before stop-word removal)
+    // so "locacao de veiculos" produces "locacao de" and "de veiculos" bigrams
+    // that can match the full phrase in the indexed text.
+    const rawWords = seg.split(/\s+/).map((t) => t.trim()).filter((t) => t.length >= 2);
+    const bigrams = extractBigrams(rawWords);
+
+    groups.push({ tokens, bigrams });
   }
 
   return groups.slice(0, 20);

@@ -259,7 +259,6 @@ export type OpportunityCardProps = {
   onToggleFavorite: () => void;
   onToggleRejected: () => void;
   onStartAnalysis: () => void;
-  onAddToPipeline?: () => void;
   onShareWhatsApp?: () => void;
   onCopyLink?: () => void;
   /** Called when the user wants to open the opportunity detail. When provided,
@@ -281,7 +280,6 @@ export function OpportunityCard({
   onToggleFavorite,
   onToggleRejected,
   onStartAnalysis,
-  onAddToPipeline,
   onShareWhatsApp = () => {},
   onCopyLink = () => {},
   onOpenDetail,
@@ -322,6 +320,7 @@ export function OpportunityCard({
   const isUpdatedItem = isUpdatedRecently(item.lastProcessedAt, item.publishedAt);
   const countdownLabel = useDeadlineCountdown(item.closingAt, item.openingAt);
   const catalogMatchBadge = getCatalogMatchBadge(item);
+  const phraseMatchBadge = item.matchedAsPhrase ? "Frase exata" : null;
   const deadlineColorClass =
     deadlineUrgency === "critical"
       ? "text-rose-300 font-bold"
@@ -380,6 +379,14 @@ export function OpportunityCard({
                 title={item.catalogMatchReason ?? undefined}
               >
                 {catalogMatchBadge}
+              </span>
+            ) : null}
+            {phraseMatchBadge ? (
+              <span
+                className="shrink-0 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-300"
+                title="Match exato da frase pesquisada (bigrama adjacente)"
+              >
+                {phraseMatchBadge}
               </span>
             ) : null}
             {isNewItem && (
