@@ -26,16 +26,18 @@ import {
 } from "@/server/services/radar/radar-opportunity-fit-service";
 import { createRadarSearchLog } from "@/server/services/radar/radar-search-log-service";
 import {
-  fetchPncpPurchaseItems,
   prefetchTopRadarOpportunities,
-  resolveRadarAnalysisStatesForControls,
   searchRadarOpportunities,
-  searchRadarItemsByCatalogCode,
-  searchRadarItemsByKeywords,
-  fetchRadarIndexByControlNumbers,
   resolveModalityIdsFromText,
   type RadarSearchSource
 } from "@/server/services/radar/radar-opportunity-service";
+import { fetchPncpPurchaseItems } from "@/server/services/radar/radar-detail-service";
+import { resolveRadarAnalysisStatesForControls } from "@/server/services/radar/radar-analysis-pipeline";
+import {
+  searchRadarItemsByCatalogCode,
+  searchRadarItemsByKeywords,
+  fetchRadarIndexByControlNumbers,
+} from "@/server/services/radar/radar-item-search";
 import { parseNumeroControlePncp } from "@/server/services/radar/radar-search-helpers";
 import { mapIndexedOpportunityToRadarCard } from "@/server/services/radar/radar-card-mapping";
 import { normalizeSearchText } from "@/server/services/radar/opportunity-normalization";
