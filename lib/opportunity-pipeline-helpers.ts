@@ -202,23 +202,50 @@ export function computeOpportunityRank(item: CardState) {
 }
 
 export function resolveDecisionStage(item: CardState): DecisionStageId {
+  // Primeiro verificar estágios finais
   if (item.stage === "PROPOSTA_ENVIADA") return "PROPOSTA_ENVIADA";
   if (item.stage === "RESULTADO_LICITACAO") return "RESULTADO";
   if (item.stage === "EM_ENTREGA" || item.stage === "CONTRATADA") return "ENTREGA";
-  if (item.stage === "HOMOLOGADA" || item.stage === "FINALIZADA" || item.stage === "GANHA" || item.status === "COMPLETED") {
+
+  // Estágios finalizados
+  if (
+    item.stage === "HOMOLOGADA" ||
+    item.stage === "FINALIZADA" ||
+    item.stage === "GANHA" ||
+    item.status === "COMPLETED"
+  ) {
     return "FINALIZADAS";
   }
   if (item.stage === "PERDIDA" || item.stage === "FAILED") return "FINALIZADAS";
+
+  // Estágios de acompanhamento
   if (item.stage === "ACOMPANHAMENTO") {
     return item.hasActiveBidAutomation ? "PARTICIPANDO" : "MONITORAMENTO";
   }
-  if (item.stage === "APROVADA" || item.opportunityAssessment?.executiveStatus === "PRIORIZAR") {
+
+  // Estágios de decisão/pré-proposta
+  if (
+    item.stage === "APROVADA" ||
+    item.opportunityAssessment?.executiveStatus === "PRIORIZAR"
+  ) {
     return item.hasPendingProposal ? "PROPOSTA_PENDENTE" : "VAMOS_PARTICIPAR";
   }
-  if (item.stage === "EM_ANALISE" || item.isProcessing || item.overallRisk === "HIGH") {
+
+  // Estágios de análise - inclui NOVA_OPORTUNIDADE e EM_TRIAGEM
+  if (
+    item.stage === "EM_ANALISE" ||
+    item.stage === "NOVA_OPORTUNIDADE" ||
+    item.stage === "EM_TRIAGEM" ||
+    item.isProcessing ||
+    item.overallRisk === "HIGH"
+  ) {
     return "EM_ANALISE";
   }
+
+  // Estágios descartados voltam para análise
   if (item.stage === "DESCARTADA") return "EM_ANALISE";
+
+  // Padrão: análise
   return "EM_ANALISE";
 }
 
@@ -239,12 +266,12 @@ export function resolveDecisionSnapshot(item: CardState) {
 
 export function resolveFinancialLabel(valueCents: number | null, winProbability: number) {
   if (valueCents && valueCents >= 50000000 && winProbability >= 70) {
-    return { label: "Alta aderência", className: "bg-[bg-emerald-950/50 dark:bg-emerald-900/50] text-[text-green-300 dark:text-green-200]" };
+    return { label: "Alta aderência", className: "bg-emerald-950/50 text-green-300 dark:bg-emerald-900/50 dark:text-green-200" };
   }
   if ((valueCents && valueCents >= 10000000) || winProbability >= 48) {
-    return { label: "Média", className: "bg-[bg-amber-950/50 dark:bg-amber-900/50] text-[text-amber-300 dark:text-amber-200]" };
+    return { label: "Média", className: "bg-amber-950/50 text-amber-300 dark:bg-amber-900/50 dark:text-amber-200" };
   }
-  return { label: "Baixa", className: "bg-[bg-red-950/50 dark:bg-red-900/50] text-[text-rose-300 dark:text-rose-200]" };
+  return { label: "Baixa", className: "bg-red-950/50 text-rose-300 dark:bg-red-900/50 dark:text-rose-200" };
 }
 
 export function resolveComplexity(item: CardState) {
