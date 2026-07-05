@@ -343,7 +343,42 @@ export function OpportunityCardV2({
 
   const handleCopyLink = useCallback(() => {
     const url = `${window.location.origin}/radar/detalhe?controle=${encodeURIComponent(item.numeroControlePncp)}`;
-    navigator.clipboard.writeText(url).catch(() => {});
+    // Verificar suporte a clipboard API
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).catch(() => {
+        // Fallback para browsers antigos
+        const textArea = document.createElement("textarea");
+        textArea.value = url;
+        textArea.style.position = "fixed";
+        textArea.style.left = "-999999px";
+        textArea.style.top = "-999999px";
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+        try {
+          document.execCommand("copy");
+        } catch {
+          // Falhou silenciosamente
+        }
+        document.body.removeChild(textArea);
+      });
+    } else {
+      // Fallback para browsers sem Clipboard API
+      const textArea = document.createElement("textarea");
+      textArea.value = url;
+      textArea.style.position = "fixed";
+      textArea.style.left = "-999999px";
+      textArea.style.top = "-999999px";
+      document.body.appendChild(textArea);
+      textArea.focus();
+      textArea.select();
+      try {
+        document.execCommand("copy");
+      } catch {
+        // Falhou silenciosamente
+      }
+      document.body.removeChild(textArea);
+    }
   }, [item.numeroControlePncp]);
 
   // Published "Novo" badge
@@ -356,7 +391,7 @@ export function OpportunityCardV2({
       className={cn(
         "group relative flex flex-col rounded-3xl border border-white/10 bg-[#0B1728] p-5",
         "transition hover:-translate-y-1 hover:border-blue-500/35 hover:bg-[#0E1C31]",
-        "hover:border-l-[3px] hover:shadow-[0_20px_50px_-20px_rgba(0,0,0,0.9)]",
+        "hover:border-l-[3px] hover:shadow-[0_8px_25px_-8px_rgba(15,23,42,0.5)]",
         className
       )}
       aria-label={`Oportunidade: ${card.displayTitle} — ${card.agencyLabel}`}

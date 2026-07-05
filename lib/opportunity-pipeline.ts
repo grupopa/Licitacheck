@@ -25,7 +25,7 @@ export const OPPORTUNITY_PIPELINE_COLUMNS: Array<{
 }> = [
   {
     id: "NOVA_OPORTUNIDADE",
-    label: "Nova licitacao",
+    label: "Nova Licitação",
     hint: "Entrada inicial"
   },
   {
