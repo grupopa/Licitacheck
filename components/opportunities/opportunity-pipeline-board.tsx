@@ -1040,43 +1040,57 @@ export function OpportunityPipelineBoard({
         />
       ) : null}
 
+      {/* Modal de detalhes - centralizado na tela */}
       {!viewport.showRightPanel ? (
         <div
           className={cn(
-            "fixed inset-0 z-50 bg-black/60 backdrop-blur-sm transition-opacity",
+            "fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm transition-opacity",
             detailDrawerOpen ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"
           )}
           onClick={() => setDetailDrawerOpen(false)}
         >
           <div
             className={cn(
-              "ml-auto h-full w-full max-w-[430px] overflow-y-auto border-l border-white/10 bg-[bg-slate-950/80 dark:bg-slate-950] p-4 shadow-2xl transition-transform",
-              detailDrawerOpen ? "translate-x-0" : "translate-x-full"
+              "h-[90vh] w-full max-w-2xl overflow-hidden rounded-2xl border border-white/10 bg-slate-950 shadow-2xl transition-all",
+              detailDrawerOpen ? "scale-100 opacity-100" : "scale-95 opacity-0"
             )}
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="mb-3 flex justify-end">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-white/10 bg-slate-900/80 px-5 py-4">
+              <div className="min-w-0 flex-1 pr-4">
+                <h2 className="truncate text-base font-semibold text-white">
+                  {selectedSummary?.caseName || "Detalhes da Licitação"}
+                </h2>
+                <p className="truncate text-xs text-slate-400">
+                  {selectedSummary?.agency}
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setDetailDrawerOpen(false)}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 text-slate-300 hover:bg-card/[0.05]"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 text-slate-300 hover:bg-white/5 hover:text-white transition-colors"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <IntelligencePanel
-              selectedItem={selectedSummary}
-              detail={detail}
-              loading={detailLoading}
-              error={detailError}
-              previewUrl={previewUrl}
-              busy={Boolean(updatingStageId)}
-              onClose={() => setDetailDrawerOpen(false)}
-              onPreviewChange={setPreviewUrl}
-              onAdvance={(analysisId) => void handleEnterProposal(analysisId)}
-              onIgnore={(analysisId) => void handleStrategicAction(analysisId, "DESCARTADA")}
-              onMove={(analysisId, targetStage) => void handleStrategicAction(analysisId, targetStage)}
-            />
+
+            {/* Content */}
+            <div className="h-[calc(100%-60px)] overflow-y-auto p-5">
+              <IntelligencePanel
+                selectedItem={selectedSummary}
+                detail={detail}
+                loading={detailLoading}
+                error={detailError}
+                previewUrl={previewUrl}
+                busy={Boolean(updatingStageId)}
+                onClose={() => setDetailDrawerOpen(false)}
+                onPreviewChange={setPreviewUrl}
+                onAdvance={(analysisId) => void handleEnterProposal(analysisId)}
+                onIgnore={(analysisId) => void handleStrategicAction(analysisId, "DESCARTADA")}
+                onMove={(analysisId, targetStage) => void handleStrategicAction(analysisId, targetStage)}
+              />
+            </div>
           </div>
         </div>
       ) : null}
