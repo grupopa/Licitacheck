@@ -31,9 +31,10 @@ import {
 
 import { cn } from "@/lib/utils";
 import { PriceIntelligenceCard } from "@/components/radar/price-intelligence-card";
+import { OrganConsolidatedScoreCard } from "@/components/radar/organ-consolidated-score-card";
 import { OpportunityScoreCardApi } from "@/components/radar/opportunity-score-card-api";
-import { AgencyProfileCard } from "@/components/radar/agency-profile-card";
 import { AnalysisProgressModal } from "@/components/shared/analysis-progress-modal";
+import { OpportunityAssistantSection } from "@/components/opportunities/opportunity-assistant-section";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -54,6 +55,7 @@ import { ItemCatmatSelector } from "@/components/radar/item-catmat-selector";
 
 type RadarOpportunity = {
   numeroControlePncp: string;
+  cnpj?: string | null;
   source: OpportunitySource;
   confidence: OpportunityConfidence;
   procurementNumber: string | null;
@@ -128,7 +130,10 @@ type RadarOpportunity = {
   warnings: string[];
 };
 
-type OpportunitySource = "PNCP" | "DOU" | "DOE_SP" | "DOE_MG" | "LICITANET" | "PORTAL";
+type OpportunitySource = "PNCP" | "DOU" | "DOE_SP" | "DOE_MG" | "QUERIDO_DIARIO" | "LICITANET" | "PORTAL"
+  | "SC" | "AL" | "DF" | "MA" | "PI" | "SE" | "TO" | "MT" | "RO" | "MG" | "BA" | "PA" | "PE" | "PB"
+  | "AM" | "RS" | "AC" | "AP" | "CE" | "ES" | "GO" | "MS" | "PR" | "RJ" | "RN" | "RR" | "SP"
+  | "LICITARDIGITAL";
 type OpportunityConfidence = "HIGH" | "MEDIUM" | "LOW";
 type PortalEnrichmentStatus = "NONE" | "PENDING" | "ENRICHED" | "CANDIDATE" | "FAILED" | "DISABLED";
 type OpportunityItemDataQuality = "HIGH" | "MEDIUM" | "LOW";
@@ -365,7 +370,7 @@ export function RadarOpportunityDetailPage({
 
   const controlNumber = useMemo(
     () => (controlNumberOverride ?? searchParams?.get("controle") ?? "").trim(),
-    [controlNumberOverride, controlNumberOverride, searchParams]
+    [controlNumberOverride, searchParams]
   );
 
   useEffect(() => {
@@ -973,7 +978,7 @@ export function RadarOpportunityDetailPage({
             : "overflow-hidden rounded-none border-x-0 border-y border-white/5 shadow-none"
         }
       >
-        <div className={cn("border-b border-white/10 flex flex-col gap-3", embedded ? "px-4 py-3 sm:px-5" : "px-5 py-3")}>
+        <div className={cn("border-b border-white/10 flex flex-col gap-3 overflow-hidden", embedded ? "px-4 py-3 sm:px-5" : "px-4 py-3 sm:px-5")}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
               <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5 rounded-lg px-2.5 border-white/15 bg-card/8 text-foreground hover:bg-card/10 shrink-0" onClick={handleBack}>
@@ -999,45 +1004,45 @@ export function RadarOpportunityDetailPage({
           
           <CardTitle className={cn(
             "leading-snug tracking-tight text-[#F8FAFC] break-words w-full",
-            embedded ? "text-base" : "text-xl max-h-[4.5rem] line-clamp-2"
+            embedded ? "text-base" : "text-sm sm:text-xl max-h-[4.5rem] line-clamp-2"
           )}>
             {item ? (getOpportunityObjectDisplay(item).clean || getOpportunityObjectDisplay(item).summary || item.caseName) : "Detalhe da licitação"}
           </CardTitle>
 
           {item ? (
-            <div className={cn("grid grid-cols-2 gap-1.5 sm:grid-cols-4", embedded ? "gap-1" : "gap-2")}>
+            <div className={cn("grid grid-cols-2 gap-1.5 sm:grid-cols-4 overflow-hidden", embedded ? "gap-1" : "gap-2")}>
               {item.estimatedValue != null ? (
-                <div className="group relative flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-card/[0.03] px-2.5 py-2" title={`Valor estimado: ${formatCurrency(item.estimatedValue)}`}>
+                <div className="group relative flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-card/[0.03] px-2 py-1.5 sm:px-2.5 sm:py-2 overflow-hidden" title={`Valor estimado: ${formatCurrency(item.estimatedValue)}`}>
                   <DollarSign className={cn("shrink-0 text-emerald-400", embedded ? "h-3 w-3" : "h-3.5 w-3.5")} />
                   <div className="min-w-0">
                     <p className={cn("font-medium text-muted-foreground", embedded ? "text-[9px]" : "text-[10px]")}>Valor</p>
-                    <p className={cn("font-semibold text-emerald-400 truncate", embedded ? "text-xs" : "text-sm")}>{formatCurrency(item.estimatedValue)}</p>
+                    <p className={cn("font-semibold text-emerald-400 truncate", embedded ? "text-xs" : "text-xs sm:text-sm")}>{formatCurrency(item.estimatedValue)}</p>
                   </div>
                 </div>
               ) : null}
               {(item.closingAt || item.openingAt) ? (
-                <div className="group relative flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-card/[0.03] px-2.5 py-2" title={item.closingAt ? `Encerramento: ${formatCompactDateTime(item.closingAt)}` : `Abertura: ${formatCompactDateTime(item.openingAt!)}`}>
+                <div className="group relative flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-card/[0.03] px-2 py-1.5 sm:px-2.5 sm:py-2 overflow-hidden" title={item.closingAt ? `Encerramento: ${formatCompactDateTime(item.closingAt)}` : `Abertura: ${formatCompactDateTime(item.openingAt!)}`}>
                   <CalendarClock className={cn("shrink-0 text-muted-foreground", embedded ? "h-3 w-3" : "h-3.5 w-3.5")} />
                   <div className="min-w-0">
                     <p className={cn("font-medium text-muted-foreground", embedded ? "text-[9px]" : "text-[10px]")}>Prazo</p>
-                    <p className={cn("font-semibold text-foreground truncate", embedded ? "text-xs" : "text-sm")}>{item.closingAt ? formatCompactDateTime(item.closingAt) : formatCompactDateTime(item.openingAt!)}</p>
+                    <p className={cn("font-semibold text-foreground truncate", embedded ? "text-xs" : "text-xs sm:text-sm")}>{item.closingAt ? formatCompactDateTime(item.closingAt) : formatCompactDateTime(item.openingAt!)}</p>
                   </div>
                 </div>
               ) : null}
               {item.modality ? (
-                <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-card/[0.03] px-2.5 py-2" title={`Modalidade: ${item.modality}`}>
+                <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-card/[0.03] px-2 py-1.5 sm:px-2.5 sm:py-2 overflow-hidden" title={`Modalidade: ${item.modality}`}>
                   <Gavel className={cn("shrink-0 text-muted-foreground", embedded ? "h-3 w-3" : "h-3.5 w-3.5")} />
                   <div className="min-w-0">
                     <p className={cn("font-medium text-muted-foreground", embedded ? "text-[9px]" : "text-[10px]")}>Modalidade</p>
-                    <p className={cn("font-semibold text-foreground truncate", embedded ? "text-xs" : "text-sm")}>{item.modality}</p>
+                    <p className={cn("font-semibold text-foreground truncate", embedded ? "text-xs" : "text-xs sm:text-sm")}>{item.modality}</p>
                   </div>
                 </div>
               ) : null}
-              <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-card/[0.03] px-2.5 py-2" title={`${item.agency} — ${[item.city, item.uf].filter(Boolean).join(", ") || "Local não informado"}`}>
+              <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-card/[0.03] px-2 py-1.5 sm:px-2.5 sm:py-2 overflow-hidden" title={`${item.agency} — ${[item.city, item.uf].filter(Boolean).join(", ") || "Local não informado"}`}>
                 <Building2 className={cn("shrink-0 text-muted-foreground", embedded ? "h-3 w-3" : "h-3.5 w-3.5")} />
                 <div className="min-w-0">
                   <p className={cn("font-medium text-muted-foreground truncate", embedded ? "text-[9px]" : "text-[10px]")}>{item.agency}</p>
-                  <p className={cn("font-semibold text-foreground truncate", embedded ? "text-xs" : "text-sm")}>{[item.city, item.uf].filter(Boolean).join(", ") || "Local não informado"}</p>
+                  <p className={cn("font-semibold text-foreground truncate", embedded ? "text-xs" : "text-xs sm:text-sm")}>{[item.city, item.uf].filter(Boolean).join(", ") || "Local não informado"}</p>
                 </div>
               </div>
             </div>
@@ -1133,6 +1138,18 @@ export function RadarOpportunityDetailPage({
                 )}
               </div>
 
+              {/* Assistente IA — sempre visível, chat completo após análise */}
+              {item && (
+                <OpportunityAssistantSection
+                  analysisId={analysisState.analysisId || null}
+                  agency={item.agency}
+                  object={item.objectSummary}
+                  modality={item.modality}
+                  estimatedValue={item.estimatedValue ? String(item.estimatedValue) : null}
+                  sessionDate={item.closingAt}
+                />
+              )}
+
               {/* Score real via API — disponível em todas as visualizações } */}
               {item && (
                 <OpportunityScoreCardApi
@@ -1140,15 +1157,13 @@ export function RadarOpportunityDetailPage({
                 />
               )}
 
-              {/* Perfil do órgão como comprador (dados reais agregados) */}
-              {item && (
-                <div className="mt-3">
-                  <AgencyProfileCard
-                    agencyCnpj={null}
-                    agencyName={item.agency}
-                    numeroControlePncp={item.numeroControlePncp}
-                  />
-                </div>
+              {/* Score do órgão - dados fiscais e operacionais */}
+              {item && item.cnpj && item.uf && (
+                <OrganConsolidatedScoreCard
+                  cnpj={item.cnpj}
+                  uf={item.uf}
+                  municipio={item.city ?? undefined}
+                />
               )}
 
               {/*
@@ -1435,11 +1450,7 @@ function OpportunityScoreCard({
     daysUntil !== null
       ? daysUntil <= 0
         ? "Encerrado"
-        : daysUntil <= 2
-          ? `${daysUntil}d`
-          : daysUntil <= 7
-            ? `${daysUntil}d`
-            : `${daysUntil}d`
+        : `${daysUntil}d`
       : "--";
 
   const prazoColor =
@@ -1595,9 +1606,9 @@ function ActionBar({
         {isImporting ? "Analisando..." : analysisState.status === "ANALYZED" ? "Reanalisar edital" : "Analisar edital"}
       </Button>
 
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5">
         {analysisState.analysisId ? (
-          <Button asChild type="button" size="sm" variant="ghost" className="h-7 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground hover:bg-card/10 hover:text-foreground">
+          <Button asChild type="button" size="sm" variant="ghost" className="h-7 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground hover:bg-card/10 hover:text-foreground justify-start">
             <a href={`/opportunities/${analysisState.analysisId}`}>
               <PlusCircle className="h-3 w-3" />
               Minhas Licitacoes
@@ -1609,7 +1620,7 @@ function ActionBar({
           type="button"
           size="sm"
           variant="ghost"
-          className="h-7 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground hover:bg-card/10 hover:text-foreground"
+          className="h-7 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground hover:bg-card/10 hover:text-foreground justify-start"
           disabled={isAddingAgenda}
           onClick={onAddAgenda}
         >
@@ -1617,7 +1628,7 @@ function ActionBar({
           Agenda
         </Button>
 
-        <Button type="button" size="sm" variant="ghost" className="h-7 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground hover:bg-card/10 hover:text-foreground" onClick={onProposal}>
+        <Button type="button" size="sm" variant="ghost" className="h-7 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground hover:bg-card/10 hover:text-foreground justify-start" onClick={onProposal}>
           <ClipboardList className="h-3 w-3" />
           Proposta
         </Button>
@@ -1626,7 +1637,7 @@ function ActionBar({
           type="button"
           size="sm"
           variant="ghost"
-          className="h-7 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground hover:bg-card/10 hover:text-foreground"
+          className="h-7 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground hover:bg-card/10 hover:text-foreground justify-start"
           disabled={isMonitoring}
           onClick={onMonitor}
         >
@@ -1635,12 +1646,12 @@ function ActionBar({
         </Button>
 
         {externalLinks.length > 0 ? (
-          <div className="relative">
+          <div className="relative col-span-2 sm:col-span-1">
             <Button
               type="button"
               size="sm"
               variant="ghost"
-              className="h-7 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground hover:bg-card/10 hover:text-muted-foreground"
+              className="h-7 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground hover:bg-card/10 hover:text-muted-foreground justify-start w-full"
               onClick={() => setLinksOpen((v) => !v)}
             >
               <ExternalLink className="h-3 w-3" />
@@ -1857,6 +1868,7 @@ function DetailTabs({
   onProposal: () => void;
   className?: string;
 }) {
+  const [itemsRefreshKey, setItemsRefreshKey] = useState(0);
   const displayItems = selectDisplayItems(item);
   const risks = buildRiskItems(item, analysisState);
   const habilitationItems = buildHabilitationItems(item, analysisState);
@@ -1909,7 +1921,12 @@ function DetailTabs({
             title="Itens e valores"
             description={`${displayItems.length} item(ns) estruturados a partir do PNCP ou portal.`}
           />
-          <ItemsTable items={displayItems} numeroControlePncp={item.numeroControlePncp} />
+          <ItemsTable
+            items={displayItems}
+            numeroControlePncp={item.numeroControlePncp}
+            refreshKey={itemsRefreshKey}
+            onRefresh={() => setItemsRefreshKey((k) => k + 1)}
+          />
         </TabsContent>
 
         <TabsContent value="risks" className="space-y-3">
@@ -1954,8 +1971,7 @@ function DetailTabs({
   );
 }
 
-function ItemsTable({ items, numeroControlePncp }: { items: RadarOpportunityItem[]; numeroControlePncp: string }) {
-  const [, setRefreshKey] = useState(0);
+function ItemsTable({ items, numeroControlePncp, refreshKey, onRefresh }: { items: RadarOpportunityItem[]; numeroControlePncp: string; refreshKey?: number; onRefresh?: () => void }) {
 
   if (items.length === 0) {
     return (
@@ -1984,7 +2000,7 @@ function ItemsTable({ items, numeroControlePncp }: { items: RadarOpportunityItem
             <th className="px-2.5 py-2">Qualidade</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody key={refreshKey}>
           {items.map((entry, index) => (
             <tr key={`${entry.itemNumber ?? "na"}-${index}`} className="border-t border-white/10 align-top">
               <td className="px-2.5 py-2 font-medium text-foreground">
@@ -2014,7 +2030,7 @@ function ItemsTable({ items, numeroControlePncp }: { items: RadarOpportunityItem
                     currentSource={entry.catalogCodeSource ?? null}
                     currentConfidence={entry.catalogCodeConfidence ?? null}
                     numeroControlePncp={numeroControlePncp}
-                    onRecalculate={() => setRefreshKey(k => k + 1)}
+                    onRecalculate={() => onRefresh?.()}
                   />
                 ) : (
                   <span className="rounded-full border border-white/10 bg-card/[0.04] px-1.5 py-0.5 text-[10px] text-muted-foreground">
@@ -2787,7 +2803,7 @@ function getDaysUntil(value: string | null) {
   }
 
   const diffMs = date.getTime() - Date.now();
-  return Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+  return Math.floor(diffMs / (1000 * 60 * 60 * 24));
 }
 
 function inferFitLabel(item: RadarOpportunity) {
@@ -2898,8 +2914,14 @@ function formatOpportunitySource(source: OpportunitySource) {
     DOU: "DOU",
     DOE_SP: "DOE SP",
     DOE_MG: "DOE MG",
+    QUERIDO_DIARIO: "Querido Diário",
     LICITANET: "Licitanet",
-    PORTAL: "Portal"
+    PORTAL: "Portal",
+    SC: "SC", AL: "AL", DF: "DF", MA: "MA", PI: "PI", SE: "SE", TO: "TO",
+    MT: "MT", RO: "RO", MG: "MG", BA: "BA", PA: "PA", PE: "PE", PB: "PB",
+    AM: "AM", RS: "RS", AC: "AC", AP: "AP", CE: "CE", ES: "ES", GO: "GO",
+    MS: "MS", PR: "PR", RJ: "RJ", RN: "RN", RR: "RR", SP: "SP",
+    LICITARDIGITAL: "Licita Digital"
   };
 
   return labels[source] ?? "Fonte";
