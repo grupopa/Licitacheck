@@ -1040,56 +1040,173 @@ export function OpportunityPipelineBoard({
         />
       ) : null}
 
-      {/* Modal de detalhes - centralizado na tela */}
-      {!viewport.showRightPanel ? (
+      {/* Modal de detalhes - centralizado, layout 2 colunas */}
+      {detailDrawerOpen && selectedSummary ? (
         <div
           className={cn(
-            "fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm transition-opacity",
+            "fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm transition-all",
             detailDrawerOpen ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"
           )}
           onClick={() => setDetailDrawerOpen(false)}
         >
           <div
             className={cn(
-              "h-[90vh] w-full max-w-2xl overflow-hidden rounded-2xl border border-white/10 bg-slate-950 shadow-2xl transition-all",
+              "relative w-full max-w-5xl overflow-hidden rounded-2xl border border-white/10 bg-slate-950 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.95)] transition-all duration-200",
               detailDrawerOpen ? "scale-100 opacity-100" : "scale-95 opacity-0"
             )}
-            onClick={(event) => event.stopPropagation()}
+            style={{ maxHeight: "min(90vh, 820px)" }}
+            onClick={(e) => e.stopPropagation()}
           >
-            {/* Header */}
-            <div className="flex items-center justify-between border-b border-white/10 bg-slate-900/80 px-5 py-4">
-              <div className="min-w-0 flex-1 pr-4">
-                <h2 className="truncate text-base font-semibold text-white">
-                  {selectedSummary?.caseName || "Detalhes da Licitação"}
+            {/* Header fixo */}
+            <div className="flex items-start justify-between gap-3 border-b border-white/10 bg-slate-900/90 px-6 py-4">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className={cn(
+                    "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                    selectedSummary.overallRisk === "HIGH"
+                      ? "bg-rose-500/15 text-rose-300"
+                      : selectedSummary.overallRisk === "MEDIUM"
+                        ? "bg-amber-500/15 text-amber-300"
+                        : "bg-emerald-500/15 text-emerald-300"
+                  )}>
+                    Risco {selectedSummary.overallRisk === "HIGH" ? "Alto" : selectedSummary.overallRisk === "MEDIUM" ? "Médio" : "Baixo"}
+                  </span>
+                  <span className="text-[10px] text-slate-500">{selectedSummary.editalNumber}</span>
+                </div>
+                <h2 className="mt-1 line-clamp-1 text-sm font-semibold text-white">
+                  {buildBoardCardTitle(selectedSummary)}
                 </h2>
-                <p className="truncate text-xs text-slate-400">
-                  {selectedSummary?.agency}
-                </p>
+                <p className="text-xs text-slate-400">{selectedSummary.agency}</p>
               </div>
-              <button
-                type="button"
-                onClick={() => setDetailDrawerOpen(false)}
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 text-slate-300 hover:bg-white/5 hover:text-white transition-colors"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <Link
+                  href={`/opportunities/${selectedSummary.id}` as Route}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white hover:bg-blue-500 transition-colors"
+                >
+                  Ver análise completa
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setDetailDrawerOpen(false)}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 text-slate-400 hover:bg-white/5 hover:text-white transition-colors"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
-            {/* Content */}
-            <div className="h-[calc(100%-60px)] overflow-y-auto p-5">
-              <IntelligencePanel
-                selectedItem={selectedSummary}
-                detail={detail}
-                loading={detailLoading}
-                error={detailError}
-                previewUrl={previewUrl}
-                busy={Boolean(updatingStageId)}
-                onClose={() => setDetailDrawerOpen(false)}
-                onPreviewChange={setPreviewUrl}
-                onAdvance={(analysisId) => void handleEnterProposal(analysisId)}
-                onIgnore={(analysisId) => void handleStrategicAction(analysisId, "DESCARTADA")}
-                onMove={(analysisId, targetStage) => void handleStrategicAction(analysisId, targetStage)}
-              />
+            {/* Body - 2 colunas */}
+            <div className="grid grid-cols-[1fr_280px] divide-x divide-white/10" style={{ height: "calc(min(90vh, 820px) - 72px)" }}>
+              {/* Coluna esquerda: conteúdo com tabs */}
+              <div className="flex flex-col overflow-hidden">
+                {/* Tabs */}
+                <div className="flex border-b border-white/10 px-6 [scrollbar-width:none]">
+                  {(["resumo", "inteligencia", "concorrentes", "documentos"] as const).map((tab) => (
+                    <button
+                      key={tab}
+                      type="button"
+                      onClick={() => {
+                        const panel = document.getElementById("intelligence-panel-ref");
+                        if (panel) {
+                          // trigger tab change via IntelligencePanel
+                        }
+                        setDetailDrawerOpen(true);
+                      }}
+                      className="shrink-0 px-4 py-3 text-xs font-medium text-slate-400 hover:text-white border-b-2 border-transparent data-[active=true]:border-blue-400 data-[active=true]:text-blue-300 transition-colors"
+                    >
+                      {tab === "resumo" ? "Resumo" : tab === "inteligencia" ? "Inteligência" : tab === "concorrentes" ? "Concorrentes" : "Documentos"}
+                    </button>
+                  ))}
+                </div>
+                {/* Content scrollável */}
+                <div className="flex-1 overflow-y-auto p-5">
+                  <IntelligencePanel
+                    selectedItem={selectedSummary}
+                    detail={detail}
+                    loading={detailLoading}
+                    error={detailError}
+                    previewUrl={previewUrl}
+                    busy={Boolean(updatingStageId)}
+                    onClose={() => setDetailDrawerOpen(false)}
+                    onPreviewChange={setPreviewUrl}
+                    onAdvance={(analysisId) => void handleEnterProposal(analysisId)}
+                    onIgnore={(analysisId) => void handleStrategicAction(analysisId, "DESCARTADA")}
+                    onMove={(analysisId, targetStage) => void handleStrategicAction(analysisId, targetStage)}
+                  />
+                </div>
+              </div>
+
+              {/* Coluna direita: métricas + ações */}
+              <div className="flex flex-col overflow-y-auto bg-slate-900/30 p-4 gap-3">
+                {/* Score */}
+                <div className="rounded-xl border border-white/10 bg-slate-800/40 p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Score comercial</p>
+                  <p className="mt-1 text-2xl font-bold text-white">
+                    {selectedSummary.opportunityAssessment?.commercialScore ?? "—"}
+                    <span className="ml-1 text-sm font-normal text-slate-500">/10</span>
+                  </p>
+                </div>
+
+                {/* Valor */}
+                <div className="rounded-xl border border-white/10 bg-slate-800/40 p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Valor estimado</p>
+                  <p className="mt-1 text-sm font-bold text-blue-300">
+                    {selectedSummary.opportunityAssessment?.estimatedTotalValueCents
+                      ? formatCurrencyBRL(selectedSummary.opportunityAssessment.estimatedTotalValueCents)
+                      : "Em análise"}
+                  </p>
+                </div>
+
+                {/* Data */}
+                <div className="rounded-xl border border-white/10 bg-slate-800/40 p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Abertura</p>
+                  <p className="mt-1 text-sm font-semibold text-white">{selectedSummary.displaySessionDate}</p>
+                </div>
+
+                {/* Mover etapa */}
+                <div className="rounded-xl border border-white/10 bg-slate-800/40 p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-2">Mover para</p>
+                  <select
+                    value={resolveDecisionStage(selectedSummary)}
+                    disabled={Boolean(updatingStageId)}
+                    onChange={(e) => {
+                      const option = MANUAL_STAGE_OPTIONS.find((o) => o.id === e.target.value);
+                      if (option) void handleStrategicAction(selectedSummary.id, option.targetStage);
+                    }}
+                    className="h-9 w-full rounded-lg border border-white/10 bg-slate-950 px-2 text-xs font-semibold text-slate-200 outline-none focus:border-blue-400/60 disabled:opacity-60"
+                  >
+                    {MANUAL_STAGE_OPTIONS.map((o) => (
+                      <option key={o.id} value={o.id}>{o.label}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Ações */}
+                <div className="flex flex-col gap-2 mt-auto">
+                  <Button
+                    type="button"
+                    disabled={Boolean(updatingStageId)}
+                    onClick={() => void handleEnterProposal(selectedSummary.id)}
+                    className="h-9 w-full rounded-xl bg-emerald-600 text-xs font-semibold text-white hover:bg-emerald-500"
+                  >
+                    Criar proposta
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={Boolean(updatingStageId)}
+                    onClick={() => {
+                      if (window.confirm(`Ignorar "${buildBoardCardTitle(selectedSummary)}"?`)) {
+                        void handleStrategicAction(selectedSummary.id, "DESCARTADA");
+                        setDetailDrawerOpen(false);
+                      }
+                    }}
+                    className="h-9 w-full rounded-xl border-white/10 text-xs font-semibold text-slate-400 hover:text-white"
+                  >
+                    Ignorar licitação
+                  </Button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
