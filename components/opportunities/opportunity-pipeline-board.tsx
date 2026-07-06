@@ -632,14 +632,7 @@ export function OpportunityPipelineBoard({
         <span><kbd className="rounded bg-slate-800 px-1">Esc</kbd> fechar</span>
         <span><kbd className="rounded bg-slate-800 px-1">Ctrl+F</kbd> filtrar</span>
       </div>
-      <div
-        className={cn(
-          "mx-auto grid w-full max-w-[1700px] gap-4",
-          viewport.showRightPanel && panelVisible && selectedSummary
-            ? "grid-cols-[minmax(0,1fr)_clamp(360px,28vw,460px)]"
-            : "grid-cols-1"
-        )}
-      >
+      <div className="mx-auto grid w-full max-w-[1700px] grid-cols-1 gap-4">
         <section className="min-w-0 space-y-4">
           <header className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(320px,565px)] md:items-end lg:grid-cols-[minmax(0,1fr)_minmax(360px,565px)] lg:items-end">
             <div className="min-w-0">
@@ -915,10 +908,7 @@ export function OpportunityPipelineBoard({
                                 busy={updatingStageId === item.id}
                                 onOpenDetail={() => {
                                   setSelectedId(item.id);
-                                  setPanelVisible(true);
-                                  if (!viewport.showRightPanel) {
-                                    setDetailDrawerOpen(true);
-                                  }
+                                  setDetailDrawerOpen(true);
                                 }}
                                 onMove={(targetStage) => void handleStrategicAction(item.id, targetStage)}
                                 onDragStart={(event) => {
@@ -967,7 +957,7 @@ export function OpportunityPipelineBoard({
                       type="button"
                       onClick={() => {
                         setSelectedId(item.id);
-                        if (!viewport.showRightPanel) setDetailDrawerOpen(true);
+                        setDetailDrawerOpen(true);
                       }}
                       className={cn(
                         "grid w-full grid-cols-[1fr_140px_110px_80px] gap-4 border-b border-white/5 px-4 py-3 text-left transition-colors last:border-0 hover:bg-card/[0.03]",
@@ -1005,25 +995,6 @@ export function OpportunityPipelineBoard({
           />
         </section>
 
-        {viewport.showRightPanel && panelVisible && selectedSummary ? (
-          <aside className="relative min-w-0">
-            <div className="sticky top-6 max-h-[calc(100vh-4rem)] overflow-y-auto rounded-2xl">
-              <IntelligencePanel
-                selectedItem={selectedSummary}
-                detail={detail}
-                loading={detailLoading}
-                error={detailError}
-                previewUrl={previewUrl}
-                busy={Boolean(updatingStageId)}
-                onPreviewChange={setPreviewUrl}
-                onAdvance={(analysisId) => void handleEnterProposal(analysisId)}
-                onIgnore={(analysisId) => void handleStrategicAction(analysisId, "DESCARTADA")}
-                onClose={() => { setPanelVisible(false); setSelectedId(null); }}
-                onMove={(analysisId, targetStage) => void handleStrategicAction(analysisId, targetStage)}
-              />
-            </div>
-          </aside>
-        ) : null}
       </div>
 
       {feedbackModal ? (
