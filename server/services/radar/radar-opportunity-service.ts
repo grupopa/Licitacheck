@@ -506,15 +506,17 @@ export async function searchRadarOpportunities(
   let scopedItems: PncpSearchItem[] = [];
   let source: RadarSearchSource = "pncp-live";
 
-  try {
-    scopedItems = await readRadarPersistentCache(persistentScope.cacheKey, {
-      maxAgeMs: somenteAbertas ? radarPersistentCacheOpenTtlMs : undefined
-    });
-  } catch (error) {
-    radarLogger.warn("Radar persistent cache read failed.", {
-      cacheKey: persistentScope.cacheKey,
-      error
-    });
+  if (!bypassIndexForKeywordSearch) {
+    try {
+      scopedItems = await readRadarPersistentCache(persistentScope.cacheKey, {
+        maxAgeMs: somenteAbertas ? radarPersistentCacheOpenTtlMs : undefined
+      });
+    } catch (error) {
+      radarLogger.warn("Radar persistent cache read failed.", {
+        cacheKey: persistentScope.cacheKey,
+        error
+      });
+    }
   }
 
   if (scopedItems.length === 0) {
