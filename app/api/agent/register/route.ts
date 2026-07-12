@@ -122,6 +122,7 @@ export async function POST(request: Request) {
         deviceId: device.id,
         deviceToken: rawDeviceToken,
         clientName,
+        sasToken: pairingToken.userId,
         config: {},
       },
       { headers: { "Cache-Control": "no-store" } }
