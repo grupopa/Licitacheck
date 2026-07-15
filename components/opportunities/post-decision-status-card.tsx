@@ -46,21 +46,21 @@ const STAGE_CONFIG: Record<
     progressPercent: number;
   }
 > = {
-  NOVA_OPORTUNIDADE: { label: "Nova", description: "", nextStep: "", icon: Target, color: "text-blue-400", bgColor: "bg-blue-500/10", borderColor: "border-blue-500/20", progressPercent: 0 },
-  EM_TRIAGEM: { label: "Triagem", description: "", nextStep: "", icon: Target, color: "text-amber-400", bgColor: "bg-amber-500/10", borderColor: "border-amber-500/20", progressPercent: 5 },
+  NOVA_OPORTUNIDADE: { label: "Nova", description: "", nextStep: "", icon: Target, color: "text-primary", bgColor: "bg-primary/10", borderColor: "border-blue-500/20", progressPercent: 0 },
+  EM_TRIAGEM: { label: "Triagem", description: "", nextStep: "", icon: Target, color: "text-amber-600", bgColor: "bg-amber-50", borderColor: "border-amber-500/20", progressPercent: 5 },
   EM_ANALISE: { label: "Análise", description: "", nextStep: "", icon: Target, color: "text-purple-400", bgColor: "bg-purple-500/10", borderColor: "border-purple-500/20", progressPercent: 10 },
-  APROVADA: { label: "Aprovada", description: "", nextStep: "", icon: Target, color: "text-emerald-400", bgColor: "bg-emerald-500/10", borderColor: "border-emerald-500/20", progressPercent: 20 },
-  DESCARTADA: { label: "Descartada", description: "", nextStep: "", icon: XCircle, color: "text-slate-400", bgColor: "bg-slate-500/10", borderColor: "border-slate-500/20", progressPercent: 0 },
+  APROVADA: { label: "Aprovada", description: "", nextStep: "", icon: Target, color: "text-emerald-600", bgColor: "bg-emerald-50", borderColor: "border-emerald-500/20", progressPercent: 20 },
+  DESCARTADA: { label: "Descartada", description: "", nextStep: "", icon: XCircle, color: "text-muted-foreground", bgColor: "bg-muted-foreground/10", borderColor: "border-slate-500/20", progressPercent: 0 },
   ACOMPANHAMENTO: { label: "Acompanhamento", description: "", nextStep: "", icon: Target, color: "text-cyan-400", bgColor: "bg-cyan-500/10", borderColor: "border-cyan-500/20", progressPercent: 15 },
-  GANHA: { label: "Ganha", description: "Venceu a licitação", nextStep: "Registrar contrato", icon: CheckCircle2, color: "text-emerald-400", bgColor: "bg-emerald-500/10", borderColor: "border-emerald-500/20", progressPercent: 50 },
-  FAILED: { label: "Falhou", description: "", nextStep: "", icon: XCircle, color: "text-red-400", bgColor: "bg-red-500/10", borderColor: "border-red-500/20", progressPercent: 0 },
+  GANHA: { label: "Ganha", description: "Venceu a licitação", nextStep: "Registrar contrato", icon: CheckCircle2, color: "text-emerald-600", bgColor: "bg-emerald-50", borderColor: "border-emerald-500/20", progressPercent: 50 },
+  FAILED: { label: "Falhou", description: "", nextStep: "", icon: XCircle, color: "text-red-600", bgColor: "bg-red-50", borderColor: "border-red-500/20", progressPercent: 0 },
   PROPOSTA_ENVIADA: {
     label: "Proposta enviada",
     description: "Aguardando sessão pública e resultado.",
     nextStep: "Acompanhar sessão pública",
     icon: FileText,
-    color: "text-blue-400",
-    bgColor: "bg-blue-500/10",
+    color: "text-primary",
+    bgColor: "bg-primary/10",
     borderColor: "border-blue-500/20",
     progressPercent: 30,
   },
@@ -69,8 +69,8 @@ const STAGE_CONFIG: Record<
     description: "Registrar se ganhou ou perdeu.",
     nextStep: "Registrar resultado",
     icon: Target,
-    color: "text-amber-400",
-    bgColor: "bg-amber-500/10",
+    color: "text-amber-600",
+    bgColor: "bg-amber-50",
     borderColor: "border-amber-500/20",
     progressPercent: 50,
   },
@@ -89,8 +89,8 @@ const STAGE_CONFIG: Record<
     description: "Contrato assinado e vigente.",
     nextStep: "Acompanhar entregas e pagamentos",
     icon: ScrollText,
-    color: "text-emerald-400",
-    bgColor: "bg-emerald-500/10",
+    color: "text-emerald-600",
+    bgColor: "bg-emerald-50",
     borderColor: "border-emerald-500/20",
     progressPercent: 80,
   },
@@ -109,8 +109,8 @@ const STAGE_CONFIG: Record<
     description: "Contrato encerrado.",
     nextStep: "Nenhuma ação pendente",
     icon: CheckCircle2,
-    color: "text-slate-400",
-    bgColor: "bg-slate-500/10",
+    color: "text-muted-foreground",
+    bgColor: "bg-muted-foreground/10",
     borderColor: "border-slate-500/20",
     progressPercent: 100,
   },
@@ -119,8 +119,8 @@ const STAGE_CONFIG: Record<
     description: "Não ganhou esta licitação.",
     nextStep: "Buscar novas oportunidades",
     icon: XCircle,
-    color: "text-red-400",
-    bgColor: "bg-red-500/10",
+    color: "text-red-600",
+    bgColor: "bg-red-50",
     borderColor: "border-red-500/20",
     progressPercent: 0,
   },
@@ -188,11 +188,11 @@ export function PostDecisionStatusCard({
 
       {/* Progress bar */}
       <div className="mt-3">
-        <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+        <div className="flex items-center justify-between text-xs text-muted-foreground">
           <span>Progresso</span>
           <span>{config.progressPercent}%</span>
         </div>
-        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
+        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-black/15">
           <div
             className={cn("h-full rounded-full transition-all", config.color.replace("text-", "bg-"))}
             style={{ width: `${config.progressPercent}%` }}

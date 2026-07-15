@@ -266,12 +266,12 @@ export function resolveDecisionSnapshot(item: CardState) {
 
 export function resolveFinancialLabel(valueCents: number | null, winProbability: number) {
   if (valueCents && valueCents >= 50000000 && winProbability >= 70) {
-    return { label: "Alta aderência", className: "bg-emerald-950/50 text-green-300 dark:bg-emerald-900/50 dark:text-green-200" };
+    return { label: "Alta aderência", className: "bg-emerald-950/50 text-green-300" };
   }
   if ((valueCents && valueCents >= 10000000) || winProbability >= 48) {
-    return { label: "Média", className: "bg-amber-950/50 text-amber-300 dark:bg-amber-900/50 dark:text-amber-200" };
+    return { label: "Média", className: "bg-amber-950/50 text-amber-300" };
   }
-  return { label: "Baixa", className: "bg-red-950/50 text-rose-300 dark:bg-red-900/50 dark:text-rose-200" };
+  return { label: "Baixa", className: "bg-red-950/50 text-rose-300" };
 }
 
 export function resolveComplexity(item: CardState) {
@@ -313,15 +313,15 @@ export function buildPerformanceRows(items: CardState[], stages: Array<{ id: Dec
   return stages.map((stage) => {
     const count = items.filter((item) => resolveDecisionStage(item) === stage.id).length;
     const colorMap: Record<DecisionStageId, string> = {
-      EM_ANALISE: "text-amber-500 dark:text-amber-400",
-      VAMOS_PARTICIPAR: "text-emerald-400 dark:text-emerald-300",
-      PROPOSTA_PENDENTE: "text-blue-400 dark:text-blue-300",
-      PARTICIPANDO: "text-violet-400 dark:text-violet-300",
-      MONITORAMENTO: "text-cyan-400 dark:text-cyan-300",
-      PROPOSTA_ENVIADA: "text-blue-500 dark:text-blue-400",
-      RESULTADO: "text-amber-500 dark:text-amber-400",
-      ENTREGA: "text-orange-400 dark:text-orange-300",
-      FINALIZADAS: "text-teal-400 dark:text-teal-300",
+      EM_ANALISE: "text-amber-500",
+      VAMOS_PARTICIPAR: "text-emerald-400",
+      PROPOSTA_PENDENTE: "text-blue-400",
+      PARTICIPANDO: "text-violet-400",
+      MONITORAMENTO: "text-cyan-400",
+      PROPOSTA_ENVIADA: "text-blue-500",
+      RESULTADO: "text-amber-500",
+      ENTREGA: "text-orange-400",
+      FINALIZADAS: "text-teal-400",
     };
     return { id: stage.id, label: stage.title, count, percentage: Math.round((count / total) * 100), color: colorMap[stage.id] };
   });

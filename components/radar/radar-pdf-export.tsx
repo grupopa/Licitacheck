@@ -36,7 +36,7 @@ export function RadarPdfExport({ items, userProfile, searchQuery, className }: R
         type="button"
         onClick={handlePrint}
         className={cn(
-          "inline-flex items-center gap-2 rounded-xl border border-white/15 bg-card/[0.05] px-3 py-2 text-xs font-medium text-muted-foreground transition hover:bg-card/10 hover:text-foreground",
+          "inline-flex items-center gap-2 rounded-xl border border-border bg-muted/50 px-3 py-2 text-xs font-medium text-muted-foreground transition hover:bg-muted/50 hover:text-foreground",
           className
         )}
         title="Gerar relatório para impressão/PDF"
@@ -131,7 +131,7 @@ export function RadarPdfExport({ items, userProfile, searchQuery, className }: R
           </table>
 
           {/* Footer */}
-          <div className="mt-6 pt-4 border-t border-gray-200 text-[10px] text-gray-400 flex justify-between">
+          <div className="mt-6 pt-4 border-t border-gray-200 text-xs text-gray-400 flex justify-between">
             <span>LicitaCheck — www.licitacheck.com.br</span>
             <span>Documento gerado automaticamente. Valide informações no edital original.</span>
           </div>

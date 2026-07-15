@@ -216,7 +216,7 @@ export async function fullRadarSyncFromAiLab(input?: {
 
 // ─── Persistence Helpers ─────────────────────────────────────────────────────
 
-async function upsertRadarOpportunityFromAiLab(edital: RadarOpportunity) {
+export async function upsertRadarOpportunityFromAiLab(edital: RadarOpportunity) {
   const pncpId = edital.numeroControlePNCP ?? `ai-lab:${edital.id}`;
   const agencyName = edital.orgao ?? null;
   const agencyNormalized = normalizeAgencyName(agencyName ?? "");
@@ -275,6 +275,86 @@ async function upsertRadarOpportunityFromAiLab(edital: RadarOpportunity) {
       sourceCapturedAt: new Date(),
     },
   });
+}
+
+/**
+ * Batch upsert AI Lab search results into radarOpportunityIndex.
+ * Called from the AI Lab search route in the background so that
+ * detail page can find the record when user clicks "Detalhes".
+ */
+export async function persistAiLabSearchResultsToIndex(
+  items: Array<{
+    numeroControlePncp: string;
+    cnpj?: string | null;
+    source?: string;
+    agency?: string;
+    uf?: string | null;
+    city?: string | null;
+    modality?: string | null;
+    estimatedValue?: number | null;
+    publishedAt?: string | null;
+    openingAt?: string | null;
+    closingAt?: string | null;
+    objectRaw?: string | null;
+    sourceUrl?: string | null;
+    externalProcessNumber?: string | null;
+  }>
+): Promise<{ saved: number; errors: number }> {
+  let saved = 0;
+  let errors = 0;
+
+  const chunkSize = 40;
+  for (let i = 0; i < items.length; i += chunkSize) {
+    const chunk = items.slice(i, i + chunkSize);
+    try {
+      await prisma.$transaction(
+        chunk.map((item) => {
+          const pncpId = item.numeroControlePncp;
+          const agencyNormalized = normalizeAgencyName(item.agency ?? "");
+          const queryText = normalizeSearchText(item.objectRaw ?? "");
+          const portalName = derivePortalNameFromUrl(item.sourceUrl);
+
+          return prisma.radarOpportunityIndex.upsert({
+            where: { numeroControlePncp: pncpId },
+            create: {
+              numeroControlePncp: pncpId,
+              source: (item.source as any) || "PNCP",
+              cnpj: item.cnpj ?? null,
+              agency: item.agency ?? null,
+              agencyNormalized,
+              uf: item.uf ?? "DF",
+              city: item.city ?? null,
+              modalidadeNome: item.modality ?? null,
+              valorTotalEstimado: item.estimatedValue ?? null,
+              dataPublicacaoPncp: item.publishedAt ? new Date(item.publishedAt) : null,
+              dataAberturaProposta: item.openingAt ? new Date(item.openingAt) : null,
+              dataEncerramentoProposta: item.closingAt ? new Date(item.closingAt) : null,
+              linkSistemaOrigem: item.sourceUrl ?? null,
+              externalPortalName: portalName,
+              portalSourceName: portalName,
+              objetoCompra: item.objectRaw?.slice(0, 1000) ?? null,
+              queryTextNormalized: queryText?.slice(0, 2600) ?? null,
+              sourceKind: "ai-lab-search",
+              sourceCapturedAt: new Date(),
+              processingStage: "BASIC",
+            },
+            update: {
+              objetoCompra: item.objectRaw?.slice(0, 1000) ?? undefined,
+              queryTextNormalized: queryText?.slice(0, 2600) ?? undefined,
+              valorTotalEstimado: item.estimatedValue ?? undefined,
+              linkSistemaOrigem: item.sourceUrl ?? undefined,
+              sourceCapturedAt: new Date(),
+            },
+          });
+        })
+      );
+      saved += chunk.length;
+    } catch {
+      errors += chunk.length;
+    }
+  }
+
+  return { saved, errors };
 }
 
 /**

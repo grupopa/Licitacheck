@@ -1,6 +1,9 @@
 export type RadarDetailSnapshot = {
   numeroControlePncp: string;
-  source: "PNCP" | "DOU" | "DOE_SP" | "DOE_MG" | "LICITANET" | "PORTAL";
+  source: "PNCP" | "DOU" | "DOE_SP" | "DOE_MG" | "QUERIDO_DIARIO" | "LICITANET" | "PORTAL"
+    | "SC" | "AL" | "DF" | "MA" | "PI" | "SE" | "TO" | "MT" | "RO" | "MG" | "BA" | "PA" | "PE" | "PB"
+    | "AM" | "RS" | "AC" | "AP" | "CE" | "ES" | "GO" | "MS" | "PR" | "RJ" | "RN" | "RR" | "SP"
+    | "LICITARDIGITAL";
   confidence: "HIGH" | "MEDIUM" | "LOW";
   procurementNumber: string | null;
   publicBiddingLabel: string | null;
@@ -91,8 +94,37 @@ export function readRadarDetailSnapshot(numeroControlePncp: string) {
         parsed.source === "DOU" ||
         parsed.source === "DOE_SP" ||
         parsed.source === "DOE_MG" ||
+        parsed.source === "QUERIDO_DIARIO" ||
         parsed.source === "LICITANET" ||
-        parsed.source === "PORTAL"
+        parsed.source === "PORTAL" ||
+        parsed.source === "SC" ||
+        parsed.source === "AL" ||
+        parsed.source === "DF" ||
+        parsed.source === "MA" ||
+        parsed.source === "PI" ||
+        parsed.source === "SE" ||
+        parsed.source === "TO" ||
+        parsed.source === "MT" ||
+        parsed.source === "RO" ||
+        parsed.source === "MG" ||
+        parsed.source === "BA" ||
+        parsed.source === "PA" ||
+        parsed.source === "PE" ||
+        parsed.source === "PB" ||
+        parsed.source === "AM" ||
+        parsed.source === "RS" ||
+        parsed.source === "AC" ||
+        parsed.source === "AP" ||
+        parsed.source === "CE" ||
+        parsed.source === "ES" ||
+        parsed.source === "GO" ||
+        parsed.source === "MS" ||
+        parsed.source === "PR" ||
+        parsed.source === "RJ" ||
+        parsed.source === "RN" ||
+        parsed.source === "RR" ||
+        parsed.source === "SP" ||
+        parsed.source === "LICITARDIGITAL"
           ? parsed.source
           : "PNCP",
       confidence:

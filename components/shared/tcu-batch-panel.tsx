@@ -26,10 +26,10 @@ type BatchResult = {
 };
 
 const STATUS_CONFIG = {
-  CLEAR: { icon: CheckCircle, label: "Regular", color: "text-emerald-600", bg: "bg-emerald-50 dark:bg-emerald-950/30" },
-  ALERT: { icon: ShieldAlert, label: "Restrição", color: "text-red-600", bg: "bg-red-50 dark:bg-red-950/30" },
-  NOT_FOUND: { icon: XCircle, label: "Não encontrado", color: "text-gray-500", bg: "bg-gray-50 dark:bg-gray-800" },
-  ERROR: { icon: AlertTriangle, label: "Erro", color: "text-amber-600", bg: "bg-amber-50 dark:bg-amber-950/30" }
+  CLEAR: { icon: CheckCircle, label: "Regular", color: "text-emerald-600", bg: "bg-emerald-50" },
+  ALERT: { icon: ShieldAlert, label: "Restrição", color: "text-red-600", bg: "bg-red-50" },
+  NOT_FOUND: { icon: XCircle, label: "Não encontrado", color: "text-muted-foreground", bg: "bg-muted" },
+  ERROR: { icon: AlertTriangle, label: "Erro", color: "text-amber-600", bg: "bg-amber-50" }
 } as const;
 
 function formatCnpjInput(value: string): string {
@@ -127,15 +127,15 @@ export function TcuBatchPanel() {
   return (
     <div className="space-y-6">
       {/* Formulário de entrada */}
-      <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 space-y-3">
+      <div className="rounded-lg border border-border p-4 space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-medium text-gray-900 dark:text-gray-100">
+          <h3 className="text-sm font-medium text-foreground">
             CNPJs para consulta ({entries.length}/50)
           </h3>
           <button
             onClick={addEntry}
             disabled={entries.length >= 50}
-            className="flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50 transition-colors"
+            className="flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md bg-muted text-foreground hover:bg-muted disabled:opacity-50 transition-colors"
           >
             <Plus className="h-3 w-3" /> Adicionar
           </button>
@@ -149,19 +149,19 @@ export function TcuBatchPanel() {
                 placeholder="00.000.000/0000-00"
                 value={entry.cnpj}
                 onChange={(e) => updateEntry(index, "cnpj", e.target.value)}
-                className="flex-1 min-w-[180px] px-3 py-1.5 text-sm rounded-md border border-gray-300 dark:border-gray-600 bg-card dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder:text-gray-400"
+                className="flex-1 min-w-[180px] px-3 py-1.5 text-sm rounded-md border border-border bg-card text-foreground placeholder:text-muted-foreground"
               />
               <input
                 type="text"
                 placeholder="Razão Social (opcional)"
                 value={entry.razaoSocial}
                 onChange={(e) => updateEntry(index, "razaoSocial", e.target.value)}
-                className="flex-[2] px-3 py-1.5 text-sm rounded-md border border-gray-300 dark:border-gray-600 bg-card dark:bg-gray-900 text-gray-900 dark:text-gray-100 placeholder:text-gray-400"
+                className="flex-[2] px-3 py-1.5 text-sm rounded-md border border-border bg-card text-foreground placeholder:text-muted-foreground"
               />
               <button
                 onClick={() => removeEntry(index)}
                 disabled={entries.length <= 1}
-                className="p-1.5 text-gray-400 hover:text-red-500 disabled:opacity-30 transition-colors"
+                className="p-1.5 text-muted-foreground hover:text-red-500 disabled:opacity-30 transition-colors"
               >
                 <Trash2 className="h-4 w-4" />
               </button>
@@ -187,21 +187,21 @@ export function TcuBatchPanel() {
         <div className="space-y-4">
           {/* Resumo */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-3 text-center">
-              <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">{result.summary.total}</p>
-              <p className="text-xs text-gray-500">Total</p>
+            <div className="rounded-lg border border-border p-3 text-center">
+              <p className="text-2xl font-bold text-foreground">{result.summary.total}</p>
+              <p className="text-xs text-muted-foreground">Total</p>
             </div>
-            <div className="rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 p-3 text-center">
-              <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-300">{result.summary.clear}</p>
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-center">
+              <p className="text-2xl font-bold text-emerald-700">{result.summary.clear}</p>
               <p className="text-xs text-emerald-600">Regulares</p>
             </div>
-            <div className="rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/30 p-3 text-center">
-              <p className="text-2xl font-bold text-red-700 dark:text-red-300">{result.summary.alert}</p>
+            <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-center">
+              <p className="text-2xl font-bold text-red-700">{result.summary.alert}</p>
               <p className="text-xs text-red-600">Com Restrição</p>
             </div>
-            <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-3 text-center">
-              <p className="text-2xl font-bold text-gray-500">{result.summary.notFound + result.summary.error}</p>
-              <p className="text-xs text-gray-500">Não encontrados</p>
+            <div className="rounded-lg border border-border p-3 text-center">
+              <p className="text-2xl font-bold text-muted-foreground">{result.summary.notFound + result.summary.error}</p>
+              <p className="text-xs text-muted-foreground">Não encontrados</p>
             </div>
           </div>
 
@@ -209,7 +209,7 @@ export function TcuBatchPanel() {
           <div className="flex justify-end">
             <button
               onClick={exportCsv}
-              className="flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+              className="flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md border border-border text-foreground hover:bg-muted transition-colors"
             >
               <Download className="h-3.5 w-3.5" /> Exportar CSV
             </button>
@@ -222,24 +222,24 @@ export function TcuBatchPanel() {
               const Icon = config.icon;
 
               return (
-                <div key={index} className={`rounded-lg border border-gray-200 dark:border-gray-700 p-3 ${config.bg}`}>
+                <div key={index} className={`rounded-lg border border-border p-3 ${config.bg}`}>
                   <div className="flex items-start justify-between">
                     <div className="flex items-center gap-2">
                       <Icon className={`h-5 w-5 ${config.color}`} />
                       <div>
-                        <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                        <p className="text-sm font-medium text-foreground">
                           {item.cnpjFormatted}
-                          {item.razaoSocial && <span className="ml-2 text-gray-500 font-normal">— {item.razaoSocial}</span>}
+                          {item.razaoSocial && <span className="ml-2 text-muted-foreground font-normal">— {item.razaoSocial}</span>}
                         </p>
                         <p className={`text-xs font-medium ${config.color}`}>{config.label}</p>
                       </div>
                     </div>
-                    <span className="text-xs text-gray-400">{new Date(item.checkedAt).toLocaleTimeString("pt-BR")}</span>
+                    <span className="text-xs text-muted-foreground">{new Date(item.checkedAt).toLocaleTimeString("pt-BR")}</span>
                   </div>
 
                   {/* Detalhes TCU */}
                   {item.tcu && (
-                    <p className="mt-2 text-xs text-gray-600 dark:text-gray-400">{item.tcu.summary}</p>
+                    <p className="mt-2 text-xs text-muted-foreground">{item.tcu.summary}</p>
                   )}
 
                   {/* Sanções CEIS */}
@@ -247,7 +247,7 @@ export function TcuBatchPanel() {
                     <div className="mt-2 space-y-1">
                       <p className="text-xs font-medium text-red-600">CEIS — Sanções encontradas:</p>
                       {item.ceis.sanctions.slice(0, 3).map((s, i) => (
-                        <p key={i} className="text-xs text-gray-600 dark:text-gray-400 pl-3">
+                        <p key={i} className="text-xs text-muted-foreground pl-3">
                           • {s.tipoSancao} — {s.orgaoSancionador} ({s.dataInicio}{s.dataFim ? ` a ${s.dataFim}` : ""})
                         </p>
                       ))}
@@ -259,7 +259,7 @@ export function TcuBatchPanel() {
                     <div className="mt-2 space-y-1">
                       <p className="text-xs font-medium text-red-600">CNEP — Punições encontradas:</p>
                       {item.cnep.punishments.slice(0, 3).map((p, i) => (
-                        <p key={i} className="text-xs text-gray-600 dark:text-gray-400 pl-3">
+                        <p key={i} className="text-xs text-muted-foreground pl-3">
                           • {p.tipoPunição} — {p.orgaoSancionador} ({p.dataInicio}{p.dataFim ? ` a ${p.dataFim}` : ""})
                         </p>
                       ))}

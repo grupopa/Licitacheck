@@ -11,14 +11,18 @@
 
 import { NextRequest, NextResponse } from "next/server";
 
-import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
 import { getAgencyBehaviorProfile } from "@/server/services/radar/agency-behavior-service";
+import { requireCurrentUserForApi } from "@/server/auth/session";
 
 export async function GET(request: NextRequest) {
   try {
     await requireCurrentUserForApi(request);
+  } catch {
+    return NextResponse.json({ error: "Autenticação necessária." }, { status: 401 });
+  }
 
+  try {
     const { searchParams } = new URL(request.url);
     const cnpj = searchParams.get("cnpj");
     const agency = searchParams.get("agency");

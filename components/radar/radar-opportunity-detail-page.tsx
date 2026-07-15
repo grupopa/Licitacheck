@@ -975,35 +975,35 @@ export function RadarOpportunityDetailPage({
         className={
           embedded
             ? "border-0 bg-transparent shadow-none"
-            : "overflow-hidden rounded-none border-x-0 border-y border-white/5 shadow-none"
+            : "overflow-hidden rounded-none border-x-0 border-y border-border/30 shadow-none"
         }
       >
-        <div className={cn("border-b border-white/10 flex flex-col gap-3 overflow-hidden", embedded ? "px-4 py-3 sm:px-5" : "px-4 py-3 sm:px-5")}>
+        <div className={cn("border-b border-border flex flex-col gap-3 overflow-hidden", embedded ? "px-4 py-3 sm:px-5" : "px-4 py-3 sm:px-5")}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
-              <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5 rounded-lg px-2.5 border-white/15 bg-card/8 text-foreground hover:bg-card/10 shrink-0" onClick={handleBack}>
+              <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5 rounded-lg px-2.5 border-border bg-card/8 text-foreground hover:bg-muted/50 shrink-0" onClick={handleBack}>
                 {embedded ? <X className="h-3.5 w-3.5" /> : <ArrowLeft className="h-3.5 w-3.5" />}
                 {embedded ? "Fechar" : "Voltar"}
               </Button>
               {controlNumber ? (
-                <span className="text-[11px] text-muted-foreground">ID: {controlNumber}</span>
+                <span className="text-xs text-muted-foreground">ID: {controlNumber}</span>
               ) : null}
             </div>
             {item ? (
               <div className="flex items-center gap-1.5">
                 {analysisState.status === "NOT_ANALYZED" && !isImporting ? (
-                  <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-300">Pendente</span>
+                  <span className="rounded-full border border-warning/30 bg-warning/10 px-2 py-0.5 text-xs font-medium text-amber-600">Pendente</span>
                 ) : analysisState.status === "PROCESSING" ? (
-                  <span className="rounded-full border border-blue-500/30 bg-blue-500/10 px-2 py-0.5 text-[10px] font-medium text-blue-300 animate-pulse">Analisando</span>
+                  <span className="rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary animate-pulse">Analisando</span>
                 ) : analysisState.status === "ANALYZED" ? (
-                  <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-300">Analisado</span>
+                  <span className="rounded-full border border-success/30 bg-success/10 px-2 py-0.5 text-xs font-medium text-emerald-600">Analisado</span>
                 ) : null}
               </div>
             ) : null}
           </div>
           
           <CardTitle className={cn(
-            "leading-snug tracking-tight text-[#F8FAFC] break-words w-full",
+            "leading-snug tracking-tight text-foreground break-words w-full",
             embedded ? "text-base" : "text-sm sm:text-xl max-h-[4.5rem] line-clamp-2"
           )}>
             {item ? (getOpportunityObjectDisplay(item).clean || getOpportunityObjectDisplay(item).summary || item.caseName) : "Detalhe da licitação"}
@@ -1012,36 +1012,36 @@ export function RadarOpportunityDetailPage({
           {item ? (
             <div className={cn("grid grid-cols-2 gap-1.5 sm:grid-cols-4 overflow-hidden", embedded ? "gap-1" : "gap-2")}>
               {item.estimatedValue != null ? (
-                <div className="group relative flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-card/[0.03] px-2 py-1.5 sm:px-2.5 sm:py-2 overflow-hidden" title={`Valor estimado: ${formatCurrency(item.estimatedValue)}`}>
-                  <DollarSign className={cn("shrink-0 text-emerald-400", embedded ? "h-3 w-3" : "h-3.5 w-3.5")} />
+                <div className="group relative flex items-center gap-1.5 rounded-lg border border-border bg-muted/50 px-2 py-1.5 sm:px-2.5 sm:py-2 overflow-hidden" title={`Valor estimado: ${formatCurrency(item.estimatedValue)}`}>
+                  <DollarSign className={cn("shrink-0 text-emerald-600", embedded ? "h-3 w-3" : "h-3.5 w-3.5")} />
                   <div className="min-w-0">
-                    <p className={cn("font-medium text-muted-foreground", embedded ? "text-[9px]" : "text-[10px]")}>Valor</p>
-                    <p className={cn("font-semibold text-emerald-400 truncate", embedded ? "text-xs" : "text-xs sm:text-sm")}>{formatCurrency(item.estimatedValue)}</p>
+                    <p className={cn("font-medium text-muted-foreground", embedded ? "text-xs" : "text-xs")}>Valor</p>
+                    <p className={cn("font-semibold text-emerald-600 truncate", embedded ? "text-xs" : "text-xs sm:text-sm")}>{formatCurrency(item.estimatedValue)}</p>
                   </div>
                 </div>
               ) : null}
               {(item.closingAt || item.openingAt) ? (
-                <div className="group relative flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-card/[0.03] px-2 py-1.5 sm:px-2.5 sm:py-2 overflow-hidden" title={item.closingAt ? `Encerramento: ${formatCompactDateTime(item.closingAt)}` : `Abertura: ${formatCompactDateTime(item.openingAt!)}`}>
+                <div className="group relative flex items-center gap-1.5 rounded-lg border border-border bg-muted/50 px-2 py-1.5 sm:px-2.5 sm:py-2 overflow-hidden" title={item.closingAt ? `Encerramento: ${formatCompactDateTime(item.closingAt)}` : `Abertura: ${formatCompactDateTime(item.openingAt!)}`}>
                   <CalendarClock className={cn("shrink-0 text-muted-foreground", embedded ? "h-3 w-3" : "h-3.5 w-3.5")} />
                   <div className="min-w-0">
-                    <p className={cn("font-medium text-muted-foreground", embedded ? "text-[9px]" : "text-[10px]")}>Prazo</p>
+                    <p className={cn("font-medium text-muted-foreground", embedded ? "text-xs" : "text-xs")}>Prazo</p>
                     <p className={cn("font-semibold text-foreground truncate", embedded ? "text-xs" : "text-xs sm:text-sm")}>{item.closingAt ? formatCompactDateTime(item.closingAt) : formatCompactDateTime(item.openingAt!)}</p>
                   </div>
                 </div>
               ) : null}
               {item.modality ? (
-                <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-card/[0.03] px-2 py-1.5 sm:px-2.5 sm:py-2 overflow-hidden" title={`Modalidade: ${item.modality}`}>
+                <div className="flex items-center gap-1.5 rounded-lg border border-border bg-muted/50 px-2 py-1.5 sm:px-2.5 sm:py-2 overflow-hidden" title={`Modalidade: ${item.modality}`}>
                   <Gavel className={cn("shrink-0 text-muted-foreground", embedded ? "h-3 w-3" : "h-3.5 w-3.5")} />
                   <div className="min-w-0">
-                    <p className={cn("font-medium text-muted-foreground", embedded ? "text-[9px]" : "text-[10px]")}>Modalidade</p>
+                    <p className={cn("font-medium text-muted-foreground", embedded ? "text-xs" : "text-xs")}>Modalidade</p>
                     <p className={cn("font-semibold text-foreground truncate", embedded ? "text-xs" : "text-xs sm:text-sm")}>{item.modality}</p>
                   </div>
                 </div>
               ) : null}
-              <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-card/[0.03] px-2 py-1.5 sm:px-2.5 sm:py-2 overflow-hidden" title={`${item.agency} — ${[item.city, item.uf].filter(Boolean).join(", ") || "Local não informado"}`}>
+              <div className="flex items-center gap-1.5 rounded-lg border border-border bg-muted/50 px-2 py-1.5 sm:px-2.5 sm:py-2 overflow-hidden" title={`${item.agency} — ${[item.city, item.uf].filter(Boolean).join(", ") || "Local não informado"}`}>
                 <Building2 className={cn("shrink-0 text-muted-foreground", embedded ? "h-3 w-3" : "h-3.5 w-3.5")} />
                 <div className="min-w-0">
-                  <p className={cn("font-medium text-muted-foreground truncate", embedded ? "text-[9px]" : "text-[10px]")}>{item.agency}</p>
+                  <p className={cn("font-medium text-muted-foreground truncate", embedded ? "text-xs" : "text-xs")}>{item.agency}</p>
                   <p className={cn("font-semibold text-foreground truncate", embedded ? "text-xs" : "text-xs sm:text-sm")}>{[item.city, item.uf].filter(Boolean).join(", ") || "Local não informado"}</p>
                 </div>
               </div>
@@ -1051,20 +1051,20 @@ export function RadarOpportunityDetailPage({
 
         <CardContent className={cn("space-y-4", embedded ? "p-3" : "p-4")}>
           {isLoading ? (
-            <div className="flex items-center gap-2 rounded-xl border border-blue-400/25 bg-blue-400/10 px-3 py-2 text-xs text-blue-100">
+            <div className="flex items-center gap-2 rounded-xl border border-primary/25 bg-primary/10 px-3 py-2 text-xs text-primary">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
               {item ? "Atualizando dados do edital..." : "Carregando dados..."}
             </div>
           ) : null}
 
           {error ? (
-            <div className="rounded-xl border border-rose-400/25 bg-rose-400/10 px-3 py-2 text-xs text-rose-200">
+            <div className="rounded-xl border border-destructive/25 bg-destructive/10 px-3 py-2 text-xs text-destructive">
               {error}
             </div>
           ) : null}
 
           {importError ? (
-            <div className="rounded-xl border border-rose-400/25 bg-rose-400/10 px-3 py-2 text-xs text-rose-200">
+            <div className="rounded-xl border border-destructive/25 bg-destructive/10 px-3 py-2 text-xs text-destructive">
               {importError}
             </div>
           ) : null}
@@ -1117,22 +1117,22 @@ export function RadarOpportunityDetailPage({
                 />
               </div>
 
-              <div className={cn("flex flex-wrap items-center gap-1.5 text-[10px]", embedded && "hidden")}>
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-medium border border-blue-400/30 bg-blue-400/10 text-blue-200">
+              <div className={cn("flex flex-wrap items-center gap-1.5 text-xs", embedded && "hidden")}>
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-medium border border-blue-400/30 bg-primary/10 text-primary">
                   PNCP
                 </span>
                 {item.source && item.source !== "PNCP" && (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-medium border border-violet-400/30 bg-violet-400/10 text-violet-200">
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-medium border border-violet-200 bg-violet-50 text-violet-700">
                     {item.source}
                   </span>
                 )}
                 {item.portalStatus === "ENRICHED" && (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-medium border border-emerald-400/30 bg-emerald-400/10 text-emerald-200">
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-medium border border-emerald-200 bg-emerald-50 text-emerald-700">
                     Dados complementares
                   </span>
                 )}
                 {item.estimatedValue == null && (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-medium border border-amber-400/30 bg-amber-400/10 text-amber-200">
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-medium border border-amber-200 bg-amber-50 text-amber-700">
                     Orcamento nao informado
                   </span>
                 )}
@@ -1147,6 +1147,9 @@ export function RadarOpportunityDetailPage({
                   modality={item.modality}
                   estimatedValue={item.estimatedValue ? String(item.estimatedValue) : null}
                   sessionDate={item.closingAt}
+                  controlNumber={item.numeroControlePncp}
+                  uf={item.uf}
+                  city={item.city}
                 />
               )}
 
@@ -1158,9 +1161,9 @@ export function RadarOpportunityDetailPage({
               )}
 
               {/* Score do órgão - dados fiscais e operacionais */}
-              {item && item.cnpj && item.uf && (
+              {item && item.uf && (item.cnpj || item.city) && (
                 <OrganConsolidatedScoreCard
-                  cnpj={item.cnpj}
+                  cnpj={item.cnpj ?? undefined}
                   uf={item.uf}
                   municipio={item.city ?? undefined}
                 />
@@ -1230,7 +1233,7 @@ export function RadarOpportunityDetailPage({
         />
       ) : null}
       {toastMessage ? (
-        <div className="fixed bottom-5 right-5 z-[91] max-w-sm rounded-lg border border-emerald-400/30 bg-[#111C31] px-3 py-2 text-xs font-medium text-foreground shadow-xl">
+        <div className="fixed bottom-5 right-5 z-[91] max-w-sm rounded-lg border border-emerald-200 bg-card px-3 py-2 text-xs font-medium text-foreground shadow-xl">
           {toastMessage}
         </div>
       ) : null}
@@ -1268,8 +1271,8 @@ function OpportunityDecisionPanel({
 
   if (isProcessing) {
     return (
-      <section className="rounded-xl border border-blue-400/25 bg-blue-400/10 p-4 flex-1">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-blue-100">
+      <section className="rounded-xl border border-primary/25 bg-primary/10 p-4 flex-1">
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
           Analise em andamento
         </p>
         <h3 className="mt-1 text-base font-semibold text-foreground">
@@ -1294,7 +1297,7 @@ function OpportunityDecisionPanel({
             }
             className="h-1.5"
           />
-          <p className="mt-1 text-[10px] text-blue-200/60">
+          <p className="mt-1 text-xs text-primary/60">
             {Math.floor(pollingElapsedSeconds / 60)}min {pollingElapsedSeconds % 60}s
           </p>
         </div>
@@ -1304,14 +1307,14 @@ function OpportunityDecisionPanel({
 
   if (isPreliminary) {
     return (
-      <section className="rounded-xl border border-amber-300/25 bg-amber-300/10 p-4 flex-1">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-amber-100">
+      <section className="rounded-xl border border-amber-300/25 bg-amber-50 p-4 flex-1">
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-amber-700">
           Analise preliminar
         </p>
         <h3 className="mt-1 text-base font-semibold text-foreground">
           Analise inicial disponivel
         </h3>
-        <p className="mt-1 text-xs text-amber-200/80">
+        <p className="mt-1 text-xs text-amber-700/80">
           A analise completa ainda esta sendo finalizada.
         </p>
         {analysisStatusDetail?.reportUrl ? (
@@ -1327,23 +1330,23 @@ function OpportunityDecisionPanel({
 
   if (isCompleted) {
     return (
-      <section className="rounded-xl border border-emerald-400/25 bg-emerald-400/10 p-4 flex-1">
+      <section className="rounded-xl border border-emerald-400/25 bg-emerald-50 p-4 flex-1">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-100">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700">
               Edital analisado
             </p>
             <h3 className="mt-1 text-base font-semibold text-foreground">
               {analysisStatusDetail?.decision ?? "Análise concluída"}
             </h3>
             {analysisStatusDetail?.summary ? (
-              <p className="mt-1 text-xs leading-relaxed text-emerald-100/80 line-clamp-2">
+              <p className="mt-1 text-xs leading-relaxed text-emerald-700/80 line-clamp-2">
                 {analysisStatusDetail.summary}
               </p>
             ) : null}
           </div>
           {analysisState.analysisId ? (
-            <Button asChild size="sm" className="gap-1.5 bg-emerald-600 text-foreground hover:bg-emerald-500 rounded-lg text-xs shrink-0">
+            <Button asChild size="sm" className="gap-1.5 bg-emerald-600 text-white hover:bg-emerald-500 rounded-lg text-xs shrink-0">
               <a href={`/opportunities/${analysisState.analysisId}`}>
                 <FileText className="h-3.5 w-3.5" />
                 Ver análise
@@ -1357,8 +1360,8 @@ function OpportunityDecisionPanel({
 
   if (isTimedOutOrError) {
     return (
-      <section className="rounded-xl border border-amber-300/30 bg-amber-400/10 p-4 flex-1">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-amber-100">
+      <section className="rounded-xl border border-amber-200 bg-amber-50 p-4 flex-1">
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-amber-700">
           {analysisPollingTimedOut ? "Verificação demorada" : "Erro na verificação"}
         </p>
         <h3 className="mt-1 text-base font-semibold text-foreground">
@@ -1370,7 +1373,7 @@ function OpportunityDecisionPanel({
           <Button type="button" size="sm" variant="outline" className="gap-1 rounded-lg text-xs" onClick={onRetryPolling}>
             Verificar novamente
           </Button>
-          <Button type="button" size="sm" className="gap-1 bg-blue-600 text-foreground hover:bg-blue-500 rounded-lg text-xs" onClick={onRetryAnalysis}>
+          <Button type="button" size="sm" className="gap-1 bg-blue-600 text-white hover:bg-blue-500 rounded-lg text-xs" onClick={onRetryAnalysis}>
             Tentar novamente
           </Button>
         </div>
@@ -1379,7 +1382,7 @@ function OpportunityDecisionPanel({
   }
 
   return (
-    <section className="rounded-xl border border-white/10 bg-card/[0.04] p-4 flex-1">
+    <section className="rounded-xl border border-border bg-muted/40 p-4 flex-1">
       <h3 className="text-base font-semibold text-foreground">
         Posso participar?
       </h3>
@@ -1441,10 +1444,10 @@ function OpportunityScoreCard({
   const riskLabel = recommendation.risk;
   const riskColor =
     riskLabel === "Baixo"
-      ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200"
+      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
       : riskLabel === "Médio"
-        ? "border-amber-400/30 bg-amber-400/10 text-amber-200"
-        : "border-rose-400/30 bg-rose-400/10 text-rose-200";
+        ? "border-amber-200 bg-amber-50 text-amber-700"
+        : "border-rose-200 bg-destructive/10 text-destructive";
 
   const prazoLabel =
     daysUntil !== null
@@ -1456,19 +1459,19 @@ function OpportunityScoreCard({
   const prazoColor =
     daysUntil !== null
       ? daysUntil <= 2
-        ? "border-rose-400/30 bg-rose-400/10 text-rose-200"
+        ? "border-rose-200 bg-destructive/10 text-destructive"
         : daysUntil <= 7
-          ? "border-amber-400/30 bg-amber-400/10 text-amber-200"
-          : "border-emerald-400/30 bg-emerald-400/10 text-emerald-200"
-      : "border-white/10 bg-card/[0.04] text-muted-foreground";
+          ? "border-amber-200 bg-amber-50 text-amber-700"
+          : "border-emerald-200 bg-emerald-50 text-emerald-700"
+      : "border-border bg-muted/40 text-muted-foreground";
 
   const aderenciaLabel = inferFitLabel(item);
   const aderenciaColor =
     aderenciaLabel === "Alta"
-      ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200"
+      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
       : aderenciaLabel === "Baixa"
-        ? "border-rose-400/30 bg-rose-400/10 text-rose-200"
-        : "border-amber-400/30 bg-amber-400/10 text-amber-200";
+        ? "border-rose-200 bg-destructive/10 text-destructive"
+        : "border-amber-200 bg-amber-50 text-amber-700";
 
   const r = 70;
   const cx = 80;
@@ -1489,8 +1492,8 @@ function OpportunityScoreCard({
   const arcPath = describeArc(0, gaugeAngle);
 
   return (
-    <section className="rounded-xl border border-white/10 bg-card/[0.04] p-4 shadow-sm">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+    <section className="rounded-xl border border-border bg-muted/40 p-4 shadow-sm">
+      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
         Score de Oportunidade
       </p>
 
@@ -1532,22 +1535,22 @@ function OpportunityScoreCard({
       </div>
 
       <div className="mt-3 flex flex-wrap justify-center gap-1.5">
-        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border ${riskColor}`}>
+        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border ${riskColor}`}>
           Risco: {riskLabel}
         </span>
-        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border ${prazoColor}`}>
+        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border ${prazoColor}`}>
           Prazo: {prazoLabel}
         </span>
-        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border ${aderenciaColor}`}>
+        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border ${aderenciaColor}`}>
           Aderencia: {aderenciaLabel}
         </span>
       </div>
 
-      <div className="mt-3 rounded-lg border border-white/[0.06] bg-card/[0.03] p-2.5">
+      <div className="mt-3 rounded-lg border border-border bg-muted/50 p-2.5">
         <p className="text-xs font-medium text-foreground leading-snug">
           {recommendation.status}
         </p>
-        <p className="mt-0.5 text-[10px] leading-relaxed text-muted-foreground line-clamp-2">
+        <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground line-clamp-2">
           {recommendation.justification}
         </p>
       </div>
@@ -1594,11 +1597,11 @@ function ActionBar({
   ].filter(Boolean) as { label: string; href: string }[];
 
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-white/[0.06] bg-card/[0.03] p-3">
+    <div className="flex flex-col gap-2 rounded-xl border border-border bg-muted/50 p-3">
       <Button
         type="button"
         size="sm"
-        className="gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-foreground hover:bg-blue-500 w-full justify-center"
+        className="gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500 w-full justify-center"
         disabled={isImporting}
         onClick={onAnalyze}
       >
@@ -1608,7 +1611,7 @@ function ActionBar({
 
       <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5">
         {analysisState.analysisId ? (
-          <Button asChild type="button" size="sm" variant="ghost" className="h-7 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground hover:bg-card/10 hover:text-foreground justify-start">
+          <Button asChild type="button" size="sm" variant="ghost" className="h-7 gap-1 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted/50 hover:text-foreground justify-start">
             <a href={`/opportunities/${analysisState.analysisId}`}>
               <PlusCircle className="h-3 w-3" />
               Minhas Licitacoes
@@ -1620,7 +1623,7 @@ function ActionBar({
           type="button"
           size="sm"
           variant="ghost"
-          className="h-7 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground hover:bg-card/10 hover:text-foreground justify-start"
+          className="h-7 gap-1 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted/50 hover:text-foreground justify-start"
           disabled={isAddingAgenda}
           onClick={onAddAgenda}
         >
@@ -1628,7 +1631,7 @@ function ActionBar({
           Agenda
         </Button>
 
-        <Button type="button" size="sm" variant="ghost" className="h-7 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground hover:bg-card/10 hover:text-foreground justify-start" onClick={onProposal}>
+        <Button type="button" size="sm" variant="ghost" className="h-7 gap-1 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted/50 hover:text-foreground justify-start" onClick={onProposal}>
           <ClipboardList className="h-3 w-3" />
           Proposta
         </Button>
@@ -1637,7 +1640,7 @@ function ActionBar({
           type="button"
           size="sm"
           variant="ghost"
-          className="h-7 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground hover:bg-card/10 hover:text-foreground justify-start"
+          className="h-7 gap-1 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted/50 hover:text-foreground justify-start"
           disabled={isMonitoring}
           onClick={onMonitor}
         >
@@ -1651,7 +1654,7 @@ function ActionBar({
               type="button"
               size="sm"
               variant="ghost"
-              className="h-7 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground hover:bg-card/10 hover:text-muted-foreground justify-start w-full"
+              className="h-7 gap-1 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted/50 hover:text-muted-foreground justify-start w-full"
               onClick={() => setLinksOpen((v) => !v)}
             >
               <ExternalLink className="h-3 w-3" />
@@ -1661,14 +1664,14 @@ function ActionBar({
             {linksOpen ? (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setLinksOpen(false)} />
-                <div className="absolute right-0 top-full z-50 mt-1 min-w-[180px] overflow-hidden rounded-lg border border-white/10 bg-[#0D1B2E] py-1 shadow-2xl">
+                <div className="absolute right-0 top-full z-50 mt-1 min-w-[180px] overflow-hidden rounded-lg border border-border bg-card py-1 shadow-2xl">
                   {externalLinks.map((link) => (
                     <a
                       key={link.href}
                       href={link.href}
                       target="_blank"
                       rel="noreferrer"
-                      className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs text-muted-foreground hover:bg-card/10"
+                      className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted/50"
                       onClick={() => setLinksOpen(false)}
                     >
                       {link.label}
@@ -1698,7 +1701,7 @@ function RecommendationBanner({
     <section className={`rounded-xl border p-3 ${recommendation.surface}`}>
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
             Recomendação preliminar
           </p>
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
@@ -1757,9 +1760,9 @@ function ObjectSummaryCard({
   const hasAttentionPoints = businessSummary.attentionPoints.length > 0;
 
   return (
-    <section className="rounded-xl border border-white/10 bg-card/[0.04] p-4 shadow-sm">
+    <section className="rounded-xl border border-border bg-muted/40 p-4 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
           Resumo do objeto
         </p>
         <SourceMetaBadge tone={analysisState.status === "ANALYZED" ? "success" : "warning"}>
@@ -1767,23 +1770,23 @@ function ObjectSummaryCard({
         </SourceMetaBadge>
       </div>
 
-      <p className="mt-2 text-sm leading-6 text-[#CBD5E1]">
+      <p className="mt-2 text-sm leading-6 text-foreground">
         {businessSummary.summary}
       </p>
 
       <div className="mt-3 flex flex-wrap gap-1.5">
         {businessSummary.category ? (
-          <span className="rounded-full border border-white/10 bg-card/[0.04] px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+          <span className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-xs font-medium text-muted-foreground">
             {businessSummary.category}
           </span>
         ) : null}
         {businessSummary.subtype ? (
-          <span className="rounded-full border border-white/10 bg-card/[0.04] px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+          <span className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-xs font-medium text-muted-foreground">
             {businessSummary.subtype}
           </span>
         ) : null}
         {item.modality ? (
-          <span className="rounded-full border border-white/10 bg-card/[0.04] px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+          <span className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-xs font-medium text-muted-foreground">
             {item.modality}
           </span>
         ) : null}
@@ -1792,8 +1795,8 @@ function ObjectSummaryCard({
       {hasAttentionPoints ? (
         <div className="mt-3 space-y-1.5">
           {businessSummary.attentionPoints.slice(0, 3).map((point: string) => (
-            <div key={point} className="flex items-start gap-1.5 text-xs text-amber-200/80">
-              <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-amber-300" />
+            <div key={point} className="flex items-start gap-1.5 text-xs text-amber-700/80">
+              <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-amber-600" />
               <span>{point}</span>
             </div>
           ))}
@@ -1814,7 +1817,7 @@ function PrimaryInformation({
     <section className="space-y-2">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
             Informações principais
           </p>
           <h3 className="text-sm font-semibold text-foreground">
@@ -1875,7 +1878,7 @@ function DetailTabs({
   const allRiskAndHabilitation = [...habilitationItems, ...risks];
 
   return (
-    <section className={cn("rounded-xl border border-white/10 bg-card/[0.04] p-4 shadow-sm", className)}>
+    <section className={cn("rounded-xl border border-border bg-muted/40 p-4 shadow-sm", className)}>
       <Tabs defaultValue="overview" className="space-y-3">
         <TabsList className="h-auto flex-wrap justify-start gap-1 p-1">
           <TabsTrigger value="overview">Resumo</TabsTrigger>
@@ -1896,18 +1899,18 @@ function DetailTabs({
             <OverviewField label="Controle PNCP" value={item.numeroControlePncp} />
             <OverviewField label="Fonte" value={formatOpportunitySource(item.source)} />
           </div>
-          <div className="rounded-xl border border-white/10 bg-card/[0.03] p-3">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+          <div className="rounded-xl border border-border bg-muted/50 p-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               Objeto
             </p>
-            <p className="mt-1.5 text-sm leading-6 text-[#CBD5E1]">
+            <p className="mt-1.5 text-sm leading-6 text-foreground">
               {getOpportunityObjectDisplay(item).clean || "Objeto não informado no retorno público."}
             </p>
           </div>
           {item.warnings.length > 0 ? (
-            <div className="rounded-xl border border-amber-300/30 bg-amber-300/10 p-3 text-amber-100">
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-700">
               <p className="text-xs font-semibold">Observações relevantes</p>
-              <ul className="mt-1.5 space-y-1 text-xs leading-5 text-amber-100/80">
+              <ul className="mt-1.5 space-y-1 text-xs leading-5 text-amber-700/80">
                 {item.warnings.map((warning) => (
                   <li key={warning}>• {warning}</li>
                 ))}
@@ -1975,10 +1978,10 @@ function ItemsTable({ items, numeroControlePncp, refreshKey, onRefresh }: { item
 
   if (items.length === 0) {
     return (
-      <div className="rounded-lg border border-white/10 bg-card/[0.03] px-3 py-8 text-center">
+      <div className="rounded-lg border border-border bg-muted/50 px-3 py-8 text-center">
         <FileText className="mx-auto h-5 w-5 text-muted-foreground" />
         <p className="mt-2 text-xs font-semibold text-foreground">Nenhum item estruturado</p>
-        <p className="mt-0.5 text-[10px] text-muted-foreground">
+        <p className="mt-0.5 text-xs text-muted-foreground">
           O PNCP não retornou itens para este processo.
         </p>
       </div>
@@ -1986,9 +1989,9 @@ function ItemsTable({ items, numeroControlePncp, refreshKey, onRefresh }: { item
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-white/10">
+    <div className="overflow-x-auto rounded-lg border border-border">
       <table className="min-w-[1000px] text-left text-xs">
-        <thead className="bg-card/[0.03] text-[10px] uppercase tracking-[0.06em] text-muted-foreground">
+        <thead className="bg-muted/50 text-xs uppercase tracking-[0.06em] text-muted-foreground">
           <tr>
             <th className="px-2.5 py-2">Item</th>
             <th className="px-2.5 py-2">Descrição</th>
@@ -2002,7 +2005,7 @@ function ItemsTable({ items, numeroControlePncp, refreshKey, onRefresh }: { item
         </thead>
         <tbody key={refreshKey}>
           {items.map((entry, index) => (
-            <tr key={`${entry.itemNumber ?? "na"}-${index}`} className="border-t border-white/10 align-top">
+            <tr key={`${entry.itemNumber ?? "na"}-${index}`} className="border-t border-border align-top">
               <td className="px-2.5 py-2 font-medium text-foreground">
                 {entry.itemNumber != null ? String(entry.itemNumber) : "-"}
               </td>
@@ -2011,7 +2014,7 @@ function ItemsTable({ items, numeroControlePncp, refreshKey, onRefresh }: { item
                   {stripHtmlToText(entry.description) || "-"}
                 </p>
                 {entry.additionalInfo ? (
-                  <p className="mt-0.5 line-clamp-2 text-[10px] text-muted-foreground">
+                  <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
                     {stripHtmlToText(entry.additionalInfo)}
                   </p>
                 ) : null}
@@ -2033,18 +2036,18 @@ function ItemsTable({ items, numeroControlePncp, refreshKey, onRefresh }: { item
                     onRecalculate={() => onRefresh?.()}
                   />
                 ) : (
-                  <span className="rounded-full border border-white/10 bg-card/[0.04] px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                  <span className="rounded-full border border-border bg-muted/40 px-1.5 py-0.5 text-xs text-muted-foreground">
                     {entry.catmatCode ? `CATMAT ${entry.catmatCode}` : entry.catserCode ? `CATSER ${entry.catserCode}` : "Sem código"}
                   </span>
                 )}
               </td>
               <td className="px-2.5 py-2">
-                <span className={`rounded-full border px-1.5 py-0.5 text-[10px] font-medium ${
+                <span className={`rounded-full border px-1.5 py-0.5 text-xs font-medium ${
                   entry.itemDataQuality === "HIGH"
-                    ? "border-emerald-300/40 bg-emerald-300/10 text-emerald-100"
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
                     : entry.itemDataQuality === "MEDIUM"
-                    ? "border-amber-300/40 bg-amber-300/10 text-amber-100"
-                    : "border-rose-300/40 bg-rose-300/10 text-rose-100"
+                    ? "border-amber-200 bg-amber-50 text-amber-700"
+                    : "border-rose-300/40 bg-rose-300/10 text-destructive"
                 }`}>
                   {entry.itemDataQuality === "HIGH" ? "Alta" : entry.itemDataQuality === "MEDIUM" ? "Média" : "Baixa"}
                 </span>
@@ -2083,18 +2086,18 @@ function FilesPanel({
   return (
     <div className="space-y-2">
       {item.documents.length > 1 ? (
-        <div className="rounded-lg border border-amber-300/30 bg-amber-300/10 px-3 py-2 text-xs text-amber-100">
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
           {item.documents.length} documentos disponiveis. A análise completa usará edital, TR, ETP e anexos.
         </div>
       ) : null}
       {analysisDocumentBundle?.warnings.length ? (
-        <div className="rounded-lg border border-white/10 bg-card/[0.03] px-3 py-2 text-xs text-foreground">
+        <div className="rounded-lg border border-border bg-muted/50 px-3 py-2 text-xs text-foreground">
           {analysisDocumentBundle.warnings[0]}
         </div>
       ) : null}
       <div className="flex flex-wrap gap-1.5">
         {safePncpUrl ? (
-          <Button asChild variant="outline" size="sm" className="h-7 gap-1 rounded-lg text-[11px]">
+          <Button asChild variant="outline" size="sm" className="h-7 gap-1 rounded-lg text-xs">
             <a href={safePncpUrl} target="_blank" rel="noreferrer">
               Portal oficial
               <ExternalLink className="h-3 w-3" />
@@ -2102,7 +2105,7 @@ function FilesPanel({
           </Button>
         ) : null}
         {safeProcessUrl ? (
-          <Button asChild variant="outline" size="sm" className="h-7 gap-1 rounded-lg text-[11px]">
+          <Button asChild variant="outline" size="sm" className="h-7 gap-1 rounded-lg text-xs">
             <a href={safeProcessUrl} target="_blank" rel="noreferrer">
               Processo
               <ExternalLink className="h-3 w-3" />
@@ -2110,7 +2113,7 @@ function FilesPanel({
           </Button>
         ) : null}
         {safePortalUrl ? (
-          <Button asChild variant="outline" size="sm" className="h-7 gap-1 rounded-lg text-[11px]">
+          <Button asChild variant="outline" size="sm" className="h-7 gap-1 rounded-lg text-xs">
             <a href={safePortalUrl} target="_blank" rel="noreferrer">
               Abrir no portal
               <ExternalLink className="h-3 w-3" />
@@ -2126,14 +2129,14 @@ function FilesPanel({
               const bundleDocument = findBundleDocument(analysisDocumentBundle, document);
 
               return (
-            <div key={document.url} className="rounded-lg border border-white/10 bg-card/[0.03] p-3">
+            <div key={document.url} className="rounded-lg border border-border bg-muted/50 p-3">
               <div className="flex items-start gap-2.5">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-blue-400/20 bg-blue-400/10 text-blue-200">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-blue-400/20 bg-primary/10 text-primary">
                   <FileArchive className="h-3.5 w-3.5" />
                 </span>
                 <div className="min-w-0">
                   <p className="line-clamp-1 text-xs font-semibold text-foreground">{document.title}</p>
-                  <p className="mt-0.5 text-[10px] text-muted-foreground">{document.type ?? "Documento oficial"} • PNCP</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{document.type ?? "Documento oficial"} • PNCP</p>
                   <div className="mt-1.5 flex flex-wrap gap-1">
                     {bundleDocument?.usedInAnalysis ? (
                       <SourceMetaBadge tone="success">Analisado</SourceMetaBadge>
@@ -2155,7 +2158,7 @@ function FilesPanel({
                   href={document.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-card/[0.04] px-2 py-1 text-[10px] font-medium text-foreground hover:bg-card/[0.08]"
+                  className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 px-2 py-1 text-xs font-medium text-foreground hover:bg-muted/60"
                 >
                   <Eye className="h-3 w-3" />
                   Abrir
@@ -2165,14 +2168,14 @@ function FilesPanel({
                   target="_blank"
                   rel="noreferrer"
                   download
-                  className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-card/[0.04] px-2 py-1 text-[10px] font-medium text-foreground hover:bg-card/[0.08]"
+                  className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 px-2 py-1 text-xs font-medium text-foreground hover:bg-muted/60"
                 >
                   <Download className="h-3 w-3" />
                   Baixar
                 </a>
                 <button
                   type="button"
-                  className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-card/[0.04] px-2 py-1 text-[10px] font-medium text-foreground hover:bg-card/[0.08] disabled:opacity-55"
+                  className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 px-2 py-1 text-xs font-medium text-foreground hover:bg-muted/60 disabled:opacity-55"
                   disabled={isImporting}
                   onClick={() => onAnalyzeDocument(document)}
                 >
@@ -2188,14 +2191,14 @@ function FilesPanel({
             <button
               type="button"
               onClick={() => setShowAllDocs(!showAllDocs)}
-              className="w-full text-center text-xs text-blue-300 hover:text-blue-200 py-1.5 rounded-lg hover:bg-card/[0.04] transition-colors"
+              className="w-full text-center text-xs text-primary hover:text-primary py-1.5 rounded-lg hover:bg-muted transition-colors"
             >
               {showAllDocs ? "Mostrar menos" : `Mostrar mais ${item.documents.length - 3} documentos`}
             </button>
           ) : null}
         </>
       ) : (
-        <div className="rounded-lg border border-white/10 bg-card/[0.03] px-3 py-6 text-center">
+        <div className="rounded-lg border border-border bg-muted/50 px-3 py-6 text-center">
           <FileArchive className="mx-auto h-4 w-4 text-muted-foreground" />
           <p className="mt-1.5 text-xs text-muted-foreground">
             Nenhum arquivo público retornado pelo PNCP.
@@ -2219,8 +2222,8 @@ function ProposalPanel({
 }) {
   return (
     <div className="grid gap-3 xl:grid-cols-[1fr_260px]">
-      <div className="rounded-xl border border-white/10 bg-card/[0.03] p-3">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+      <div className="rounded-xl border border-border bg-muted/50 p-3">
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
           Dados que serão usados
         </p>
         <div className="mt-2 grid gap-1.5 text-xs text-muted-foreground md:grid-cols-2">
@@ -2234,8 +2237,8 @@ function ProposalPanel({
         </div>
       </div>
       <div className="rounded-xl border border-blue-400/20 bg-blue-400/[0.06] p-3">
-        <p className="text-xs font-semibold text-blue-100">Geração de proposta</p>
-        <p className="mt-1 text-[11px] leading-5 text-blue-100/70">
+        <p className="text-xs font-semibold text-primary">Geração de proposta</p>
+        <p className="mt-1 text-xs leading-5 text-primary/70">
           A proposta usa número, órgão, modalidade, objeto, itens e valores do PNCP.
         </p>
         {analysisState.analysisId ? (
@@ -2263,8 +2266,8 @@ function ProposalPanel({
 
 function CompactSignal({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-white/10 bg-card/[0.03] px-2.5 py-2">
-      <p className="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+    <div className="rounded-lg border border-border bg-muted/50 px-2.5 py-2">
+      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
         {label}
       </p>
       <p className="mt-0.5 line-clamp-1 text-xs font-semibold text-foreground">{value}</p>
@@ -2274,8 +2277,8 @@ function CompactSignal({ label, value }: { label: string; value: string }) {
 
 function ObjectAttribute({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-white/10 bg-card/[0.03] p-3">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+    <div className="rounded-lg border border-border bg-muted/50 p-3">
+      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
         {label}
       </p>
       <p className="mt-1 text-xs font-semibold leading-5 text-foreground">{value}</p>
@@ -2296,7 +2299,7 @@ function PanelMessage({
     <div className="flex min-h-[120px] flex-col items-center justify-center gap-1.5 text-center">
       {icon}
       <p className="text-xs font-semibold text-foreground">{title}</p>
-      <p className="max-w-md text-[11px] leading-5 text-muted-foreground">{text}</p>
+      <p className="max-w-md text-xs leading-5 text-muted-foreground">{text}</p>
     </div>
   );
 }
@@ -2318,7 +2321,7 @@ function SimpleMarkdown({ text }: { text: string }) {
         if (line.startsWith("- ") || line.startsWith("* ")) {
           return (
             <p key={`${line}-${index}`} className="pl-2.5 text-muted-foreground">
-              <span className="mr-1.5 text-blue-200">•</span>
+              <span className="mr-1.5 text-primary">•</span>
               {line.replace(/^[-*]\s+/, "")}
             </p>
           );
@@ -2332,8 +2335,8 @@ function SimpleMarkdown({ text }: { text: string }) {
 
 function OverviewField({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-white/10 bg-card/[0.03] px-2.5 py-2">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+    <div className="rounded-lg border border-border bg-muted/50 px-2.5 py-2">
+      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
         {label}
       </p>
       <p className="mt-1 line-clamp-2 break-words text-sm font-medium text-foreground">{value}</p>
@@ -2362,13 +2365,13 @@ function EmptyAnalysisPrompt({
   onAction: () => void;
 }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-card/[0.03] p-4 text-center">
-      <Sparkles className="mx-auto h-4 w-4 text-blue-300" />
+    <div className="rounded-xl border border-border bg-muted/50 p-4 text-center">
+      <Sparkles className="mx-auto h-4 w-4 text-primary" />
       <p className="mt-1.5 text-xs font-semibold text-foreground">{title}</p>
       <Button
         type="button"
         size="sm"
-        className="mt-3 gap-1.5 bg-blue-600 text-foreground hover:bg-blue-500 rounded-lg text-xs"
+        className="mt-3 gap-1.5 bg-blue-600 text-white hover:bg-blue-500 rounded-lg text-xs"
         disabled={loading}
         onClick={onAction}
       >
@@ -2382,16 +2385,16 @@ function EmptyAnalysisPrompt({
 function RiskOrRequirementCard({ title, detail, level }: AdvisoryEntry) {
   const tone =
     level === "alto"
-      ? "border-rose-300/40 bg-rose-300/10 text-rose-100"
+      ? "border-rose-300/40 bg-rose-300/10 text-destructive"
       : level === "médio" || level === "atenção"
-        ? "border-amber-300/40 bg-amber-300/10 text-amber-100"
-        : "border-emerald-300/40 bg-emerald-300/10 text-emerald-100";
+        ? "border-amber-200 bg-amber-50 text-amber-700"
+        : "border-emerald-200 bg-emerald-50 text-emerald-700";
 
   return (
-    <div className="rounded-lg border border-white/10 bg-card/[0.03] p-3">
+    <div className="rounded-lg border border-border bg-muted/50 p-3">
       <div className="flex items-start justify-between gap-2">
         <p className="text-xs font-semibold text-foreground">{title}</p>
-        <span className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[9px] font-semibold uppercase ${tone}`}>
+        <span className={`shrink-0 rounded-full border px-1.5 py-0.5 text-xs font-semibold uppercase ${tone}`}>
           {level}
         </span>
       </div>
@@ -2412,14 +2415,14 @@ function MiniMeta({
   highlight?: boolean;
 }) {
   return (
-    <div className="rounded-lg border border-white/10 bg-card/[0.03] px-2.5 py-2">
+    <div className="rounded-lg border border-border bg-muted/50 px-2.5 py-2">
       <div className="flex items-center gap-1.5">
-        <Icon className={highlight ? "h-3 w-3 text-emerald-400" : "h-3 w-3 text-muted-foreground"} />
-        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        <Icon className={highlight ? "h-3 w-3 text-emerald-600" : "h-3 w-3 text-muted-foreground"} />
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
         {label}
         </p>
       </div>
-      <p className={highlight ? "mt-1 line-clamp-1 break-all text-sm font-semibold text-emerald-400" : "mt-1 line-clamp-1 break-all text-sm text-foreground"}>
+      <p className={highlight ? "mt-1 line-clamp-1 break-all text-sm font-semibold text-emerald-600" : "mt-1 line-clamp-1 break-all text-sm text-foreground"}>
         {value}
       </p>
     </div>
@@ -2435,15 +2438,15 @@ function SourceMetaBadge({
 }) {
   const toneClass =
     tone === "success"
-      ? "border-emerald-300/40 bg-emerald-300/10 text-emerald-100"
+      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
       : tone === "warning"
-        ? "border-amber-300/40 bg-amber-300/10 text-amber-100"
+        ? "border-amber-200 bg-amber-50 text-amber-700"
         : tone === "danger"
-          ? "border-rose-300/40 bg-rose-300/10 text-rose-100"
-          : "border-white/10 bg-card/[0.04] text-muted-foreground";
+          ? "border-rose-300/40 bg-rose-300/10 text-destructive"
+          : "border-border bg-muted/40 text-muted-foreground";
 
   return (
-    <span className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${toneClass}`}>
+    <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${toneClass}`}>
       {children}
     </span>
   );
@@ -2467,7 +2470,7 @@ function resolvePreliminaryRecommendation(
       justification: "Prazo muito próximo. Valide edital, documentos e proposta antes de avançar.",
       risk: "Alto",
       fit: inferFitLabel(item),
-      badge: "border-rose-300/30 bg-rose-300/10 text-rose-100",
+      badge: "border-rose-300/30 bg-rose-300/10 text-destructive",
       surface: "border-rose-300/20 bg-rose-300/[0.07]"
     };
   }
@@ -2478,7 +2481,7 @@ function resolvePreliminaryRecommendation(
       justification: "A decisão ainda depende da leitura do edital e das exigências oficiais.",
       risk: hasOperationalWarning ? "Médio" : "A validar",
       fit: inferFitLabel(item),
-      badge: "border-amber-300/30 bg-amber-300/10 text-amber-100",
+      badge: "border-amber-200 bg-amber-50 text-amber-700",
       surface: "border-amber-300/20 bg-amber-300/[0.07]"
     };
   }
@@ -2489,7 +2492,7 @@ function resolvePreliminaryRecommendation(
       justification: "Há pontos operacionais que precisam entrar no balanço antes da proposta.",
       risk: "Médio",
       fit: inferFitLabel(item),
-      badge: "border-amber-300/30 bg-amber-300/10 text-amber-100",
+      badge: "border-amber-200 bg-amber-50 text-amber-700",
       surface: "border-amber-300/20 bg-amber-300/[0.07]"
     };
   }
@@ -2499,7 +2502,7 @@ function resolvePreliminaryRecommendation(
     justification: "Dados principais organizados e sem alerta crítico evidente nesta leitura inicial.",
     risk: "Baixo",
     fit: inferFitLabel(item),
-    badge: "border-emerald-300/30 bg-emerald-300/10 text-emerald-100",
+    badge: "border-emerald-300/30 bg-emerald-50 text-emerald-700",
     surface: "border-emerald-300/20 bg-emerald-300/[0.07]"
   };
 }

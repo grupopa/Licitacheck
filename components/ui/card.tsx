@@ -4,14 +4,14 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const cardVariants = cva(
-  "rounded-xl border border-border bg-card text-card-foreground shadow-sm",
+  "rounded-2xl border border-border bg-card text-card-foreground",
   {
     variants: {
       variant: {
         default: "",
-        hover: "transition-all duration-200 hover:shadow-md hover:border-primary/30",
-        ghost: "border-transparent shadow-none bg-transparent",
-        muted: "bg-muted/40 border-transparent shadow-none"
+        hover: "transition-all duration-300 ease-out hover:shadow-[0_8px_30px_rgba(0,0,0,0.06)] hover:border-primary/30",
+        ghost: "border-transparent bg-transparent",
+        muted: "bg-muted border-transparent"
       },
       padding: {
         default: "",
@@ -45,7 +45,7 @@ export function CardHeader({
   return (
     <div
       className={cn(
-        "flex flex-col space-y-2 border-b border-border px-6 py-4 sm:flex-row sm:items-center sm:justify-between sm:space-y-0",
+        "flex flex-col space-y-2 border-b border-border/50 px-5 py-4",
         className
       )}
       {...props}
@@ -87,7 +87,7 @@ export function CardContent({
   className,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("px-6 py-6", className)} {...props} />;
+    return <div className={cn("px-5 py-4 sm:px-6 sm:py-5", className)} {...props} />;
 }
 
 export function CardFooter({
@@ -97,7 +97,7 @@ export function CardFooter({
   return (
     <div
       className={cn(
-        "flex items-center border-t border-border px-6 py-4",
+        "flex items-center border-t border-border/50 px-5 py-3 sm:px-6 sm:py-4",
         className
       )}
       {...props}

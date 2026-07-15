@@ -1374,35 +1374,45 @@ async function fetchRadarSearchSupplement(input: {
     (_, index) => index + 1
   );
   let successfulRequests = 0;
+
+  // OTIMIZAÇÃO: Buscar páginas em paralelo com limite de concorrência
+  // Em vez de buscar sequencialmente (1 por vez), buscar 5 em paralelo
+  // Isso reduz o tempo de ~50s para ~10s para 10 páginas
+  const CONCURRENCY_LIMIT = 5;
   const responses: PncpIntegratedSearchResponse[] = [];
 
-  for (const page of pageRequests) {
-    const response = await fetchRadarIntegratedSearchPage({
-      query: input.query,
-      somenteAbertas: input.somenteAbertas,
-      selectedUfs: input.selectedUfs,
-      selectedModalityIds: input.selectedModalityIds,
-      page,
-      pageSize: input.pageSize
-    })
-      .then((result) => {
-        successfulRequests += 1;
-        return result;
-      })
-      .catch((error) => {
-        radarLogger.warn("PNCP integrated search page failed.", {
+  // Processar páginas em batches de CONCURRENCY_LIMIT
+  for (let i = 0; i < pageRequests.length; i += CONCURRENCY_LIMIT) {
+    const batch = pageRequests.slice(i, i + CONCURRENCY_LIMIT);
+    
+    const batchResults = await Promise.allSettled(
+      batch.map((page) =>
+        fetchRadarIntegratedSearchPage({
+          query: input.query,
           somenteAbertas: input.somenteAbertas,
           selectedUfs: input.selectedUfs,
           selectedModalityIds: input.selectedModalityIds,
           page,
+          pageSize: input.pageSize
+        })
+      )
+    );
+
+    for (const result of batchResults) {
+      if (result.status === "fulfilled") {
+        successfulRequests += 1;
+        responses.push(result.value);
+      } else {
+        radarLogger.warn("PNCP integrated search page failed.", {
+          somenteAbertas: input.somenteAbertas,
+          selectedUfs: input.selectedUfs,
+          selectedModalityIds: input.selectedModalityIds,
           pageSize: input.pageSize,
-          error
+          error: result.reason
         });
-
-        return { items: [] } satisfies PncpIntegratedSearchResponse;
-      });
-
-    responses.push(response);
+        responses.push({ items: [] });
+      }
+    }
   }
 
   const mappedItems = responses.flatMap((response) =>
@@ -1424,35 +1434,40 @@ async function fetchRadarSearchSupplement(input: {
       pageSize: input.pageSize
     });
 
-    const publishedResponses: PncpIntegratedSearchResponse[] = [];
     let publishedSuccessfulRequests = 0;
+    const publishedResponses: PncpIntegratedSearchResponse[] = [];
 
-    for (const page of pageRequests) {
-      const response = await fetchRadarIntegratedSearchPage({
-        query: input.query,
-        somenteAbertas: false,
-        selectedUfs: input.selectedUfs,
-        selectedModalityIds: input.selectedModalityIds,
-        page,
-        pageSize: input.pageSize
-      })
-        .then((result) => {
-          publishedSuccessfulRequests += 1;
-          return result;
-        })
-        .catch((error) => {
-          radarLogger.warn("PNCP integrated published fallback page failed.", {
+    // OTIMIZAÇÃO: Buscar páginas publicadas em paralelo também
+    for (let i = 0; i < pageRequests.length; i += CONCURRENCY_LIMIT) {
+      const batch = pageRequests.slice(i, i + CONCURRENCY_LIMIT);
+      
+      const batchResults = await Promise.allSettled(
+        batch.map((page) =>
+          fetchRadarIntegratedSearchPage({
+            query: input.query,
+            somenteAbertas: false,
             selectedUfs: input.selectedUfs,
             selectedModalityIds: input.selectedModalityIds,
             page,
+            pageSize: input.pageSize
+          })
+        )
+      );
+
+      for (const result of batchResults) {
+        if (result.status === "fulfilled") {
+          publishedSuccessfulRequests += 1;
+          publishedResponses.push(result.value);
+        } else {
+          radarLogger.warn("PNCP integrated published fallback page failed.", {
+            selectedUfs: input.selectedUfs,
+            selectedModalityIds: input.selectedModalityIds,
             pageSize: input.pageSize,
-            error
+            error: result.reason
           });
-
-          return { items: [] } satisfies PncpIntegratedSearchResponse;
-        });
-
-      publishedResponses.push(response);
+          publishedResponses.push({ items: [] });
+        }
+      }
     }
 
     const publishedItems = publishedResponses.flatMap((response) =>

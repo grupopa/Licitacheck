@@ -145,8 +145,8 @@ export function AccountSecurityPassword() {
           <div
             className={
               submissionState.tone === "success"
-                ? "rounded-lg border border-[#86EFAC] bg-[#F0FDF4] px-3 py-2 text-sm text-[#166534]"
-                : "rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-sm text-[#991B1B]"
+                ? "rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm text-success"
+                : "rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
             }
           >
             {submissionState.message}

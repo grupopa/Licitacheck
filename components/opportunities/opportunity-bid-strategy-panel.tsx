@@ -311,7 +311,7 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
           <div className="grid gap-4 md:grid-cols-3">
             <Field label="Modo">
               <select
-                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm dark:border-border dark:bg-card dark:text-foreground"
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                 value={mode}
                 onChange={(event) => {
                   const nextMode = event.target.value as BidMode;
@@ -400,7 +400,7 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
             <label className="mt-7 flex items-center gap-2 text-sm text-muted-foreground">
               <input
                 type="checkbox"
-                className="h-4 w-4 accent-slate-900 dark:accent-[#3B82F6]"
+                className="h-4 w-4 accent-slate-900"
                 checked={isEnabled}
                 onChange={(event) => setIsEnabled(event.target.checked)}
               />
@@ -409,7 +409,7 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
           </div>
 
           {suggestion ? (
-            <div className="rounded-xl border border-[#D7DEEA] bg-background p-3 dark:border-border dark:bg-card">
+            <div className="rounded-xl border border-border bg-background p-3">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                 Sugestão do sistema
               </p>
@@ -457,8 +457,8 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
             <div
               className={
                 liveGuardrails?.ready
-                  ? "rounded-xl border border-emerald-300/70 bg-emerald-50 px-3 py-2 dark:border-emerald-500/40 dark:bg-emerald-500/12"
-                  : "rounded-xl border border-amber-300/70 bg-amber-50 px-3 py-2 dark:border-amber-500/40 dark:bg-amber-500/12"
+                  ? "rounded-xl border border-emerald-300/70 bg-emerald-50 px-3 py-2"
+                  : "rounded-xl border border-amber-300/70 bg-amber-50 px-3 py-2"
               }
             >
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
@@ -469,8 +469,8 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
                   <p
                     className={
                       liveGuardrails.ready
-                        ? "mt-1 text-sm font-medium text-emerald-700 dark:text-emerald-300"
-                        : "mt-1 text-sm font-medium text-amber-700 dark:text-amber-300"
+                        ? "mt-1 text-sm font-medium text-emerald-700"
+                        : "mt-1 text-sm font-medium text-amber-700"
                     }
                   >
                     {liveGuardrails.ready
@@ -499,7 +499,7 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
           ) : null}
 
           {!allowedModes.includes("AUTO_LIVE") ? (
-            <div className="rounded-xl border border-[#D0D5DD] bg-background px-3 py-2 text-xs text-muted-foreground dark:border-border dark:bg-card dark:text-muted-foreground">
+            <div className="rounded-xl border border-border bg-background px-3 py-2 text-xs text-muted-foreground">
               Modo live indisponivel neste ambiente/plano. Use AUTO_DRY_RUN para automacao com
               simulacao.
             </div>
@@ -509,8 +509,8 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
             <div
               className={
                 feedbackTone === "success"
-                  ? "rounded-xl border border-emerald-300/70 bg-emerald-50 px-3 py-2 text-sm text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200"
-                  : "rounded-xl border border-rose-300/70 bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200"
+                  ? "rounded-xl border border-emerald-300/70 bg-emerald-50 px-3 py-2 text-sm text-emerald-700"
+                  : "rounded-xl border border-rose-300/70 bg-rose-50 px-3 py-2 text-sm text-rose-700"
               }
             >
               {feedback}
@@ -525,7 +525,7 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
               {isSimulating ? "Simulando..." : "Simular rodada de lances"}
             </Button>
             {lastSimulatedAt ? (
-              <span className="inline-flex items-center rounded-full border border-[#CBD5E1] bg-card px-3 py-1 text-xs text-muted-foreground dark:border-border dark:bg-card dark:text-muted-foreground">
+              <span className="inline-flex items-center rounded-full border border-border bg-card px-3 py-1 text-xs text-muted-foreground">
                 Última simulação: {formatDateTime(lastSimulatedAt)}
               </span>
             ) : null}
@@ -540,9 +540,9 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
             <CardTitle className="mt-2">Resultado por rodada</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-card dark:border-border dark:bg-card">
+            <div className="overflow-hidden rounded-2xl border border-border bg-card">
               <table className="w-full text-sm">
-                <thead className="bg-slate-50 text-xs uppercase tracking-[0.14em] text-muted-foreground dark:bg-background dark:text-muted-foreground">
+                <thead className="bg-slate-50 text-xs uppercase tracking-[0.14em] text-muted-foreground">
                   <tr>
                     <th className="px-3 py-2 text-left">Rodada</th>
                     <th className="px-3 py-2 text-left">Seu lance</th>
@@ -553,8 +553,8 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
                 </thead>
                 <tbody>
                   {simulationRounds.map((round) => (
-                    <tr key={round.round} className="border-t border-[#E2E8F0] dark:border-border">
-                      <td className="px-3 py-2 font-medium text-card-foreground dark:text-foreground">
+                    <tr key={round.round} className="border-t border-border">
+                      <td className="px-3 py-2 font-medium text-card-foreground">
                         {round.round}
                       </td>
                       <td className="px-3 py-2 text-muted-foreground">
@@ -598,11 +598,11 @@ function Field({
 
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-[#E2E8F0] bg-card px-3 py-2 dark:border-border dark:bg-background">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+    <div className="rounded-lg border border-border bg-card px-3 py-2">
+      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
         {label}
       </p>
-      <p className="mt-1 text-sm font-semibold text-card-foreground dark:text-foreground">{value}</p>
+      <p className="mt-1 text-sm font-semibold text-card-foreground">{value}</p>
     </div>
   );
 }

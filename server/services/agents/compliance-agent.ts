@@ -16,9 +16,25 @@ export class ComplianceAgent extends BaseAgent {
     this.log.info("Compliance agent starting", { agentId: this.id });
 
     const now = new Date();
-    const alertsGenerated = 0;
-    let recordsProcessed = 0;
     let actionsTaken = 0;
+    let recordsProcessed = 0;
+
+    // Pre-fetch all existing notifications for O(1) lookup (fixes N+1)
+    // Buscar todos os SYSTEM alerts e filtrar em memória
+    const existingNotifications = await prisma.userNotification.findMany({
+      where: {
+        type: "SYSTEM",
+      },
+      select: { id: true, userId: true, metadata: true },
+    }).then(notifications => 
+      notifications.filter(n => (n.metadata as Record<string, unknown>)?.alertKey != null)
+    );
+
+    const existingAlertKeys = new Set(
+      existingNotifications
+        .filter(n => (n.metadata as Record<string, unknown>)?.alertKey)
+        .map(n => `${n.userId}:${(n.metadata as Record<string, unknown>).alertKey}`)
+    );
 
     for (const daysBeforeExpiry of ALERT_DAYS) {
       const windowEnd = new Date(now.getTime() + daysBeforeExpiry * 24 * 60 * 60 * 1000);
@@ -46,40 +62,35 @@ export class ComplianceAgent extends BaseAgent {
 
       recordsProcessed += docs.length;
 
-      for (const doc of docs) {
+      // Filter docs that need notifications and batch create
+      const docsNeedingNotification = docs.filter(doc => {
         const alertKey = `doc_${doc.id}_${daysBeforeExpiry}d`;
-        const existing = await prisma.userNotification.findFirst({
-          where: {
-            userId: doc.userId,
-            metadata: { path: ["alertKey"], equals: alertKey },
-          },
-        });
+        return !existingAlertKeys.has(`${doc.userId}:${alertKey}`);
+      });
 
-        if (existing) continue;
+      if (docsNeedingNotification.length > 0) {
+        const notificationsToCreate = docsNeedingNotification.map(doc => ({
+          userId: doc.userId,
+          type: "SYSTEM" as const,
+          title: `Documento vence em ${daysBeforeExpiry} ${daysBeforeExpiry === 1 ? "dia" : "dias"}`,
+          message: `${doc.originalName} vence em ${doc.expiryDate?.toLocaleDateString("pt-BR")}. Renove antes do prazo.`,
+          linkUrl: "/ferramentas/habilitacao",
+          metadata: { alertKey: `doc_${doc.id}_${daysBeforeExpiry}d`, documentId: doc.id, daysBeforeExpiry },
+        }));
 
-        await prisma.userNotification.create({
-          data: {
-            userId: doc.userId,
-            type: "SYSTEM",
-            title: `Documento vence em ${daysBeforeExpiry} ${daysBeforeExpiry === 1 ? "dia" : "dias"}`,
-            message: `${doc.originalName} vence em ${doc.expiryDate?.toLocaleDateString("pt-BR")}. Renove antes do prazo.`,
-            linkUrl: "/ferramentas/habilitacao",
-            metadata: { alertKey, documentId: doc.id, daysBeforeExpiry },
-          },
-        });
+        await prisma.userNotification.createMany({ data: notificationsToCreate });
+        actionsTaken += notificationsToCreate.length;
 
-        actionsTaken++;
-
-        await emit(
-          createEvent(
-            "document.expiring",
-            {
-              documentId: doc.id,
-              category: doc.category,
-              daysUntilExpiry: daysBeforeExpiry,
-              userId: doc.userId,
-            },
-            doc.userId
+        // Emit events in parallel
+        await Promise.all(
+          docsNeedingNotification.map(doc =>
+            emit(
+              createEvent(
+                "document.expiring",
+                { documentId: doc.id, category: doc.category, daysUntilExpiry: daysBeforeExpiry, userId: doc.userId },
+                doc.userId
+              )
+            )
           )
         );
       }
@@ -92,14 +103,13 @@ export class ComplianceAgent extends BaseAgent {
       },
     });
 
-    recordsProcessed += expiredDocs.length;
-
-    for (const doc of expiredDocs) {
-      await prisma.companyQualificationDocument.update({
-        where: { id: doc.id },
+    if (expiredDocs.length > 0) {
+      recordsProcessed += expiredDocs.length;
+      await prisma.companyQualificationDocument.updateMany({
+        where: { id: { in: expiredDocs.map(d => d.id) } },
         data: { validationStatus: "VENCIDO" },
       });
-      actionsTaken++;
+      actionsTaken += expiredDocs.length;
     }
 
     const durationMs = Date.now() - startTime;
@@ -108,7 +118,6 @@ export class ComplianceAgent extends BaseAgent {
       agentId: this.id,
       recordsProcessed,
       actionsTaken,
-      alertsGenerated,
       durationMs,
     });
 
@@ -117,7 +126,7 @@ export class ComplianceAgent extends BaseAgent {
       success: true,
       recordsProcessed,
       actionsTaken,
-      alertsGenerated,
+      alertsGenerated: actionsTaken,
       message: `${recordsProcessed} documentos verificados, ${actionsTaken} ações tomadas.`,
       durationMs,
     };

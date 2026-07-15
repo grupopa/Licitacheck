@@ -21,9 +21,9 @@ echo ""
 # ---------------------------------------------------------------------------
 # PASSO 1 — Criar o app (apenas na primeira vez)
 # ---------------------------------------------------------------------------
-if ! flyctl apps list | grep -q "^$APP_NAME"; then
-  echo "[1/6] Criando app '$APP_NAME' na região $REGION..."
-  flyctl apps create "$APP_NAME" --machines --region "$REGION"
+if ! flyctl apps list | grep -q " $APP_NAME "; then
+  echo "[1/6] Criando app '$APP_NAME'..."
+  flyctl apps create "$APP_NAME"
 else
   echo "[1/6] App '$APP_NAME' já existe. Pulando criação."
 fi
@@ -64,7 +64,7 @@ echo "    BREVO_API_KEY='...' \\"
 echo "    AI_LAB_API_KEY='...' \\"
 echo "    AI_LAB_ADMIN_KEY='...' \\"
 echo "    AI_LAB_ENABLED='true' \\"
-echo "    AI_LAB_BASE_URL='https://ai-lab-j6ybwiankq-rj.a.run.app' \\"
+echo "    AI_LAB_BASE_URL='https://licitacheck-ai-lab.fly.dev' \\"
 echo "    GOOGLE_CLIENT_ID='...' \\"
 echo "    GOOGLE_CLIENT_SECRET='...' \\"
 echo "    ADMIN_BOOTSTRAP_EMAIL='...' \\"

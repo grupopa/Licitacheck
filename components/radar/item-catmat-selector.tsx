@@ -44,7 +44,7 @@ export function ItemCatmatSelector({
   const abortRef = useRef<AbortController | null>(null);
 
   const hasSelection = Boolean(currentCatmat || currentCatser);
-  const confidenceColor = currentConfidence === "HIGH" ? "text-emerald-400" : currentConfidence === "MEDIUM" ? "text-amber-400" : "text-muted-foreground";
+  const confidenceColor = currentConfidence === "HIGH" ? "text-emerald-600" : currentConfidence === "MEDIUM" ? "text-amber-600" : "text-muted-foreground";
   const codeLabel = currentCatmat ? `CATMAT ${currentCatmat}` : currentCatser ? `CATSER ${currentCatser}` : null;
 
   const doSearch = useCallback(async (term: string) => {
@@ -153,7 +153,7 @@ export function ItemCatmatSelector({
         className={cn(
           "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-colors",
           hasSelection
-            ? "bg-blue-400/15 text-blue-200 border border-blue-400/30 hover:bg-blue-400/25"
+            ? "bg-blue-400/15 text-primary border border-blue-400/30 hover:bg-blue-400/25"
             : "bg-muted/50 text-muted-foreground border border-border/60 hover:bg-muted"
         )}
       >
@@ -192,14 +192,14 @@ export function ItemCatmatSelector({
           {currentSource === "MANUAL" && codeLabel && (
             <div className="px-3 py-2 border-b border-border bg-blue-400/5">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-blue-300">
+                <span className="text-xs text-primary">
                   {codeLabel} · Fonte: Manual · Confiança: Alta
                 </span>
                 <button
                   type="button"
                   onClick={clearCode}
                   disabled={saving}
-                  className="text-xs text-rose-400 hover:text-rose-300"
+                  className="text-xs text-rose-600 hover:text-rose-700"
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -231,7 +231,7 @@ export function ItemCatmatSelector({
                   <span className="text-xs font-mono font-medium text-foreground">
                     {s.type} {s.code}
                   </span>
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-xs text-muted-foreground">
                     {s.groupName ?? s.className ?? ""}
                   </span>
                 </div>
@@ -249,7 +249,7 @@ export function ItemCatmatSelector({
 
           {error && (
             <div className="px-3 py-2 border-t border-border">
-              <p className="text-xs text-rose-400">{error}</p>
+              <p className="text-xs text-rose-600">{error}</p>
             </div>
           )}
         </div>

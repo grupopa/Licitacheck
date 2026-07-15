@@ -198,7 +198,7 @@ export function AdminSiteSettingsManager({
           />
         </div>
 
-        <div className="mt-3 max-h-[520px] overflow-auto rounded-xl border border-[#E2E8F0]">
+        <div className="mt-3 max-h-[520px] overflow-auto rounded-xl border border-border">
           <table className="w-full border-collapse">
             <thead className="bg-slate-50/90">
               <tr className="text-left text-xs uppercase tracking-[0.14em] text-muted-foreground">
@@ -238,7 +238,7 @@ export function AdminSiteSettingsManager({
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="space-y-1">
-      <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">{label}</span>
+      <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</span>
       {children}
     </label>
   );
@@ -255,7 +255,7 @@ function TextAreaField({
 }) {
   return (
     <label className="space-y-1">
-      <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">{label}</span>
+      <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</span>
       <textarea
         className="min-h-[96px] w-full rounded-xl border border-input/90 bg-card/90 px-3 py-2 text-sm"
         value={value}

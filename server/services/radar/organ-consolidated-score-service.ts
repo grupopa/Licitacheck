@@ -209,30 +209,34 @@ function esferaFromUf(uf: string): "E" | "M" {
 
 /**
  * Calcula o score final a partir dos sinais fiscais e operacionais.
+ *
+ * Para entes federais/estaduais (sem dados fiscais municipais),
+ * o score usa apenas os sinais operacionais.
  */
-function computeFinalScore(fiscalSignals: OrganScoreSignal[], operationalSignals: OrganScoreSignal[]): {
+function computeFinalScore(
+  fiscalSignals: OrganScoreSignal[],
+  operationalSignals: OrganScoreSignal[],
+  hasFiscalData: boolean,
+): {
   fiscalScore: number;
   operationalScore: number;
   overall: number;
   tone: OverallTone;
 } {
-  // Coverage factor: ajusta score levemente quando temos poucos dados
-  // Partial coverage: score × (0.5 + 0.5 × coverage) — penalidade suave
-  // Sem coverage: nenhum adjustment
   const fiscalScore = fiscalSignals.length > 0
     ? Math.round(fiscalSignals.reduce((s, sig) => s + signalToScore(sig), 0) / fiscalSignals.length)
-    : 50;
+    : 45;
 
   const operScore = operationalSignals.length > 0
     ? Math.round(operationalSignals.reduce((s, sig) => s + signalToScore(sig), 0) / operationalSignals.length)
-    : 50;
+    : 45;
 
-  // Score operacional: usar base sem penalidade de coverage (já é média dos disponíveis)
-  // Coverage info fica visível para o usuário via signalsUsed
   const operationalScore = operScore;
 
-  // Overall: média ponderada
-  const overall = Math.round(fiscalScore * 0.55 + operScore * 0.45);
+  // Se não há dados fiscais (ente federal/estadual), usar apenas score operacional
+  const overall = hasFiscalData
+    ? Math.round(fiscalScore * 0.55 + operScore * 0.45)
+    : operScore;
 
   let tone: OverallTone = "yellow";
   if (overall >= 70) tone = "green";
@@ -263,16 +267,15 @@ function generateRationale(
   operationalSignals: OrganScoreSignal[],
   fiscalScore: number,
   operationalScore: number,
+  hasFiscalData: boolean,
 ): string {
   const parts: string[] = [];
 
-  // Observações fiscais
-  const capagSignal = fiscalSignals.find((s) => s.key === "capag");
-  const ifgfSignal = fiscalSignals.find((s) => s.key === "ifgf");
-  const restosSignal = operationalSignals.find((s) => s.key === "restos-a-pagar");
-  const pagamentoSignal = operationalSignals.find((s) => s.key === "pagamento");
-
-  if (fiscalScore >= 85) {
+  if (!hasFiscalData) {
+    parts.push("órgão federal/estadual — dados fiscais municipais não aplicáveis");
+  } else if (fiscalSignals.length === 0) {
+    parts.push("sem dados fiscais disponíveis");
+  } else if (fiscalScore >= 85) {
     parts.push("gestão fiscal exemplar");
   } else if (fiscalScore >= 70) {
     parts.push("gestão fiscal sólida");
@@ -282,19 +285,23 @@ function generateRationale(
     parts.push("gestão fiscal crítica");
   }
 
+  const capagSignal = fiscalSignals.find((s) => s.key === "capag");
+  const restosSignal = operationalSignals.find((s) => s.key === "restos-a-pagar");
+  const pagamentoSignal = operationalSignals.find((s) => s.key === "pagamento");
+
   if (capagSignal?.value === "A") {
     parts.push("nota máxima de pagamento");
   } else if (capagSignal?.value === "C") {
     parts.push("nota de capacidade de pagamento C");
   }
 
-  if (restosSignal && signalToScore(restosSignal) === 100) {
+  if (restosSignal && restosSignal.positive) {
     parts.push("baixo nível de restos a pagar");
-  } else if (restosSignal && signalToScore(restosSignal) < 50) {
+  } else if (restosSignal && restosSignal.tone === "red") {
     parts.push("elevado volume de restos a pagar");
   }
 
-  if (pagamentoSignal && signalToScore(pagamentoSignal) === 100) {
+  if (pagamentoSignal && pagamentoSignal.tone === "green") {
     parts.push("excelente histórico de pagamentos");
   }
 
@@ -302,7 +309,8 @@ function generateRationale(
     parts.push("conduta operacional confiável");
   }
 
-  return `O município apresenta ${parts.slice(0, 3).join(", ")}. ` +
+  const subject = hasFiscalData ? "O município" : "O órgão";
+  return `${subject} apresenta ${parts.slice(0, 3).join(", ")}. ` +
     `Essas informações são pistas de fontes públicas e não constituem prova de nada.`;
 }
 
@@ -687,13 +695,14 @@ async function fetchTransparencia(cityCode: number, uf: string): Promise<OrganSc
     );
 
     if (!res.ok) {
+      // cityCode inválido ou API indisponível → não temos como avaliar
       return {
         key: "transparencia",
         scope: "fiscal",
         label: "Transparência da prefeitura",
-        value: "Baixa",
-        detail: "dados fiscais não disponíveis publicamente",
-        tone: "red",
+        value: "Não Avaliado",
+        detail: "código IBGE não disponível",
+        tone: "gray",
       };
     }
 
@@ -1212,24 +1221,29 @@ export async function calculateOrganConsolidatedScore(
   const cnpj = input.cnpj?.replace(/\D/g, "") ?? "";
   const cityCode = input.cityCode ?? 0;
 
+  // Ente sem código IBGE = federal/estadual → dados fiscais municipais não aplicáveis
+  const hasFiscalData = cityCode > 0;
+
   // Todas as fontes são consultadas em paralelo, respeitando rate limit do SICONFI
   // (1 req/s). Para minimizar, usamos Promise.all com rate limit manual.
   const signals: OrganScoreSignal[] = [];
 
-  // ── Fontes fiscais (cidade) ──
-  const [
-    capagSignal,
-    gastoPessoalSignal,
-    dependenciaSignal,
-    transparenciaSignal,
-    ifgfSignal,
-  ] = await parallelFetchFiscal(cityCode, input.uf);
+  // ── Fontes fiscais (cidade) — apenas para municípios ──
+  if (hasFiscalData) {
+    const [
+      capagSignal,
+      gastoPessoalSignal,
+      dependenciaSignal,
+      transparenciaSignal,
+      ifgfSignal,
+    ] = await parallelFetchFiscal(cityCode, input.uf);
 
-  if (capagSignal) signals.push(capagSignal);
-  if (gastoPessoalSignal) signals.push(gastoPessoalSignal);
-  if (dependenciaSignal) signals.push(dependenciaSignal);
-  if (transparenciaSignal) signals.push(transparenciaSignal);
-  if (ifgfSignal) signals.push(ifgfSignal);
+    if (capagSignal) signals.push(capagSignal);
+    if (gastoPessoalSignal) signals.push(gastoPessoalSignal);
+    if (dependenciaSignal) signals.push(dependenciaSignal);
+    if (transparenciaSignal) signals.push(transparenciaSignal);
+    if (ifgfSignal) signals.push(ifgfSignal);
+  }
 
   // ── Fontes operacionais (órgão) ──
   const [sancoesSignal, restosSignal, litigiosSignal, estabilidadeSignal] = await Promise.all([
@@ -1248,9 +1262,9 @@ export async function calculateOrganConsolidatedScore(
   const operationalSignals = signals.filter((s) => s.scope === "operacional");
 
   const { fiscalScore, operationalScore, overall, tone } =
-    computeFinalScore(fiscalSignals, operationalSignals);
+    computeFinalScore(fiscalSignals, operationalSignals, hasFiscalData);
 
-  const rationale = generateRationale(fiscalSignals, operationalSignals, fiscalScore, operationalScore);
+  const rationale = generateRationale(fiscalSignals, operationalSignals, fiscalScore, operationalScore, hasFiscalData);
   const badges = buildBadges(signals, fiscalScore, operationalScore);
   const trend = buildTrend(fiscalScore, operationalScore);
 
@@ -1263,9 +1277,10 @@ export async function calculateOrganConsolidatedScore(
     rationale,
     signals,
     signalsUsed: signals.length,
-    // 8 fontes implementadas: CAPAG, IFGF, Pessoal, Dependencia, Transparencia
-    // + Sancoes, Restos, Litigios, TSE, Pagamento (3 placeholders)
-    signalsTotal: 11,
+    // Fontes fiscais (5): CAPAG, IFGF, Pessoal, Dependencia, Transparencia
+    // Fontes operacionais (6): Sancoes, Restos, Litigios, TSE, Pagamento
+    // Para entes federais/estaduais, fontes fiscais não aplicáveis
+    signalsTotal: hasFiscalData ? 11 : 6,
     trend,
   };
 

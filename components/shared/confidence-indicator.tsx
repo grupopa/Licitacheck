@@ -11,7 +11,7 @@ export function ConfidenceIndicator({ value }: { value: number }) {
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+      <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
         <span>Confiança</span>
         <span>{formatPercent(value)}</span>
       </div>

@@ -230,26 +230,26 @@ function sourceAccessLinks(analysis: AnalysisDetailView) {
 function decisionTone(decision: DecisionLabel) {
   if (decision === "PARTICIPAR") {
     return {
-      wrap: "border-emerald-300/70 bg-emerald-50 dark:border-emerald-400/25 dark:bg-emerald-400/10",
-      text: "text-emerald-800 dark:text-emerald-300",
-      pill: "bg-emerald-600 text-foreground",
+      wrap: "border-emerald-300/70 bg-emerald-50",
+      text: "text-emerald-800",
+      pill: "bg-emerald-600 text-white",
       icon: CheckCircle2
     };
   }
 
   if (decision === "PARTICIPAR_COM_ATENCAO" || decision === "ANALISAR" || decision === "ANALISAR_MANUALMENTE") {
     return {
-      wrap: "border-amber-300/70 bg-amber-50/80 dark:border-amber-400/25 dark:bg-amber-400/10",
-      text: "text-amber-900 dark:text-amber-200",
+      wrap: "border-amber-300/70 bg-amber-50/80",
+      text: "text-amber-900",
       pill: "bg-amber-500 text-foreground",
       icon: Info
     };
   }
 
   return {
-    wrap: "border-rose-300/70 bg-rose-50 dark:border-rose-400/25 dark:bg-rose-400/10",
-    text: "text-rose-800 dark:text-rose-200",
-    pill: "bg-rose-600 text-foreground",
+    wrap: "border-rose-300/70 bg-rose-50",
+    text: "text-rose-800",
+    pill: "bg-rose-600 text-white",
     icon: ShieldAlert
   };
 }
@@ -623,9 +623,9 @@ function buildConsistencyRows(input: {
 
 function StatusBadge({ status }: { status: ConsistencyStatus }) {
   const styles: Record<ConsistencyStatus, string> = {
-    coerente: "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300",
-    divergente: "border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300",
-    pendente: "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300"
+    coerente: "border-emerald-300 bg-emerald-50 text-emerald-700",
+    divergente: "border-rose-300 bg-rose-50 text-rose-700",
+    pendente: "border-amber-300 bg-amber-50 text-amber-700"
   };
 
   const labels: Record<ConsistencyStatus, string> = {
@@ -639,9 +639,9 @@ function StatusBadge({ status }: { status: ConsistencyStatus }) {
 
 function TrustBadge({ trust }: { trust: TrustLevel }) {
   const styles: Record<TrustLevel, string> = {
-    ALTA: "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300",
-    MEDIA: "border-sky-300 bg-sky-50 text-sky-700 dark:border-sky-500/40 dark:bg-sky-500/10 dark:text-sky-300",
-    BAIXA: "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300"
+    ALTA: "border-emerald-300 bg-emerald-50 text-emerald-700",
+    MEDIA: "border-sky-300 bg-sky-50 text-sky-700",
+    BAIXA: "border-amber-300 bg-amber-50 text-amber-700"
   };
 
   return <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${styles[trust]}`}>{trust}</span>;
@@ -651,40 +651,40 @@ function ConsistencyPanel({ rows }: { rows: ConsistencyRow[] }) {
   const criticalRows = rows.filter((row) => row.status === "divergente");
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-card p-5 shadow-sm dark:border-border dark:bg-background">
+    <section className="rounded-2xl border border-slate-200 bg-card p-5 shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
             Controle de coerência
           </p>
-          <h2 className="mt-2 text-lg font-bold text-foreground dark:text-muted-foreground">Edital x PNCP em campos críticos</h2>
+          <h2 className="mt-2 text-lg font-bold text-foreground">Edital x PNCP em campos críticos</h2>
         </div>
-        <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${criticalRows.length > 0 ? "border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300" : "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300"}`}>
+        <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${criticalRows.length > 0 ? "border-rose-300 bg-rose-50 text-rose-700" : "border-emerald-300 bg-emerald-50 text-emerald-700"}`}>
           {criticalRows.length > 0 ? `${criticalRows.length} divergência(s)` : "Sem divergência crítica"}
         </span>
       </div>
 
       <div className="mt-4 space-y-3">
         {rows.map((row) => (
-          <article key={row.label} className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-card">
+          <article key={row.label} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-foreground dark:text-muted-foreground">{row.label}</h3>
+              <h3 className="text-sm font-semibold text-foreground">{row.label}</h3>
               <div className="flex items-center gap-2">
                 <StatusBadge status={row.status} />
                 <TrustBadge trust={row.trust} />
               </div>
             </div>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <div className="rounded-lg border border-slate-200 bg-card p-3 dark:border-white/10 dark:bg-background">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Edital</p>
-                <p className="mt-1 text-sm font-medium text-foreground dark:text-muted-foreground">{row.editalValue}</p>
+              <div className="rounded-lg border border-slate-200 bg-card p-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Edital</p>
+                <p className="mt-1 text-sm font-medium text-foreground">{row.editalValue}</p>
               </div>
-              <div className="rounded-lg border border-slate-200 bg-card p-3 dark:border-white/10 dark:bg-background">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">PNCP</p>
-                <p className="mt-1 text-sm font-medium text-foreground dark:text-muted-foreground">{row.pncpValue}</p>
+              <div className="rounded-lg border border-slate-200 bg-card p-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">PNCP</p>
+                <p className="mt-1 text-sm font-medium text-foreground">{row.pncpValue}</p>
               </div>
             </div>
-            <p className="mt-2 text-xs leading-5 text-muted-foreground">{row.note}</p>
+            <p className="mt-2 text-sm leading-5 text-muted-foreground">{row.note}</p>
           </article>
         ))}
       </div>
@@ -694,34 +694,34 @@ function ConsistencyPanel({ rows }: { rows: ConsistencyRow[] }) {
 
 function OperationalTimeline({ items }: { items: TimelineItem[] }) {
   const sourceStyle: Record<TimelineItem["source"], string> = {
-    PNCP: "border-sky-300 bg-sky-50 text-sky-700 dark:border-sky-500/40 dark:bg-sky-500/10 dark:text-sky-300",
-    Edital: "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300",
-    Fallback: "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300"
+    PNCP: "border-sky-300 bg-sky-50 text-sky-700",
+    Edital: "border-emerald-300 bg-emerald-50 text-emerald-700",
+    Fallback: "border-amber-300 bg-amber-50 text-amber-700"
   };
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-card p-5 shadow-sm dark:border-border dark:bg-background">
+    <section className="rounded-2xl border border-slate-200 bg-card p-5 shadow-sm">
       <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-700 dark:bg-card/10 dark:text-muted-foreground">
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
           <Clock3 className="h-5 w-5" />
         </span>
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Timeline operacional</p>
-          <h2 className="mt-1 text-lg font-bold text-foreground dark:text-muted-foreground">Marcos que guiam a operação</h2>
+          <h2 className="mt-1 text-lg font-bold text-foreground">Marcos que guiam a operação</h2>
         </div>
       </div>
 
       <div className="mt-4 space-y-3">
         {items.map((item) => (
-          <article key={item.label} className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-card">
+          <article key={item.label} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-semibold text-foreground dark:text-muted-foreground">{item.label}</p>
+              <p className="text-sm font-semibold text-foreground">{item.label}</p>
               <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${sourceStyle[item.source]}`}>
                 {item.source}
               </span>
             </div>
-            <p className="mt-1 text-sm font-medium text-foreground dark:text-muted-foreground">{item.value}</p>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">{item.note}</p>
+            <p className="mt-1 text-sm font-medium text-foreground">{item.value}</p>
+            <p className="mt-1 text-sm leading-5 text-muted-foreground">{item.note}</p>
           </article>
         ))}
       </div>
@@ -911,12 +911,12 @@ function formatSourceBadgeLabel({
 
 const DEAL_BREAKER_RISK_STYLE = {
   IMPEDITIVO: {
-    badge: "bg-red-900/60 text-red-300 border border-red-700/50",
+    badge: "bg-red-900/60 text-red-700 border border-red-700/50",
     icon: "✕",
     label: "IMPEDITIVO"
   },
   ATENCAO: {
-    badge: "bg-amber-900/50 text-amber-300 border border-amber-700/40",
+    badge: "bg-amber-900/50 text-amber-700 border border-amber-700/40",
     icon: "⚠",
     label: "ATENÇÃO"
   }
@@ -952,20 +952,20 @@ function DealBreakersPanel({ flags }: { flags: DealBreakerFlagView[] }) {
   const hasBlocker = impeditivos.length > 0;
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-card p-5 shadow-sm dark:border-border dark:bg-background">
+    <section className="rounded-2xl border border-slate-200 bg-card p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
             Pontos de atenção — Habilitação
           </p>
-          <h2 className="mt-1 text-lg font-bold text-foreground dark:text-muted-foreground">
+          <h2 className="mt-1 text-lg font-bold text-foreground">
             {hasBlocker
               ? `${impeditivos.length} exigência${impeditivos.length > 1 ? "s" : ""} potencialmente impeditiva${impeditivos.length > 1 ? "s" : ""}`
               : `${atencoes.length} ponto${atencoes.length > 1 ? "s" : ""} de verificação`}
           </h2>
         </div>
         <span
-          className={`rounded-full px-3 py-1 text-xs font-bold ${hasBlocker ? "bg-red-900/60 text-red-300 border border-red-700/50" : "bg-amber-900/40 text-amber-300 border border-amber-700/30"}`}
+          className={`rounded-full px-3 py-1 text-xs font-bold ${hasBlocker ? "bg-red-900/60 text-red-700 border border-red-700/50" : "bg-amber-900/40 text-amber-700 border border-amber-700/30"}`}
         >
           {hasBlocker ? "RISCO ALTO" : "VERIFICAR"}
         </span>
@@ -979,18 +979,18 @@ function DealBreakersPanel({ flags }: { flags: DealBreakerFlagView[] }) {
           return (
             <div
               key={flag.requirementId}
-              className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/5 dark:bg-card/[0.03]"
+              className="rounded-xl border border-slate-200 bg-slate-50 p-4"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${style.badge}`}>
                   {style.icon} {style.label}
                 </span>
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-muted-foreground dark:bg-slate-800 dark:text-muted-foreground">
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-muted-foreground">
                   {categoryLabel}
                 </span>
               </div>
-              <p className="mt-2 text-sm font-semibold text-card-foreground dark:text-muted-foreground">{flag.title}</p>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{flag.reason}</p>
+              <p className="mt-2 text-sm font-semibold text-card-foreground">{flag.title}</p>
+              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{flag.reason}</p>
             </div>
           );
         })}
@@ -1008,9 +1008,9 @@ const GO_NO_GO_DIMENSION_LABELS: Record<keyof Omit<GoNoGoScoreView, "total" | "t
 };
 
 const GO_NO_GO_TIER_STYLE = {
-  alto: { badge: "bg-emerald-400/15 text-emerald-300 border-emerald-400/30", bar: "bg-emerald-400" },
-  medio: { badge: "bg-amber-400/15 text-amber-300 border-amber-400/30", bar: "bg-amber-400" },
-  baixo: { badge: "bg-rose-400/15 text-rose-300 border-rose-400/30", bar: "bg-rose-400" }
+  alto: { badge: "bg-emerald-400/15 text-emerald-700 border-emerald-200", bar: "bg-emerald-400" },
+  medio: { badge: "bg-amber-50 text-amber-700 border-amber-200", bar: "bg-amber-400" },
+  baixo: { badge: "bg-rose-400/15 text-rose-700 border-rose-200", bar: "bg-rose-400" }
 };
 
 function GoNoGoScorePanel({ score }: { score: GoNoGoScoreView }) {
@@ -1018,16 +1018,16 @@ function GoNoGoScorePanel({ score }: { score: GoNoGoScoreView }) {
   const dimensions = (["objetoAderencia", "riscoHabilitacao", "viabilidadePrazo", "competitividade", "saudeContrato"] as const);
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-card p-5 shadow-sm dark:border-border dark:bg-background">
+    <section className="rounded-2xl border border-slate-200 bg-card p-5 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
             Score Go/No-Go
           </p>
-          <h2 className="mt-2 text-lg font-bold text-foreground dark:text-muted-foreground">Avaliação multidimensional</h2>
+          <h2 className="mt-2 text-lg font-bold text-foreground">Avaliação multidimensional</h2>
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-3xl font-bold text-foreground dark:text-muted-foreground">{score.total}<span className="text-base font-normal text-muted-foreground">/100</span></span>
+          <span className="text-3xl font-bold text-foreground">{score.total}<span className="text-base font-normal text-muted-foreground">/100</span></span>
           <span className={`rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-wide ${tierStyle.badge}`}>
             {score.tier === "alto" ? "Favorável" : score.tier === "medio" ? "Moderado" : "Desfavorável"}
           </span>
@@ -1041,16 +1041,16 @@ function GoNoGoScorePanel({ score }: { score: GoNoGoScoreView }) {
           return (
             <div key={key}>
               <div className="flex items-center justify-between text-sm">
-                <span className="font-medium text-foreground dark:text-muted-foreground">{GO_NO_GO_DIMENSION_LABELS[key]}</span>
+                <span className="font-medium text-foreground">{GO_NO_GO_DIMENSION_LABELS[key]}</span>
                 <span className="text-muted-foreground">{dim.score}/20</span>
               </div>
-              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-card">
+              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
                 <div
                   className={`h-full rounded-full ${GO_NO_GO_TIER_STYLE[dimTier].bar}`}
                   style={{ width: `${pct}%` }}
                 />
               </div>
-              <p className="mt-1 text-xs text-muted-foreground">{dim.reason}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{dim.reason}</p>
             </div>
           );
         })}
@@ -1076,24 +1076,24 @@ export function FactualAnalysisScreen({
 
     return (
       <main className="mx-auto max-w-5xl space-y-6 px-2 py-4 sm:px-0">
-        <section className="rounded-2xl border border-amber-400/30 bg-amber-400/10 p-6 shadow-sm">
+        <section className="rounded-2xl border border-amber-200 bg-amber-50 p-6 shadow-sm">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex gap-3">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-amber-500 text-foreground">
                 <AlertTriangle className="h-5 w-5" />
               </div>
               <div>
-                <div className="inline-flex rounded-full border border-amber-300/60 bg-amber-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-amber-900 dark:border-amber-300/40 dark:bg-amber-300/15 dark:text-amber-100">
+                <div className="inline-flex rounded-full border border-amber-300/60 bg-amber-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-amber-900">
                   {isPreparingFromAttachments
                     ? "Documentos encontrados"
                     : "Edital principal não identificado"}
                 </div>
-                <h1 className="mt-3 text-2xl font-bold text-card-foreground dark:text-muted-foreground">
+                <h1 className="mt-3 text-2xl font-bold text-card-foreground">
                   {isPreparingFromAttachments
                     ? "Preparando documentos oficiais."
                     : "Análise preliminar concluída."}
                 </h1>
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-amber-900/90 dark:text-amber-100/85">
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-amber-900/90">
                   {documentUnavailableMessage}
                 </p>
               </div>
@@ -1102,13 +1102,13 @@ export function FactualAnalysisScreen({
               analysisId={analysis.id}
               size="sm"
               variant="outline"
-              className="border-amber-300/70 text-amber-900 hover:bg-amber-100 dark:border-amber-300/50 dark:text-amber-100 dark:hover:bg-amber-300/10"
+              className="border-amber-300/70 text-amber-900 hover:bg-amber-100"
               idleLabel="Reprocessar documentos"
               pendingLabel="Reprocessando..."
             />
             <CorrectEditalUploadButton
               analysisId={analysis.id}
-              className="border-amber-300/70 text-amber-900 hover:bg-amber-100 dark:border-amber-300/50 dark:text-amber-100 dark:hover:bg-amber-300/10"
+              className="border-amber-300/70 text-amber-900 hover:bg-amber-100"
             />
           </div>
         </section>
@@ -1187,7 +1187,7 @@ export function FactualAnalysisScreen({
   // Redirect to AI Lab report page when professionalReport is available
   if (hasAiReport) {
     return (
-      <div className="min-h-screen bg-[#030712] flex items-center justify-center">
+      <div className="min-h-screen bg-card flex items-center justify-center">
         <div className="text-center">
           <Loader2 className="w-8 h-8 animate-spin text-indigo-400 mx-auto mb-4" />
           <p className="text-gray-400">Redirecionando para o relatório...</p>
@@ -1199,10 +1199,10 @@ export function FactualAnalysisScreen({
   // If AI Lab snapshot exists but no professionalReport yet, show loading
   if (aiInsight && !aiInsight.professionalReport && isPolling && !pollTimeout) {
     return (
-      <div className="min-h-screen bg-[#030712] flex items-center justify-center">
+      <div className="min-h-screen bg-card flex items-center justify-center">
         <div className="text-center max-w-md">
           <Loader2 className="w-10 h-10 animate-spin text-indigo-400 mx-auto mb-6" />
-          <h2 className="text-lg font-bold text-white mb-2">Análise em processamento</h2>
+          <h2 className="text-lg font-bold text-foreground mb-2">Análise em processamento</h2>
           <p className="text-gray-400 text-sm">O AI Lab está gerando o relatório completo. Isso pode levar alguns minutos.</p>
           <div className="mt-6 space-y-2 text-left max-w-xs mx-auto">
             <div className="flex items-center gap-2 text-xs text-gray-500">
@@ -1234,10 +1234,10 @@ export function FactualAnalysisScreen({
   // While AI Lab is still processing and no snapshot yet, show loading
   if (isPolling) {
     return (
-      <div className="min-h-screen bg-[#030712] flex items-center justify-center">
+      <div className="min-h-screen bg-card flex items-center justify-center">
         <div className="text-center max-w-md">
           <Loader2 className="w-10 h-10 animate-spin text-indigo-400 mx-auto mb-6" />
-          <h2 className="text-lg font-bold text-white mb-2">Analisando edital com IA</h2>
+          <h2 className="text-lg font-bold text-foreground mb-2">Analisando edital com IA</h2>
           <p className="text-gray-400 text-sm">O AI Lab esta processando o edital. Isso pode levar ate 2 minutos.</p>
           <div className="mt-6 space-y-2 text-left max-w-xs mx-auto">
             <div className="flex items-center gap-2 text-xs text-gray-500">
@@ -1294,12 +1294,12 @@ export function FactualAnalysisScreen({
   // Sem fallback de "análise preliminar" — somente o relatório do AI Lab é válido.
   if (analysisFailed) {
     return (
-      <div className="min-h-screen bg-[#030712] flex items-center justify-center">
+      <div className="min-h-screen bg-card flex items-center justify-center">
         <div className="text-center max-w-md">
           <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-rose-500/10">
-            <AlertCircle className="h-8 w-8 text-rose-400" />
+            <AlertCircle className="h-8 w-8 text-rose-600" />
           </div>
-          <h2 className="text-xl font-bold text-white mb-2">Análise não concluída</h2>
+          <h2 className="text-xl font-bold text-foreground mb-2">Análise não concluída</h2>
           <p className="text-gray-400 text-sm leading-6 mb-6">
             O pipeline de análise encontrou um problema e não conseguiu gerar o relatório. Tente reenviar o edital para nova tentativa. Se o problema persistir, verifique os logs do servidor.
           </p>
@@ -1307,7 +1307,7 @@ export function FactualAnalysisScreen({
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-foreground transition hover:bg-indigo-700"
             >
               Tentar novamente
             </button>
@@ -1325,12 +1325,12 @@ export function FactualAnalysisScreen({
   }
 
   return (
-    <div className="min-h-screen bg-[#030712] flex items-center justify-center">
+    <div className="min-h-screen bg-card flex items-center justify-center">
       <div className="text-center max-w-md">
         <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-indigo-500/10">
           <Loader2 className="h-8 w-8 text-indigo-400 animate-spin" />
         </div>
-        <h2 className="text-xl font-bold text-white mb-2">Aguardando análise do AI Lab</h2>
+        <h2 className="text-xl font-bold text-foreground mb-2">Aguardando análise do AI Lab</h2>
         <p className="text-gray-400 text-sm leading-6 mb-6">
           O relatório profissional está sendo gerado. Isso pode levar até 2 minutos. A página será atualizada automaticamente quando estiver pronto.
         </p>
@@ -1338,14 +1338,14 @@ export function FactualAnalysisScreen({
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-foreground transition hover:bg-indigo-700"
           >
             <Loader2 className="h-4 w-4" />
             Recarregar
           </button>
           <a
             href="/opportunities"
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-card/5 px-5 py-2.5 text-sm font-semibold text-gray-300 transition hover:bg-card/10"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-card/5 px-5 py-2.5 text-sm font-semibold text-gray-300 transition hover:bg-muted/50"
           >
             Voltar
           </a>
@@ -1367,17 +1367,17 @@ function ExecutiveMetric({
   detail: string;
 }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-card p-4 shadow-sm dark:border-white/10 dark:bg-background/80">
+    <div className="rounded-2xl border border-slate-200 bg-card p-4 shadow-sm">
       <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-muted-foreground dark:bg-card/10 dark:text-muted-foreground">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-muted-foreground">
           {icon}
         </div>
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">{label}</p>
-          <p className="mt-1 truncate text-base font-bold text-foreground dark:text-muted-foreground">{value}</p>
+          <p className="mt-1 truncate text-base font-bold text-foreground">{value}</p>
         </div>
       </div>
-      <p className="mt-3 text-xs leading-5 text-muted-foreground">{detail}</p>
+      <p className="mt-3 text-sm leading-5 text-muted-foreground">{detail}</p>
     </div>
   );
 }
@@ -1398,10 +1398,10 @@ function DecisionInsightPanel({
   const ListTag = ordered ? "ol" : "ul";
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-card p-5 shadow-sm dark:border-border dark:bg-background">
+    <section className="rounded-2xl border border-slate-200 bg-card p-5 shadow-sm">
       <div className="flex items-center gap-3">
         {icon}
-        <h2 className="text-lg font-bold text-foreground dark:text-muted-foreground">{title}</h2>
+        <h2 className="text-lg font-bold text-foreground">{title}</h2>
       </div>
       {items.length === 0 ? (
         <p className="mt-4 text-sm leading-6 text-muted-foreground">{empty}</p>
@@ -1410,7 +1410,7 @@ function DecisionInsightPanel({
           {items.map((item, index) => (
             <li key={`${title}-${item}`} className="flex gap-3 text-sm leading-6 text-muted-foreground">
               {ordered ? (
-                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-xs font-semibold text-muted-foreground dark:border-white/10 dark:bg-card/5 dark:text-muted-foreground">
+                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-xs font-semibold text-muted-foreground">
                   {index + 1}
                 </span>
               ) : (
@@ -1437,10 +1437,10 @@ function BasicInfo({
   className?: string;
 }) {
   return (
-    <div className={`rounded-xl border border-slate-200 bg-card p-4 dark:border-border dark:bg-card ${className ?? ""}`}>
+    <div className={`rounded-xl border border-slate-200 bg-card p-4 ${className ?? ""}`}>
       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className="mt-1 text-sm font-semibold text-foreground dark:text-muted-foreground">{value}</p>
-      {note ? <p className="mt-1 text-xs leading-5 text-muted-foreground">{note}</p> : null}
+      <p className="mt-1 text-sm font-semibold text-foreground">{value}</p>
+      {note ? <p className="mt-1 text-sm leading-5 text-muted-foreground">{note}</p> : null}
     </div>
   );
 }
@@ -1523,26 +1523,26 @@ function FactualQualityGatePanel({
   const isBlocked = reportStatus === "DRAFT";
 
   const statusBadgeClass = isBlocked
-    ? "border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300"
-    : "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300";
+    ? "border-rose-300 bg-rose-50 text-rose-700"
+    : "border-emerald-300 bg-emerald-50 text-emerald-700";
 
   const sectionBadgeClass: Record<FactualGateSectionItem["status"], string> = {
     PASSOU:
-      "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300",
+      "border-emerald-300 bg-emerald-50 text-emerald-700",
     ATENCAO:
-      "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300",
+      "border-amber-300 bg-amber-50 text-amber-700",
     BLOQUEIO:
-      "border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300"
+      "border-rose-300 bg-rose-50 text-rose-700"
   };
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-card p-6 shadow-sm dark:border-border dark:bg-background">
+    <section className="rounded-2xl border border-slate-200 bg-card p-6 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
             Gate factual da análise
           </p>
-          <h3 className="mt-2 text-lg font-bold text-foreground dark:text-muted-foreground">
+          <h3 className="mt-2 text-lg font-bold text-foreground">
             Validação automática de qualidade antes da publicação
           </h3>
         </div>
@@ -1552,28 +1552,28 @@ function FactualQualityGatePanel({
       </div>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-card">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Passou</p>
-          <p className="mt-1 text-xl font-bold text-foreground dark:text-muted-foreground">{passedSections.length}</p>
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Passou</p>
+          <p className="mt-1 text-xl font-bold text-foreground">{passedSections.length}</p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-card">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Atenção</p>
-          <p className="mt-1 text-xl font-bold text-foreground dark:text-muted-foreground">{attentionSections.length}</p>
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Atenção</p>
+          <p className="mt-1 text-xl font-bold text-foreground">{attentionSections.length}</p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-card">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Bloqueio</p>
-          <p className="mt-1 text-xl font-bold text-foreground dark:text-muted-foreground">{blockedSections.length}</p>
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Bloqueio</p>
+          <p className="mt-1 text-xl font-bold text-foreground">{blockedSections.length}</p>
         </div>
       </div>
 
       {blockedReasons.length > 0 ? (
-        <div className="mt-4 rounded-xl border border-rose-300/60 bg-rose-50 p-4 dark:border-rose-500/30 dark:bg-rose-500/10">
-          <p className="text-xs font-semibold uppercase tracking-wide text-rose-700 dark:text-rose-300">
+        <div className="mt-4 rounded-xl border border-rose-300/60 bg-rose-50 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-rose-700">
             Motivos do bloqueio
           </p>
           <ul className="mt-2 space-y-2">
             {blockedReasons.map((reason) => (
-              <li key={reason} className="flex gap-2 text-sm leading-6 text-rose-700 dark:text-rose-200">
+              <li key={reason} className="flex gap-2 text-sm leading-6 text-rose-700">
                 <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-rose-400" />
                 <span>{reason}</span>
               </li>
@@ -1590,8 +1590,8 @@ function FactualQualityGatePanel({
               onClick={() => setOnlyBlocked(false)}
               className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
                 !onlyBlocked
-                  ? "border-sky-300 bg-sky-50 text-sky-700 dark:border-sky-500/40 dark:bg-sky-500/10 dark:text-sky-300"
-                  : "border-slate-300 bg-card text-muted-foreground dark:border-white/10 dark:bg-card dark:text-muted-foreground"
+                  ? "border-sky-300 bg-sky-50 text-sky-700"
+                  : "border-slate-300 bg-card text-muted-foreground"
               }`}
             >
               Todas as seções
@@ -1601,8 +1601,8 @@ function FactualQualityGatePanel({
               onClick={() => setOnlyBlocked(true)}
               className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
                 onlyBlocked
-                  ? "border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300"
-                  : "border-slate-300 bg-card text-muted-foreground dark:border-white/10 dark:bg-card dark:text-muted-foreground"
+                  ? "border-rose-300 bg-rose-50 text-rose-700"
+                  : "border-slate-300 bg-card text-muted-foreground"
               }`}
             >
               Mostrar só bloqueios
@@ -1610,20 +1610,20 @@ function FactualQualityGatePanel({
           </div>
 
           {visibleSections.length === 0 ? (
-            <div className="rounded-xl border border-emerald-300/50 bg-emerald-50 p-4 text-sm text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+            <div className="rounded-xl border border-emerald-300/50 bg-emerald-50 p-4 text-sm text-emerald-700">
               Nenhuma seção está bloqueada nesta análise.
             </div>
           ) : null}
 
           {visibleSections.map((section) => (
-            <article key={section.section} className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-card">
+            <article key={section.section} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-sm font-semibold text-foreground dark:text-muted-foreground">{section.section}</h4>
+                <h4 className="text-sm font-semibold text-foreground">{section.section}</h4>
                 <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${sectionBadgeClass[section.status]}`}>
                   {section.status}
                 </span>
               </div>
-              <p className="mt-2 text-xs leading-5 text-muted-foreground">{section.reason}</p>
+              <p className="mt-2 text-sm leading-5 text-muted-foreground">{section.reason}</p>
             </article>
           ))}
         </div>
@@ -1634,15 +1634,15 @@ function FactualQualityGatePanel({
 
 function TenSectionAnalysis({ sections }: { sections: SectionAnalysisItem[] }) {
   const statusLabel: Record<SectionStatus, { label: string; color: string }> = {
-    OK: { label: "OK", color: "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-400/10 dark:text-emerald-300 dark:border-emerald-400/20" },
-    ATENCAO: { label: "Atenção", color: "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-400/10 dark:text-amber-300 dark:border-amber-400/20" },
-    RISCO: { label: "Risco", color: "bg-rose-100 text-rose-800 border-rose-200 dark:bg-rose-400/10 dark:text-rose-300 dark:border-rose-400/20" },
-    INSUFICIENTE: { label: "Insuficiente", color: "bg-slate-100 text-muted-foreground border-slate-200 dark:bg-slate-400/10 dark:text-muted-foreground dark:border-slate-400/20" },
+    OK: { label: "OK", color: "bg-emerald-100 text-emerald-800 border-emerald-200" },
+    ATENCAO: { label: "Atenção", color: "bg-amber-100 text-amber-800 border-amber-200" },
+    RISCO: { label: "Risco", color: "bg-rose-100 text-rose-800 border-rose-200" },
+    INSUFICIENTE: { label: "Insuficiente", color: "bg-slate-100 text-muted-foreground border-slate-200" },
   };
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-card p-6 shadow-sm dark:border-border dark:bg-background print:border print:border-[#CBD5E1] print:bg-card print:shadow-none">
-      <h3 className="text-lg font-bold text-foreground dark:text-muted-foreground print:text-foreground">
+    <section className="rounded-2xl border border-slate-200 bg-card p-6 shadow-sm print:border print:border-border print:bg-card print:shadow-none">
+      <h3 className="text-lg font-bold text-foreground print:text-foreground">
         Análise por seções
       </h3>
       <p className="mt-1 text-sm text-muted-foreground print:text-muted-foreground">
@@ -1654,14 +1654,14 @@ function TenSectionAnalysis({ sections }: { sections: SectionAnalysisItem[] }) {
           return (
             <div
               key={item.section}
-              className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 dark:border-border dark:bg-card/50 print:border print:border-[#E2E8F0] print:bg-card"
+              className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 print:border print:border-border print:bg-card"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-200 text-xs font-bold text-muted-foreground dark:bg-slate-700 dark:text-muted-foreground">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-200 text-xs font-bold text-muted-foreground">
                     {index + 1}
                   </span>
-                  <h4 className="text-sm font-semibold text-foreground dark:text-muted-foreground">
+                  <h4 className="text-sm font-semibold text-foreground">
                     {item.section}
                   </h4>
                 </div>

@@ -3,7 +3,6 @@ import { Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 
 import { NotificationsBellButton } from "@/components/layout/notifications-bell-button";
 import { UserAccountMenu } from "@/components/layout/user-account-menu";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -92,7 +91,7 @@ export const AppHeader = memo(function AppHeader({
           {hasPageHeading && (
             <div className="min-w-0">
               {pageEyebrow && (
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                   {pageEyebrow}
                 </p>
               )}
@@ -114,9 +113,6 @@ export const AppHeader = memo(function AppHeader({
           <div className="hidden items-center gap-2 rounded-lg border border-border/60 bg-muted/40 px-2.5 py-1 text-xs text-muted-foreground sm:flex">
             <span className="capitalize">{today || "Carregando data"}</span>
           </div>
-
-          {/* Theme toggle */}
-          <ThemeToggle />
 
           {/* Notifications */}
           <NotificationsBellButton />

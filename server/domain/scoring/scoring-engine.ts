@@ -44,7 +44,7 @@ export function computeTopFatores(features: ScoringFeatures): ScoringFator[] {
       direcao: features.diasParaEncerrar >= 15 ? "positivo" : "negativo",
     },
     {
-      nome: "Fit técnico com objeto",
+      nome: "Compatibilidade técnica com o objeto",
       peso: features.fitTecnologico,
       direcao: features.fitTecnologico >= 0.5 ? "positivo" : "negativo",
     },

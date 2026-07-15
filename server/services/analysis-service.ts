@@ -4977,11 +4977,11 @@ async function generateAiLabInsight(input: {
     return null;
   }
 
-  // CRITICAL FIX: Even if AI Lab returns status "failed", if we have a professionalReport,
-  // we should still use the result. The AI Lab may have completed the analysis but returned
-  // a failed status for other reasons (timeout, partial failure, etc.)
-  if (result.status === "failed" && !result.professionalReport) {
-    analysisLogger.warn("AI Lab returned failed status without professionalReport, discarding.", {
+  // CRITICAL FIX: Even if AI Lab returns status "failed", if we have a professionalReport
+  // OR valid analysis content (decision, summary, risks), we should still use the result.
+  // The AI Lab may have completed the analysis but returned a failed status for other reasons.
+  if (result.status === "failed" && !result.professionalReport && !result.summary && result.risks.length === 0) {
+    analysisLogger.warn("AI Lab returned failed status without useful content, discarding.", {
       analysisId: input.analysisId,
     });
     return null;
@@ -5001,6 +5001,17 @@ async function generateAiLabInsight(input: {
   });
 
   // Mapeia a resposta do AI Lab para o formato AiAnalysisInsight
+  // If no professionalReport but we have valid content, generate a synthetic one
+  const professionalReport = result.professionalReport ?? (result.summary || result.risks.length > 0 ? {
+    executiveSummary: result.summary || "Análise concluída via AI Lab.",
+    decision: result.decision,
+    confidence: result.confidence,
+    risks: result.risks,
+    requirements: result.requirements,
+    generatedAt: new Date().toISOString(),
+    source: "ai-lab-synthetic",
+  } : undefined);
+
   const insight: AiAnalysisInsight = {
     provider: "deepseek" as const,
     model: "ai-lab-analysis",
@@ -5010,7 +5021,7 @@ async function generateAiLabInsight(input: {
     manualReviewFocus: result.requirements,
     appealSupportPoints: [],
     nextSteps: [],
-    professionalReport: result.professionalReport ?? undefined,
+    professionalReport: professionalReport as Record<string, unknown> | undefined,
     cautionNote: "Análise gerada via AI Lab. Valide os pontos críticos no edital oficial.",
     sectionAnalyses: [],
   };

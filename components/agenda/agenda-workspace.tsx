@@ -18,6 +18,7 @@ import {
   MapPin,
   Loader2,
   Plus,
+  ThumbsDown,
   Trophy,
   X
 } from "lucide-react";
@@ -136,6 +137,7 @@ export function AgendaWorkspace() {
   const [selectedEvent, setSelectedEvent] = useState<AgendaItem | null>(null);
   const [movingToOpportunities, setMovingToOpportunities] = useState<Record<string, true>>({});
   const [markingWon, setMarkingWon] = useState<Record<string, true>>({});
+  const [markingLost, setMarkingLost] = useState<Record<string, true>>({});
   const [isPending, startTransition] = useTransition();
   const addControl = searchParams?.get("add")?.trim();
   const addManyParam = searchParams?.get("addMany") ?? "";
@@ -301,6 +303,26 @@ export function AgendaWorkspace() {
     }
   }
 
+  async function markLost(item: AgendaItem) {
+    if (markingLost[item.id]) return;
+    setMarkingLost((current) => ({ ...current, [item.id]: true }));
+    setItems((current) => current.filter((entry) => entry.id !== item.id));
+    try {
+      await fetch("/api/agenda", {
+        method: "DELETE",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: item.id })
+      });
+      toast.info("Licitação removida da agenda.");
+    } catch (error) {
+      toast.error("Falha ao remover licitação. Tente novamente.");
+      await loadAgenda();
+    } finally {
+      setMarkingLost((current) => { const next = { ...current }; delete next[item.id]; return next; });
+    }
+  }
+
   function handleEventClick(info: EventClickArg) {
     setSelectedEvent(info.event.extendedProps as AgendaItem);
   }
@@ -375,7 +397,7 @@ export function AgendaWorkspace() {
             type="button"
             size="sm"
             variant="outline"
-            className="h-9 gap-1.5 rounded-xl border-white/10 bg-card/[0.04] text-xs text-muted-foreground hover:bg-card/[0.08]"
+            className="h-9 gap-1.5 rounded-xl text-xs"
             onClick={handleExportIcs}
           >
             <CalendarDays className="h-3.5 w-3.5" />
@@ -385,7 +407,7 @@ export function AgendaWorkspace() {
             type="button"
             size="sm"
             variant="outline"
-            className="h-9 gap-1.5 rounded-xl border-white/10 bg-card/[0.04] text-xs text-muted-foreground hover:bg-card/[0.08]"
+            className="h-9 gap-1.5 rounded-xl text-xs"
             onClick={() => {
               const webcalUrl = `${window.location.origin}/api/agenda?format=ics`;
               void navigator.clipboard.writeText(webcalUrl);
@@ -398,7 +420,7 @@ export function AgendaWorkspace() {
           <Button
             type="button"
             size="sm"
-            className="h-9 gap-1.5 rounded-xl bg-blue-600 text-xs text-foreground hover:bg-blue-500"
+            className="h-9 gap-1.5 rounded-xl bg-blue-600 text-xs text-white hover:bg-blue-500"
             onClick={() => router.push("/radar" as Route)}
           >
             <Plus className="h-3.5 w-3.5" />
@@ -408,17 +430,17 @@ export function AgendaWorkspace() {
       </header>
 
       {message ? (
-        <div className="rounded-xl border border-blue-300 bg-blue-100 px-4 py-3 text-sm text-blue-900 dark:border-blue-400/25 dark:bg-blue-400/10 dark:text-blue-100">
+        <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-700">
           <div className="flex items-center justify-between gap-2">
             <span>{message}</span>
-            <button type="button" onClick={() => setMessage(null)} className="shrink-0 rounded-full p-1 hover:bg-blue-200/70 dark:hover:bg-blue-400/20">
+            <button type="button" onClick={() => setMessage(null)} className="shrink-0 rounded-full p-1 hover:bg-blue-100">
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
       ) : null}
 
-      <div className="rounded-2xl bg-[bg-slate-950] p-4 shadow-sm shadow-black/30">
+      <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
         {loading ? (
           <div className="flex items-center gap-2 px-4 py-12 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -464,12 +486,12 @@ export function AgendaWorkspace() {
 
       {selectedEvent ? (
         <>
-          <div className="fixed inset-0 z-40 bg-black/60" onClick={() => setSelectedEvent(null)} />
-          <div className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-lg rounded-2xl border border-white/10 bg-card p-5 shadow-2xl sm:inset-x-auto sm:left-1/2 sm:right-auto sm:top-1/2 sm:w-full sm:-translate-x-1/2 sm:-translate-y-1/2 sm:bottom-auto">
+          <div className="fixed inset-0 z-40 bg-black/50" onClick={() => setSelectedEvent(null)} />
+          <div className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-lg rounded-2xl border border-border bg-card p-5 shadow-2xl sm:inset-x-auto sm:left-1/2 sm:right-auto sm:top-1/2 sm:w-full sm:-translate-x-1/2 sm:-translate-y-1/2 sm:bottom-auto">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="text-lg font-semibold text-foreground">{selectedEvent.title}</h2>
-                <p className="mt-1 text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
+                <p className="mt-1 text-xs uppercase tracking-[0.12em] text-muted-foreground">
                   {formatStatus(selectedEvent.status)}
                 </p>
                 {selectedEvent.agency ? (
@@ -479,7 +501,7 @@ export function AgendaWorkspace() {
                   <p className="text-xs text-muted-foreground">{selectedEvent.modality}</p>
                 ) : null}
                 {selectedEvent.estimatedValue ? (
-                  <p className="mt-2 text-4xl font-semibold leading-none text-emerald-300">
+                  <p className="mt-2 text-4xl font-semibold leading-none text-emerald-600">
                     {formatCurrencyBRL(selectedEvent.estimatedValue)}
                   </p>
                 ) : null}
@@ -507,7 +529,7 @@ export function AgendaWorkspace() {
               </div>
               <button
                 type="button"
-                className="rounded-full p-1 text-muted-foreground hover:bg-card/10 hover:text-foreground"
+                className="rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
                 onClick={() => setSelectedEvent(null)}
               >
                 <X className="h-4 w-4" />
@@ -535,8 +557,8 @@ export function AgendaWorkspace() {
                     className={cn(
                       "h-8 rounded-lg text-xs",
                       selectedEvent.status === status
-                        ? "bg-card/10 text-foreground"
-                        : "text-muted-foreground hover:bg-card/[0.06] hover:text-foreground"
+                        ? "bg-muted text-foreground"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
                     )}
                     onClick={() => { void setStatus(selectedEvent, status); setSelectedEvent(null); }}
                   >
@@ -545,14 +567,14 @@ export function AgendaWorkspace() {
                 ))}
               </div>
 
-              <hr className="border-white/10" />
+              <hr className="border-border" />
 
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <Button
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="h-9 w-full justify-start gap-2 rounded-xl border-white/10 bg-card/[0.03] text-xs text-muted-foreground hover:bg-card/[0.08]"
+                  className="h-9 w-full justify-start gap-2 rounded-xl text-xs"
                   disabled={Boolean(movingToOpportunities[selectedEvent.id])}
                   onClick={() => { void moveToOpportunities(selectedEvent); setSelectedEvent(null); }}
                 >
@@ -565,7 +587,7 @@ export function AgendaWorkspace() {
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="h-9 w-full justify-start gap-2 rounded-xl border-white/10 bg-card/[0.03] text-xs text-muted-foreground hover:bg-card/[0.08]"
+                    className="h-9 w-full justify-start gap-2 rounded-xl text-xs"
                     onClick={() => window.open(selectedEvent.radarUrl!, "_blank", "noopener,noreferrer")}
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
@@ -578,7 +600,7 @@ export function AgendaWorkspace() {
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="h-9 w-full justify-start gap-2 rounded-xl border-white/10 bg-card/[0.03] text-xs text-muted-foreground hover:bg-card/[0.08] sm:col-span-2"
+                    className="h-9 w-full justify-start gap-2 rounded-xl text-xs sm:col-span-2"
                     onClick={() => window.open(selectedEvent.officialUrl!, "_blank", "noopener,noreferrer")}
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
@@ -592,24 +614,35 @@ export function AgendaWorkspace() {
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="flex-1 h-9 justify-center gap-1.5 rounded-xl border-white/10 bg-card/[0.03] text-xs text-muted-foreground hover:bg-card/[0.08]"
-                  onClick={() => { void setStatus(selectedEvent, "DONE"); setSelectedEvent(null); }}
+                  className="flex-1 h-9 justify-center gap-1.5 rounded-xl border-emerald-200 bg-emerald-50 text-xs text-emerald-700 hover:bg-emerald-100"
+                  disabled={Boolean(markingWon[selectedEvent.id])}
+                  onClick={() => { void markWon(selectedEvent); setSelectedEvent(null); }}
                 >
-                  <Check className="h-3.5 w-3.5" />
-                  Concluir
+                  <Trophy className="h-3.5 w-3.5" />
+                  {markingWon[selectedEvent.id] ? "..." : "Vencemos"}
                 </Button>
                 <Button
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="flex-1 h-9 justify-center gap-1.5 rounded-xl border-amber-400/30 bg-amber-400/[0.05] text-xs text-amber-300 hover:bg-amber-400/[0.12]"
-                  disabled={Boolean(markingWon[selectedEvent.id])}
-                  onClick={() => { void markWon(selectedEvent); setSelectedEvent(null); }}
+                  className="flex-1 h-9 justify-center gap-1.5 rounded-xl border-red-200 bg-red-50 text-xs text-red-700 hover:bg-red-100"
+                  disabled={Boolean(markingLost[selectedEvent.id])}
+                  onClick={() => { void markLost(selectedEvent); setSelectedEvent(null); }}
                 >
-                  <Trophy className="h-3.5 w-3.5" />
-                  {markingWon[selectedEvent.id] ? "..." : "Ganhou!"}
+                  <ThumbsDown className="h-3.5 w-3.5" />
+                  {markingLost[selectedEvent.id] ? "..." : "Perdemos"}
                 </Button>
               </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-8 w-full justify-center gap-1.5 rounded-xl text-xs text-muted-foreground hover:text-foreground"
+                onClick={() => { void setStatus(selectedEvent, "DONE"); setSelectedEvent(null); }}
+              >
+                <Check className="h-3.5 w-3.5" />
+                Concluir sem resultado
+              </Button>
             </div>
           </div>
         </>

@@ -50,20 +50,22 @@ const supportedModalities = [
 ] as const;
 
 const modalityMatchers: Array<{ tokens: string[]; modality: (typeof supportedModalities)[number] }> = [
-  { tokens: ["pregao eletronico", "pregao eletrônico"], modality: "Pregao Eletronico" },
-  { tokens: ["pregao presencial"], modality: "Pregao Presencial" },
-  { tokens: ["pregao"], modality: "Pregao Eletronico" },
-  { tokens: ["concorrencia", "concorrência"], modality: "Concorrencia" },
-  { tokens: ["dispensa"], modality: "Dispensa" },
-  { tokens: ["inexigibilidade"], modality: "Inexigibilidade" },
-  { tokens: ["credenciamento"], modality: "Credenciamento" },
+  // Compound phrases first — they win over single-word fallbacks.
+  { tokens: ["dialogo competitivo", "diálogo competitivo"], modality: "Dialogo Competitivo" },
   { tokens: ["manifestacao de interesse", "manifestação de interesse"], modality: "Manifestacao de Interesse" },
   { tokens: ["pre-qualificacao", "pre qualificacao", "pré-qualificação"], modality: "Pre-qualificacao" },
   { tokens: ["leilao eletronico", "leilão eletrônico"], modality: "Leilao Eletronico" },
   { tokens: ["leilao presencial", "leilão presencial"], modality: "Leilao Presencial" },
+  { tokens: ["pregao presencial"], modality: "Pregao Presencial" },
+  { tokens: ["pregao eletronico", "pregao eletrônico"], modality: "Pregao Eletronico" },
+  // Single-word fallbacks — only match when no compound phrase applies.
+  { tokens: ["pregao"], modality: "Pregao Eletronico" },
   { tokens: ["leilao", "leilão"], modality: "Leilao" },
-  { tokens: ["concurso"], modality: "Concurso" },
-  { tokens: ["dialogo competitivo", "diálogo competitivo"], modality: "Dialogo Competitivo" }
+  { tokens: ["concorrencia", "concorrência"], modality: "Concorrencia" },
+  { tokens: ["dispensa"], modality: "Dispensa" },
+  { tokens: ["inexigibilidade"], modality: "Inexigibilidade" },
+  { tokens: ["credenciamento"], modality: "Credenciamento" },
+  { tokens: ["concurso"], modality: "Concurso" }
 ];
 
 const stateAliases: Array<{ uf: string; aliases: string[] }> = [
@@ -206,13 +208,24 @@ function inferUfFromText(normalizedQuery: string) {
 }
 
 function inferModalityFromText(normalizedQuery: string) {
+  // Prefer matches with the most tokens (compound phrases win over
+  // single-word fallbacks even if the array order suggests otherwise).
+  let best: { tokenCount: number; modality: (typeof supportedModalities)[number] } | null = null;
   for (const matcher of modalityMatchers) {
-    if (matcher.tokens.some((token) => containsTerm(normalizedQuery, token))) {
-      return matcher.modality;
+    const matchedTokens = matcher.tokens.filter((token) =>
+      containsTerm(normalizedQuery, token)
+    );
+    if (matchedTokens.length === 0) continue;
+    const tokenCount = matchedTokens.reduce(
+      (acc, t) => acc + t.split(/\s+/).length,
+      0
+    );
+    if (!best || tokenCount > best.tokenCount) {
+      best = { tokenCount, modality: matcher.modality };
     }
   }
 
-  return null;
+  return best?.modality ?? null;
 }
 
 function inferCityFromQuery(rawQuery: string) {

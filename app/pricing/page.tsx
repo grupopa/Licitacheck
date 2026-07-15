@@ -82,7 +82,7 @@ export default async function PricingPage() {
         <section className="grid gap-4 lg:grid-cols-3">
           {planGuides.map((guide) => (
             <article key={guide.title} className="surface-strong rounded-[24px] p-5">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
                 {guide.title}
               </p>
               <p className="mt-3 text-base font-semibold text-card-foreground">{guide.profile}</p>

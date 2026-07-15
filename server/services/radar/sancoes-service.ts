@@ -42,9 +42,9 @@ async function fetchWithTimeout(url: string, options: RequestInit = {}): Promise
  * e CNEP (Cadastro Nacional de Empresas Punidas) via Portal da Transparência.
  */
 async function consultarCeisCnef(cnpj: string): Promise<{ ceis?: ResultadoSancoes["ceis"]; cnef?: ResultadoSancoes["cnef"] }> {
-  const apiKey = process.env.PORTAL_TRANSPARENCIA_API_KEY;
+  const apiKey = process.env.TRANSPARENCIA_API_TOKEN;
   if (!apiKey) {
-    logger.warn("PORTAL_TRANSPARENCIA_API_KEY not configured - skipping CEIS/CNEP check");
+    logger.warn("TRANSPARENCIA_API_TOKEN not configured - skipping CEIS/CNEP check");
     return {};
   }
 

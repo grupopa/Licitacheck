@@ -45,11 +45,11 @@ export function RadarLocationBanner({
   return (
     <div
       className={cn(
-        "flex items-center gap-2 rounded-2xl border border-sky-200 bg-sky-50/95 px-4 py-2.5 text-sky-950 shadow-sm shadow-sky-100/60 dark:border-blue-400/20 dark:bg-blue-500/10 dark:text-blue-50 dark:shadow-none",
+        "flex items-center gap-2 rounded-2xl border border-sky-200 bg-sky-50/95 px-4 py-2.5 text-sky-950 shadow-sm shadow-sky-100/60",
         className
       )}
     >
-      <MapPin className="h-4 w-4 shrink-0 text-sky-600 dark:text-blue-300" />
+      <MapPin className="h-4 w-4 shrink-0 text-sky-600" />
       <span className="min-w-0 text-sm font-medium text-current">
         {hasBusinessLocation && !preferencesCity.trim() ? (
           <>
@@ -67,7 +67,7 @@ export function RadarLocationBanner({
         <button
           type="button"
           onClick={onClearLocation}
-          className="ml-auto shrink-0 rounded-full p-1 text-sky-600 transition hover:bg-sky-100 hover:text-sky-900 dark:text-blue-300 dark:hover:bg-blue-500/20 dark:hover:text-blue-100"
+          className="ml-auto shrink-0 rounded-full p-1 text-sky-600 transition hover:bg-sky-100 hover:text-sky-900"
           aria-label="Limpar localizacao"
         >
           <X className="h-3.5 w-3.5" />

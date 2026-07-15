@@ -21,32 +21,32 @@ const config: Record<
 > = {
   OPEN: {
     label: "Em andamento",
-    className: "bg-blue-50 text-blue-600 border-blue-200 dark:bg-blue-950/30 dark:text-blue-400 dark:border-blue-800",
+    className: "bg-blue-50 text-blue-600 border-blue-200",
     icon: Clock
   },
   PENDING_REVIEW: {
     label: "Revisão pendente",
-    className: "bg-amber-50 text-amber-600 border-amber-200 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-800",
+    className: "bg-amber-50 text-amber-600 border-amber-200",
     icon: AlertTriangle
   },
   COMPLETED: {
     label: "Concluída",
-    className: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-400 dark:border-emerald-800",
+    className: "bg-emerald-50 text-emerald-700 border-emerald-200",
     icon: CheckCircle2
   },
   COMPLIANT: {
     label: "Conforme",
-    className: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-400 dark:border-emerald-800",
+    className: "bg-emerald-50 text-emerald-700 border-emerald-200",
     icon: CheckCircle2
   },
   PARTIALLY_COMPLIANT: {
     label: "Parcial",
-    className: "bg-amber-50 text-amber-600 border-amber-200 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-800",
+    className: "bg-amber-50 text-amber-600 border-amber-200",
     icon: ShieldAlert
   },
   NON_COMPLIANT: {
     label: "Não conforme",
-    className: "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/30 dark:text-red-400 dark:border-red-800",
+    className: "bg-red-50 text-red-700 border-red-200",
     icon: Ban
   },
   MANUAL_REVIEW: {
@@ -56,32 +56,32 @@ const config: Record<
   },
   LOW: {
     label: "Boa oportunidade",
-    className: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-400 dark:border-emerald-800",
+    className: "bg-emerald-50 text-emerald-700 border-emerald-200",
     icon: CheckCircle2
   },
   MEDIUM: {
     label: "Vale analisar",
-    className: "bg-amber-50 text-amber-600 border-amber-200 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-800",
+    className: "bg-amber-50 text-amber-600 border-amber-200",
     icon: AlertTriangle
   },
   HIGH: {
     label: "Risco alto",
-    className: "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/30 dark:text-red-400 dark:border-red-800",
+    className: "bg-red-50 text-red-700 border-red-200",
     icon: ShieldAlert
   },
   CLEAR: {
     label: "Sem alertas",
-    className: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-400 dark:border-emerald-800",
+    className: "bg-emerald-50 text-emerald-700 border-emerald-200",
     icon: CheckCircle2
   },
   ALERT: {
     label: "Vale analisar",
-    className: "bg-amber-50 text-amber-600 border-amber-200 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-800",
+    className: "bg-amber-50 text-amber-600 border-amber-200",
     icon: AlertTriangle
   },
   RESTRICTED: {
     label: "Risco alto",
-    className: "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/30 dark:text-red-400 dark:border-red-800",
+    className: "bg-red-50 text-red-700 border-red-200",
     icon: Ban
   },
   NOT_FOUND: {

@@ -9,10 +9,19 @@ import { prisma } from "@/server/db";
 import { logger } from "@/server/logging/logger";
 import { aiLabConfig } from "@/server/integrations/ai-lab/config";
 import { resolveAiLabApiKey } from "@/server/integrations/ai-lab";
+import { requireCurrentUserForApi } from "@/server/auth/session";
 
 const routeLogger = logger.child({ scope: "api/analysis/preliminary" });
 
 export async function POST(request: Request) {
+  let userId: string | null = null;
+  try {
+    const user = await requireCurrentUserForApi(request);
+    userId = user.id;
+  } catch {
+    return NextResponse.json({ error: "Autenticação necessária." }, { status: 401 });
+  }
+
   try {
     if (!aiLabConfig.enabled()) {
       return NextResponse.json({ error: "AI Lab não habilitado." }, { status: 503 });
@@ -34,6 +43,7 @@ export async function POST(request: Request) {
       where: { id: analysisId },
       select: {
         id: true,
+        userId: true,
         caseName: true,
         agency: true,
         sessionDate: true,
@@ -53,6 +63,11 @@ export async function POST(request: Request) {
 
     if (!analysis) {
       return NextResponse.json({ error: "Análise não encontrada." }, { status: 404 });
+    }
+
+    // Verifica propriedade
+    if (analysis.userId !== userId) {
+      return NextResponse.json({ error: "Acesso negado." }, { status: 403 });
     }
 
     const opp = analysis.opportunityAssessment;

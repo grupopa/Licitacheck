@@ -176,8 +176,8 @@ export function AccountSecuritySessions() {
           <div
             className={
               feedback.tone === "success"
-                ? "rounded-lg border border-[#86EFAC] bg-[#F0FDF4] px-3 py-2 text-sm text-[#166534]"
-                : "rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-sm text-[#991B1B]"
+                ? "rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm text-success"
+                : "rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
             }
           >
             {feedback.message}
@@ -209,7 +209,7 @@ export function AccountSecuritySessions() {
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     {session.isCurrent ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 dark:bg-blue-950/30 px-2 py-0.5 text-[11px] font-semibold text-blue-600 dark:text-blue-400">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-600">
                         <ShieldCheck className="h-3.5 w-3.5" />
                         Atual
                       </span>

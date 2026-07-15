@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Plus_Jakarta_Sans } from "next/font/google";
+import { Inter, Sora } from "next/font/google";
 import { headers } from "next/headers";
 
 import "@/app/globals.css";
@@ -7,19 +7,18 @@ import { AppShell } from "@/components/layout/app-shell";
 import { ServiceWorkerRegister } from "@/components/layout/service-worker-register";
 import { PostHogProvider } from "@/components/providers/posthog-provider";
 import { CookieConsentBanner } from "@/components/public/cookie-consent-banner";
-import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { APP_NAME } from "@/lib/constants";
 import { SITE_DESCRIPTION, SITE_OG_IMAGE_PATH, SITE_URL } from "@/lib/site-metadata";
 
 const inter = Inter({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["300", "400", "500", "600", "700"],
   variable: "--font-sans",
   display: "swap",
 });
 
-const plusJakartaSans = Plus_Jakarta_Sans({
+const sora = Sora({
   subsets: ["latin"],
   weight: ["300", "400", "500", "600", "700"],
   variable: "--font-display",
@@ -81,7 +80,6 @@ export const viewport: Viewport = {
   minimumScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#07111F" },
     { media: "(prefers-color-scheme: light)", color: "#FFFFFF" }
   ]
 };
@@ -95,7 +93,7 @@ export default async function RootLayout({
   const analyticsNonce = process.env.NODE_ENV === "production" ? nonce : undefined;
 
   return (
-    <html lang="pt-BR" suppressHydrationWarning data-density="compact">
+    <html lang="pt-BR" data-density="compact">
       <head>
         <script
           suppressHydrationWarning
@@ -110,15 +108,13 @@ export default async function RootLayout({
           }}
         />
       </head>
-      <body className={`${inter.variable} ${plusJakartaSans.variable} bg-background text-foreground antialiased`} suppressHydrationWarning>
-        <ThemeProvider>
+      <body className={`${inter.variable} ${sora.variable} bg-background text-foreground antialiased`}>
           <PostHogProvider nonce={nonce}>
             <AppShell>{children}</AppShell>
             <ServiceWorkerRegister />
             <CookieConsentBanner />
             <Toaster richColors position="bottom-right" />
           </PostHogProvider>
-        </ThemeProvider>
       </body>
     </html>
   );

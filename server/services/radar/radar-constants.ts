@@ -9,7 +9,9 @@ export const radarRequestTimeoutMs = 20_000;
 export const radarRateLimitRetryAttempts = 2;
 export const radarRateLimitBackoffMs = 1_500;
 export const radarRateLimitBackoffMaxMs = 6_000;
-export const radarRequestBatchSize = 3;
+// OTIMIZAÇÃO: Aumentar batch size de 3 para 5 para reduzir overhead de batches sequenciais
+// Cada batch é um await Promise.all, então menos batches = menos latência
+export const radarRequestBatchSize = 5;
 
 // Search scope settings
 export const radarPagesPerScopeOpenDefault = 5;
@@ -21,8 +23,10 @@ export const radarPagesPerScopePublishedWithKeyword = 15;
 export const radarMaxUfScopesWithExpandedPages = 3;
 
 // In-memory cache settings
-export const radarSearchCacheTtlMs = 180_000;
-export const radarSearchCacheMaxEntries = 120;
+// OTIMIZAÇÃO: Aumentar TTL de 3 para 5 minutos para reduzir chamadas à API
+// Buscas similares (mesma query + filtros) serão servidas do cache
+export const radarSearchCacheTtlMs = 300_000; // 5 minutos
+export const radarSearchCacheMaxEntries = 150;
 export const radarDetailCacheTtlMs = 1000 * 60 * 4;
 export const radarDetailCacheMaxEntries = 120;
 export const radarItemResultsCacheTtlMs = 1000 * 60 * 30;

@@ -50,22 +50,22 @@ const levelConfig: Record<
     label: "Habilitação completa",
     barClass: "bg-emerald-500",
     icon: CheckCircle2,
-    iconClass: "text-emerald-400",
-    textClass: "text-emerald-400",
+    iconClass: "text-emerald-600",
+    textClass: "text-emerald-600",
   },
   partial: {
     label: "Parcialmente habilitado",
     barClass: "bg-amber-500",
     icon: AlertTriangle,
-    iconClass: "text-amber-400",
-    textClass: "text-amber-400",
+    iconClass: "text-amber-600",
+    textClass: "text-amber-600",
   },
   missing: {
     label: "Habilitação incompleta",
     barClass: "bg-rose-500",
     icon: XCircle,
-    iconClass: "text-rose-400",
-    textClass: "text-rose-400",
+    iconClass: "text-rose-600",
+    textClass: "text-rose-600",
   },
 };
 
@@ -73,7 +73,7 @@ const sizeStyles = {
   sm: {
     container: "gap-1.5",
     barHeight: "h-1.5",
-    barText: "text-[10px]",
+    barText: "text-xs",
     iconSize: "h-3 w-3",
   },
   md: {

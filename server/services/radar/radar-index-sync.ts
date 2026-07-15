@@ -80,11 +80,39 @@ export async function syncRadarOpportunityIndex(options?: {
     }
   }
 
-  const syncPromise = runRadarOpportunityIndexSync(options ?? {}).finally(() => {
-    radarIndexSyncPromise = null;
-    lastRadarIndexStatusCache = null;
-    lastRadarIndexStatusCacheAt = 0;
-  });
+  // Timeout de segurança: 15 minutos (incremental) ou 30 minutos (full)
+  const timeoutMs = isIncremental ? 15 * 60 * 1000 : 30 * 60 * 1000;
+  
+  const syncPromise = Promise.race([
+    runRadarOpportunityIndexSync(options ?? {}),
+    new Promise<void>((_, reject) => 
+      setTimeout(() => reject(new Error(`Sync timeout após ${timeoutMs}ms`)), timeoutMs)
+    )
+  ])
+    .catch(async (error) => {
+      radarLogger.error("Radar sync failed or timed out.", { 
+        error: error instanceof Error ? error.message : String(error),
+        reason: options?.reason,
+        incremental: isIncremental
+      });
+      
+      // Marca como erro no estado
+      await prisma.radarSyncState.update({
+        where: { key: radarIndexSyncStateKey },
+        data: {
+          status: "ERROR",
+          message: `Sync falhou: ${error instanceof Error ? error.message : "Erro desconhecido"}`,
+          lastErrorAt: new Date()
+        }
+      }).catch(() => undefined);
+      
+      throw error;
+    })
+    .finally(() => {
+      radarIndexSyncPromise = null;
+      lastRadarIndexStatusCache = null;
+      lastRadarIndexStatusCacheAt = 0;
+    });
   radarIndexSyncPromise = syncPromise;
 
   return syncPromise;

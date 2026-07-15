@@ -67,7 +67,7 @@ function resolvePageHeader(pathname: string): PageHeaderMeta {
   if (pathname === "/inicio") return { title: "Início", description: "Visão executiva das suas licitações" };
   if (pathname === "/dashboard") return { title: "Início", description: "Visão executiva das suas licitações" };
   if (pathname === "/radar") {
-    return { title: "Oportunidades", description: "Buscar e descobrir novas licitações" };
+    return { title: "Radar de oportunidades", description: "Buscar e descobrir novas licitações compatíveis com seu perfil" };
   }
   if (pathname!.startsWith("/radar/detalhe")) return { title: "Detalhe da licitação" };
   if (pathname === "/mapa") return { title: "Mapa de licitações" };
@@ -183,11 +183,7 @@ export function AppShellClient({
 
   useEffect(() => {
     const root = window.document.documentElement;
-    if (isPublic) {
-      root.classList.remove("dark");
-    } else {
-      root.classList.add("dark");
-    }
+    root.classList.remove("dark");
   }, [isPublic]);
 
   useEffect(() => {

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/server/db";
-import { requireCurrentUserForApi } from "@/server/auth/session";
+import { requireCurrentAdminForApi } from "@/server/auth/session";
 
 /**
  * POST /api/admin/fix-radar-snapshots
@@ -10,11 +10,13 @@ import { requireCurrentUserForApi } from "@/server/auth/session";
  * professionalReport de aparecer no frontend.
  */
 export async function POST(request: Request) {
-  const user = await requireCurrentUserForApi(request);
-
-  // Verificar se é admin (ajuste conforme seu sistema de permissões)
-  if (!(user as any).isAdmin && user.email !== "admin@licitacheck.com.br") {
-    return NextResponse.json({ error: "Acesso negado" }, { status: 403 });
+  try {
+    await requireCurrentAdminForApi(request);
+  } catch (error: any) {
+    if (error?.code === "UNAUTHORIZED") {
+      return NextResponse.json({ error: "Autenticação necessária." }, { status: 401 });
+    }
+    return NextResponse.json({ error: "Acesso administrativo necessário." }, { status: 403 });
   }
 
   try {

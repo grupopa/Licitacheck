@@ -3,9 +3,9 @@ export default function MonitoringLoading() {
     <div className="space-y-4 p-4 lg:p-6">
       {/* Header skeleton */}
       <div className="space-y-2">
-        <div className="h-4 w-24 animate-pulse rounded bg-card/10" />
-        <div className="h-7 w-72 animate-pulse rounded bg-card/10" />
-        <div className="h-4 w-80 animate-pulse rounded bg-card/10" />
+        <div className="h-4 w-24 animate-pulse rounded bg-muted/50" />
+        <div className="h-7 w-72 animate-pulse rounded bg-muted/50" />
+        <div className="h-4 w-80 animate-pulse rounded bg-muted/50" />
       </div>
 
       {/* Cards skeleton */}

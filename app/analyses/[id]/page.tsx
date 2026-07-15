@@ -209,14 +209,14 @@ export default async function AnalysisDetailPage({ params }: Params) {
                     {company.redFlags.map((flag) => (
                       <li
                         key={flag}
-                        className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm leading-6 text-[#991B1B]"
+                        className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm leading-6 text-destructive"
                       >
                         {flag}
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="rounded-xl border border-dashed border-[#D0D5DD] bg-background px-4 py-3 text-sm text-muted-foreground">
+                  <p className="rounded-xl border border-dashed border-border bg-background px-4 py-3 text-sm text-muted-foreground">
                     Nenhum red flag adicional registrado até agora.
                   </p>
                 )}
@@ -226,7 +226,7 @@ export default async function AnalysisDetailPage({ params }: Params) {
                 <p className="text-sm font-semibold text-foreground">Fontes públicas consultadas</p>
 
                 {analysis.publicSourceChecks.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-[#D0D5DD] bg-background px-4 py-3 text-sm text-muted-foreground">
+                  <p className="rounded-xl border border-dashed border-border bg-background px-4 py-3 text-sm text-muted-foreground">
                     Nenhuma fonte consolidada nesta rodada.
                   </p>
                 ) : (
@@ -338,10 +338,10 @@ function DecisionPanel({
 }) {
   const toneClasses =
     tone === "good"
-      ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]"
+      ? "border-success/30 bg-success/10 text-success"
       : tone === "warn"
-        ? "border-[#FDE68A] bg-[#FFFBEB] text-amber-700 dark:text-amber-300"
-        : "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]";
+        ? "border-warning/30 bg-warning/10 text-amber-700"
+        : "border-destructive/30 bg-destructive/10 text-destructive";
 
   return (
     <div className={`rounded-2xl border px-4 py-4 ${toneClasses}`}>
@@ -368,8 +368,8 @@ function InfoBlock({
   return (
     <div className="rounded-xl border border-border bg-card px-4 py-4">
       <div className="flex items-center gap-2 text-muted-foreground">
-        <Icon className="h-4 w-4 text-[#2563EB]" />
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#98A2B3]">
+        <Icon className="h-4 w-4 text-primary" />
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
           {label}
         </p>
       </div>
@@ -387,7 +387,7 @@ function TextBlock({
 }) {
   return (
     <div className="rounded-xl border border-border bg-background px-4 py-4">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#98A2B3]">
+      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
         {title}
       </p>
       <p className="mt-2 text-sm leading-6 text-muted-foreground">{value}</p>
@@ -406,14 +406,14 @@ function KpiTile({
 }) {
   const valueClass =
     tone === "danger"
-      ? "text-[#DC2626]"
+      ? "text-destructive"
       : tone === "warn"
-        ? "text-[#D97706]"
+        ? "text-warning-foreground"
         : "text-foreground";
 
   return (
     <div className="rounded-xl border border-border bg-card px-4 py-4">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#98A2B3]">
+      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
         {label}
       </p>
       <p className={`mt-2 text-2xl font-semibold ${valueClass}`}>{value}</p>
@@ -430,7 +430,7 @@ function QuickMetric({
 }) {
   return (
     <div className="rounded-xl border border-border bg-card px-4 py-3">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#98A2B3]">
+      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
         {label}
       </p>
       <p className="mt-1 text-sm font-semibold text-foreground">{value}</p>

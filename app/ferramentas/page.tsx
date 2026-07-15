@@ -128,11 +128,11 @@ export default async function FerramentasPage() {
   const executionCards = toolCards.filter((tool) => tool.category === "execution");
 
   return (
-    <WorkspacePage className="space-y-4 bg-[#070B14]">
+    <WorkspacePage className="space-y-4 bg-background">
       <SectionCard
         title="Ferramentas essenciais"
         subtitle="Tudo o que ajuda a decidir, montar proposta e proteger habilitação."
-        className="overflow-hidden rounded-2xl border border-white/10 bg-[#0B1220]"
+        className="overflow-hidden rounded-2xl border border-white/10 bg-card"
       >
         <div className="grid gap-3 xl:grid-cols-2">
           {essentialCards.map((tool) => (
@@ -144,7 +144,7 @@ export default async function FerramentasPage() {
       <SectionCard
         title="Execução em disputa"
         subtitle="Módulos para a fase operacional da sessão, com foco em tempo real."
-        className="overflow-hidden rounded-2xl border border-white/10 bg-[#0B1220]"
+        className="overflow-hidden rounded-2xl border border-white/10 bg-card"
       >
         <div className="grid gap-3 xl:grid-cols-2">
           {executionCards.map((tool) => (
@@ -171,32 +171,32 @@ function ToolIndexCard({
   return (
     <Link
       href={(isComingSoon ? "/ferramentas" : isLocked ? "/pricing" : tool.href) as Route}
-      className={`group block rounded-xl border border-white/10 bg-[#111827]/85 p-4 shadow-[0_18px_45px_-36px_rgba(0,0,0,0.9)] transition-all duration-200 hover:-translate-y-0.5 hover:border-white/20 hover:bg-[#141F33] ${
+      className={`group block rounded-xl border border-white/10 bg-card/90 p-4 shadow-[0_18px_45px_-36px_rgba(0,0,0,0.9)] transition-all duration-200 hover:-translate-y-0.5 hover:border-white/20 hover:bg-muted ${
         isLocked ? "border-dashed opacity-90" : ""
       }`}
     >
       <div className="flex items-start gap-3">
-        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-card/[0.04] text-slate-300 transition-colors group-hover:text-blue-200">
+        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-muted/40 text-slate-300 transition-colors group-hover:text-blue-200">
           <Icon className="h-5 w-5" />
         </span>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-base font-semibold text-white">
+            <p className="text-base font-semibold text-foreground">
               {tool.title}
             </p>
             <span
-              className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.12em] ${
+              className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold uppercase tracking-[0.12em] ${
                 isComingSoon
                   ? "border-amber-400/30 bg-amber-400/10 text-amber-200"
                   : isLocked
-                  ? "border-white/20 bg-card/[0.04] text-slate-300"
+                  ? "border-white/20 bg-muted/40 text-slate-300"
                   : "border-emerald-400/30 bg-emerald-400/10 text-emerald-200"
               }`}
             >
               {isComingSoon ? "Em breve" : isLocked ? requirement.requiredPlanLabel : "Liberado"}
             </span>
           </div>
-          <p className="mt-1 text-sm text-slate-400">{tool.description}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{tool.description}</p>
           <p className="mt-3 text-xs font-semibold uppercase tracking-[0.12em] text-blue-300">
             {isComingSoon ? "Disponível em breve" : isLocked ? "Ver planos" : "Abrir módulo"}
           </p>

@@ -479,7 +479,8 @@ function resolveOpeningConfidenceSignal(openingAt: string | Date | null | undefi
   };
 }
 
-function toConfidencePercentage(value: number) {
+/** Normaliza valor de confiança para intervalo 0-1 (clamped, 2 decimais). */
+function toNormalizedConfidence(value: number) {
   return Number(clamp(value, 0, 1).toFixed(2));
 }
 
@@ -537,7 +538,7 @@ export function buildRadarOpportunityDecision(input: {
   const timingLayer = openingSignal.bonus;
   const confidence = baselineLayer + fitLayer + aiLayer + historyLayer + distanceLayer + timingLayer;
 
-  const normalizedConfidence = toConfidencePercentage(confidence);
+  const normalizedConfidence = toNormalizedConfidence(confidence);
   const action = resolveDecisionAction(normalizedConfidence);
 
   const reasons: string[] = [];
@@ -566,17 +567,17 @@ export function buildRadarOpportunityDecision(input: {
     audit: {
       model: "decision-layer-v3",
       layers: {
-        baseline: toConfidencePercentage(baselineLayer),
-        fit: toConfidencePercentage(fitLayer),
-        ai: toConfidencePercentage(aiLayer),
-        history: toConfidencePercentage(historyLayer),
-        distance: toConfidencePercentage(distanceLayer),
-        timing: toConfidencePercentage(timingLayer)
+        baseline: toNormalizedConfidence(baselineLayer),
+        fit: toNormalizedConfidence(fitLayer),
+        ai: toNormalizedConfidence(aiLayer),
+        history: toNormalizedConfidence(historyLayer),
+        distance: toNormalizedConfidence(distanceLayer),
+        timing: toNormalizedConfidence(timingLayer)
       },
       inputs: {
         fitScore: normalizedFit != null ? Number((normalizedFit * 100).toFixed(0)) : null,
         aiRelevanceScore: normalizedAi != null ? Number((normalizedAi * 10).toFixed(1)) : null,
-        historyScore: normalizedHistory != null ? toConfidencePercentage(normalizedHistory) : null,
+        historyScore: normalizedHistory != null ? toNormalizedConfidence(normalizedHistory) : null,
         distanceFromReferenceKm:
           typeof input.distanceFromReferenceKm === "number" && Number.isFinite(input.distanceFromReferenceKm)
             ? Number(input.distanceFromReferenceKm.toFixed(2))

@@ -5,10 +5,12 @@ import { requireFastCurrentUserForApi } from "@/server/auth/session";
 import { prisma } from "@/server/db";
 import {
   getRadarOpportunityIndexStatus,
-  isRadarIndexSyncInFlight,
+  isRadarIndexSyncInFlight
+} from "@/server/services/radar/radar-opportunity-service";
+import {
   searchRadarItemsByCatalogCode,
   searchRadarItemsByKeywords
-} from "@/server/services/radar/radar-opportunity-service";
+} from "@/server/services/radar/radar-item-search";
 
 type HealthCheckComponent = {
   status: "OK" | "WARNING" | "FAIL";

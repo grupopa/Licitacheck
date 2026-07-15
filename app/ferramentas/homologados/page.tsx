@@ -25,7 +25,7 @@ export default async function HomologatedProcessesToolPage() {
           <Button
             asChild
             variant="outline"
-            className="border-border dark:bg-background dark:text-foreground dark:hover:bg-[#111C31]"
+            className="border-border"
           >
             <Link href={"/ferramentas" as Route} className="gap-2">
               <ArrowLeft className="h-4 w-4" />
@@ -46,9 +46,9 @@ export default async function HomologatedProcessesToolPage() {
 
 function LockedToolState({ requiredPlanLabel }: { requiredPlanLabel: string }) {
   return (
-    <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-background px-5 py-5 dark:border-border dark:bg-background">
+    <div className="rounded-xl border border-dashed border-border bg-background px-5 py-5">
       <div className="flex items-start gap-3">
-        <span className="rounded-lg border border-[#CBD5E1] bg-card p-2 text-muted-foreground dark:border-border dark:bg-card dark:text-muted-foreground">
+        <span className="rounded-lg border border-border bg-card p-2 text-muted-foreground">
           <Lock className="h-4 w-4" />
         </span>
         <div>

@@ -18,12 +18,12 @@ export const metadata: Metadata = {
 
 export default function LicitacoesIndexPage() {
   return (
-    <div className="min-h-screen bg-[#060F1E] text-slate-200">
+    <div className="min-h-screen bg-background text-slate-200">
       <SiteHeader />
       <main>
         <section className="px-4 py-12 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-5xl">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-400">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-400">
               Licitações públicas
             </p>
             <h1 className="mt-2 text-3xl font-bold text-white sm:text-4xl">

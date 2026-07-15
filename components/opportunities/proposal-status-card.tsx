@@ -45,8 +45,8 @@ const STATUS_CONFIG: Record<
     label: "Rascunho",
     description: "Proposta em preparação. Complete os itens e revise antes de enviar.",
     icon: FileText,
-    color: "text-amber-400",
-    bgColor: "bg-amber-500/10",
+    color: "text-amber-600",
+    bgColor: "bg-amber-50",
     borderColor: "border-amber-500/20",
     progressPercent: 30,
   },
@@ -54,8 +54,8 @@ const STATUS_CONFIG: Record<
     label: "Gerada",
     description: "Proposta pronta. Revise os valores e envie na sessão pública.",
     icon: CheckCircle2,
-    color: "text-blue-400",
-    bgColor: "bg-blue-500/10",
+    color: "text-primary",
+    bgColor: "bg-primary/10",
     borderColor: "border-blue-500/20",
     progressPercent: 70,
   },
@@ -63,8 +63,8 @@ const STATUS_CONFIG: Record<
     label: "Enviada",
     description: "Proposta enviada. Aguarde resultado da sessão pública.",
     icon: Send,
-    color: "text-emerald-400",
-    bgColor: "bg-emerald-500/10",
+    color: "text-emerald-600",
+    bgColor: "bg-emerald-50",
     borderColor: "border-emerald-500/20",
     progressPercent: 100,
   },
@@ -160,7 +160,7 @@ export function ProposalStatusCard({
             <p className={cn("text-sm font-semibold", config.color)}>
               {config.label}
             </p>
-            <span className="rounded-full bg-black/5 px-1.5 py-0.5 text-[9px] font-medium text-muted-foreground dark:bg-white/5">
+            <span className="rounded-full bg-black/5 px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
               {proposal.proposalNumber}
             </span>
           </div>
@@ -172,11 +172,11 @@ export function ProposalStatusCard({
 
       {/* Progress bar */}
       <div className="mt-3">
-        <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+        <div className="flex items-center justify-between text-xs text-muted-foreground">
           <span>Preparação</span>
           <span>{config.progressPercent}%</span>
         </div>
-        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
+        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-black/15">
           <div
             className={cn(
               "h-full rounded-full transition-all",

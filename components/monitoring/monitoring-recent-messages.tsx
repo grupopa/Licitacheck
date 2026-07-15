@@ -84,7 +84,7 @@ export function RecentMessagesPanel({ messages, onRefresh }: Props) {
               <Bell className="h-4 w-4 text-primary" />
               Alertas prioritários
               {unreadCount > 0 && (
-                <Badge variant="destructive" className="text-[10px]">
+                <Badge variant="destructive" className="text-xs">
                   {unreadCount} nova{unreadCount !== 1 ? "s" : ""}
                 </Badge>
               )}
@@ -171,15 +171,15 @@ function MessageRow({
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <Badge variant="outline" className="text-[9px] shrink-0">
+            <Badge variant="outline" className="text-xs shrink-0">
               {portalLabel}
             </Badge>
             {message.isHighPriority && (
-              <Badge variant="destructive" className="text-[9px]">
+              <Badge variant="destructive" className="text-xs">
                 Alta prioridade
               </Badge>
             )}
-            <span className="ml-auto text-[10px] text-muted-foreground shrink-0">
+            <span className="ml-auto text-xs text-muted-foreground shrink-0">
               {formatMessageTime(timeStr)}
             </span>
           </div>
@@ -187,12 +187,12 @@ function MessageRow({
           <p className="mt-1 text-xs font-medium text-foreground">
             {message.sender || "Sistema"}
           </p>
-          <p className="mt-0.5 text-[11px] text-muted-foreground line-clamp-2">
+          <p className="mt-0.5 text-xs text-muted-foreground line-clamp-2">
             {message.text}
           </p>
 
           {message.isHighPriority && message.matchedClientName && (
-            <p className="mt-1 text-[10px] text-red-600">
+            <p className="mt-1 text-xs text-red-600">
               Citou: {message.matchedClientName}
             </p>
           )}

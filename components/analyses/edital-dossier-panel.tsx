@@ -89,7 +89,7 @@ export function EditalDossierPanel({ analysis }: { analysis: AnalysisDetailView 
                     </div>
                     <div className="flex flex-col items-end gap-1">
                       <PriorityBadge priority={deadline.priority} />
-                      <p className="text-xs font-semibold text-[#334155]">
+                      <p className="text-xs font-semibold text-foreground">
                         {deadline.daysRemaining == null
                           ? "Sem prazo"
                           : deadline.daysRemaining < 0
@@ -148,7 +148,7 @@ export function EditalDossierPanel({ analysis }: { analysis: AnalysisDetailView 
             {dossier.requiredDocuments.slice(0, 12).map((document) => (
               <article
                 key={document.id}
-                className="rounded-md border border-border bg-[#FFFFFF] px-3 py-2"
+                className="rounded-md border border-border bg-card px-3 py-2"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -159,7 +159,7 @@ export function EditalDossierPanel({ analysis }: { analysis: AnalysisDetailView 
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <RiskSeverityBadge severity={document.riskSeverity} />
-                    <span className="inline-flex rounded-full border border-[#D1D5DB] bg-[#F9FAFB] px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                    <span className="inline-flex rounded-full border border-border bg-muted/50 px-2 py-0.5 text-xs font-semibold text-muted-foreground">
                       {requirementStatusLabelMap[document.status] ?? document.status}
                     </span>
                   </div>
@@ -169,12 +169,12 @@ export function EditalDossierPanel({ analysis }: { analysis: AnalysisDetailView 
                     Evidências: {document.matchedDocuments.join(" | ")}
                   </p>
                 ) : (
-                  <p className="mt-2 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                  <p className="mt-2 text-xs font-semibold text-warning">
                     Sem evidência documental vinculada.
                   </p>
                 )}
                 {document.warnings.length > 0 ? (
-                  <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">{document.warnings[0]}</p>
+                  <p className="mt-1 text-xs text-warning">{document.warnings[0]}</p>
                 ) : null}
               </article>
             ))}
@@ -194,7 +194,7 @@ function MetricCard({
 }) {
   return (
     <div className="rounded-md border border-border bg-background px-3 py-2">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{label}</p>
+      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">{label}</p>
       <p className="mt-1 text-sm font-semibold text-foreground">{value}</p>
     </div>
   );
@@ -203,7 +203,7 @@ function MetricCard({
 function PriorityBadge({ priority }: { priority: EditalDossierActionPriority }) {
   if (priority === "ALTA") {
     return (
-      <span className="inline-flex rounded-full border border-[#FECACA] bg-[#FEF2F2] px-2 py-0.5 text-[11px] font-semibold text-[#B91C1C]">
+      <span className="inline-flex rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-xs font-semibold text-destructive">
         Alta
       </span>
     );
@@ -211,14 +211,14 @@ function PriorityBadge({ priority }: { priority: EditalDossierActionPriority }) 
 
   if (priority === "MEDIA") {
     return (
-      <span className="inline-flex rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+      <span className="inline-flex rounded-full border border-warning/30 bg-warning/10 px-2 py-0.5 text-xs font-semibold text-warning">
         Média
       </span>
     );
   }
 
   return (
-    <span className="inline-flex rounded-full border border-blue-200 bg-blue-50 dark:bg-blue-950/30 px-2 py-0.5 text-[11px] font-semibold text-blue-600 dark:text-blue-400">
+    <span className="inline-flex rounded-full border border-primary/20 bg-primary/5 px-2 py-0.5 text-xs font-semibold text-primary">
       Baixa
     </span>
   );
@@ -227,7 +227,7 @@ function PriorityBadge({ priority }: { priority: EditalDossierActionPriority }) 
 function ChecklistStatusBadge({ status }: { status: EditalDossierChecklistStatus }) {
   if (status === "CONCLUIDO") {
     return (
-      <span className="inline-flex rounded-full border border-[#BBF7D0] bg-[#ECFDF3] px-2 py-0.5 text-[11px] font-semibold text-[#15803D]">
+      <span className="inline-flex rounded-full border border-success/30 bg-success/10 px-2 py-0.5 text-xs font-semibold text-success">
         Concluído
       </span>
     );
@@ -235,14 +235,14 @@ function ChecklistStatusBadge({ status }: { status: EditalDossierChecklistStatus
 
   if (status === "EM_ANDAMENTO") {
     return (
-      <span className="inline-flex rounded-full border border-blue-200 bg-blue-50 dark:bg-blue-950/30 px-2 py-0.5 text-[11px] font-semibold text-blue-600 dark:text-blue-400">
+      <span className="inline-flex rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-600">
         Em andamento
       </span>
     );
   }
 
   return (
-    <span className="inline-flex rounded-full border border-[#FECACA] bg-[#FEF2F2] px-2 py-0.5 text-[11px] font-semibold text-[#B91C1C]">
+    <span className="inline-flex rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-xs font-semibold text-destructive">
       Pendente
     </span>
   );
@@ -251,7 +251,7 @@ function ChecklistStatusBadge({ status }: { status: EditalDossierChecklistStatus
 function RiskSeverityBadge({ severity }: { severity: EditalDossierRiskSeverity }) {
   if (severity === "ALTO") {
     return (
-      <span className="inline-flex rounded-full border border-[#FECACA] bg-[#FEF2F2] px-2 py-0.5 text-[11px] font-semibold text-[#B91C1C]">
+      <span className="inline-flex rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-xs font-semibold text-destructive">
         Risco alto
       </span>
     );
@@ -259,14 +259,14 @@ function RiskSeverityBadge({ severity }: { severity: EditalDossierRiskSeverity }
 
   if (severity === "MEDIO") {
     return (
-      <span className="inline-flex rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+      <span className="inline-flex rounded-full border border-warning/30 bg-warning/10 px-2 py-0.5 text-xs font-semibold text-amber-700">
         Risco médio
       </span>
     );
   }
 
   return (
-    <span className="inline-flex rounded-full border border-[#BBF7D0] bg-[#ECFDF3] px-2 py-0.5 text-[11px] font-semibold text-[#15803D]">
+    <span className="inline-flex rounded-full border border-success/30 bg-success/10 px-2 py-0.5 text-xs font-semibold text-success">
       Risco baixo
     </span>
   );
@@ -275,10 +275,10 @@ function RiskSeverityBadge({ severity }: { severity: EditalDossierRiskSeverity }
 function RiskCard({ risk }: { risk: EditalDossierIneligibilityRisk }) {
   const tone =
     risk.severity === "ALTO"
-      ? "border-[#FECACA] bg-[#FEF2F2] text-[#7F1D1D]"
+      ? "border-destructive/30 bg-destructive/10 text-destructive"
       : risk.severity === "MEDIO"
-        ? "border-[#FDE68A] bg-[#FFFBEB] text-amber-700 dark:text-amber-300"
-        : "border-[#BBF7D0] bg-[#ECFDF3] text-[#166534]";
+        ? "border-warning/30 bg-warning/10 text-warning-foreground"
+        : "border-success/30 bg-success/10 text-success";
 
   return (
     <article className={`rounded-md border px-3 py-2 ${tone}`}>
@@ -296,7 +296,7 @@ function RiskCard({ risk }: { risk: EditalDossierIneligibilityRisk }) {
 
 function EmptyPanel({ text }: { text: string }) {
   return (
-    <div className="mt-3 rounded-md border border-dashed border-[#D0D5DD] bg-background px-3 py-3 text-sm text-muted-foreground">
+    <div className="mt-3 rounded-md border border-dashed border-border bg-background px-3 py-3 text-sm text-muted-foreground">
       {text}
     </div>
   );

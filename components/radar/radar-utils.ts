@@ -512,7 +512,7 @@ function buildCandidateObjectDisplay(input: {
   }
 
   return {
-    displayTitle: truncateAtWord(title, 340),
+    displayTitle: title, // Exibe o título completo sem truncamento
     normalizedObjectCategory: classifyObjectCategory(title, input.categoryHint),
     isWeakObjectTitle: false,
     originalObject: cleaned
@@ -949,7 +949,7 @@ function resolveOpportunityTypeLabel(item: RadarOpportunity) {
   return fallback ? toTitleCase(fallback) : "Tipo não identificado";
 }
 
-function resolveSourceLabel(item: RadarOpportunity) {
+export function resolveSourceLabel(item: RadarOpportunity) {
   const rawPortal = (item.portalSourceName ?? item.externalPortalName ?? "").trim();
   const normalizedPortal = normalizeTextForMatch(rawPortal);
 
@@ -1027,7 +1027,7 @@ function buildOpportunityObjectDisplay(item: RadarOpportunity) {
       item.objectRaw ||
       item.sourceRawText;
     if (fallbackText && fallbackText.trim().length > 0) {
-      result.displayTitle = truncateAtWord(fallbackText.trim(), 340);
+      result.displayTitle = fallbackText.trim(); // Exibe o texto completo sem truncamento
       result.isWeakObjectTitle = true;
     }
   }
@@ -1036,11 +1036,15 @@ function buildOpportunityObjectDisplay(item: RadarOpportunity) {
 }
 
 function getAdherenceScore(item: RadarOpportunity) {
-  const candidates = [item.profileFitScore, item.aiRelevanceScore, item.decisionConfidence != null ? item.decisionConfidence * 100 : null];
+  // profileFitScore: 0-100, aiRelevanceScore: 0-10, decisionConfidence: 0-100
+  const candidates = [
+    item.profileFitScore,
+    item.aiRelevanceScore != null ? item.aiRelevanceScore * 10 : null,
+    item.decisionConfidence
+  ];
   const score = candidates.find((value): value is number => typeof value === "number" && Number.isFinite(value));
   if (score == null) return null;
-  const normalized = score > 0 && score <= 1 ? score * 100 : score;
-  return Math.max(0, Math.min(100, Math.round(normalized)));
+  return Math.max(0, Math.min(100, Math.round(score)));
 }
 
 function buildDeadlinePresentation(item: RadarOpportunity) {
@@ -1360,7 +1364,7 @@ export function matchQuickPreset(
       status.confidence === "high" ||
       (typeof item.decisionConfidence === "number" &&
         Number.isFinite(item.decisionConfidence) &&
-        item.decisionConfidence >= 0.75)
+        item.decisionConfidence >= 75)
     );
   }
   if (preset === "high_value") return typeof item.estimatedValue === "number" && item.estimatedValue >= 500_000;

@@ -58,7 +58,7 @@ export default function ComprasGovExtensionGuidePage() {
               )}
             </div>
             {!hasStoreInstall ? (
-              <details className="mt-3 rounded-md border border-emerald-200 bg-card p-3 text-xs text-emerald-600 dark:text-emerald-400">
+              <details className="mt-3 rounded-md border border-emerald-200 bg-card p-3 text-xs text-emerald-600">
                 <summary className="cursor-pointer font-semibold">
                   Precisa de ajuda? Ver instalação manual
                 </summary>

@@ -76,9 +76,9 @@ export function AdminWhatsAppManager() {
   const statusColor = {
     connected: "bg-emerald-500",
     awaiting_qr: "bg-amber-500",
-    disconnected: "bg-gray-500",
+    disconnected: "bg-muted-foreground",
     error: "bg-red-500",
-    unknown: "bg-gray-400"
+    unknown: "bg-muted-foreground/80"
   }[status];
 
   const statusLabel = {
@@ -92,13 +92,13 @@ export function AdminWhatsAppManager() {
   return (
     <div className="space-y-6 mt-6">
       {/* Status Card */}
-      <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 space-y-3">
+      <div className="rounded-lg border border-border p-4 space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className={`h-3 w-3 rounded-full ${statusColor}`} />
             <div>
-              <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{statusLabel}</p>
-              {number && <p className="text-xs text-gray-500">Número: {number}</p>}
+              <p className="text-sm font-medium text-foreground">{statusLabel}</p>
+              {number && <p className="text-xs text-muted-foreground">Número: {number}</p>}
             </div>
           </div>
           <Button variant="outline" size="sm" onClick={fetchStatus} disabled={loading}>
@@ -106,7 +106,7 @@ export function AdminWhatsAppManager() {
           </Button>
         </div>
 
-        <div className="grid grid-cols-2 gap-4 text-xs text-gray-500 pt-2 border-t border-gray-100 dark:border-gray-800">
+        <div className="grid grid-cols-2 gap-4 text-xs text-muted-foreground pt-2 border-t border-border/50">
           <div>
             <span className="font-medium">Provider:</span> {provider ?? "N/A"}
           </div>
@@ -117,8 +117,8 @@ export function AdminWhatsAppManager() {
       </div>
 
       {/* Test Message */}
-      <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 space-y-3">
-        <h3 className="text-sm font-medium text-gray-900 dark:text-gray-100">Enviar Mensagem de Teste</h3>
+      <div className="rounded-lg border border-border p-4 space-y-3">
+        <h3 className="text-sm font-medium text-foreground">Enviar Mensagem de Teste</h3>
 
         <div className="space-y-2">
           <input
@@ -126,14 +126,14 @@ export function AdminWhatsAppManager() {
             placeholder="Número com DDD (ex: 38920007215)"
             value={testPhone}
             onChange={(e) => setTestPhone(e.target.value)}
-            className="w-full px-3 py-2 text-sm rounded-md border border-gray-300 dark:border-gray-600 bg-card dark:bg-gray-900 text-gray-900 dark:text-gray-100"
+            className="w-full px-3 py-2 text-sm rounded-md border border-border bg-card text-foreground"
           />
           <textarea
             placeholder="Mensagem de teste..."
             value={testMessage}
             onChange={(e) => setTestMessage(e.target.value)}
             rows={3}
-            className="w-full px-3 py-2 text-sm rounded-md border border-gray-300 dark:border-gray-600 bg-card dark:bg-gray-900 text-gray-900 dark:text-gray-100 resize-none"
+            className="w-full px-3 py-2 text-sm rounded-md border border-border bg-card text-foreground resize-none"
           />
           <Button onClick={handleTest} disabled={sending || status !== "connected"} size="sm">
             {sending ? "Enviando..." : "Enviar Teste"}
@@ -143,7 +143,7 @@ export function AdminWhatsAppManager() {
 
       {/* Feedback */}
       {message && (
-        <div className={`rounded-md p-3 text-sm ${messageTone === "success" ? "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300" : "bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300"}`}>
+        <div className={`rounded-md p-3 text-sm ${messageTone === "success" ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}>
           {message}
         </div>
       )}

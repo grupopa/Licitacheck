@@ -321,7 +321,7 @@ export function AccountProfileForm({
               type="checkbox"
               id="whatsappOptIn"
               {...form.register("whatsappOptIn")}
-              className="h-4 w-4 rounded border-gray-300"
+              className="h-4 w-4 rounded border border-border accent-primary"
             />
             <label htmlFor="whatsappOptIn" className="text-sm text-muted-foreground">
               Desejo receber alertas via WhatsApp (oportunidades, certidões vencendo, monitoramento)

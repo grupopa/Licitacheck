@@ -160,27 +160,27 @@ export function RadarStatsBar({
     const cardContent = (
       <div
         className={cn(
-          "group relative overflow-hidden rounded-2xl border border-white/[0.06] bg-gradient-to-br p-4 transition-all",
+          "group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 transition-all shadow-sm",
           cardClassName,
-          onClick && "cursor-pointer hover:scale-[1.01] hover:border-blue-500/20 hover:shadow-[0_8px_30px_-12px_rgba(59,130,246,0.3)] focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+          onClick && "cursor-pointer hover:shadow-md hover:border-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
         )}
       >
         {onClick && (
           <div className="absolute right-2 top-2 opacity-0 transition-opacity group-hover:opacity-100">
-            <MousePointerClick className="h-3.5 w-3.5 text-blue-400" />
+            <MousePointerClick className="h-3.5 w-3.5 text-primary" />
           </div>
         )}
         <div className="flex items-start justify-between">
           <div className="space-y-1.5">
-            <p className="text-[10px] font-bold tracking-[0.15em] uppercase text-blue-300/70">
+            <p className="text-xs font-bold tracking-[0.15em] uppercase text-muted-foreground">
               {title}
             </p>
             {value}
             {badge && <div className="flex items-center gap-1.5">{badge}</div>}
-            {subtitle && <p className="text-[11px] text-blue-300/60">{subtitle}</p>}
+            {subtitle && <span className="block text-xs text-muted-foreground">{subtitle}</span>}
           </div>
           <div className={cn("flex h-11 w-11 items-center justify-center rounded-xl", iconBg)}>
-            <span className="text-blue-400">{icon}</span>
+            <span>{icon}</span>
           </div>
         </div>
         {progressBar}
@@ -208,25 +208,25 @@ export function RadarStatsBar({
       {/* Oportunidades */}
       {renderCard(
         "Oportunidades",
-        <p className="text-3xl font-black tracking-tight text-foreground tabular-nums">
+        <p className="text-3xl font-black tracking-tight text-slate-900 tabular-nums">
           {formatInteger(stats.totalItems)}
         </p>,
-        <span className="inline-flex items-center gap-1 rounded-full bg-blue-500/15 px-2 py-0.5 text-[10px] font-semibold text-blue-300">
+        <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-600">
           <Sparkles className="h-2.5 w-2.5" />
           {stats.prioritizeCount} prioritárias
         </span>,
-        <Target className="h-5 w-5 text-blue-400" />,
-        "bg-blue-500/15",
-        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-blue-500/10">
+        <Target className="h-5 w-5 text-blue-600" />,
+        "bg-blue-50",
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-blue-100">
           <div
             className="h-full rounded-full bg-gradient-to-r from-blue-500 to-blue-400 transition-all duration-700"
             style={{ width: `${Math.min(100, (stats.openCount / Math.max(stats.totalItems, 1)) * 100)}%` }}
           />
         </div>,
-        <p className="mt-1.5 text-[11px] text-blue-300/60">
-          {stats.openCount} em prazo · {stats.totalItems - stats.openCount} encerradas
-        </p>,
-        "from-blue-500/[0.08] to-blue-600/[0.03]",
+        <span className="mt-1.5 block text-xs text-muted-foreground">
+          Todas as oportunidades estão abertas
+        </span>,
+        "",
         hasClickHandlers ? onOpenAll : undefined,
         `Ver todas as ${stats.totalItems} oportunidades`
       )}
@@ -234,30 +234,30 @@ export function RadarStatsBar({
       {/* Valor estimado */}
       {renderCard(
         "Valor estimado",
-        <p className="text-2xl font-black tracking-tight text-foreground tabular-nums">
+        <p className="text-2xl font-black tracking-tight text-slate-900 tabular-nums">
           {formatCurrency(stats.totalEstimatedValue)}
         </p>,
         stats.highValueCount > 0 ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-600">
             <TrendingUp className="h-2.5 w-2.5" />
             {stats.highValueCount} acima de R$ 1M
           </span>
         ) : <></>,
-        <Banknote className="h-5 w-5 text-emerald-400" />,
-        "bg-emerald-500/15",
+        <Banknote className="h-5 w-5 text-emerald-600" />,
+        "bg-emerald-50",
         <div className="mt-3 flex items-center gap-2">
-          <div className="flex-1 h-1.5 overflow-hidden rounded-full bg-emerald-500/10">
+          <div className="flex-1 h-1.5 overflow-hidden rounded-full bg-emerald-100">
             <div
               className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-400"
               style={{ width: `${Math.min(100, (stats.highValueCount / Math.max(stats.totalItems, 1)) * 100)}%` }}
             />
           </div>
-          <span className="text-[10px] font-semibold text-emerald-400/70">
+          <span className="text-xs font-semibold text-emerald-600/70">
             {stats.highValueCount}/{stats.totalItems}
           </span>
         </div>,
         <></>,
-        "from-emerald-500/[0.08] to-emerald-600/[0.03]",
+        "",
         hasClickHandlers ? onHighValue : undefined,
         `Ver ${stats.highValueCount} oportunidades acima de R$ 1M`
       )}
@@ -266,20 +266,20 @@ export function RadarStatsBar({
       {renderCard(
         "Confiança IA",
         <div className="flex items-baseline gap-1">
-          <p className="text-3xl font-black tracking-tight text-foreground tabular-nums">
+          <p className="text-3xl font-black tracking-tight text-slate-900 tabular-nums">
             {confidencePercent}
           </p>
-          <span className="text-sm font-bold text-violet-400">%</span>
+          <span className="text-sm font-bold text-blue-600">%</span>
         </div>,
         showConfidenceSample ? (
-          <p className="text-[11px] text-violet-300/60">
+          <span className="text-xs text-muted-foreground">
             ~{confidencePercent}% (média de {stats.confidenceSampleSize} visíveis)
-          </p>
+          </span>
         ) : (
-          <p className="text-[11px] text-violet-300/60">{confidenceLabel}</p>
+          <span className="text-xs text-muted-foreground">{confidenceLabel}</span>
         ),
-        <Gauge className="h-5 w-5 text-violet-400" />,
-        "bg-violet-500/15",
+        <Gauge className="h-5 w-5 text-blue-600" />,
+        "bg-blue-50",
         <div className="mt-3 flex gap-1">
           {Array.from({ length: 10 }).map((_, i) => (
             <div
@@ -287,14 +287,14 @@ export function RadarStatsBar({
               className={cn(
                 "h-2 flex-1 rounded-full transition-all duration-500",
                 i < Math.round(confidencePercent / 10)
-                  ? "bg-gradient-to-r from-violet-500 to-violet-400"
-                  : "bg-violet-500/10"
+                  ? "bg-gradient-to-r from-blue-500 to-blue-400"
+                  : "bg-blue-100"
               )}
             />
           ))}
         </div>,
         <></>,
-        "from-violet-500/[0.08] to-violet-600/[0.03]",
+        "",
         hasClickHandlers ? onHighConfidence : undefined,
         "Ver oportunidades com alta confiança da recomendação"
       )}
@@ -305,23 +305,23 @@ export function RadarStatsBar({
         <div className="flex items-baseline gap-1">
           <p className={cn(
             "text-3xl font-black tracking-tight tabular-nums",
-            stats.closingSoonCount > 0 ? "text-amber-200" : "text-foreground"
+            stats.closingSoonCount > 0 ? "text-amber-600" : "text-slate-900"
           )}>
             {stats.closingSoonCount}
           </p>
         </div>,
         stats.closingSoonCount > 0 ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-700">
             <AlertTriangle className="h-2.5 w-2.5" />
             Ação urgente
           </span>
         ) : (
-          <p className="text-[11px] text-muted-foreground">Nenhuma crítica</p>
+          <span className="text-xs text-muted-foreground">Nenhuma crítica</span>
         ),
-        <Timer className={cn("h-5 w-5", stats.closingSoonCount > 0 ? "text-amber-400" : "text-muted-foreground")} />,
-        stats.closingSoonCount > 0 ? "bg-amber-500/15" : "bg-slate-500/10",
+        <Timer className={cn("h-5 w-5", stats.closingSoonCount > 0 ? "text-amber-600" : "text-muted-foreground")} />,
+        stats.closingSoonCount > 0 ? "bg-amber-50" : "bg-slate-50",
         stats.closingSoonCount > 0 ? (
-          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-amber-500/10">
+          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-amber-100">
             <div
               className="h-full rounded-full bg-gradient-to-r from-amber-500 to-amber-400 animate-pulse"
               style={{ width: `${Math.min(100, urgencyPercent)}%` }}
@@ -329,9 +329,7 @@ export function RadarStatsBar({
           </div>
         ) : <></>,
         <></>,
-        stats.closingSoonCount > 0
-          ? "border-amber-500/20 from-amber-500/[0.1] to-amber-600/[0.04]"
-          : "border-white/[0.06] from-card/[0.03] to-transparent",
+        "",
         hasClickHandlers ? onOpenClosingSoon : undefined,
         `Ver as ${stats.closingSoonCount} oportunidades que encerram em 48h`
       )}
@@ -370,7 +368,7 @@ export function RadarCategoryBreakdown({ items, selectedCategory, className, onS
 
   return (
     <div className={cn("space-y-2.5", className)}>
-      <p className="text-[10px] font-bold tracking-[0.15em] uppercase text-muted-foreground">
+      <p className="text-xs font-bold tracking-[0.15em] uppercase text-muted-foreground">
         Categorias
       </p>
       <div className="flex flex-wrap gap-1.5">
@@ -385,27 +383,27 @@ export function RadarCategoryBreakdown({ items, selectedCategory, className, onS
               className={cn(
                 "group relative overflow-hidden rounded-xl border px-3 py-2 transition-all cursor-pointer",
                 isSelected
-                  ? "border-blue-500/40 bg-blue-500/15 shadow-[0_4px_15px_-4px_rgba(59,130,246,0.4)]"
-                  : "border-white/[0.06] bg-card/[0.03] hover:border-white/[0.12] hover:bg-card/[0.06]"
+                  ? "border-blue-300 bg-blue-50 shadow-sm"
+                  : "border-slate-200 bg-white hover:border-blue-200 hover:bg-slate-50"
               )}
             >
               <div
                 className={cn(
                   "absolute inset-y-0 left-0 transition-all duration-300",
-                  isSelected ? "bg-blue-500/15" : "bg-blue-500/8 group-hover:bg-blue-500/12"
+                  isSelected ? "bg-blue-100" : "bg-blue-50 group-hover:bg-blue-100/50"
                 )}
                 style={{ width: `${percent}%` }}
               />
               <div className="relative z-10 flex items-center gap-2">
                 <span className={cn(
                   "text-sm font-medium truncate max-w-[160px]",
-                  isSelected ? "text-blue-200" : "text-foreground"
+                  isSelected ? "text-blue-700" : "text-slate-700"
                 )}>
                   {cat.name}
                 </span>
                 <span className={cn(
                   "text-xs font-bold rounded-full px-1.5 py-0.5 min-w-[20px] text-center",
-                  isSelected ? "bg-blue-500/25 text-blue-200" : "bg-card/[0.08] text-blue-400"
+                  isSelected ? "bg-blue-200 text-blue-700" : "bg-slate-100 text-blue-600"
                 )}>
                   {cat.count}
                 </span>

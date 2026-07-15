@@ -1,5 +1,6 @@
-import { CentroOperacional } from "@/components/centro-operacional/centro-operacional";
+import { Suspense } from "react";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
+import { CentroOperacionalLazy } from "@/components/agenda/centro-operacional-lazy";
 import { sanitizeOpportunityDisplayName } from "@/lib/opportunity-display";
 import { resolveOpportunityDisplaySessionDate } from "@/lib/opportunity-date-display";
 import {
@@ -53,5 +54,5 @@ export default async function AgendaPage() {
     };
   });
 
-  return <CentroOperacional pipelineItems={pipelineItems} />;
+  return <CentroOperacionalLazy pipelineItems={pipelineItems} />;
 }

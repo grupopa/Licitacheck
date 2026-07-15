@@ -42,7 +42,7 @@ function priorityLabel(value: TicketPriority) {
 }
 
 function statusClass(value: TicketStatus) {
-  const base = "inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold";
+  const base = "inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold";
   if (value === "OPEN") return `${base} border-sky-300/70 bg-sky-50 text-sky-700`;
   if (value === "IN_PROGRESS") return `${base} border-amber-300/70 bg-amber-50 text-amber-700`;
   return `${base} border-slate-300/70 bg-slate-50 text-muted-foreground`;
@@ -266,8 +266,8 @@ export function AdminSupportConsole({ initialTickets }: { initialTickets: Ticket
                     onClick={() => setSelectedTicketId(ticket.id)}
                     className={
                       ticket.id === selectedTicketId
-                        ? "w-full rounded-xl border border-[#2563EB]/40 bg-blue-50 dark:bg-blue-950/30 px-3 py-3 text-left"
-                        : "w-full rounded-xl border border-[#E2E8F0] bg-background px-3 py-3 text-left"
+                        ? "w-full rounded-xl border border-primary/40 bg-blue-50 px-3 py-3 text-left"
+                        : "w-full rounded-xl border border-border bg-background px-3 py-3 text-left"
                     }
                   >
                     <p className="text-sm font-semibold text-card-foreground">{ticket.subject}</p>
@@ -299,7 +299,7 @@ export function AdminSupportConsole({ initialTickets }: { initialTickets: Ticket
                   <span className={statusClass(selectedTicket.status)}>
                     {statusLabel(selectedTicket.status)}
                   </span>
-                  <span className="inline-flex rounded-full border border-[#CBD5E1] bg-background px-2 py-0.5 text-xs text-muted-foreground">
+                  <span className="inline-flex rounded-full border border-border bg-background px-2 py-0.5 text-xs text-muted-foreground">
                     {priorityLabel(selectedTicket.priority)}
                   </span>
                 </div>
@@ -323,8 +323,8 @@ export function AdminSupportConsole({ initialTickets }: { initialTickets: Ticket
                     key={messageItem.id}
                     className={
                       messageItem.authorRole === "ADMIN"
-                        ? "rounded-xl border border-blue-200 bg-blue-50 dark:bg-blue-950/30 px-3 py-3"
-                        : "rounded-xl border border-[#E2E8F0] bg-background px-3 py-3"
+                        ? "rounded-xl border border-blue-200 bg-blue-50 px-3 py-3"
+                        : "rounded-xl border border-border bg-background px-3 py-3"
                     }
                   >
                     <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">

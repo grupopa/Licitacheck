@@ -11,6 +11,7 @@ import {
   resolveAiLabApiKey,
   type SearchInput,
 } from "@/server/integrations/ai-lab";
+import { checkRateLimit, getClientIdentifier, rateLimitResponse } from "@/server/security/api-rate-limit";
 
 const routeLogger = logger.child({
   scope: "api",
@@ -25,6 +26,13 @@ const searchBodySchema = z.object({
 export async function POST(request: Request) {
   try {
     const user = await requireCurrentUserForApi(request);
+
+    // Rate limiting
+    const identifier = getClientIdentifier(request, user.id);
+    const rateLimit = checkRateLimit(identifier, "aiLab");
+    if (!rateLimit.allowed) {
+      return rateLimitResponse(rateLimit);
+    }
 
     if (!isEnabled()) {
       return NextResponse.json(

@@ -19,7 +19,7 @@ describe("radar-ai-lab-proxy", () => {
   });
 
   it("normalizes a raw AI Lab opportunity into the LicitaCheck shape", async () => {
-    const rawClosingAt = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const rawClosingAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
     // O gateway responde no contrato RadarSearchOutput: { editais, bySource }
     // com campos em português (objeto, modalidade, valorTotalEstimado, ...).
     mocks.searchRadarOpportunities.mockResolvedValueOnce({
@@ -82,11 +82,48 @@ describe("radar-ai-lab-proxy", () => {
       caseName: "Aquisição de licença - 42 - EXT-1",
       pncpVisibleTitle: "Aquisição de licença - 42 - EXT-1",
       editalAvailable: true,
-      status: "CLOSED_EXPIRED",
+      status: "OPEN",
       estimatedValue: 1250.5,
       decisionAction: "PRIORIZAR",
       profileFitTier: "HIGH"
     });
+  });
+
+  it("filters expired opportunities when somenteAbertas is enabled", async () => {
+    mocks.searchRadarOpportunities.mockResolvedValueOnce({
+      editais: [
+        {
+          id: "ai-expired-1",
+          source: "PNCP",
+          numeroControlePNCP: "12345678000199-1-000099/2026",
+          objeto: "Serviço vencido",
+          dataEncerramentoProposta: new Date(Date.now() - 60 * 60 * 1000).toISOString()
+        }
+      ],
+      total: 1,
+      limit: 20,
+      offset: 0,
+      bySource: {}
+    });
+
+    const result = await searchRadarOpportunitiesFromAiLab({
+      query: "vencido",
+      uf: "SP",
+      city: "São Paulo",
+      modality: "Pregão",
+      modalities: ["Pregão"],
+      somenteAbertas: true,
+      closingSoon: false,
+      daysBack: 30,
+      page: 1,
+      pageSize: 20,
+      selectedCatalog: null
+    });
+
+    expect(result.items).toHaveLength(0);
+    expect(result.total).toBe(0);
+    expect(result.stats?.openCount).toBe(0);
+    expect(result.stats?.closingSoonCount).toBe(0);
   });
 
   it("keeps paging until the backend returns a short page", async () => {

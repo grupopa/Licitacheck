@@ -377,8 +377,8 @@ export function AdminPagesConsole({ initialPages }: { initialPages: ManagedPage[
                   onClick={() => switchPage(page)}
                   className={
                     isActive
-                      ? "rounded-xl border border-[#2563EB] bg-blue-50 dark:bg-blue-950/30 px-4 py-3 text-left"
-                      : "rounded-xl border border-[#D7DEEA] bg-card px-4 py-3 text-left transition hover:bg-background"
+                      ? "rounded-xl border border-primary bg-blue-50 px-4 py-3 text-left"
+                      : "rounded-xl border border-border bg-card px-4 py-3 text-left transition hover:bg-background"
                   }
                 >
                   <p className="text-sm font-semibold text-card-foreground">{PAGE_KEY_LABELS[page.key]}</p>
@@ -398,14 +398,14 @@ export function AdminPagesConsole({ initialPages }: { initialPages: ManagedPage[
           </div>
 
           {activePage ? (
-            <div className="space-y-4 rounded-2xl border border-[#D7DEEA] bg-card p-4">
+            <div className="space-y-4 rounded-2xl border border-border bg-card p-4">
               <div>
                 <p className="text-sm font-semibold text-card-foreground">{activePage.title}</p>
                 <p className="mt-1 text-xs text-muted-foreground">{activePage.description}</p>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="inline-flex rounded-full border border-[#D7DEEA] bg-background p-1">
+                <div className="inline-flex rounded-full border border-border bg-background p-1">
                   <button
                     type="button"
                     onClick={() => setEditorMode("visual")}
@@ -485,7 +485,7 @@ export function AdminPagesConsole({ initialPages }: { initialPages: ManagedPage[
                 <Label>{editorMode === "visual" ? "Página" : "HTML da página"}</Label>
                 {editorMode === "visual" ? (
                   <div className="space-y-2">
-                    <div className="rounded-xl border border-[#D7DEEA] bg-background px-3 py-2 text-xs text-muted-foreground">
+                    <div className="rounded-xl border border-border bg-background px-3 py-2 text-xs text-muted-foreground">
                       {selectedElementLabel}
                     </div>
                     <div
@@ -498,7 +498,7 @@ export function AdminPagesConsole({ initialPages }: { initialPages: ManagedPage[
                       onDragStart={handleDragStart}
                       onDragOver={(event) => event.preventDefault()}
                       onDrop={handleDrop}
-                      className="admin-visual-page-editor min-h-[520px] overflow-auto rounded-2xl border border-[#D7DEEA] bg-card p-5 text-foreground outline-none focus:border-[#2563EB]"
+                      className="admin-visual-page-editor min-h-[520px] overflow-auto rounded-2xl border border-border bg-card p-5 text-foreground outline-none focus:border-primary"
                     />
                   </div>
                 ) : (

@@ -6,19 +6,21 @@ export function normalizeCnpj(value: string) {
 
 /**
  * Gera um hash curto e estável a partir de um CNPJ.
- * Usa Web Crypto API (disponível em browser e Node.js 19+).
+ * Útil para usar em URLs e filenames sem expor o CNPJ real.
+ * O hash é determinístico (mesmo CNPJ = mesmo hash).
  */
-export async function cnpjToHash(cnpj: string, length = 8): Promise<string> {
+export function cnpjToHash(cnpj: string, length = 8): string {
   const normalized = normalizeCnpj(cnpj);
   if (normalized.length !== CNPJ_LENGTH) {
-    return cnpj;
+    return cnpj; // Retorna original se inválido
   }
-  const msgBuffer = new TextEncoder().encode(normalized);
-  const hashBuffer = await crypto.subtle.digest("SHA-256", msgBuffer);
-  const hashHex = Array.from(new Uint8Array(hashBuffer))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-  return hashHex.substring(0, length);
+  // Hash simples e determinístico compatível com browser e Node sem node:crypto.
+  let h = 0x811c9dc5;
+  for (let i = 0; i < normalized.length; i++) {
+    h ^= normalized.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, "0").substring(0, length);
 }
 
 /**

@@ -265,7 +265,7 @@ export function AccountPrivacyCenter({
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-foreground">{consent.label}</p>
                     <p className="mt-1 text-xs text-muted-foreground">{consent.description}</p>
-                    <p className="mt-1 text-[11px] text-muted-foreground">Versao {consent.version}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">Versao {consent.version}</p>
                   </div>
                   <Badge variant={consent.status === "GRANTED" ? "success" : "destructive"}>
                     {consent.status === "GRANTED" ? "Aceito" : "Pendente"}
@@ -290,7 +290,7 @@ export function AccountPrivacyCenter({
             <label className="flex items-start gap-3 text-sm text-foreground">
               <input
                 type="checkbox"
-                className="mt-0.5 h-4 w-4 rounded border border-[#CBD5E1]"
+                className="mt-0.5 h-4 w-4 rounded border border-border"
                 checked={toggles.marketingEmail}
                 onChange={(event) =>
                   setToggles((current) => ({
@@ -305,7 +305,7 @@ export function AccountPrivacyCenter({
             <label className="flex items-start gap-3 text-sm text-foreground">
               <input
                 type="checkbox"
-                className="mt-0.5 h-4 w-4 rounded border border-[#CBD5E1]"
+                className="mt-0.5 h-4 w-4 rounded border border-border"
                 checked={toggles.radarPersonalization}
                 onChange={(event) =>
                   setToggles((current) => ({

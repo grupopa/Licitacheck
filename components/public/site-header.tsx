@@ -12,7 +12,7 @@ export function SiteHeader({
   const dashboardUrl = "/inicio";
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-border/10 bg-[#0A1929]/95 backdrop-blur-md supports-[backdrop-filter]:bg-[#0A1929]/80">
+    <header className="sticky top-0 z-50 w-full border-b border-border/10 bg-slate-950/95 backdrop-blur-md supports-[backdrop-filter]:bg-slate-950/80">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-6 lg:px-8">
         <Link
           href="/"

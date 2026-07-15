@@ -189,8 +189,8 @@ export function ToolHomologatedProcesses() {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-border bg-card p-4 dark:border-border dark:bg-background">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+      <div className="rounded-xl border border-border bg-card p-4">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
           Busca oficial de precos e atas
         </p>
         <p className="mt-2 text-sm text-muted-foreground">
@@ -215,7 +215,7 @@ export function ToolHomologatedProcesses() {
           </Button>
         </div>
 
-        <p className="mt-3 text-xs text-[#667085] dark:text-muted-foreground">
+        <p className="mt-3 text-xs text-muted-foreground">
           Resultados encontrados: {total.toLocaleString("pt-BR")}
         </p>
         <div className="mt-3 grid gap-2 md:grid-cols-2 xl:grid-cols-5">
@@ -229,27 +229,27 @@ export function ToolHomologatedProcesses() {
           />
         </div>
         {message ? (
-          <div className="mt-3 rounded-lg border border-blue-200 bg-blue-50 dark:bg-blue-950/30 px-3 py-2 text-sm text-[#1E40AF] dark:border-primary/40 dark:bg-primary/15 dark:text-primary-foreground">
+          <div className="mt-3 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-primary">
             {message}
           </div>
         ) : null}
         {error ? (
-          <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200">
+          <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
             {error}
           </div>
         ) : null}
       </div>
 
       {catalogMatches.length > 0 ? (
-        <div className="rounded-xl border border-border bg-card p-4 dark:border-border dark:bg-background">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+        <div className="rounded-xl border border-border bg-card p-4">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
             Itens de catalogo identificados
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             {catalogMatches.map((item) => (
               <span
                 key={item.itemCode}
-                className="inline-flex rounded-full border border-[#CBD5E1] bg-background px-3 py-1 text-xs text-[#334155] dark:border-border dark:bg-card dark:text-muted-foreground"
+                className="inline-flex rounded-full border border-border bg-background px-3 py-1 text-xs text-foreground"
               >
                 {item.itemCode} - {item.description}
               </span>
@@ -258,13 +258,13 @@ export function ToolHomologatedProcesses() {
         </div>
       ) : null}
 
-      <div className="overflow-hidden rounded-xl border border-border bg-card dark:border-border dark:bg-background">
-        <div className="border-b border-border px-4 py-3 dark:border-border">
+      <div className="overflow-hidden rounded-xl border border-border bg-card">
+        <div className="border-b border-border px-4 py-3">
           <p className="text-sm font-semibold text-foreground">Precos praticados</p>
         </div>
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
-            <thead className="bg-background text-left text-xs uppercase tracking-[0.14em] text-muted-foreground dark:bg-card dark:text-muted-foreground">
+            <thead className="bg-background text-left text-xs uppercase tracking-[0.14em] text-muted-foreground">
               <tr>
                 <th className="px-3 py-2">Item</th>
                 <th className="px-3 py-2">Descricao</th>
@@ -283,10 +283,10 @@ export function ToolHomologatedProcesses() {
                 </tr>
               ) : (
                 prices.map((item) => (
-                  <tr key={item.id} className="border-t border-border align-top dark:border-border">
+                  <tr key={item.id} className="border-t border-border align-top">
                     <td className="px-3 py-2 text-foreground">
                       <p className="font-semibold">{item.itemCode ?? "-"}</p>
-                      <p className="mt-1 text-xs text-[#667085] dark:text-muted-foreground">
+                      <p className="mt-1 text-xs text-muted-foreground">
                         {item.purchaseId ?? "Sem id compra"}
                       </p>
                     </td>
@@ -303,7 +303,7 @@ export function ToolHomologatedProcesses() {
                     </td>
                     <td className="px-3 py-2 text-muted-foreground">
                       {item.agency || "Órgão não informado"}
-                      <p className="mt-1 text-xs text-[#667085] dark:text-muted-foreground">
+                      <p className="mt-1 text-xs text-muted-foreground">
                         {item.city || "Cidade"} / {item.state || "UF"}
                       </p>
                     </td>
@@ -318,13 +318,13 @@ export function ToolHomologatedProcesses() {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-border bg-card dark:border-border dark:bg-background">
-        <div className="border-b border-border px-4 py-3 dark:border-border">
+      <div className="overflow-hidden rounded-xl border border-border bg-card">
+        <div className="border-b border-border px-4 py-3">
           <p className="text-sm font-semibold text-foreground">Atas homologadas</p>
         </div>
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
-            <thead className="bg-background text-left text-xs uppercase tracking-[0.14em] text-muted-foreground dark:bg-card dark:text-muted-foreground">
+            <thead className="bg-background text-left text-xs uppercase tracking-[0.14em] text-muted-foreground">
               <tr>
                 <th className="px-3 py-2">Ata</th>
                 <th className="px-3 py-2">Item</th>
@@ -343,10 +343,10 @@ export function ToolHomologatedProcesses() {
                 </tr>
               ) : (
                 atas.map((item) => (
-                  <tr key={item.id} className="border-t border-border align-top dark:border-border">
+                  <tr key={item.id} className="border-t border-border align-top">
                     <td className="px-3 py-2 text-foreground">
                       <p className="font-semibold">{item.ataNumber ?? "Sem numero"}</p>
-                      <p className="mt-1 text-xs text-[#667085] dark:text-muted-foreground">
+                      <p className="mt-1 text-xs text-muted-foreground">
                         {item.ataControlNumber ?? item.purchaseControlNumber ?? "Sem controle PNCP"}
                       </p>
                     </td>
@@ -356,7 +356,7 @@ export function ToolHomologatedProcesses() {
                     </td>
                     <td className="px-3 py-2 text-muted-foreground">
                       {item.supplierName || "Fornecedor não informado"}
-                      <p className="mt-1 text-xs text-[#667085] dark:text-muted-foreground">
+                      <p className="mt-1 text-xs text-muted-foreground">
                         {item.supplierDocument || "-"}
                       </p>
                     </td>
@@ -379,8 +379,8 @@ export function ToolHomologatedProcesses() {
 
 function MiniMetric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-border bg-background px-3 py-2 dark:border-border dark:bg-card">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+    <div className="rounded-lg border border-border bg-background px-3 py-2">
+      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
         {label}
       </p>
       <p className="mt-1 text-sm font-semibold text-foreground">{value}</p>

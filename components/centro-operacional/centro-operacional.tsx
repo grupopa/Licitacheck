@@ -104,9 +104,9 @@ const DECISION_STAGE_ACCENT: Record<DecisionStageId, string> = {
 };
 
 const DECISION_STAGE_BADGE: Record<DecisionStageId, string> = {
-  EM_ANALISE: "bg-amber-400/10 text-amber-300",
-  DECIDIR: "bg-blue-100 text-blue-900 dark:bg-blue-400/10 dark:text-blue-300",
-  PARTICIPANDO: "bg-emerald-400/10 text-emerald-300",
+  EM_ANALISE: "bg-amber-50 text-amber-700",
+  DECIDIR: "bg-blue-100 text-blue-900",
+  PARTICIPANDO: "bg-emerald-50 text-emerald-700",
   FINALIZADAS: "bg-slate-400/10 text-muted-foreground",
 };
 
@@ -361,14 +361,14 @@ export function CentroOperacional({ pipelineItems }: Props) {
           <button
             type="button"
             onClick={handleExportIcs}
-            className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/[0.08] bg-card/[0.04] px-3.5 text-xs font-medium text-muted-foreground backdrop-blur-sm transition-all hover:border-white/[0.14] hover:bg-card/[0.08] hover:text-foreground active:scale-[0.98]"
+            className="inline-flex h-9 items-center gap-2 rounded-xl border border-border bg-card px-3.5 text-xs font-medium text-muted-foreground transition-all hover:bg-muted hover:text-foreground active:scale-[0.98]"
           >
             <Calendar className="h-3.5 w-3.5" />
             Exportar .ics
           </button>
           <Link
             href={"/radar" as Route}
-            className="inline-flex h-9 items-center gap-2 rounded-xl bg-gradient-to-b from-blue-500 to-blue-600 px-3.5 text-xs font-semibold text-foreground shadow-lg shadow-blue-500/20 transition-all hover:from-blue-400 hover:to-blue-500 active:scale-[0.98]"
+            className="inline-flex h-9 items-center gap-2 rounded-xl bg-blue-600 px-3.5 text-xs font-semibold text-white transition-all hover:bg-blue-500 active:scale-[0.98]"
           >
             <Plus className="h-3.5 w-3.5" />
             Adicionar prazo
@@ -379,27 +379,25 @@ export function CentroOperacional({ pipelineItems }: Props) {
       {/* ── Quick insights ── */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {([
-          { label: "Hoje", value: insights.hoje, accent: "via-blue-400", text: "text-blue-700 dark:text-blue-200" },
-          { label: "Esta semana", value: insights.estaSemana, accent: "via-emerald-400", text: "text-emerald-200" },
-          { label: "Pendentes", value: insights.pendentes, accent: "via-amber-400", text: "text-amber-200" },
-          { label: "Atrasados", value: insights.atrasados, accent: "via-rose-400", text: insights.atrasados > 0 ? "text-rose-200" : "text-muted-foreground" },
+          { label: "Hoje", value: insights.hoje, accent: "via-blue-400", text: "text-blue-700" },
+          { label: "Esta semana", value: insights.estaSemana, accent: "via-emerald-400", text: "text-emerald-700" },
+          { label: "Pendentes", value: insights.pendentes, accent: "via-amber-400", text: "text-amber-700" },
+          { label: "Atrasados", value: insights.atrasados, accent: "via-rose-400", text: insights.atrasados > 0 ? "text-rose-700" : "text-muted-foreground" },
         ] as const).map(({ label, value, accent, text }) => (
           <div
             key={label}
             className={cn(
-              "relative overflow-hidden rounded-xl border border-white/[0.06] bg-gradient-to-b from-white/[0.05] to-white/[0.02] px-4 py-3.5 backdrop-blur-sm",
-              "before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent",
-              `before:${accent} before:to-transparent`
+              "relative overflow-hidden rounded-xl border border-border bg-card px-4 py-3.5 shadow-sm"
             )}
           >
-            <p className="text-[11px] font-medium tracking-wide text-muted-foreground">{label}</p>
+            <p className="text-xs font-medium tracking-wide text-muted-foreground">{label}</p>
             <p className={cn("mt-1 text-2xl font-bold tracking-tight", text)}>{value}</p>
           </div>
         ))}
       </div>
 
       {/* ── Mobile tabs ── */}
-      <div className="flex gap-1 rounded-xl border border-white/[0.06] bg-card/[0.03] p-1 backdrop-blur-sm lg:hidden">
+      <div className="flex gap-1 rounded-xl border border-border bg-muted/30 p-1 lg:hidden">
         {(["agenda", "pipeline", "prazos"] as const).map((tab) => (
           <button
             key={tab}
@@ -408,8 +406,8 @@ export function CentroOperacional({ pipelineItems }: Props) {
             className={cn(
               "flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition-all duration-200",
               activeTab === tab
-                ? "bg-card/10 text-foreground shadow-sm shadow-black/20"
-                : "text-muted-foreground hover:bg-card/[0.04] hover:text-muted-foreground"
+                ? "bg-card text-foreground shadow-sm"
+                : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
             )}
           >
             {tab === "agenda" ? "Agenda" : tab === "pipeline" ? "Licitações" : "Prazos"}
@@ -428,17 +426,17 @@ export function CentroOperacional({ pipelineItems }: Props) {
         {/* Left: Agenda */}
         <div
           className={cn(
-            "flex flex-col overflow-hidden rounded-2xl border border-white/[0.06] bg-gradient-to-b from-[#0A1628] to-[#0B1220] shadow-xl shadow-black/20 backdrop-blur-sm",
+            "flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl",
             activeTab !== "agenda" && "hidden lg:flex"
           )}
         >
-          <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-5 py-3">
+          <div className="flex items-center justify-between gap-2 border-b border-border px-5 py-3">
             <span className="text-sm font-semibold text-foreground">Agenda</span>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => calendarRef.current?.getApi().today()}
-                className="rounded-lg px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-card/[0.06] hover:text-foreground"
+                className="rounded-lg px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
                 Hoje
               </button>
@@ -480,28 +478,28 @@ export function CentroOperacional({ pipelineItems }: Props) {
               <div
                 key={stage}
                 className={cn(
-                  "overflow-hidden rounded-2xl border border-white/[0.06] bg-gradient-to-b from-[#0A1628] to-[#0B1220] shadow-lg shadow-black/20 backdrop-blur-sm",
+                  "overflow-hidden rounded-2xl border border-border bg-card shadow-lg",
                   DECISION_STAGE_ACCENT[stage],
                   "border-l-2"
                 )}
               >
-                <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-3">
+                <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
                   <div className="flex items-center gap-2.5">
-                    <span className={cn("rounded-md px-2 py-0.5 text-[10px] font-semibold", DECISION_STAGE_BADGE[stage])}>
+                    <span className={cn("rounded-md px-2 py-0.5 text-xs font-semibold", DECISION_STAGE_BADGE[stage])}>
                       {DECISION_STAGE_LABELS[stage]}
                     </span>
-                    <span className="text-[11px] font-medium text-muted-foreground">{total}</span>
+                    <span className="text-xs font-medium text-muted-foreground">{total}</span>
                   </div>
                   <Link
                     href={"/opportunities" as Route}
-                    className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
                   >
                     ver todos <ChevronRight className="h-3 w-3" />
                   </Link>
                 </div>
                 <div className="px-3 py-2.5">
                   {items.length === 0 ? (
-                    <p className="py-4 text-center text-[11px] text-muted-foreground">Nenhuma licitação neste estágio</p>
+                    <p className="py-4 text-center text-xs text-muted-foreground">Nenhuma licitação neste estágio</p>
                   ) : (
                     <div className="space-y-1.5">
                       {items.map((item) => {
@@ -510,13 +508,13 @@ export function CentroOperacional({ pipelineItems }: Props) {
                           <Link
                             key={item.id}
                             href={`/opportunities/${item.id}` as Route}
-                            className="group flex items-center justify-between gap-3 rounded-xl border border-white/[0.04] bg-card/[0.02] px-3.5 py-3 transition-all hover:border-white/[0.08] hover:bg-card/[0.04]"
+                            className="group flex items-center justify-between gap-3 rounded-xl border border-border bg-background px-3.5 py-3 transition-all hover:border-border hover:bg-muted/50"
                           >
                             <div className="min-w-0 flex-1">
-                              <p className="truncate text-[13px] font-medium leading-snug text-foreground">
+                              <p className="truncate text-sm font-medium leading-snug text-foreground">
                                 {item.caseName}
                               </p>
-                              <p className="mt-1 flex items-center gap-2 text-[11px] text-muted-foreground">
+                              <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
                                 {value ? <span className="font-medium text-muted-foreground">{formatCurrencyBRL(value)}</span> : <span>—</span>}
                                 <span className="text-muted-foreground">·</span>
                                 <span>{item.displaySessionDate}</span>
@@ -537,15 +535,15 @@ export function CentroOperacional({ pipelineItems }: Props) {
 
       {/* ── Critical deadlines ── */}
       <div className={cn(activeTab !== "prazos" && "hidden lg:block")}>
-        <div className="overflow-hidden rounded-2xl border border-white/[0.06] bg-gradient-to-b from-[#0A1628] to-[#0B1220] shadow-lg shadow-black/20 backdrop-blur-sm">
-          <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-5 py-3">
+        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-lg">
+          <div className="flex items-center justify-between gap-2 border-b border-border px-5 py-3">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-5 w-5 items-center justify-center rounded-md bg-amber-400/10 text-amber-400">
+              <span className="flex h-5 w-5 items-center justify-center rounded-md bg-amber-50 text-amber-600">
                 <AlertTriangle className="h-3 w-3" />
               </span>
               <span className="text-sm font-semibold text-foreground">Próximos prazos</span>
             </div>
-            <span className="text-[11px] font-medium text-muted-foreground">
+            <span className="text-xs font-medium text-muted-foreground">
               {criticalDeadlineGroups.today.length + criticalDeadlineGroups.tomorrow.length + criticalDeadlineGroups.week.length + criticalDeadlineGroups.overdue.length} itens
             </span>
           </div>
@@ -568,7 +566,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
                     <section key={group.key}>
                       <div className="mb-2 flex items-center justify-between">
                         <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{group.title}</h4>
-                        <span className="text-[11px] text-muted-foreground">{group.items.length}</span>
+                        <span className="text-xs text-muted-foreground">{group.items.length}</span>
                       </div>
                       <div className="space-y-1.5">
                         {[...group.items]
@@ -588,20 +586,20 @@ export function CentroOperacional({ pipelineItems }: Props) {
                               className={cn(
                                 "flex items-center justify-between gap-3 rounded-xl border px-3.5 py-3 transition-colors",
                                 group.urgent
-                                  ? "border-rose-400/10 bg-rose-500/[0.04]"
-                                  : "border-white/[0.04] bg-card/[0.02]"
+                                  ? "border-rose-400/30 bg-rose-500/[0.04]"
+                                  : "border-border bg-muted/30"
                               )}
                             >
                               <div className="min-w-0 flex-1">
-                                <p className="truncate text-[13px] font-medium text-foreground">{item.title}</p>
-                                <p className="mt-1 flex items-center gap-2 text-[11px] text-muted-foreground">
-                                  <Clock className={cn("h-3 w-3", group.urgent && "text-rose-400")} />
-                                  <span className={cn(group.urgent && "font-medium text-rose-300")}>
+                                <p className="truncate text-sm font-medium text-foreground">{item.title}</p>
+                                <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                                  <Clock className={cn("h-3 w-3", group.urgent && "text-rose-600")} />
+                                  <span className={cn(group.urgent && "font-medium text-rose-700")}>
                                     {deadlineDate.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}
                                   </span>
                                   <span>·</span>
                                   {publicSession ? (
-                                    <span className="inline-flex items-center gap-1 rounded-md border border-sky-400/25 bg-sky-400/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sky-300">
+                                    <span className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-sky-700">
                                       <CalendarClock className="h-3 w-3" />
                                       Sessão pública
                                     </span>
@@ -609,16 +607,16 @@ export function CentroOperacional({ pipelineItems }: Props) {
                                     <span>{formatDeadlineType(item.deadlineType)}</span>
                                   )}
                                   <span>·</span>
-                                  <span className={cn(group.urgent && "text-rose-400")}>{formatRelativeDate(item.eventDate)}</span>
+                                  <span className={cn(group.urgent && "text-rose-600")}>{formatRelativeDate(item.eventDate)}</span>
                                 </p>
                               </div>
                               <a
                                 href={`/radar/detalhe?controle=${encodeURIComponent(item.opportunityId)}`}
                                 className={cn(
-                                  "shrink-0 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors",
+                                  "shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
                                   group.urgent
-                                    ? "bg-rose-500/10 text-rose-300 hover:bg-rose-500/20"
-                                    : "bg-card/[0.04] text-muted-foreground hover:bg-card/[0.08] hover:text-foreground"
+                                    ? "bg-rose-500/10 text-rose-700 hover:bg-rose-500/20"
+                                    : "bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground"
                                 )}
                               >
                                 Abrir
@@ -638,14 +636,14 @@ export function CentroOperacional({ pipelineItems }: Props) {
       {/* ── Event detail modal ── */}
       {selectedEvent ? (
         <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
-          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setSelectedEvent(null)} />
-          <div className="relative mx-4 mb-4 w-full max-w-md overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#111827] to-[#0F172A] shadow-2xl sm:mb-0">
-            <div className="flex items-start justify-between gap-3 border-b border-white/[0.06] px-5 py-4">
+          <div className="absolute inset-0 bg-black/50" onClick={() => setSelectedEvent(null)} />
+          <div className="relative mx-4 mb-4 w-full max-w-md overflow-hidden rounded-2xl border border-border bg-card shadow-2xl sm:mb-0">
+            <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
               <h2 className="text-base font-bold leading-snug text-foreground line-clamp-2">{selectedEvent.title}</h2>
               <button
                 type="button"
                 onClick={() => setSelectedEvent(null)}
-                className="shrink-0 rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-card/[0.08] hover:text-foreground"
+                className="shrink-0 rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -653,7 +651,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
             <div className="px-5 py-4">
               {selectedEvent.agency && <p className="text-sm text-muted-foreground">{selectedEvent.agency}</p>}
               {selectedEvent.estimatedValue ? (
-                <p className="mt-2 text-4xl font-semibold leading-none text-emerald-300">{formatCurrencyReais(selectedEvent.estimatedValue)}</p>
+                <p className="mt-2 text-4xl font-semibold leading-none text-emerald-600">{formatCurrencyReais(selectedEvent.estimatedValue)}</p>
               ) : null}
               <p className="mt-1 text-xs text-muted-foreground">{formatEstimatedValueSource(selectedEvent.estimatedValueSource)}</p>
               <p className="mt-2 text-xs text-muted-foreground">ID PNCP: {selectedEvent.opportunityId}</p>
@@ -678,7 +676,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
                     href={selectedEvent.radarUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/[0.08] bg-card/[0.04] px-3.5 text-xs font-medium text-muted-foreground transition-all hover:border-white/[0.14] hover:bg-card/[0.08]"
+                    className="inline-flex h-9 items-center gap-2 rounded-xl border border-border bg-card px-3.5 text-xs font-medium text-muted-foreground transition-all hover:bg-muted hover:text-foreground"
                   >
                     <ExternalLink className="h-3.5 w-3.5" /> Abrir
                   </a>
@@ -688,7 +686,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
                     href={selectedEvent.officialUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/[0.08] bg-card/[0.04] px-3.5 text-xs font-medium text-muted-foreground transition-all hover:border-white/[0.14] hover:bg-card/[0.08]"
+                    className="inline-flex h-9 items-center gap-2 rounded-xl border border-border bg-card px-3.5 text-xs font-medium text-muted-foreground transition-all hover:bg-muted hover:text-foreground"
                   >
                     <ExternalLink className="h-3.5 w-3.5" /> Portal oficial
                   </a>
@@ -699,7 +697,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
                   onClick={() => {
                     void handleAnalyzeSelectedEvent();
                   }}
-                  className="inline-flex h-9 items-center gap-2 rounded-xl bg-gradient-to-b from-blue-500 to-blue-600 px-3.5 text-xs font-semibold text-foreground shadow-lg shadow-blue-500/20 transition-all hover:from-blue-400 hover:to-blue-500 disabled:cursor-not-allowed disabled:opacity-70"
+                  className="inline-flex h-9 items-center gap-2 rounded-xl bg-blue-600 px-3.5 text-xs font-semibold text-white transition-all hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-70"
                 >
                   {analyzingId === selectedEvent.id ? (
                     <>

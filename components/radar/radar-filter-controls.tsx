@@ -19,7 +19,7 @@ export function FilterSelect({
       {label}
       <select
         aria-label={label}
-        className="mt-1 h-10 w-full rounded-2xl border border-white/10 bg-slate-950/40 px-3 text-sm text-foreground outline-none transition focus:border-[#3B82F6]/60 dark:[color-scheme:dark]"
+        className="mt-1 h-11 w-full appearance-none rounded-2xl border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary/60"
         value={value}
         onChange={(event) => onChange(event.target.value)}
       >
@@ -66,10 +66,10 @@ export function RadarPaginationControls({
 
   return (
     <div className={cn("flex flex-wrap items-center justify-center gap-2", className)}>
-      <div className="inline-flex items-center gap-1 rounded-2xl border border-white/10 bg-card/[0.06] p-1 text-muted-foreground">
+      <div className="inline-flex items-center gap-1 rounded-2xl border border-border bg-muted/50 p-1 text-muted-foreground">
         <Button
           type="button" variant="ghost" size="sm"
-          className="h-8 rounded-xl px-3 text-xs text-muted-foreground hover:bg-card/10 hover:text-foreground"
+          className="h-9 rounded-xl px-3 text-xs text-muted-foreground hover:bg-muted/50 hover:text-foreground"
           disabled={currentPage <= 1 || isPending}
           onClick={() => onPageChange(Math.max(1, currentPage - 1))}
         >
@@ -82,7 +82,7 @@ export function RadarPaginationControls({
         </span>
         <Button
           type="button" variant="ghost" size="sm"
-          className="h-8 rounded-xl px-3 text-xs text-muted-foreground hover:bg-card/10 hover:text-foreground"
+          className="h-9 rounded-xl px-3 text-xs text-muted-foreground hover:bg-muted/50 hover:text-foreground"
           disabled={currentPage >= totalPages || isPending}
           onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
         >
@@ -90,7 +90,7 @@ export function RadarPaginationControls({
         </Button>
       </div>
       {showPageNumbers ? (
-        <div className="flex max-w-full gap-1 overflow-x-auto rounded-2xl border border-white/10 bg-slate-950/25 p-1">
+        <div className="flex max-w-full gap-1 overflow-x-auto rounded-2xl border border-border bg-card/25 p-1">
           {pageNumbers.map((pageNumber) => (
             <Button
               key={pageNumber} type="button"
@@ -98,10 +98,10 @@ export function RadarPaginationControls({
               size="sm"
               aria-current={currentPage === pageNumber ? "page" : undefined}
               className={cn(
-                "h-8 min-w-8 rounded-xl px-2 text-xs",
+                "h-9 min-w-9 rounded-xl px-2 text-xs",
                 currentPage === pageNumber
-                  ? "bg-[#2563EB] text-foreground hover:bg-[#1D4ED8]"
-                  : "text-muted-foreground hover:bg-card/10 hover:text-foreground"
+                  ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                  : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
               )}
               disabled={isPending}
               onClick={() => onPageChange(pageNumber)}

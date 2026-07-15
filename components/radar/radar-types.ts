@@ -2,6 +2,7 @@
 
 export type RadarOpportunity = {
   numeroControlePncp: string;
+  cnpj?: string | null;
   source: OpportunitySource;
   confidence: OpportunityConfidence;
   procurementNumber: string | null;
@@ -78,11 +79,15 @@ export type RadarOpportunity = {
   catalogMatchSource?: "CATMAT" | "CATSER" | "KEYWORD" | null;
   catalogMatchCode?: string | null;
   catalogMatchReason?: string | null;
+  matchedAsPhrase?: boolean | null;
   analysisStatus?: AnalysisPipelineStatus;
   analysisId?: string | null;
 };
 
-export type OpportunitySource = "PNCP" | "DOU" | "DOE_SP" | "DOE_MG" | "LICITANET" | "PORTAL";
+export type OpportunitySource = "PNCP" | "DOU" | "DOE_SP" | "DOE_MG" | "QUERIDO_DIARIO" | "LICITANET" | "PORTAL"
+  | "SC" | "AL" | "DF" | "MA" | "PI" | "SE" | "TO" | "MT" | "RO" | "MG" | "BA" | "PA" | "PE" | "PB"
+  | "AM" | "RS" | "AC" | "AP" | "CE" | "ES" | "GO" | "MS" | "PR" | "RJ" | "RN" | "RR" | "SP"
+  | "LICITARDIGITAL";
 export type OpportunityConfidence = "HIGH" | "MEDIUM" | "LOW";
 export type PortalEnrichmentStatus = "NONE" | "PENDING" | "ENRICHED" | "CANDIDATE" | "FAILED" | "DISABLED";
 export type OpportunityItemDataQuality = "HIGH" | "MEDIUM" | "LOW";

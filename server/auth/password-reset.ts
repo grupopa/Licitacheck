@@ -17,6 +17,24 @@ const passwordResetLogger = logger.child({
   scope: "password-reset"
 });
 
+/**
+ * Invalida todas as sessões do usuário exceto a sessão atual (mantida via keepSessionTokenHash).
+ * Chamado após mudança de senha para proteção contra session fixation.
+ */
+export async function rotateSessionsOnSecurityEvent(input: {
+  userId: string;
+  keepSessionTokenHash?: string | null;
+}) {
+  await prisma.userSession.deleteMany({
+    where: {
+      userId: input.userId,
+      ...(input.keepSessionTokenHash
+        ? { sessionTokenHash: { not: input.keepSessionTokenHash } }
+        : {}),
+    },
+  });
+}
+
 const PASSWORD_RESET_TTL_HOURS = 2;
 
 function hashResetToken(token: string) {
@@ -393,6 +411,12 @@ export async function changePasswordForAuthenticatedUser(input: {
     userId: user.id,
     passwordHash,
     keepSessionTokenHash: input.keepSessionTokenHash ?? null
+  });
+
+  // Session rotation: invalidate all other sessions for security
+  await rotateSessionsOnSecurityEvent({
+    userId: user.id,
+    keepSessionTokenHash: input.keepSessionTokenHash ?? null,
   });
 
   passwordResetLogger.info("Changed user password from account settings.", {

@@ -184,11 +184,11 @@ export function AdminControlShell({
               <p className="mt-2 text-sm font-semibold">{user.name}</p>
               <p className="mt-1">{user.email}</p>
               {user.isSuperAdmin ? (
-                <span className="mt-2 inline-flex rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                <span className="mt-2 inline-flex rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
                   SUPER_ADMIN
                 </span>
               ) : (
-                <span className="mt-2 inline-flex rounded-full border border-border/80 bg-card px-2 py-0.5 text-[11px] font-semibold text-foreground">
+                <span className="mt-2 inline-flex rounded-full border border-border/80 bg-card px-2 py-0.5 text-xs font-semibold text-foreground">
                   ADMIN
                 </span>
               )}
@@ -200,7 +200,7 @@ export function AdminControlShell({
           <header className="sticky top-0 z-30 border-b border-border/80 bg-card/90 px-4 py-3 backdrop-blur">
             <div className="relative flex flex-wrap items-center gap-2">
               <div className="relative min-w-[280px] flex-1">
-                <Search className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-[#94A3B8]" />
+                <Search className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-muted-foreground" />
                 <Input
                   value={searchValue}
                   onChange={(event) => {

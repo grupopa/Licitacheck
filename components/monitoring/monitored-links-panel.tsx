@@ -91,15 +91,15 @@ export function MonitoredLinksPanel() {
 
   const getStatusBadge = (status: string) => {
     const map: Record<string, { label: string; className: string }> = {
-      active: { label: "Ativo", className: "border-emerald-200 bg-emerald-50 text-emerald-700" },
-      paused: { label: "Pausado", className: "border-blue-200 bg-blue-50 text-blue-700" },
-      error: { label: "Erro", className: "border-red-200 bg-red-50 text-red-700" },
-      waiting_agent: { label: "Aguardando monitor", className: "border-amber-200 bg-amber-50 text-amber-700" },
-      monitoring: { label: "Monitorando", className: "border-emerald-200 bg-emerald-50 text-emerald-700" },
+      active: { label: "Ativo", className: "border-success/30 bg-success/10 text-success" },
+      paused: { label: "Pausado", className: "border-primary/20 bg-primary/5 text-primary" },
+      error: { label: "Erro", className: "border-destructive/30 bg-destructive/10 text-destructive" },
+      waiting_agent: { label: "Aguardando monitor", className: "border-warning/30 bg-warning/10 text-warning-foreground" },
+      monitoring: { label: "Monitorando", className: "border-success/30 bg-success/10 text-success" },
     };
     const badge = map[status] || map.active;
     return (
-      <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${badge.className}`}>
+      <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${badge.className}`}>
         {badge.label}
       </span>
     );
@@ -163,7 +163,7 @@ export function MonitoredLinksPanel() {
           {links.map((link) => (
             <div key={link.id} className="flex items-center gap-3 px-4 py-3">
               {/* Portal badge */}
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-[10px] font-bold uppercase text-muted-foreground">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-xs font-bold uppercase text-muted-foreground">
                 {link.portal}
               </span>
 
@@ -175,7 +175,7 @@ export function MonitoredLinksPanel() {
                   </span>
                   {getStatusBadge(link.status)}
                 </div>
-                <div className="mt-0.5 flex items-center gap-3 text-[11px] text-muted-foreground">
+                <div className="mt-0.5 flex items-center gap-3 text-xs text-muted-foreground">
                   <span className="truncate">{formatUrl(link.url)}</span>
                   {link.lastCheckedAt && (
                     <span>Verificado: {formatDate(link.lastCheckedAt)}</span>
@@ -217,7 +217,7 @@ export function MonitoredLinksPanel() {
                 <button
                   onClick={() => handleDelete(link.id)}
                   disabled={actionLoading === link.id}
-                  className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-red-600 disabled:opacity-50"
+                  className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-destructive disabled:opacity-50"
                   title="Excluir"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -386,7 +386,7 @@ function AddLinkModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
 
           {/* Error */}
           {error && (
-            <p className="text-xs font-medium text-red-600">{error}</p>
+            <p className="text-xs font-medium text-destructive">{error}</p>
           )}
 
           {/* Actions */}
@@ -406,7 +406,7 @@ function AddLinkModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
             </Button>
           </div>
 
-          <p className="text-[10px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             O monitor local receberá este link automaticamente e iniciará o acompanhamento.
           </p>
         </div>

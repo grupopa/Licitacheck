@@ -138,7 +138,7 @@ export function LoginForm({
   const hasSocialAuth = visibleOAuthProviders.length > 0;
 
   return (
-    <div className="w-full rounded-lg border border-slate-200/80 bg-card/95 p-6 shadow-[0_24px_80px_-48px_rgba(15,23,42,0.55)] backdrop-blur sm:p-8">
+    <div className="w-full rounded-lg border border-border/80 bg-card/95 p-6 shadow-[0_24px_80px_-48px_rgba(15,23,42,0.55)] backdrop-blur sm:p-8">
       <div className="space-y-2 text-center">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
           LicitaCheck
@@ -158,7 +158,7 @@ export function LoginForm({
 
             <div className="relative">
               <div className="absolute inset-0 flex items-center" aria-hidden="true">
-                <span className="w-full border-t border-slate-200" />
+                <span className="w-full border-t border-border" />
               </div>
               <div className="relative flex justify-center">
                 <span className="bg-card px-3 text-xs font-medium text-muted-foreground">
@@ -193,7 +193,7 @@ export function LoginForm({
               />
               <button
                 type="button"
-                className="absolute right-3 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition hover:bg-slate-100 hover:text-card-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50"
+                className="absolute right-3 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-card-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50"
                 aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
                 aria-pressed={showPassword}
                 title={showPassword ? "Ocultar senha" : "Mostrar senha"}
@@ -304,7 +304,7 @@ function Field({
       {errorId
         ? <div aria-describedby={errorId} aria-invalid={Boolean(error)}>{children}</div>
         : children}
-      {error ? <p id={errorId} className="text-sm text-red-700" role="alert">{error}</p> : null}
+      {error ? <p id={errorId} className="text-sm text-destructive" role="alert">{error}</p> : null}
     </div>
   );
 }

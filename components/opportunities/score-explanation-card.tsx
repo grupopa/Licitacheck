@@ -21,9 +21,9 @@ const decisionConfig = {
     label: "Recomendamos participar",
     shortLabel: "PARTICIPAR",
     Icon: CheckCircle2,
-    borderClass: "border-emerald-500/30",
+    borderClass: "border-emerald-200",
     bgClass: "bg-emerald-500/5",
-    textClass: "text-emerald-300",
+    textClass: "text-emerald-700",
     dotClass: "bg-emerald-400",
     scoreBarClass: "bg-emerald-500",
   },
@@ -31,9 +31,9 @@ const decisionConfig = {
     label: "Participe com atenção",
     shortLabel: "COM ATENÇÃO",
     Icon: AlertTriangle,
-    borderClass: "border-amber-500/30",
+    borderClass: "border-amber-200",
     bgClass: "bg-amber-500/5",
-    textClass: "text-amber-300",
+    textClass: "text-amber-700",
     dotClass: "bg-amber-400",
     scoreBarClass: "bg-amber-500",
   },
@@ -43,7 +43,7 @@ const decisionConfig = {
     Icon: XCircle,
     borderClass: "border-rose-500/30",
     bgClass: "bg-rose-500/5",
-    textClass: "text-rose-300",
+    textClass: "text-rose-700",
     dotClass: "bg-rose-400",
     scoreBarClass: "bg-rose-500",
   },
@@ -65,13 +65,13 @@ export function ScoreExplanationCard({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-2xl border bg-gradient-to-br from-[#0B1728] to-[#0F1E32]",
+        "overflow-hidden rounded-2xl border bg-gradient-to-br from-card to-muted",
         cfg.borderClass,
         className
       )}
     >
       {/* ── Header ── */}
-      <div className={cn("flex items-center gap-3 border-b border-white/10 px-5 py-4", cfg.bgClass)}>
+      <div className={cn("flex items-center gap-3 border-b border-border px-5 py-4", cfg.bgClass)}>
         <div
           className={cn(
             "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border",
@@ -94,7 +94,7 @@ export function ScoreExplanationCard({
         <div className="flex flex-col items-end gap-1">
           <div className="flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-white/20" />
-            <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+            <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
               Score
             </span>
           </div>
@@ -108,7 +108,7 @@ export function ScoreExplanationCard({
       </div>
 
       {/* ── Score bar ── */}
-      <div className="h-1.5 w-full bg-white/5">
+      <div className="h-1.5 w-full bg-muted/50">
         <div
           className={cn("h-full transition-all duration-700", cfg.scoreBarClass)}
           style={{ width: `${pct}%` }}
@@ -118,8 +118,8 @@ export function ScoreExplanationCard({
       {/* ── Reasons ── */}
       <div className="px-5 py-4">
         <div className="mb-3 flex items-center gap-2">
-          <Lightbulb className="h-3.5 w-3.5 text-blue-400" />
-          <p className="text-[10px] font-bold uppercase tracking-widest text-blue-400">
+          <Lightbulb className="h-3.5 w-3.5 text-primary" />
+          <p className="text-xs font-bold uppercase tracking-widest text-primary">
             Por que recomendamos
           </p>
         </div>
@@ -130,7 +130,7 @@ export function ScoreExplanationCard({
               <li key={i} className="flex items-start gap-2.5">
                 <span
                   className={cn(
-                    "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold",
+                    "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-xs font-bold",
                     cfg.borderClass,
                     cfg.bgClass,
                     cfg.textClass
@@ -151,7 +151,7 @@ export function ScoreExplanationCard({
         )}
 
         {/* Confidence */}
-        <div className="mt-3 flex items-center justify-between rounded-lg border border-white/5 bg-white/[0.02] px-3 py-2">
+        <div className="mt-3 flex items-center justify-between rounded-lg border border-border/30 bg-white/[0.02] px-3 py-2">
           <span className="text-xs text-muted-foreground">Confiança da análise</span>
           <span className="text-xs font-semibold text-muted-foreground">
             {confidence >= 0 ? `${confidence}%` : "—"}
@@ -161,7 +161,7 @@ export function ScoreExplanationCard({
 
       {/* ── Actions ── */}
       {href && (
-        <div className="border-t border-white/10 px-5 py-3">
+        <div className="border-t border-border px-5 py-3">
           <Button asChild size="sm" className="w-full gap-2">
             <Link href={href as Route}>
               Ver análise completa

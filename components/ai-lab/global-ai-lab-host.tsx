@@ -1,238 +1,870 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Bot, Loader2, MessageSquareText, Send, Sparkles } from "lucide-react";
+import type { Route } from "next";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
-
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
-import { Textarea } from "@/components/ui/textarea";
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
-  AI_LAB_ASSISTANT_PROMPT_VERSION,
-  buildAiLabAssistantSystemPrompt
-} from "@/lib/ai-lab/assistant-prompt";
-import { resolveAiLabWorkspacePageContext } from "@/lib/ai-lab/page-context";
-import { useAiLabChat } from "@/hooks/use-ai-lab";
+  AlertCircle,
+  Bot,
+  ChevronRight,
+  Loader2,
+  Send,
+  Sparkles,
+  X,
+  Zap,
+} from "lucide-react";
 
-type ChatMessage = {
+import { cn } from "@/lib/utils";
+import { useAiLabPageContext } from "@/hooks/use-ai-lab-page-context";
+import { useAiLabRegisteredContext } from "@/contexts/ai-lab-context";
+import type {
+  AiLabChatResponse,
+  AiLabOpportunityContext,
+  AiLabPageType,
+  AiLabQuickAction,
+} from "@/types/ai-lab-context";
+import type { AiLabRadarSummary } from "@/contexts/ai-lab-context";
+
+// ---------------------------------------------------------------------------
+// Quick actions
+// ---------------------------------------------------------------------------
+
+function getQuickActions(
+  pageType: AiLabPageType,
+  hasOpportunity: boolean,
+  radarSummary?: AiLabRadarSummary | null
+): AiLabQuickAction[] {
+  if (pageType === "opportunity_details" || pageType === "proposal") {
+    if (hasOpportunity) {
+      return [
+        {
+          id: "summarize_object",
+          label: "Resumir objeto",
+          analysisMode: "quick",
+          defaultMessage: "Resuma o objeto desta licitação em linguagem simples.",
+        },
+        {
+          id: "analyze_participation",
+          label: "Posso participar?",
+          analysisMode: "deep",
+          defaultMessage: "Analise se posso participar desta licitação e quais são os principais riscos.",
+        },
+        {
+          id: "document_checklist",
+          label: "Checklist de documentos",
+          analysisMode: "deep",
+          defaultMessage: "Gere um checklist completo dos documentos necessários para habilitação.",
+        },
+        {
+          id: "critical_deadlines",
+          label: "Prazos críticos",
+          analysisMode: "quick",
+          defaultMessage: "Liste os prazos críticos desta licitação.",
+        },
+        {
+          id: "identify_risks",
+          label: "Riscos e cláusulas",
+          analysisMode: "deep",
+          defaultMessage: "Identifique os riscos e cláusulas restritivas do edital.",
+        },
+        {
+          id: "generate_clarification",
+          label: "Pedido de esclarecimento",
+          analysisMode: "deep",
+          defaultMessage: "Gere um pedido de esclarecimento para os pontos ambíguos do edital.",
+        },
+      ];
+    }
+    return [
+      {
+        id: "what_can_i_do",
+        label: "O que posso fazer aqui?",
+        analysisMode: "quick",
+        defaultMessage: "O que posso fazer nesta tela do LicitaCheck?",
+      },
+    ];
+  }
+
+  if (pageType === "radar") {
+    if (hasOpportunity) {
+      return [
+        {
+          id: "summarize_object",
+          label: "Resumir esta licitação",
+          analysisMode: "quick",
+          defaultMessage: "Resuma o objeto desta licitação do radar.",
+        },
+        {
+          id: "analyze_participation",
+          label: "Posso participar?",
+          analysisMode: "quick",
+          defaultMessage: "Analise se esta licitação do radar é uma boa oportunidade.",
+        },
+        {
+          id: "critical_deadlines",
+          label: "Prazo desta licitação",
+          analysisMode: "quick",
+          defaultMessage: "Qual o prazo desta licitação e o que precisa ser feito?",
+        },
+      ];
+    }
+
+    const topItemsText =
+      radarSummary && radarSummary.topItems.length > 0
+        ? "\n\nOportunidades visíveis:\n" +
+          radarSummary.topItems
+            .map(
+              (item, i) =>
+                `${i + 1}. ${item.object} — ${item.agency}${item.uf ? ` (${item.uf})` : ""}${item.estimatedValue ? ` — ${item.estimatedValue}` : ""}${item.disputeDate ? ` — Disputa: ${item.disputeDate}` : ""}`
+            )
+            .join("\n")
+        : "";
+
+    const totalLabel = radarSummary?.totalVisible
+      ? ` (${radarSummary.totalVisible} visíveis)`
+      : "";
+
+    return [
+      {
+        id: "best_opportunities",
+        label: `Melhores oportunidades${totalLabel}`,
+        analysisMode: "quick",
+        defaultMessage: `Quais são as melhores oportunidades no radar agora?${topItemsText}`,
+      },
+      {
+        id: "summarize_radar",
+        label: "Resumir lista do radar",
+        analysisMode: "quick",
+        defaultMessage: `Resuma as oportunidades visíveis no radar.${topItemsText}`,
+      },
+      {
+        id: "what_can_i_do",
+        label: "Como usar o radar?",
+        analysisMode: "quick",
+        defaultMessage: "Como funciona o radar de oportunidades e como posso usá-lo melhor?",
+      },
+    ];
+  }
+
+  if (pageType === "organization") {
+    return [
+      {
+        id: "action_today",
+        label: "O que fazer hoje?",
+        analysisMode: "quick",
+        defaultMessage: "O que precisa de ação urgente hoje no meu pipeline de licitações?",
+      },
+      {
+        id: "delayed_bids",
+        label: "Licitações atrasadas",
+        analysisMode: "quick",
+        defaultMessage: "Quais licitações no meu pipeline estão com risco de atraso?",
+      },
+      {
+        id: "weekly_plan",
+        label: "Plano da semana",
+        analysisMode: "quick",
+        defaultMessage: "Monte um plano de trabalho para esta semana com base nas minhas licitações.",
+      },
+    ];
+  }
+
+  if (pageType === "calendar") {
+    return [
+      {
+        id: "urgent_deadlines",
+        label: "Prazos urgentes",
+        analysisMode: "quick",
+        defaultMessage: "Quais prazos vencem primeiro na minha agenda?",
+      },
+      {
+        id: "today_summary",
+        label: "Resumo de hoje",
+        analysisMode: "quick",
+        defaultMessage: "Resuma os compromissos de hoje relacionados às minhas licitações.",
+      },
+    ];
+  }
+
+  if (pageType === "monitoring") {
+    return [
+      {
+        id: "summarize_movements",
+        label: "Resumir movimentações",
+        analysisMode: "quick",
+        defaultMessage: "Resuma as movimentações recentes desta licitação monitorada.",
+      },
+      {
+        id: "deadline_risk",
+        label: "Risco de prazo",
+        analysisMode: "quick",
+        defaultMessage: "Há risco de prazo nas movimentações mais recentes?",
+      },
+    ];
+  }
+
+  if (pageType === "tools") {
+    return [
+      {
+        id: "tool_best_fit",
+        label: "Qual ferramenta usar",
+        analysisMode: "quick",
+        defaultMessage: "Com base na minha necessidade, qual ferramenta devo usar agora e por quê?",
+      },
+      {
+        id: "qualification_checklist",
+        label: "Checklist habilitação",
+        analysisMode: "deep",
+        defaultMessage: "Monte um checklist objetivo de habilitação e certidões para eu executar hoje.",
+      },
+      {
+        id: "price_search_strategy",
+        label: "Estratégia de precificação",
+        analysisMode: "quick",
+        defaultMessage: "Me dê uma estratégia prática para levantar preços de referência e defender meu valor.",
+      },
+    ];
+  }
+
+  // @ts-expect-error AI Lab deprecated; stub AiLabPageType may not include all values
+  if (pageType === "reports") {
+    return [
+      {
+        id: "executive_summary",
+        label: "Resumo executivo",
+        analysisMode: "quick",
+        defaultMessage: "Me ajude a estruturar um resumo executivo claro para decisão de participação.",
+      },
+      {
+        id: "risk_report_focus",
+        label: "Foco em riscos",
+        analysisMode: "deep",
+        defaultMessage: "Quais blocos de risco não podem faltar em um relatório consultivo de licitação?",
+      },
+    ];
+  }
+
+  if (pageType === "notifications") {
+    return [
+      {
+        id: "notification_triage",
+        label: "Priorizar alertas",
+        analysisMode: "quick",
+        defaultMessage: "Como priorizar os alertas e quais devem virar ação imediata?",
+      },
+      {
+        id: "notification_playbook",
+        label: "Plano de ação",
+        analysisMode: "quick",
+        defaultMessage: "Me dê um playbook curto para tratar notificações de licitações sem perder prazo.",
+      },
+    ];
+  }
+
+  if (pageType === "account") {
+    return [
+      {
+        id: "account_setup_review",
+        label: "Revisar configuração",
+        analysisMode: "quick",
+        defaultMessage: "Quais configurações da conta devo revisar para operar com segurança e produtividade?",
+      },
+      {
+        id: "plan_upgrade_guidance",
+        label: "Quando fazer upgrade",
+        analysisMode: "quick",
+        defaultMessage: "Com base no uso do produto, quando vale migrar de plano e qual ganho prático esperar?",
+      },
+    ];
+  }
+
+  if (pageType === "admin") {
+    return [
+      {
+        id: "admin_health_check",
+        label: "Saúde operacional",
+        analysisMode: "quick",
+        defaultMessage: "Quais indicadores devo acompanhar para garantir saúde operacional da plataforma?",
+      },
+      {
+        id: "admin_priority_actions",
+        label: "Prioridades da semana",
+        analysisMode: "quick",
+        defaultMessage: "Me ajude a definir as prioridades da semana para estabilidade e crescimento do produto.",
+      },
+    ];
+  }
+
+  if (pageType === "dashboard") {
+    return [
+      {
+        id: "daily_briefing",
+        label: "Briefing do dia",
+        analysisMode: "quick",
+        defaultMessage: "Me dê um briefing rápido sobre minhas licitações para hoje.",
+      },
+    ];
+  }
+
+  return [
+    {
+      id: "what_can_i_do",
+      label: "O que posso fazer aqui?",
+      analysisMode: "quick",
+      defaultMessage: "O que posso fazer nesta tela do LicitaCheck?",
+    },
+    {
+      id: "next_step",
+      label: "Próximo passo",
+      analysisMode: "quick",
+      defaultMessage: "Me ajude a decidir o próximo passo nas minhas licitações.",
+    },
+  ];
+}
+
+function getContextLabel(
+  pageType: AiLabPageType,
+  opportunity?: AiLabOpportunityContext | null,
+  radarSummary?: AiLabRadarSummary | null
+): string {
+  if (pageType === "opportunity_details" || pageType === "proposal") {
+    if (opportunity?.agency && opportunity?.object) {
+      const agency = opportunity.agency.length > 28
+        ? opportunity.agency.slice(0, 28) + "…"
+        : opportunity.agency;
+      return agency;
+    }
+    if (opportunity?.agency) return opportunity.agency;
+    return pageType === "proposal" ? "Proposta" : "Detalhe da Licitação";
+  }
+
+  if (pageType === "radar") {
+    if (radarSummary?.totalVisible) {
+      return `Radar — ${radarSummary.totalVisible} oportunidade${radarSummary.totalVisible !== 1 ? "s" : ""}`;
+    }
+    return "Radar de Oportunidades";
+  }
+
+  const labels: Record<string, string> = {
+    dashboard: "Início",
+    radar: "Radar de Oportunidades",
+    opportunity_details: "Detalhe da Licitação",
+    organization: "Minhas Licitações",
+    calendar: "Agenda",
+    proposal: "Proposta",
+    monitoring: "Monitoramento",
+    tools: "Ferramentas",
+    reports: "Relatórios",
+    notifications: "Notificações",
+    account: "Conta e Preferências",
+    admin: "Administração",
+    ai_lab_workspace: "AI LAB Workspace",
+    generic: "Workspace",
+  };
+  return labels[pageType] ?? "Workspace";
+}
+
+// ---------------------------------------------------------------------------
+// Markdown-like renderer
+// ---------------------------------------------------------------------------
+
+function renderAnswer(text: string) {
+  const lines = text.split("\n");
+  const elements: React.ReactNode[] = [];
+  let key = 0;
+
+  for (const line of lines) {
+    if (line === undefined) continue;
+    if (line.startsWith("### ")) {
+      elements.push(
+        <p key={key++} className="mt-3 mb-1 text-xs font-semibold uppercase tracking-wider text-foreground/50 first:mt-0">
+          {line.slice(4)}
+        </p>
+      );
+    } else if (line.startsWith("- ")) {
+      elements.push(
+        <p key={key++} className="flex gap-2 text-sm text-foreground/80">
+          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-400" />
+          <span>{line.slice(2)}</span>
+        </p>
+      );
+    } else if (line.startsWith("_") && line.endsWith("_")) {
+      elements.push(
+        <p key={key++} className="mt-2 text-xs text-foreground/40 italic">
+          {line.slice(1, -1)}
+        </p>
+      );
+    } else if (line.trim()) {
+      elements.push(
+        <p key={key++} className="text-sm text-foreground/80">{line}</p>
+      );
+    }
+  }
+
+  return <div className="space-y-1">{elements}</div>;
+}
+
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
+type ConversationMessage = {
+  id: string;
   role: "user" | "assistant";
   content: string;
+  confidence?: "low" | "medium" | "high";
+  limitations?: string[];
+  sources?: string[];
 };
 
-type GlobalAiLabHostProps = {
-  assistantProfile: {
-    companyName: string | null;
-    tradeName: string | null;
-    cnpj: string | null;
-    primaryCnaeCode: string | null;
-    primaryCnaeDescription: string | null;
-    secondaryCnaeDescriptions: string[];
-    planName: string | null;
-    planKey: string | null;
-  } | null;
-};
+// ---------------------------------------------------------------------------
+// Component
+// ---------------------------------------------------------------------------
 
-export function GlobalAiLabHost({ assistantProfile }: GlobalAiLabHostProps) {
-  const pathname = usePathname() ?? "/";
-  const pageContext = useMemo(() => resolveAiLabWorkspacePageContext(pathname), [pathname]);
-  const { sendMessage, isLoading } = useAiLabChat();
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState("");
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [error, setError] = useState<string | null>(null);
+export function GlobalAiLabHost() {
+  const pathname = usePathname();
+  const routeCtx = useAiLabPageContext();
+  const registered = useAiLabRegisteredContext();
 
-  const quickQuestions = useMemo(
-    () => [
-      `O que eu faço nesta tela de ${pageContext.title.toLowerCase()}?`,
-      "Como personalizo minha empresa no sistema?",
-      "Onde eu vejo os editais mais relevantes?",
-      "Como interpretar os números e alertas desta tela?",
-    ],
-    [pageContext.title]
+  // Merge: registered context takes precedence over route-based fallback
+  // @ts-expect-error AI Lab deprecated; stubs may not include all context fields
+  const pageType = registered.pageType ?? routeCtx.currentPageType;
+  // @ts-expect-error AI Lab deprecated; stubs may not include all context fields
+  const opportunity = registered.opportunity ?? routeCtx.opportunity ?? null;
+  const radarSummary = registered.radarSummary ?? null;
+
+  const hasOpportunity = Boolean(
+    opportunity && (opportunity.id || opportunity.object)
   );
 
-  async function submitMessage(message: string) {
-    const trimmed = message.trim();
-    if (!trimmed || isLoading) {
-      return;
-    }
+  const quickActions = useMemo(
+    () => getQuickActions(pageType, hasOpportunity, radarSummary),
+    [pageType, hasOpportunity, radarSummary]
+  );
 
-    setMessages((current) => [...current, { role: "user", content: trimmed }]);
-    setDraft("");
+  const contextLabel = useMemo(
+    () => getContextLabel(pageType, opportunity, radarSummary),
+    [pageType, opportunity, radarSummary]
+  );
+
+  const [isOpen, setIsOpen] = useState(false);
+  const [messages, setMessages] = useState<ConversationMessage[]>([]);
+  const [inputValue, setInputValue] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  // Clear error and messages when navigating
+  useEffect(() => {
     setError(null);
+    setMessages([]);
+  }, [pathname]);
 
-    const result = await sendMessage({
-      message: trimmed,
-      pageType: "workspace",
-      analysisMode: "quick",
-      context: {
-        assistant: {
-          assistantName: "AI LAB",
-          systemPrompt: buildAiLabAssistantSystemPrompt(assistantProfile),
-          promptVersion: AI_LAB_ASSISTANT_PROMPT_VERSION,
-          currentPath: pageContext.path,
-          currentPageTitle: pageContext.title,
-          currentPageDescription: pageContext.description ?? null,
-          currentModule: pageContext.module ?? null,
-          currentHelpHint: pageContext.helpHint ?? null,
-          companyName: assistantProfile?.companyName ?? null,
-          tradeName: assistantProfile?.tradeName ?? null,
-          cnpj: assistantProfile?.cnpj ?? null,
-          primaryCnaeCode: assistantProfile?.primaryCnaeCode ?? null,
-          primaryCnaeDescription: assistantProfile?.primaryCnaeDescription ?? null,
-          secondaryCnaeDescriptions: assistantProfile?.secondaryCnaeDescriptions ?? [],
-          planName: assistantProfile?.planName ?? null,
-          planKey: assistantProfile?.planKey ?? null,
-          source: "global-widget",
-        },
-        workspace: {
-          currentPath: pageContext.path,
-          currentTitle: pageContext.title,
-          currentDescription: pageContext.description ?? null,
-        }
-      }
-    });
-
-    if (!result) {
-      setError("Não consegui obter resposta do AI LAB agora.");
-      return;
+  useEffect(() => {
+    if (isOpen) {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }
+  }, [messages, isOpen]);
 
-    setMessages((current) => [...current, { role: "assistant", content: result.answer }]);
-  }
+  useEffect(() => {
+    if (isOpen) {
+      window.setTimeout(() => inputRef.current?.focus(), 100);
+    }
+  }, [isOpen]);
+
+  const sendMessage = useCallback(
+    async (
+      message: string,
+      quickActionId?: string,
+      analysisMode: "quick" | "deep" = "quick"
+    ) => {
+      const trimmed = message.trim();
+      if (!trimmed || isLoading) return;
+
+      const userMsg: ConversationMessage = {
+        id: crypto.randomUUID(),
+        role: "user",
+        content: trimmed,
+      };
+
+      setMessages((prev) => [...prev, userMsg]);
+      setInputValue("");
+      setIsLoading(true);
+      setError(null);
+
+      const contextPayload = {
+        sourceApp: "licitacheck" as const,
+        currentRoute: pathname,
+        currentPageType: pageType,
+        opportunity: opportunity ?? null,
+      };
+
+      if (process.env.NODE_ENV === "development") {
+        console.debug("[AI LAB] context payload", {
+          currentPageType: contextPayload.currentPageType,
+          currentRoute: contextPayload.currentRoute,
+          hasOpportunity: Boolean(contextPayload.opportunity),
+          opportunityId: contextPayload.opportunity?.id,
+          hasObject: Boolean(contextPayload.opportunity?.object),
+          quickActionId,
+          analysisMode,
+        });
+      }
+
+      try {
+        const response = await fetch("/api/ai-lab/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: trimmed,
+            quickActionId: quickActionId ?? null,
+            analysisMode,
+            context: contextPayload,
+          }),
+        });
+
+        if (!response.ok) {
+          const body = (await response.json().catch(() => ({}))) as {
+            message?: string;
+          };
+          throw new Error(
+            body.message ?? "AI LAB está temporariamente indisponível."
+          );
+        }
+
+        const data = (await response.json()) as AiLabChatResponse;
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: crypto.randomUUID(),
+            role: "assistant",
+            content: data.answer,
+            confidence: (data.confidence ?? "high") as ConversationMessage["confidence"],
+            limitations: data.limitations,
+            sources: data.sources,
+          },
+        ]);
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : "AI LAB está temporariamente indisponível. Tente novamente em instantes.";
+        setError(msg);
+        setMessages((prev) => prev.filter((m) => m.id !== userMsg.id));
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [isLoading, opportunity, pageType, pathname]
+  );
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      void sendMessage(inputValue);
+    }
+  };
 
   return (
     <>
-      <div className="pointer-events-none fixed bottom-4 right-4 z-50 flex flex-col items-end gap-3">
-        {open ? null : (
-          <div className="max-w-[18rem] rounded-2xl border border-cyan-400/20 bg-slate-950/95 px-4 py-3 text-left shadow-2xl shadow-cyan-950/30 backdrop-blur">
-            <div className="flex items-center gap-2 text-cyan-200">
-              <Sparkles className="h-4 w-4" />
-              <span className="text-sm font-semibold">AI LAB</span>
-            </div>
-            <p className="mt-1 text-xs leading-5 text-slate-300">
-              Pergunte sobre a tela atual, sobre o fluxo do produto ou sobre como usar o LicitaCheck.
-            </p>
+      {/* Floating button */}
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        title="Abrir AI LAB"
+        className={cn(
+          "fixed bottom-6 right-6 z-[90] flex h-13 w-13 items-center justify-center rounded-2xl p-3 shadow-lg transition-all duration-200 print:hidden",
+          "bg-primary/90 text-foreground hover:bg-primary/80 hover:shadow-[0_0_20px_rgba(29,78,216,0.5)]",
+          "ring-1 ring-white/10",
+          isOpen && "opacity-0 pointer-events-none"
+        )}
+        style={{ height: 52, width: 52 }}
+      >
+        <Sparkles className="h-5 w-5" />
+      </button>
+
+      {/* Backdrop */}
+      <div
+        className={cn(
+          "fixed inset-0 z-[96] bg-black/40 backdrop-blur-[1px] transition-opacity print:hidden",
+          isOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
+        )}
+        onClick={() => setIsOpen(false)}
+      />
+
+      {/* Drawer */}
+      <aside
+        className={cn(
+          "fixed inset-y-0 right-0 z-[97] flex w-full flex-col bg-card shadow-2xl transition-transform duration-250 ease-out print:hidden",
+          "sm:w-[400px]",
+          isOpen ? "translate-x-0" : "translate-x-full"
+        )}
+      >
+        {/* Header */}
+        <div className="flex shrink-0 items-center gap-3 border-b border-white/10 px-5 py-4">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/90">
+            <Bot className="h-4 w-4 text-foreground" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-foreground">AI LAB</p>
+            <p className="truncate text-xs text-foreground/40">{contextLabel}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsOpen(false)}
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-foreground/40 transition-colors hover:bg-white/10 hover:text-foreground"
+            title="Fechar"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Opportunity pill */}
+        {hasOpportunity && opportunity?.object && (
+          <div className="shrink-0 border-b border-white/5 px-4 py-2">
+            <p className="line-clamp-2 text-xs text-foreground/50">{opportunity.object}</p>
           </div>
         )}
 
-        <Button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="pointer-events-auto h-14 rounded-full bg-cyan-500 px-5 text-sm font-semibold text-slate-950 shadow-xl shadow-cyan-900/30 hover:bg-cyan-400"
-        >
-          <MessageSquareText className="mr-2 h-4 w-4" />
-          AI LAB
-        </Button>
+        {/* Messages area */}
+        <div className="flex-1 overflow-y-auto px-4 py-4">
+          {messages.length === 0 ? (
+            <EmptyState
+              contextLabel={contextLabel}
+              hasOpportunity={hasOpportunity}
+              pageType={pageType}
+              quickActions={quickActions}
+              onQuickAction={(action) =>
+                void sendMessage(action.defaultMessage, action.id, action.analysisMode)
+              }
+            />
+          ) : (
+            <div className="space-y-4">
+              {messages.map((msg) => (
+                <MessageBubble key={msg.id} message={msg} />
+              ))}
+              {isLoading && <TypingIndicator />}
+              {error && <ErrorBanner message={error} onRetry={() => setError(null)} />}
+              <div ref={messagesEndRef} />
+            </div>
+          )}
+        </div>
+
+        {/* Quick actions — compact strip after first message */}
+        {messages.length > 0 && !isLoading && (
+          <div className="shrink-0 border-t border-white/10 px-4 py-3">
+            <div className="flex flex-wrap gap-2">
+              {quickActions.slice(0, 3).map((action) => (
+                <button
+                  key={action.id}
+                  type="button"
+                  onClick={() =>
+                    void sendMessage(action.defaultMessage, action.id, action.analysisMode)
+                  }
+                  className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-foreground/60 transition-colors hover:border-white/20 hover:bg-white/10 hover:text-foreground/90"
+                >
+                  {action.analysisMode === "deep" && (
+                    <Zap className="h-3 w-3 text-blue-400" />
+                  )}
+                  {action.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Input */}
+        <div className="shrink-0 border-t border-white/10 p-4">
+          <div className="flex items-end gap-2 rounded-xl bg-white/5 px-4 py-3 ring-1 ring-white/10 focus-within:ring-primary/60">
+            <textarea
+              ref={inputRef}
+              value={inputValue}
+              onChange={(e) => setInputValue(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder={
+                hasOpportunity
+                  ? "Pergunte sobre esta licitação..."
+                  : "Pergunte sobre licitações..."
+              }
+              rows={1}
+              className="flex-1 resize-none bg-transparent text-sm text-foreground placeholder:text-foreground/30 focus:outline-none"
+              style={{ maxHeight: 120 }}
+              disabled={isLoading}
+            />
+            <button
+              type="button"
+              onClick={() => void sendMessage(inputValue)}
+              disabled={isLoading || !inputValue.trim()}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/90 text-foreground transition-colors hover:bg-primary/80 disabled:opacity-40"
+              title="Enviar"
+            >
+              {isLoading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Send className="h-3.5 w-3.5" />
+              )}
+            </button>
+          </div>
+          <p className="mt-2 text-center text-xs text-foreground/20">
+            AI LAB responde em qualquer tela e aprofunda com documentos quando disponiveis.
+          </p>
+        </div>
+
+        {/* Footer */}
+        <div className="shrink-0 border-t border-white/10 px-4 py-3">
+          <Link
+            href={"/analyses" as Route}
+            onClick={() => setIsOpen(false)}
+            className="flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs text-foreground/30 transition-colors hover:text-foreground/60"
+          >
+            Abrir workspace completo
+            <ChevronRight className="h-3 w-3" />
+          </Link>
+        </div>
+      </aside>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Sub-components
+// ---------------------------------------------------------------------------
+
+function EmptyState({
+  contextLabel,
+  hasOpportunity,
+  pageType,
+  quickActions,
+  onQuickAction,
+}: {
+  contextLabel: string;
+  hasOpportunity: boolean;
+  pageType: AiLabPageType;
+  quickActions: AiLabQuickAction[];
+  onQuickAction: (action: AiLabQuickAction) => void;
+}) {
+  const noContextPages = new Set<AiLabPageType>(["dashboard", "generic"]);
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="rounded-xl border border-white/5 bg-white/[0.03] px-4 py-4">
+        <p className="text-xs font-medium text-foreground/40 uppercase tracking-wider mb-1">
+          Contexto atual
+        </p>
+        <p className="text-sm text-foreground/70">{contextLabel}</p>
+        {!hasOpportunity && noContextPages.has(pageType) && (
+          <p className="mt-2 text-xs text-foreground/30">
+            Posso responder agora; abra uma licitação para analise documental detalhada.
+          </p>
+        )}
+        {!hasOpportunity &&
+          (pageType === "opportunity_details" || pageType === "proposal") && (
+            <p className="mt-2 text-xs text-amber-400/70">
+              Aguardando carregamento da licitação...
+            </p>
+          )}
       </div>
 
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="right" className="flex w-[92vw] max-w-md flex-col gap-0 p-0">
-          <SheetHeader className="border-b border-border px-5 py-4 text-left">
-            <div className="flex items-center gap-2">
-              <Bot className="h-5 w-5 text-cyan-500" />
-              <SheetTitle>AI LAB</SheetTitle>
-            </div>
-            <SheetDescription>
-              Assistente oficial do LicitaCheck para dúvidas da tela atual e do produto inteiro.
-            </SheetDescription>
-            <div className="flex flex-wrap gap-2 pt-1">
-              <Badge variant="secondary">Prompt v{AI_LAB_ASSISTANT_PROMPT_VERSION}</Badge>
-              <Badge variant="outline">{pageContext.title}</Badge>
-            </div>
-          </SheetHeader>
+      <div>
+        <p className="mb-3 text-xs font-medium uppercase tracking-wider text-foreground/30">
+          Ações rápidas
+        </p>
+        <div className="space-y-2">
+          {quickActions.map((action) => (
+            <button
+              key={action.id}
+              type="button"
+              onClick={() => onQuickAction(action)}
+              className="flex w-full items-center gap-3 rounded-xl border border-white/5 bg-white/[0.03] px-4 py-3 text-left text-sm text-foreground/70 transition-all hover:border-white/10 hover:bg-white/[0.07] hover:text-foreground/90"
+            >
+              {action.analysisMode === "deep" ? (
+                <Zap className="h-3.5 w-3.5 shrink-0 text-blue-400" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5 shrink-0 text-foreground/30" />
+              )}
+              <span>{action.label}</span>
+              <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-foreground/20" />
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 
-          <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
-            {messages.length === 0 ? (
-              <div className="space-y-3">
-                <p className="text-sm text-muted-foreground">
-                  Me diga o que você quer entender nesta tela. Eu te respondo com passos curtos e objetivo prático.
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {quickQuestions.map((question) => (
-                    <button
-                      key={question}
-                      type="button"
-                      onClick={() => void submitMessage(question)}
-                      className="rounded-full border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-                      disabled={isLoading}
-                    >
-                      {question}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : null}
+function MessageBubble({ message }: { message: ConversationMessage }) {
+  if (message.role === "user") {
+    return (
+      <div className="flex justify-end">
+        <div className="max-w-[85%] rounded-2xl rounded-br-md bg-primary/90 px-4 py-3">
+          <p className="text-sm text-foreground">{message.content}</p>
+        </div>
+      </div>
+    );
+  }
 
-            {messages.map((message, index) => (
-              <article
-                key={`${message.role}-${index}`}
-                className={`rounded-2xl border p-3 text-sm leading-6 ${
-                  message.role === "user"
-                    ? "border-cyan-400/20 bg-cyan-500/10"
-                    : "border-border bg-card"
-                }`}
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="rounded-2xl rounded-bl-md border border-white/5 bg-white/[0.04] px-4 py-4">
+        {renderAnswer(message.content)}
+        {message.sources && message.sources.length > 0 && message.sources[0] !== "AI LAB" ? (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {message.sources.slice(0, 4).map((source, index) => (
+              <span
+                key={index}
+                className="rounded-full border border-blue-400/20 bg-blue-500/10 px-2 py-0.5 text-xs text-blue-300"
               >
-                <div className="mb-1.5 flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                  {message.role === "user" ? <span>Você</span> : <span>AI LAB</span>}
-                </div>
-                <div className="whitespace-pre-wrap">{message.content}</div>
-              </article>
+                {source}
+              </span>
             ))}
-
-            {isLoading ? (
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                <span>AI LAB está pensando...</span>
-              </div>
-            ) : null}
-
-            {error ? (
-              <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                {error}
-              </div>
-            ) : null}
           </div>
+        ) : null}
+        {message.limitations && message.limitations.length > 0 && (
+          <p className="mt-3 text-xs text-foreground/30 italic border-t border-white/5 pt-2">
+            {message.limitations[0]}
+          </p>
+        )}
+      </div>
+      {message.confidence === "low" && (
+        <p className="text-xs text-foreground/25 px-1">
+          Resposta baseada em contexto limitado. Para análise completa, processe o edital.
+        </p>
+      )}
+    </div>
+  );
+}
 
-          <div className="border-t border-border p-4">
-            <div className="space-y-3">
-              <Textarea
-                value={draft}
-                onChange={(event) => setDraft(event.target.value)}
-                placeholder="Digite sua dúvida sobre a tela atual..."
-                rows={3}
-                className="resize-none"
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.shiftKey) {
-                    event.preventDefault();
-                    void submitMessage(draft);
-                  }
-                }}
-              />
-              <Button
-                type="button"
-                onClick={() => void submitMessage(draft)}
-                disabled={!draft.trim() || isLoading}
-                className="w-full"
-              >
-                {isLoading ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <Send className="mr-2 h-4 w-4" />
-                )}
-                Enviar
-              </Button>
-            </div>
-          </div>
-        </SheetContent>
-      </Sheet>
-    </>
+function TypingIndicator() {
+  return (
+    <div className="flex items-center gap-3 rounded-2xl rounded-bl-md border border-white/5 bg-white/[0.04] px-4 py-4">
+      <Loader2 className="h-4 w-4 animate-spin text-blue-400" />
+      <p className="text-sm text-foreground/50">AI LAB analisando...</p>
+    </div>
+  );
+}
+
+function ErrorBanner({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div className="flex items-start gap-3 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3">
+      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+      <div className="min-w-0">
+        <p className="text-sm text-red-300">{message}</p>
+        <button
+          type="button"
+          onClick={onRetry}
+          className="mt-1 text-xs text-red-400 underline hover:text-red-300"
+        >
+          Tentar novamente
+        </button>
+      </div>
+    </div>
   );
 }

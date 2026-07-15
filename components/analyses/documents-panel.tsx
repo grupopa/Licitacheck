@@ -59,10 +59,10 @@ const categoryOptions = Object.entries(DOCUMENT_CATEGORY_LABELS) as Array<
 export function DocumentsPanel({ analysis }: { analysis: AnalysisDetailView }) {
   return (
     <div className="space-y-6">
-      <Card className="rounded-2xl border border-amber-300/60 bg-amber-50 dark:border-amber-400/25 dark:bg-amber-400/10">
+      <Card className="rounded-2xl border border-amber-300/60 bg-amber-50">
         <CardContent className="p-5">
-          <p className="panel-label text-amber-800 dark:text-amber-100">Evidências oficiais</p>
-          <p className="mt-2 text-sm leading-6 text-amber-800 dark:text-amber-100/85">
+          <p className="panel-label text-amber-800">Evidências oficiais</p>
+          <p className="mt-2 text-sm leading-6 text-amber-800">
             Anexe PDF, print ou evidência complementar quando precisar guardar uma conferência manual.
           </p>
         </CardContent>
@@ -80,7 +80,7 @@ export function DocumentsPanel({ analysis }: { analysis: AnalysisDetailView }) {
         ))}
       </div>
 
-      <Card className="rounded-2xl border border-border/80 bg-card dark:border-border dark:bg-background">
+      <Card className="rounded-2xl border border-border/80 bg-card">
         <CardHeader className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
           <div>
             <p className="panel-label">Documentos</p>
@@ -95,10 +95,10 @@ export function DocumentsPanel({ analysis }: { analysis: AnalysisDetailView }) {
               description="Envie edital, termo de referência, documentos de habilitação e, quando houver diligência manual, as evidências oficiais da consulta."
             />
           ) : (
-            <div className="overflow-hidden rounded-2xl border border-border/80 bg-card dark:border-border dark:bg-card">
+            <div className="overflow-hidden rounded-2xl border border-border/80 bg-card">
               <Table>
-                <TableHeader className="bg-muted/55 dark:bg-background">
-                  <TableRow className="hover:bg-muted/55 dark:hover:bg-[#0B1220]">
+                <TableHeader className="bg-muted/55">
+                  <TableRow className="hover:bg-muted/55">
                     <TableHead>Arquivo</TableHead>
                     <TableHead>Categoria</TableHead>
                     <TableHead>Leitura</TableHead>
@@ -204,7 +204,7 @@ function UploadZone({
       className={`relative overflow-hidden rounded-3xl border-2 border-dashed px-5 py-7 transition-all duration-200 ${
         isDragging
           ? "border-primary bg-primary/5 shadow-[0_20px_40px_-30px_hsl(var(--primary))]"
-          : "border-border bg-card dark:border-border dark:bg-card"
+          : "border-border bg-card"
       }`}
       onDragOver={(event) => {
         event.preventDefault();
@@ -238,7 +238,7 @@ function UploadZone({
             </Button>
           </div>
           {isPending ? (
-            <p className="mt-3 text-sm text-primary dark:text-blue-100">Identificando pontos importantes...</p>
+            <p className="mt-3 text-sm text-primary">Identificando pontos importantes...</p>
           ) : (
             <p className="mt-2 text-xs text-muted-foreground">Ou arraste os arquivos para esta área.</p>
           )}

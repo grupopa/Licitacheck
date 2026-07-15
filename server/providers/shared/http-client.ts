@@ -98,7 +98,11 @@ export async function fetchJson<T>(
       });
     }
 
-    return (await response.json()) as T;
+    const text = await response.text();
+    if (!text || !text.trim()) {
+      return ([] as unknown as T);
+    }
+    return JSON.parse(text) as T;
   } finally {
     clearTimeout(timeout);
   }

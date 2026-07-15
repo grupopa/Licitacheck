@@ -66,24 +66,24 @@ const decisionConfig: Record<
   participar: {
     label: "Recomendamos participar",
     icon: CheckCircle2,
-    headerClass: "border-emerald-500/30 bg-emerald-500/10",
-    badgeClass: "border border-emerald-400/40 bg-emerald-400/15 text-emerald-300",
-    iconClass: "text-emerald-400",
+    headerClass: "border-emerald-200 bg-emerald-50",
+    badgeClass: "border border-emerald-400/40 bg-emerald-400/15 text-emerald-700",
+    iconClass: "text-emerald-600",
     summaryBgClass: "bg-emerald-500/5 border-emerald-500/20",
-    summaryBorderClass: "border-emerald-500/30",
-    summaryTextClass: "text-emerald-200",
+    summaryBorderClass: "border-emerald-200",
+    summaryTextClass: "text-emerald-700",
     scoreBarClass: "bg-emerald-500",
     emoji: "✓",
   },
   monitorar: {
     label: "Recomendamos monitorar",
     icon: AlertTriangle,
-    headerClass: "border-amber-500/30 bg-amber-500/10",
-    badgeClass: "border border-amber-400/40 bg-amber-400/15 text-amber-300",
-    iconClass: "text-amber-400",
+    headerClass: "border-amber-200 bg-amber-50",
+    badgeClass: "border border-amber-400/40 bg-amber-50 text-amber-700",
+    iconClass: "text-amber-600",
     summaryBgClass: "bg-amber-500/5 border-amber-500/20",
-    summaryBorderClass: "border-amber-500/30",
-    summaryTextClass: "text-amber-200",
+    summaryBorderClass: "border-amber-200",
+    summaryTextClass: "text-amber-700",
     scoreBarClass: "bg-amber-500",
     emoji: "~",
   },
@@ -91,11 +91,11 @@ const decisionConfig: Record<
     label: "Não recomendado",
     icon: XCircle,
     headerClass: "border-rose-500/30 bg-rose-500/10",
-    badgeClass: "border border-rose-400/40 bg-rose-400/15 text-rose-300",
-    iconClass: "text-rose-400",
+    badgeClass: "border border-rose-400/40 bg-rose-400/15 text-rose-700",
+    iconClass: "text-rose-600",
     summaryBgClass: "bg-rose-500/5 border-rose-500/20",
     summaryBorderClass: "border-rose-500/30",
-    summaryTextClass: "text-rose-200",
+    summaryTextClass: "text-rose-700",
     scoreBarClass: "bg-rose-500",
     emoji: "✗",
   },
@@ -113,14 +113,14 @@ function ScoreDisplay({ score }: { score: number }) {
       : "bg-rose-500";
   const scoreTextClass =
     score >= 7
-      ? "text-emerald-300"
+      ? "text-emerald-700"
       : score >= 4
-      ? "text-amber-300"
-      : "text-rose-300";
+      ? "text-amber-700"
+      : "text-rose-700";
 
   return (
     <div className="flex items-center gap-3">
-      <div className="flex-1 overflow-hidden rounded-full bg-white/5">
+      <div className="flex-1 overflow-hidden rounded-full bg-muted/50">
         <div
           className={cn("h-2 rounded-full transition-all duration-700", scoreBarClass)}
           style={{ width: `${pct}%` }}
@@ -146,11 +146,11 @@ function PointsList({
   if (!points.length) return null;
 
   const iconClass =
-    type === "positive" ? "text-emerald-400" : "text-amber-400";
+    type === "positive" ? "text-emerald-600" : "text-amber-600";
   const bulletClass =
     type === "positive"
-      ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/30"
-      : "bg-amber-500/20 text-amber-400 border-amber-500/30";
+      ? "bg-emerald-500/20 text-emerald-600 border-emerald-200"
+      : "bg-amber-500/20 text-amber-600 border-amber-200";
 
   return (
     <div className="space-y-2">
@@ -196,7 +196,7 @@ function NextSteps({ decision }: { decision: ExecutiveSummaryDecision }) {
     <div className="space-y-2">
       {steps.map((step, i) => (
         <div key={i} className="flex items-start gap-2.5">
-          <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-500/20 text-[10px] font-bold text-blue-400">
+          <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
             {i + 1}
           </span>
           <span className="text-sm leading-relaxed text-foreground">{step}</span>
@@ -264,14 +264,14 @@ export function ExecutiveSummary({
 
       <div
         className={cn(
-          "exec-summary-root relative overflow-hidden rounded-3xl border border-white/10 bg-[#0B1728] shadow-[0_20px_60px_-20px_rgba(0,0,0,0.8)]",
+          "exec-summary-root relative overflow-hidden rounded-3xl border border-border bg-card shadow-[0_8px_30px_-10px_rgba(15,23,42,0.5)]",
           className
         )}
       >
         {/* ── Header ── */}
         <div
           className={cn(
-            "flex flex-col gap-4 border-b border-white/10 px-6 py-5 sm:flex-row sm:items-start sm:justify-between",
+            "flex flex-col gap-4 border-b border-border px-6 py-5 sm:flex-row sm:items-start sm:justify-between",
             config.headerClass
           )}
         >
@@ -315,8 +315,8 @@ export function ExecutiveSummary({
               {positivePoints.length > 0 && (
                 <div>
                   <div className="mb-3 flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                    <h3 className="text-sm font-bold uppercase tracking-[0.1em] text-emerald-400">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                    <h3 className="text-sm font-bold uppercase tracking-[0.1em] text-emerald-600">
                       Pontos fortes
                     </h3>
                   </div>
@@ -328,8 +328,8 @@ export function ExecutiveSummary({
               {attentionPoints.length > 0 && (
                 <div>
                   <div className="mb-3 flex items-center gap-2">
-                    <AlertTriangle className="h-4 w-4 text-amber-400" />
-                    <h3 className="text-sm font-bold uppercase tracking-[0.1em] text-amber-400">
+                    <AlertTriangle className="h-4 w-4 text-amber-600" />
+                    <h3 className="text-sm font-bold uppercase tracking-[0.1em] text-amber-600">
                       Pontos de atenção
                     </h3>
                   </div>
@@ -346,8 +346,8 @@ export function ExecutiveSummary({
           {/* Próximos Passos */}
           <div className="mt-6">
             <div className="mb-3 flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-blue-400" />
-              <h3 className="text-sm font-bold uppercase tracking-[0.1em] text-blue-400">
+              <TrendingUp className="h-4 w-4 text-primary" />
+              <h3 className="text-sm font-bold uppercase tracking-[0.1em] text-primary">
                 Próximos passos
               </h3>
             </div>
@@ -357,9 +357,9 @@ export function ExecutiveSummary({
           {/* Disclaimer */}
           <div className="mt-6 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3">
             <div className="flex items-start gap-2">
-              <AlertOctagon className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+              <AlertOctagon className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
               <p className="text-xs leading-relaxed text-muted-foreground">
-                <strong className="text-amber-400">Isenção de responsabilidade:</strong> Este
+                <strong className="text-amber-600">Isenção de responsabilidade:</strong> Este
                 relatório é informativo e não substitui a leitura completa do edital. Todas as
                 informações devem ser validadas no documento oficial antes de qualquer decisão.
               </p>
@@ -368,12 +368,12 @@ export function ExecutiveSummary({
         </div>
 
         {/* ── Footer Actions ── */}
-        <div className="exec-summary-no-print flex flex-col gap-2 border-t border-white/10 px-6 py-4 sm:flex-row">
+        <div className="exec-summary-no-print flex flex-col gap-2 border-t border-border px-6 py-4 sm:flex-row">
           {onViewFullAnalysis && (
             <button
               type="button"
               onClick={onViewFullAnalysis}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-foreground transition hover:bg-white/10"
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-muted/50 px-4 py-2.5 text-sm font-semibold text-foreground transition hover:bg-white/10"
             >
               <FileText className="h-4 w-4" />
               Ver análise completa
@@ -382,7 +382,7 @@ export function ExecutiveSummary({
           <button
             type="button"
             onClick={handleExportPdf}
-            className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-foreground transition hover:bg-white/10"
+            className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-muted/50 px-4 py-2.5 text-sm font-semibold text-foreground transition hover:bg-white/10"
           >
             <Download className="h-4 w-4" />
             Exportar PDF
@@ -391,7 +391,7 @@ export function ExecutiveSummary({
             <button
               type="button"
               onClick={onBack}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-foreground transition hover:bg-white/10 sm:flex-none"
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-muted/50 px-4 py-2.5 text-sm font-semibold text-foreground transition hover:bg-white/10 sm:flex-none"
             >
               <ArrowLeft className="h-4 w-4" />
               Voltar
@@ -401,11 +401,11 @@ export function ExecutiveSummary({
 
         {/* ── Print-only branding ── */}
         <div
-          className="exec-summary-print-only hidden border-t border-white/10 px-6 py-3"
+          className="exec-summary-print-only hidden border-t border-border px-6 py-3"
           style={{ display: "none" }}
         >
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span className="font-bold uppercase tracking-widest text-blue-400">
+            <span className="font-bold uppercase tracking-widest text-primary">
               LicitaCheck — Relatório Executivo
             </span>
             <span>{today}</span>

@@ -7,7 +7,15 @@
       "Bash(python3 *)",
       "WebFetch(domain:www.licitacheck.com.br)",
       "WebSearch",
-      "Bash(gcloud builds submit *)"
+      "Bash(gcloud builds submit *)",
+      "Bash(awk 'NR>=1538 && /^\\\\/\\\\*\\\\*$/{start=NR} /^}$/ && NR>1538 {print NR; exit}' /Users/cristianoneto/Documents/projetos/Licitacheck/server/services/radar/radar-opportunity-service.ts)",
+      "Bash(awk 'NR>=1625 && /^\\\\/\\\\*\\\\*$/{start=NR} /^}$/ && NR>1625 {print NR; exit}' /Users/cristianoneto/Documents/projetos/Licitacheck/server/services/radar/radar-opportunity-service.ts)",
+      "Bash(awk 'NR>=1652 && /^}$/{print NR; exit}' /Users/cristianoneto/Documents/projetos/Licitacheck/server/services/radar/radar-opportunity-service.ts)",
+      "mcp__plugin_claude-mem_mcp-search__search",
+      "Bash(node -e ' *)",
+      "Bash(mkdir -p /tmp/fly-config)",
+      "Bash(chmod 700 /tmp/fly-config)",
+      "Bash(FLY_CONFIG_DIR=/tmp/fly-config flyctl auth whoami)"
     ]
   }
 }

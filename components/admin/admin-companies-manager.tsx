@@ -176,7 +176,7 @@ export function AdminCompaniesManager({ initialCompanies }: { initialCompanies: 
 
       <div className="space-y-3">
         {filteredRows.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-[#CBD5E1] bg-background px-4 py-4 text-sm text-muted-foreground">
+          <p className="rounded-xl border border-dashed border-border bg-background px-4 py-4 text-sm text-muted-foreground">
             Nenhuma empresa encontrada.
           </p>
         ) : (
@@ -312,7 +312,7 @@ export function AdminCompaniesManager({ initialCompanies }: { initialCompanies: 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="space-y-1">
-      <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">{label}</span>
+      <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</span>
       {children}
     </label>
   );
@@ -329,7 +329,7 @@ function TextAreaField({
 }) {
   return (
     <label className="space-y-1">
-      <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">{label}</span>
+      <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</span>
       <textarea
         className="min-h-[110px] w-full rounded-xl border border-input/90 bg-card/90 px-3 py-2 text-sm"
         value={value}

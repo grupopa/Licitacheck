@@ -101,6 +101,11 @@ function longestCommonDomainSuffix(a: string, b: string) {
  */
 export function resolveOAuthCookieDomain(): string | undefined {
   try {
+    const explicitDomain = serverEnv.authCookieDomain?.trim();
+    if (explicitDomain) {
+      return explicitDomain;
+    }
+
     const publicHost = new URL(serverEnv.APP_BASE_URL).hostname.toLowerCase();
     const authHost = new URL(serverEnv.appAuthBaseUrl).hostname.toLowerCase();
 

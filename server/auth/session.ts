@@ -23,6 +23,8 @@ const DEVELOPMENT_AUTH_COOKIE_NAME = "licitacheck_session_dev";
 
 export const AUTH_COOKIE_NAME =
   serverEnv.NODE_ENV === "production" ? PRODUCTION_AUTH_COOKIE_NAME : DEVELOPMENT_AUTH_COOKIE_NAME;
+const useSecureSessionCookie =
+  serverEnv.NODE_ENV === "production" && process.env.ALLOW_INSECURE_HTTP !== "true";
 const MAX_ACTIVE_SESSIONS_PER_USER = 5;
 const ACCOUNT_SESSION_LIST_LIMIT_DEFAULT = 12;
 const ACCOUNT_SESSION_LIST_LIMIT_MAX = 30;
@@ -381,9 +383,10 @@ async function findUserFromToken(token: string | null) {
     return null;
   }
 
+  const tokenHash = hashSessionToken(token);
   const session = await prisma.userSession.findUnique({
     where: {
-      tokenHash: hashSessionToken(token)
+      tokenHash
     },
     include: {
       user: true
@@ -391,10 +394,21 @@ async function findUserFromToken(token: string | null) {
   });
 
   if (!session) {
+    authLogger.info("No session found for provided token hash", {
+      event: "session_not_found",
+      tokenHashPrefix: tokenHash.slice(0, 8),
+    });
     return null;
   }
 
   if (session.expiresAt <= new Date()) {
+    authLogger.info("Session expired, deleting", {
+      event: "session_expired",
+      sessionId: session.id,
+      userId: session.userId,
+      expiresAt: session.expiresAt.toISOString(),
+    });
+    
     await prisma.userSession
       .delete({
         where: {
@@ -407,6 +421,12 @@ async function findUserFromToken(token: string | null) {
   }
 
   if (!session.user.emailVerifiedAt) {
+    authLogger.info("User email not verified, deleting session", {
+      event: "email_not_verified",
+      sessionId: session.id,
+      userId: session.userId,
+    });
+    
     await prisma.userSession
       .delete({
         where: {
@@ -419,6 +439,12 @@ async function findUserFromToken(token: string | null) {
   }
 
   if (await isUserBlocked(session.user.id)) {
+    authLogger.info("User is blocked, deleting session", {
+      event: "user_blocked",
+      sessionId: session.id,
+      userId: session.userId,
+    });
+    
     await prisma.userSession
       .delete({
         where: {
@@ -589,10 +615,26 @@ export async function setCurrentSessionCookie(token: string, expiresAt: Date) {
     cookieStore.delete(PRODUCTION_AUTH_COOKIE_NAME);
   }
 
+  // Delete any stale cookies with the same name to prevent dual-cookie issues.
+  // This handles the case where the domain changed (e.g. host-only → .licitacheck.com.br).
+  try {
+    cookieStore.delete(AUTH_COOKIE_NAME);
+  } catch {
+    // Ignore — some runtimes don't support delete with options.
+  }
+
+  authLogger.info("Setting session cookie", {
+    event: "session_cookie_set",
+    cookieName: AUTH_COOKIE_NAME,
+    cookieDomain,
+    path: "/",
+    expiresAt: expiresAt.toISOString(),
+  });
+
   cookieStore.set(AUTH_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: serverEnv.NODE_ENV === "production",
+    secure: useSecureSessionCookie,
     expires: expiresAt,
     path: "/",
     domain: cookieDomain,
@@ -610,12 +652,69 @@ export async function clearCurrentSessionCookie() {
 }
 
 export async function getCurrentUser() {
-  const cookieStore = await cookies();
-  return findUserFromToken(cookieStore.get(AUTH_COOKIE_NAME)?.value ?? null);
+  const headerStore = await headers();
+  const cookieHeader = headerStore.get("cookie");
+  
+  if (!cookieHeader) {
+    authLogger.info("Session cookie not found in request", {
+      event: "auth_cookie_missing",
+      cookieName: AUTH_COOKIE_NAME,
+    });
+    return null;
+  }
+  
+  const allValues: string[] = [];
+  for (const part of cookieHeader.split(";")) {
+    const [rawKey, ...rawValue] = part.trim().split("=");
+    if (rawKey === AUTH_COOKIE_NAME) {
+      const value = rawValue.join("=") || null;
+      if (value) allValues.push(value);
+    }
+  }
+  
+  if (allValues.length === 0) {
+    authLogger.info("Session cookie not found in request", {
+      event: "auth_cookie_missing",
+      cookieName: AUTH_COOKIE_NAME,
+    });
+    return null;
+  }
+  
+  for (const value of allValues) {
+    const user = await findUserFromToken(value);
+    if (user) return user;
+  }
+  
+  authLogger.info("All session cookie values failed lookup", {
+    event: "session_lookup_failed",
+    cookieName: AUTH_COOKIE_NAME,
+    cookieCount: allValues.length,
+  });
+  
+  return null;
 }
 
 export async function getCurrentUserFromRequest(request: Request) {
-  return findUserFromToken(getCookieValue(request.headers.get("cookie"), AUTH_COOKIE_NAME));
+  const cookieHeader = request.headers.get("cookie");
+  if (!cookieHeader) return null;
+  
+  const allValues: string[] = [];
+  for (const part of cookieHeader.split(";")) {
+    const [rawKey, ...rawValue] = part.trim().split("=");
+    if (rawKey === AUTH_COOKIE_NAME) {
+      const value = rawValue.join("=") || null;
+      if (value) allValues.push(value);
+    }
+  }
+  
+  if (allValues.length === 0) return null;
+  
+  for (const value of allValues) {
+    const user = await findUserFromToken(value);
+    if (user) return user;
+  }
+  
+  return null;
 }
 
 export async function requireCurrentUser() {
@@ -639,8 +738,7 @@ export async function isInitialOnboardingRequired(userId: string) {
         userId
       },
       select: {
-        cnpj: true,
-        companyName: true
+        cnpj: true
       }
     }),
     prisma.radarPreference.findUnique({
@@ -657,15 +755,13 @@ export async function isInitialOnboardingRequired(userId: string) {
   ]);
 
   const hasBusinessCnpj = Boolean(businessProfile?.cnpj?.trim().length);
-  const hasCompanyName = Boolean(businessProfile?.companyName?.trim().length);
-  const hasBusinessIdentity = hasBusinessCnpj && hasCompanyName;
   const hasRadarSignals =
     Boolean(radarPreference?.keywords?.trim().length) ||
     (radarPreference?.ufs?.length ?? 0) > 0 ||
     (radarPreference?.modalities?.length ?? 0) > 0 ||
     Boolean(radarPreference?.city?.trim().length);
 
-  return !hasBusinessIdentity || !hasRadarSignals;
+  return !hasBusinessCnpj || !hasRadarSignals;
 }
 
 export async function resolveAuthenticatedAppEntryPath(userId: string) {

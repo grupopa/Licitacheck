@@ -201,7 +201,7 @@ export function AdminAiOperationsConsole({
         <p className="panel-label">Roteamento de IA</p>
         <div className="mt-3 flex flex-wrap items-end gap-3">
           <label className="space-y-1">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">
+            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               Provedor ativo
             </span>
             <select

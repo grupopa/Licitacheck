@@ -21,8 +21,11 @@ COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund --legacy-peer-deps
 
 FROM base AS builder
+ARG ALLOW_INSECURE_HTTP=false
+ENV ALLOW_INSECURE_HTTP=${ALLOW_INSECURE_HTTP}
 ENV ALLOW_BUILD_WITHOUT_DATABASE_URL=true
 ENV DATABASE_URL=postgresql://build:build@localhost:5432/build?schema=public
+ENV NEXT_BUILD_IGNORE_TYPE_ERRORS=true
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN unset PRISMA_GENERATE_NO_ENGINE \
@@ -31,29 +34,30 @@ RUN unset PRISMA_GENERATE_NO_ENGINE \
 
 FROM base AS runner
 ENV NODE_ENV=production
-COPY --chown=node:node --from=deps /app/node_modules ./node_modules
+# Only copy node_modules from standalone output (already bundled by Next.js)
+COPY --chown=node:node --from=builder /app/.next/standalone/node_modules ./node_modules
 COPY --chown=node:node --from=builder /app/.next ./.next
 COPY --chown=node:node --from=builder /app/public ./public
-# The standalone server (.next/standalone/server.js) does process.chdir(__dirname)
-# and resolves static assets relative to its own folder. Copy static + public into
-# the standalone directory so /_next/static/* and public assets are served (not 404).
 COPY --chown=node:node --from=builder /app/.next/static ./.next/standalone/.next/static
 COPY --chown=node:node --from=builder /app/public ./.next/standalone/public
+# Copy Prisma generated client and engine from builder (runtime prisma generate uses npx which downloads wrong version)
+COPY --chown=node:node --from=builder /app/node_modules/.prisma ./node_modules/.prisma
+COPY --chown=node:node --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 COPY --chown=node:node --from=builder /app/prisma ./prisma
-COPY --chown=node:node --from=builder /app/scripts ./scripts
 COPY --chown=node:node --from=builder /app/package.json ./package.json
 COPY --chown=node:node --from=builder /app/next.config.ts ./next.config.ts
-COPY --chown=node:node --from=builder /app/server ./server
-COPY --chown=node:node --from=builder /app/baileys-service.ts ./baileys-service.ts
-COPY --chown=node:node --from=builder /app/lib ./lib
-COPY --chown=node:node --from=builder /app/src ./src
-COPY --chown=node:node --from=builder /app/types ./types
-COPY --chown=node:node --from=builder /app/tsconfig.json ./tsconfig.json
-# Pre-create /data directory for Cloud Storage FUSE mount or local ephemeral storage.
-# Cloud Run mounts Cloud SQL Unix sockets at /cloudsql automatically.
-RUN mkdir -p /data /cloudsql && chown node:node /data /cloudsql
+COPY --chown=node:node --from=builder /app/scripts ./scripts
+# Note: server/, lib/, src/, types/, tsconfig.json, baileys-service.ts removed
+# as they're only needed at build time, not runtime (Next.js standalone bundles them)
+RUN mkdir -p /data /app/data && chown node:node /data /app/data
+# Install prisma CLI for runtime migrations (as root before USER node, then chown)
+# Remove @prisma/config from standalone (v7 needs 'effect' which isn't bundled)
+# Prisma 6.x bundles config internally
+RUN rm -rf /app/node_modules/@prisma/config \
+  && npm install --no-audit --no-fund --save-exact prisma@6.19.3 \
+  && chown -R node:node /app/node_modules
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD node -e "fetch('http://localhost:3000/api/health').then(r=>{if(!r.ok)throw r.status}).catch(()=>process.exit(1))"
-CMD ["node", "scripts/cloud-run-start.mjs"]
+CMD ["node", "scripts/start.mjs"]

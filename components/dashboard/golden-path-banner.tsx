@@ -168,7 +168,7 @@ export function GoldenPathBanner({
       <div
         className={cn(
           "rounded-2xl border px-5 py-4",
-          "bg-gradient-to-r from-[#0B1728] to-[#0F1E32]",
+          "bg-gradient-to-r from-slate-950 to-slate-900",
           cfg.bg,
           className
         )}
@@ -187,7 +187,7 @@ export function GoldenPathBanner({
               <div className="flex items-center gap-2">
                 <span
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest",
+                    "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-bold uppercase tracking-widest",
                     cfg.bg,
                     cfg.text
                   )}
@@ -221,11 +221,11 @@ export function GoldenPathBanner({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-border/50 bg-gradient-to-r from-[#0B1728] to-[#0F1E32] px-5 py-4",
+        "rounded-2xl border border-border/50 bg-gradient-to-r from-slate-950 to-slate-900 px-5 py-4",
         className
       )}
     >
-      <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
+      <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">
         Seu fluxo de trabalho
       </p>
 
@@ -266,7 +266,7 @@ export function GoldenPathBanner({
                 />
                 <span
                   className={cn(
-                    "text-[10px] font-semibold leading-tight",
+                    "text-xs font-semibold leading-tight",
                     isActive && "text-blue-300",
                     isPast && "text-emerald-300/60",
                     isFuture && "text-muted-foreground/40"
@@ -277,7 +277,7 @@ export function GoldenPathBanner({
                 {count > 0 && (
                   <span
                     className={cn(
-                      "rounded-full px-1.5 py-0.5 text-[10px] font-bold",
+                      "rounded-full px-1.5 py-0.5 text-xs font-bold",
                       isActive
                         ? "bg-blue-500/20 text-blue-300"
                         : "bg-white/10 text-muted-foreground"

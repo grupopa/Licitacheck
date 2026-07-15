@@ -10,7 +10,7 @@ export function Separator({
   return (
     <SeparatorPrimitive.Root
       className={cn(
-        "shrink-0 bg-border",
+        "shrink-0 bg-slate-200",
         orientation === "horizontal" ? "h-px w-full" : "h-full w-px",
         className
       )}

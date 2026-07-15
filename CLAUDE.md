@@ -27,7 +27,10 @@ Quando houver duas implementações para a mesma função, consolide em uma úni
 - **IA**: AI Lab (API própria) + DeepSeek
 - **E-mail**: Brevo
 - **Pagamentos**: Asaas
-- **Deploy**: Google Cloud Run
+- **Deploy**: Fly.io (região gru / São Paulo)
+- **Banco**: Neon (PostgreSQL, sa-east-1)
+- **Cache/Filas**: Upstash (Redis, sa-east-1)
+- **Crons**: cron-job.org (externo)
 
 ---
 
@@ -71,10 +74,16 @@ LicitaCheck/
 │   │   ├── proposal/     # Propostas
 │   │   ├── compliance/   # Compliance
 │   │   └── ...
+│   ├── integrations/     # Integrações externas
+│   │   └── ai-lab/       # Cliente AI Lab (GCP Cloud Run)
 │   ├── auth/             # Autenticação
 │   ├── config/           # Configurações
 │   ├── security/         # Segurança
 │   └── ...
+│
+├── src/                   # Módulos organizacionais
+│   └── modules/
+│       └── monitoring-v2/ # Sistema de monitoramento V2
 │
 ├── prisma/
 │   └── schema.prisma     # Schema do banco
@@ -245,25 +254,42 @@ Sempre usar timing-safe comparison para secrets.
 
 ---
 
-## Deploy (Google Cloud)
+## Deploy (Fly.io)
 
 ```bash
 # Deploy completo
-./scripts/deploy-v2.sh production
+./scripts/deploy-fly.sh
 
 # Apenas build
 npm run build
 
 # Health check
-curl https://licitacheck-web.run.app/api/health
+curl https://app.licitacheck.com.br/api/health
+
+# Logs
+flyctl logs --app licitacheck
+
+# Status
+flyctl status --app licitacheck
 ```
 
-### Variáveis obrigatórias no GCP:
-- `DATABASE_URL` (Cloud SQL)
+### Infraestrutura:
+- **App principal**: `licitacheck` (2 vCPUs, 2GB RAM, região gru)
+- **Landing**: `licitacheck-landing` (1 vCPU, 512MB RAM, região gru)
+- **Volume**: 5GB para Baileys/WhatsApp + uploads (`/data`)
+- **Background jobs**: rodam no mesmo processo web (`RUN_BACKGROUND_JOBS_IN_WEB=true`)
+- **Crons externos**: configurados em `scripts/setup-fly-crons.sh` via cron-job.org
+
+### Variáveis obrigatórias (secrets):
+- `DATABASE_URL` (Neon PostgreSQL)
+- `REDIS_URL` (Upstash)
 - `NEXT_PUBLIC_APP_URL`
-- `AI_LAB_API_KEY`
+- `AI_LAB_API_KEY` / `AI_LAB_ADMIN_KEY`
+- `AI_LAB_BASE_URL` (Fly.io: `https://licitacheck-ai-lab.fly.dev`)
 - `BREVO_API_KEY`
 - `ASAAS_API_KEY`
+- `AUTH_SECRET` / `NEXTAUTH_SECRET`
+- `CRON_SECRET` / `MONITORING_SECRET_KEY`
 
 ---
 
@@ -297,8 +323,7 @@ npm run dev
 npm run validate  # typecheck + lint + test + build
 
 # Deploy
-./scripts/deploy-v2.sh staging
-./scripts/deploy-v2.sh production
+./scripts/deploy-fly.sh
 ```
 
 ---

@@ -242,7 +242,7 @@ function DashboardMetricCard({ metric }: { metric: ExecutiveDashboardMetric }) {
         )}>
           <Icon className="h-4 w-4" />
         </span>
-        <span className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+        <span className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-xs font-semibold text-muted-foreground">
           Hoje
         </span>
       </div>
