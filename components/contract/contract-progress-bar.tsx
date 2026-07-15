@@ -57,7 +57,7 @@ export function ContractProgressBar({ currentStage, className }: ContractProgres
             <div
               key={stage.key}
               className={cn(
-                "flex flex-col items-center gap-1 text-[10px]",
+                "flex flex-col items-center gap-1 text-xs",
                 isActive
                   ? "font-semibold text-foreground"
                   : isCompleted

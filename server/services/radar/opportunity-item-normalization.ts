@@ -767,6 +767,19 @@ export async function upsertPncpRadarOpportunityItems(
     return { created: 0, updated: 0, skipped: 0 };
   }
 
+  // Guard: ensure parent RadarOpportunityIndex exists before creating items.
+  const parentExists = await prisma.radarOpportunityIndex.findUnique({
+    where: { numeroControlePncp: items[0].opportunityId },
+    select: { numeroControlePncp: true }
+  });
+  if (!parentExists) {
+    itemLogger.warn("Parent RadarOpportunityIndex not found for items. Skipping.", {
+      opportunityId: items[0].opportunityId,
+      itemCount: items.length
+    });
+    return { created: 0, updated: 0, skipped: items.length };
+  }
+
   let created = 0;
   let updated = 0;
   let skipped = 0;

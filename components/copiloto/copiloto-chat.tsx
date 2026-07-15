@@ -9,16 +9,47 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
+// ---------------------------------------------------------------------------
+// Simple Markdown Renderer
+// ---------------------------------------------------------------------------
+
+function MarkdownContent({ content }: { content: string }) {
+  const formatted = content
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/^#+\s*/g, '')
+    .replace(/^[-*]\s/gm, '• ')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/```[\s\S]*?```/g, (match) => match.replace(/```/g, ''))
+    .trim();
+
+  const paragraphs = formatted.split(/\n\n+/);
+
+  return (
+    <div className="space-y-1.5">
+      {paragraphs.map((para, i) => (
+        <p key={i} className="text-sm text-card-foreground leading-relaxed whitespace-pre-wrap">
+          {para}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
 type ChatMessage = {
   role: "user" | "assistant";
   content: string;
 };
 
 type AiLabChatEnvelope = {
-  success?: boolean;
-  data?: {
-    answer?: string;
-  };
+  answer?: string;
+  confidence?: string;
+  limitations?: string[];
+  sources?: string[];
   error?: string;
 };
 
@@ -28,6 +59,19 @@ const QUICK_QUESTIONS = [
   "Tenho documentos vencendo?",
   "Como estão minhas licitações?",
 ];
+
+function resolvePageType(pathname: string): string {
+  if (pathname.includes("/radar/detalhe")) return "opportunity_details";
+  if (pathname.includes("/radar")) return "radar";
+  if (pathname.includes("/dashboard")) return "dashboard";
+  if (pathname.includes("/proposta")) return "proposal";
+  if (pathname.includes("/monitoring")) return "monitoring";
+  if (pathname.includes("/ferramentas") || pathname.includes("/tools")) return "tools";
+  if (pathname.includes("/relatorios") || pathname.includes("/reports")) return "reports";
+  if (pathname.includes("/notifications") || pathname.includes("/notificacoes")) return "notifications";
+  if (pathname.includes("/calendar") || pathname.includes("/agenda")) return "calendar";
+  return "generic";
+}
 
 export function CopilotoChat() {
   const pathname = usePathname() ?? "/";
@@ -59,24 +103,29 @@ export function CopilotoChat() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           message: trimmed,
-          pageType: pathname,
           analysisMode: "quick",
+          context: {
+            sourceApp: "licitacheck",
+            currentRoute: pathname,
+            currentPageType: resolvePageType(pathname),
+            opportunity: undefined,
+          },
         }),
       });
 
       const data: AiLabChatEnvelope = await res.json();
 
-      if (!res.ok || !data?.success) {
-        const fallback =
-          data?.error ??
-          "Não consegui processar sua pergunta agora. Tente de novo em alguns instantes.";
+      // A API retorna { answer: "...", confidence: "...", ... }
+      const answer = data?.answer;
+
+      if (!res.ok || !answer) {
+        const fallback = data?.error ?? "Não consegui processar sua pergunta agora. Tente de novo em alguns instantes.";
         setError(fallback);
         setMessages((prev) => [
           ...prev,
           { role: "assistant", content: fallback },
         ]);
       } else {
-        const answer = data.data?.answer ?? "Sem resposta do assistente.";
         setMessages((prev) => [
           ...prev,
           { role: "assistant", content: answer },
@@ -104,8 +153,8 @@ export function CopilotoChat() {
     return (
       <button
         onClick={() => setOpen(true)}
-        className="fixed bottom-6 right-6 z-[1000] flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform hover:scale-105 active:scale-95"
-        aria-label="Abrir Copiloto"
+        className="fixed bottom-6 right-6 z-[1000] flex h-14 w-14 items-center justify-center rounded-full p-3 bg-primary text-primary-foreground shadow-lg transition-transform hover:scale-105 active:scale-95"
+        aria-label="Abrir AI Lab"
       >
         <Sparkles className="h-6 w-6" />
       </button>
@@ -121,14 +170,14 @@ export function CopilotoChat() {
             <Bot className="h-5 w-5 text-primary" />
           </div>
           <div>
-            <p className="text-sm font-semibold text-foreground">Copiloto</p>
-            <p className="text-[10px] text-muted-foreground">Assistente de licitações</p>
+            <p className="text-sm font-semibold text-foreground">AI Lab</p>
+            <p className="text-xs text-muted-foreground">Assistente de licitações</p>
           </div>
         </div>
         <button
           onClick={() => setOpen(false)}
           className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-          aria-label="Fechar Copiloto"
+          aria-label="Fechar AI Lab"
         >
           <X className="h-4 w-4" />
         </button>
@@ -140,7 +189,7 @@ export function CopilotoChat() {
           <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
             <Sparkles className="h-8 w-8 text-primary/40" />
             <p className="text-sm text-muted-foreground">
-              Olá! Sou seu copiloto de licitações.
+              Olá! Sou seu assistente AI Lab.
               <br />
               Pergunte qualquer coisa sobre suas oportunidades.
             </p>
@@ -173,13 +222,17 @@ export function CopilotoChat() {
                 )}
                 <div
                   className={cn(
-                    "max-w-[80%] rounded-2xl px-3 py-2 text-sm",
+                    "max-w-[80%] rounded-2xl px-3 py-2",
                     msg.role === "user"
                       ? "bg-primary text-primary-foreground"
-                      : "bg-muted text-muted-foreground"
+                      : "bg-muted"
                   )}
                 >
-                  {msg.content}
+                  {msg.role === "assistant" ? (
+                    <MarkdownContent content={msg.content} />
+                  ) : (
+                    <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                  )}
                 </div>
               </div>
             ))}

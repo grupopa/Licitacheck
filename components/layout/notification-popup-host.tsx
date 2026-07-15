@@ -141,6 +141,7 @@ export function NotificationPopupHost() {
     setIsOpening(true);
     dismissReadyPopupBatch(item.id);
     markAsRead(item.id);
+    router.prefetch(item.linkUrl as Route);
     router.push(item.linkUrl as Route);
     window.setTimeout(() => setIsOpening(false), 1000);
   }
@@ -155,7 +156,7 @@ export function NotificationPopupHost() {
             <BellRing className="h-4 w-4 text-primary" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
               Análise concluída
             </p>
             <p className="mt-0.5 text-sm font-semibold text-foreground">

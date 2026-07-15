@@ -50,9 +50,9 @@ export default async function OpportunityBiddingPage() {
           title="Módulo bloqueado no plano atual"
           subtitle={`Disponível a partir do plano ${bidRequirement.requiredPlanLabel}.`}
         >
-          <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-background px-5 py-5 dark:border-border dark:bg-card">
+          <div className="rounded-xl border border-dashed border-border bg-background px-5 py-5">
             <div className="flex items-start gap-3">
-              <span className="rounded-lg border border-[#CBD5E1] bg-card p-2 text-muted-foreground dark:border-border dark:bg-background dark:text-muted-foreground">
+              <span className="rounded-lg border border-border bg-card p-2 text-muted-foreground">
                 <Lock className="h-4 w-4" />
               </span>
               <div>

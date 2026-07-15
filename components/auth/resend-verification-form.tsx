@@ -68,7 +68,7 @@ export function ResendVerificationForm({
   });
 
   return (
-    <div className="w-full rounded-lg border border-slate-200/80 bg-card/95 p-6 shadow-[0_24px_80px_-48px_rgba(15,23,42,0.55)] backdrop-blur sm:p-8">
+    <div className="w-full rounded-lg border border-border/80 bg-card/95 p-6 shadow-[0_24px_80px_-48px_rgba(15,23,42,0.55)] backdrop-blur sm:p-8">
       <div className="space-y-2 text-center">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
           Ativação
@@ -93,7 +93,7 @@ export function ResendVerificationForm({
               {...form.register("email")}
             />
             {form.formState.errors.email?.message ? (
-              <p className="text-sm text-red-700">{form.formState.errors.email.message}</p>
+              <p className="text-sm text-destructive">{form.formState.errors.email.message}</p>
             ) : null}
           </div>
 

@@ -337,6 +337,7 @@ export function NotificationsBellButton() {
     }
 
     setOpen(false);
+    router.prefetch(item.linkUrl as Route);
     router.push(item.linkUrl as Route);
     setOpeningId(null);
   }
@@ -361,7 +362,7 @@ export function NotificationsBellButton() {
         {loading && !initialLoaded ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bell className="h-4 w-4" />}
         <span className="hidden sm:inline">Notificações</span>
         {unreadCount > 0 ? (
-          <span className="absolute -right-1 -top-1 inline-flex min-w-[20px] items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-[11px] font-semibold text-primary-foreground">
+          <span className="absolute -right-1 -top-1 inline-flex min-w-[20px] items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-xs font-semibold text-primary-foreground">
             {unreadCount > 99 ? "99+" : unreadCount}
           </span>
         ) : null}
@@ -378,12 +379,12 @@ export function NotificationsBellButton() {
         >
           <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                 Central rápida
               </p>
               <div className="mt-1 flex items-center gap-2">
                 <h2 className="text-sm font-semibold text-foreground">Notificações</h2>
-                <span className="rounded-full border border-border px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                <span className="rounded-full border border-border px-2 py-0.5 text-xs font-semibold text-muted-foreground">
                   {unreadLabel}
                 </span>
               </div>
@@ -466,14 +467,14 @@ export function NotificationsBellButton() {
                           <h3 className="text-sm font-semibold leading-snug text-foreground">
                             {formatNotificationTitle(item)}
                           </h3>
-                          <span className="rounded-md bg-background px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                          <span className="rounded-md bg-background px-1.5 py-0.5 text-xs font-semibold text-primary">
                             {resolveTypeLabel(item.type)}
                           </span>
                         </div>
                         <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
                           {formatNotificationMessage(item)}
                         </p>
-                        <p className="text-[11px] text-muted-foreground">{formatDateTime(item.createdAt)}</p>
+                        <p className="text-xs text-muted-foreground">{formatDateTime(item.createdAt)}</p>
 
                         <div className="flex flex-wrap gap-2 pt-1">
                           {item.linkUrl ? (

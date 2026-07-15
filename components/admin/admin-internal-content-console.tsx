@@ -108,8 +108,8 @@ export function AdminInternalContentConsole({
                 onClick={() => setActiveSection(section)}
                 className={
                   isActive
-                    ? "rounded-xl border border-[#2563EB] bg-blue-50 dark:bg-blue-950/30 px-4 py-3 text-left"
-                    : "rounded-xl border border-[#D7DEEA] bg-card px-4 py-3 text-left transition hover:bg-background"
+                    ? "rounded-xl border border-primary bg-blue-50 px-4 py-3 text-left"
+                    : "rounded-xl border border-border bg-card px-4 py-3 text-left transition hover:bg-background"
                 }
               >
                 <p className="text-sm font-semibold text-card-foreground">{SECTION_LABELS[section]}</p>
@@ -125,7 +125,7 @@ export function AdminInternalContentConsole({
 
         {activeSection === "onboarding" ? (
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_420px]">
-            <div className="space-y-4 rounded-2xl border border-[#D7DEEA] bg-card p-4">
+            <div className="space-y-4 rounded-2xl border border-border bg-card p-4">
               <Field
                 label="Etiqueta do topo"
                 value={content.onboarding.eyebrow}
@@ -218,16 +218,16 @@ export function AdminInternalContentConsole({
               />
             </div>
 
-            <div className="space-y-4 rounded-2xl border border-[#D7DEEA] bg-[#0B1220] p-4 text-foreground">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-400 dark:text-blue-300">
+            <div className="space-y-4 rounded-2xl border border-border bg-background p-4 text-foreground">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-400">
                 Preview
               </p>
-              <div className="rounded-xl border border-[#24324D] bg-[#101827] p-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#94A3B8]">
+              <div className="rounded-xl border border-border bg-card p-4">
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                   {content.onboarding.eyebrow}
                 </p>
                 <h3 className="mt-3 text-2xl font-semibold">{content.onboarding.title}</h3>
-                <p className="mt-3 text-sm leading-6 text-[#CBD5E1]">
+                <p className="mt-3 text-sm leading-6 text-foreground">
                   {content.onboarding.advancedDescription}
                 </p>
               </div>
@@ -262,7 +262,7 @@ export function AdminInternalContentConsole({
           </div>
         ) : (
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_420px]">
-            <div className="space-y-4 rounded-2xl border border-[#D7DEEA] bg-card p-4">
+            <div className="space-y-4 rounded-2xl border border-border bg-card p-4">
               <div className="grid gap-4 md:grid-cols-2">
                 <Field
                   label="Grupo principal"
@@ -307,8 +307,8 @@ export function AdminInternalContentConsole({
               />
             </div>
 
-            <div className="rounded-2xl border border-[#D7DEEA] bg-[#0A1324] p-4 text-[#CBD5E1]">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#94A3B8]">
+            <div className="rounded-2xl border border-border bg-background p-4 text-foreground">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                 {content.sidebar.operationLabel}
               </p>
               <div className="mt-3 space-y-2">
@@ -319,15 +319,15 @@ export function AdminInternalContentConsole({
                   content.sidebar.pipelineLabel,
                   content.sidebar.toolsLabel
                 ].map((label) => (
-                  <div key={label} className="rounded-lg bg-[#14213A] px-3 py-2 text-sm">
+                  <div key={label} className="rounded-lg bg-card px-3 py-2 text-sm">
                     {label}
                   </div>
                 ))}
               </div>
 
               {content.sidebar.showFooter ? (
-                <div className="mt-6 rounded-lg border border-[#2B3A55] bg-[#0F172A] px-3 py-3">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#94A3B8]">
+                <div className="mt-6 rounded-lg border border-border bg-background px-3 py-3">
+                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                     {content.sidebar.footerTitle}
                   </p>
                   <p className="mt-2 text-xs leading-6">{content.sidebar.footerText}</p>
@@ -421,10 +421,10 @@ function Toggle({
   onChange: (value: boolean) => void;
 }) {
   return (
-    <label className="flex items-center gap-2 rounded-xl border border-[#D7DEEA] bg-background px-3 py-2 text-sm font-medium text-muted-foreground">
+    <label className="flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2 text-sm font-medium text-muted-foreground">
       <input
         type="checkbox"
-        className="h-4 w-4 accent-[#2563EB]"
+        className="h-4 w-4 accent-primary"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
       />
@@ -435,16 +435,16 @@ function Toggle({
 
 function PreviewBlock({ title, subtitle }: { title: string; subtitle: string }) {
   return (
-    <div className="rounded-xl border border-[#24324D] bg-[#101827] p-4">
+    <div className="rounded-xl border border-border bg-card p-4">
       <p className="font-semibold">{title}</p>
-      <p className="mt-2 text-sm leading-6 text-[#CBD5E1]">{subtitle}</p>
+      <p className="mt-2 text-sm leading-6 text-foreground">{subtitle}</p>
     </div>
   );
 }
 
 function HiddenBlock({ label }: { label: string }) {
   return (
-    <div className="flex items-center gap-2 rounded-xl border border-dashed border-[#475569] px-3 py-3 text-sm text-[#94A3B8]">
+    <div className="flex items-center gap-2 rounded-xl border border-dashed border-border px-3 py-3 text-sm text-muted-foreground">
       <EyeOff className="h-4 w-4" />
       {label}
     </div>

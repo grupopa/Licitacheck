@@ -196,7 +196,7 @@ export function AdminBiddingBotsManager({ initialRows }: { initialRows: BidBotRo
 
       <div className="space-y-3">
         {filteredRows.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-[#CBD5E1] bg-background px-4 py-4 text-sm text-muted-foreground">
+          <p className="rounded-xl border border-dashed border-border bg-background px-4 py-4 text-sm text-muted-foreground">
             Nenhum robô encontrado.
           </p>
         ) : (
@@ -346,7 +346,7 @@ export function AdminBiddingBotsManager({ initialRows }: { initialRows: BidBotRo
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="space-y-1">
-      <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">{label}</span>
+      <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</span>
       {children}
     </label>
   );

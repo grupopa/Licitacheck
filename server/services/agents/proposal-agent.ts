@@ -22,23 +22,27 @@ export class ProposalAgent extends BaseAgent {
       include: {
         opportunityAssessment: { select: { executiveStatus: true, procurementObject: true } },
         user: { select: { id: true, name: true } },
+        proposals: { select: { id: true, status: true, userId: true } },
       },
       take: 20,
     });
 
     let actionsTaken = 0;
 
-    for (const analysis of approvedAnalyses) {
-      const existingDraft = await prisma.proposal.findFirst({
-        where: { opportunityId: analysis.id, userId: analysis.userId, status: "DRAFT" },
-      });
+    // Pre-fetch all proposal profiles in one query
+    const userIds = [...new Set(approvedAnalyses.map(a => a.userId))];
+    const profiles = await prisma.proposalProfile.findMany({
+      where: { userId: { in: userIds } },
+    });
+    const profileByUserId = new Map(profiles.map(p => [p.userId, p]));
 
+    for (const analysis of approvedAnalyses) {
+      const existingDraft = analysis.proposals.find(
+        p => p.userId === analysis.userId && p.status === "DRAFT"
+      );
       if (existingDraft) continue;
 
-      const proposalProfile = await prisma.proposalProfile.findUnique({
-        where: { userId: analysis.userId },
-      });
-
+      const proposalProfile = profileByUserId.get(analysis.userId);
       if (!proposalProfile) continue;
 
       const proposalNumber = `RASCUNHO-${analysis.id.slice(-6)}`;

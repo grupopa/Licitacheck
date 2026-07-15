@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
-import { Loader2, TrendingUp } from "lucide-react";
+import { Loader2, TrendingUp, TrendingDown, CheckCircle2, XCircle, Info } from "lucide-react";
 
 interface ScoringResult {
   score: number;
@@ -12,12 +12,16 @@ interface ScoringResult {
     peso: number;
     direcao: "positivo" | "negativo";
   }>;
+  explicacao: string;
   features: {
     taxaSucessoEmpresa: number;
     diasParaEncerrar: number;
     fitTecnologico: number;
     complexidadeEdital: number;
     riscoPolitico: number;
+    taxaSucessoSetor?: number;
+    fitSetorial?: number;
+    concorrentesEstimado?: number;
   };
 }
 
@@ -26,6 +30,28 @@ interface OpportunityScoreCardApiProps {
   className?: string;
 }
 
+const FEATURE_LABELS: Record<string, string> = {
+  taxaSucessoEmpresa: "Taxa de sucesso",
+  fitTecnologico: "Fit tecnológico",
+  fitSetorial: "Fit setorial",
+  complexidadeEdital: "Complexidade",
+  riscoPolitico: "Risco político",
+  taxaSucessoSetor: "Sucesso do setor",
+  diasParaEncerrar: "Prazo",
+  concorrentesEstimado: "Concorrência",
+};
+
+const FEATURE_ICONS: Record<string, string> = {
+  taxaSucessoEmpresa: "📊",
+  fitTecnologico: "🔧",
+  fitSetorial: "🎯",
+  complexidadeEdital: "📋",
+  riscoPolitico: "⚠️",
+  taxaSucessoSetor: "📈",
+  diasParaEncerrar: "⏰",
+  concorrentesEstimado: "👥",
+};
+
 export function OpportunityScoreCardApi({
   oportunidadeId,
   className,
@@ -33,6 +59,8 @@ export function OpportunityScoreCardApi({
   const [scoreData, setScoreData] = useState<ScoringResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [requiresAuth, setRequiresAuth] = useState(false);
+  const [showFeatures, setShowFeatures] = useState(false);
 
   useEffect(() => {
     if (!oportunidadeId) return;
@@ -43,6 +71,7 @@ export function OpportunityScoreCardApi({
     async function fetchScore() {
       setLoading(true);
       setError(null);
+      setRequiresAuth(false);
 
       try {
         const res = await fetch(
@@ -59,12 +88,12 @@ export function OpportunityScoreCardApi({
 
         const json = await res.json();
         if (!cancelled) {
+          setRequiresAuth(Boolean(json?.requiresAuth));
           setScoreData(json.score);
         }
       } catch (err) {
         if (!cancelled && !(err instanceof Error && err.name === "AbortError")) {
-          // Score indisponível é estado esperado, não erro — não loga.
-          setError(null);
+          setError("Falha ao carregar score");
         }
       } finally {
         if (!cancelled) {
@@ -83,19 +112,18 @@ export function OpportunityScoreCardApi({
 
   const score = scoreData?.score ?? 0;
   const risco = scoreData?.risco ?? "medio";
-  const taxaSucesso = scoreData?.features?.taxaSucessoEmpresa;
 
   const gaugeAngle = (score / 10) * 180;
   const gaugeColor =
     score >= 7 ? "#22c55e" : score >= 5 ? "#eab308" : "#ef4444";
 
-  const riscoLabel = risco;
+  const riscoLabel = risco === "baixo" ? "Baixo" : risco === "medio" ? "Médio" : "Alto";
   const riscoColor =
     risco === "baixo"
-      ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200"
+      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
       : risco === "medio"
-        ? "border-amber-400/30 bg-amber-400/10 text-amber-200"
-        : "border-rose-400/30 bg-rose-400/10 text-rose-200";
+        ? "border-amber-200 bg-amber-50 text-amber-700"
+        : "border-rose-200 bg-rose-50 text-rose-700";
 
   const r = 70;
   const cx = 80;
@@ -115,119 +143,184 @@ export function OpportunityScoreCardApi({
 
   const arcPath = describeArc(0, gaugeAngle);
 
+  // Build feature bars from available features
+  const featureEntries = scoreData?.features
+    ? Object.entries(scoreData.features)
+        .filter(([key]) => key !== "diasParaEncerrar" && key !== "concorrentesEstimado")
+        .map(([key, value]) => ({
+          key,
+          label: FEATURE_LABELS[key] ?? key,
+          value: Math.max(0, Math.min(1, value)),
+          icon: FEATURE_ICONS[key] ?? "📊",
+        }))
+    : [];
+
   return (
     <section
       className={cn(
-        "rounded-xl border border-white/10 bg-card/[0.04] p-4 shadow-sm",
+        "rounded-xl border border-border bg-muted/40 p-5 shadow-sm",
         className
       )}
     >
-      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-        Score do Órgão
+      <p className="text-sm font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+        Score da Oportunidade
       </p>
 
       {loading ? (
-        <div className="flex items-center justify-center py-3">
-          <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+        <div className="flex items-center justify-center py-4">
+          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </div>
       ) : !scoreData ? (
-        <div className="flex items-center gap-2 py-1">
-          <TrendingUp className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <p className="text-xs text-muted-foreground">
-            Sem histórico de participação neste órgão
+        <div className="flex items-center gap-2 py-2">
+          <TrendingUp className="h-5 w-5 shrink-0 text-muted-foreground" />
+          <p className="text-sm text-muted-foreground">
+            {requiresAuth
+              ? "Faça login para ver score personalizado por empresa"
+              : "Sem histórico de participação neste órgão"}
           </p>
         </div>
       ) : (
-        <div className="flex items-start gap-4">
-          {/* Gauge */}
-          <div className="relative shrink-0">
-            <svg width="160" height="90" viewBox="0 0 160 90">
-              {/* Background arc */}
-              <path
-                d={describeArc(0, 180)}
-                fill="none"
-                stroke="rgba(255,255,255,0.08)"
-                strokeWidth="12"
-                strokeLinecap="round"
-              />
-              {/* Colored arc */}
-              <path
-                d={arcPath}
-                fill="none"
-                stroke={gaugeColor}
-                strokeWidth="12"
-                strokeLinecap="round"
-                opacity="0.9"
-              />
-              {/* Score text */}
-              <text
-                x="80"
-                y="75"
-                textAnchor="middle"
-                fill="#F8FAFC"
-                fontSize="24"
-                fontWeight="700"
-              >
-                {score.toFixed(1)}
-              </text>
-              <text
-                x="80"
-                y="88"
-                textAnchor="middle"
-                fill="rgba(248,250,252,0.4)"
-                fontSize="9"
-              >
-                /10
-              </text>
-            </svg>
-          </div>
-
-          {/* Info */}
-          <div className="flex flex-col gap-2 min-w-0">
-            {/* Risco badge */}
-            <span
-              className={cn(
-                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium w-fit",
-                riscoColor
-              )}
-            >
-              <TrendingUp className="h-3 w-3" />
-              Risco {riscoLabel}
-            </span>
-
-            {/* Taxa de sucesso do órgão */}
-            {taxaSucesso != null ? (
-              <div>
-                <p className="text-[10px] text-muted-foreground">
-                  Taxa de sucesso no órgão
-                </p>
-                <p
-                  className={cn(
-                    "text-sm font-semibold",
-                    taxaSucesso >= 0.5
-                      ? "text-emerald-400"
-                      : "text-rose-400"
-                  )}
+        <div className="space-y-4">
+          {/* Main score row: gauge + risk + top factors */}
+          <div className="flex items-start gap-5">
+            {/* Gauge */}
+            <div className="relative shrink-0">
+              <svg width="160" height="90" viewBox="0 0 160 90">
+                <path
+                  d={describeArc(0, 180)}
+                  fill="none"
+                  stroke="rgba(0,0,0,0.08)"
+                  strokeWidth="12"
+                  strokeLinecap="round"
+                />
+                <path
+                  d={arcPath}
+                  fill="none"
+                  stroke={gaugeColor}
+                  strokeWidth="12"
+                  strokeLinecap="round"
+                  opacity="0.9"
+                />
+                <text
+                  x="80"
+                  y="75"
+                  textAnchor="middle"
+                  fill="#0F172A"
+                  fontSize="24"
+                  fontWeight="700"
                 >
-                  {(taxaSucesso * 100).toFixed(0)}%
-                </p>
-              </div>
-            ) : null}
+                  {score.toFixed(1)}
+                </text>
+                <text
+                  x="80"
+                  y="88"
+                  textAnchor="middle"
+                  fill="rgba(15,23,42,0.5)"
+                  fontSize="11"
+                >
+                  /10
+                </text>
+              </svg>
+            </div>
 
-            {/* Top fator */}
-            {scoreData?.topFatores?.[0] ? (
-              <div className="min-w-0">
-                <p className="text-[10px] text-muted-foreground truncate">
-                  Principal:{" "}
-                  {scoreData.topFatores[0].direcao === "positivo" ? "✅" : "❌"}{" "}
-                  {scoreData.topFatores[0].nome.replace(
-                    /^\d+%\s*/,
-                    ""
-                  )}
-                </p>
-              </div>
-            ) : null}
+            {/* Info */}
+            <div className="flex flex-col gap-2.5 min-w-0 flex-1">
+              {/* Risk badge */}
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm font-medium w-fit",
+                  riscoColor
+                )}
+              >
+                {risco === "baixo" ? (
+                  <CheckCircle2 className="h-4 w-4" />
+                ) : risco === "medio" ? (
+                  <Info className="h-4 w-4" />
+                ) : (
+                  <XCircle className="h-4 w-4" />
+                )}
+                Risco {riscoLabel}
+              </span>
+
+              {/* Top 3 factors */}
+              {scoreData.topFatores.length > 0 && (
+                <div className="space-y-1.5">
+                  {scoreData.topFatores.slice(0, 3).map((fator, idx) => (
+                    <div key={idx} className="flex items-center gap-2 text-sm">
+                      {fator.direcao === "positivo" ? (
+                        <TrendingUp className="h-4 w-4 shrink-0 text-emerald-600" />
+                      ) : (
+                        <TrendingDown className="h-4 w-4 shrink-0 text-rose-600" />
+                      )}
+                      <span className={cn(
+                        "truncate",
+                        fator.direcao === "positivo" ? "text-emerald-700" : "text-rose-700"
+                      )}>
+                        {fator.nome.replace(/^\d+%\s*/, "")}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
+
+          {/* Feature breakdown (collapsible) */}
+          {featureEntries.length > 0 && (
+            <div className="border-t border-border/30 pt-3">
+              <button
+                type="button"
+                onClick={() => setShowFeatures(!showFeatures)}
+                className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <span>Detalhes do score</span>
+                <svg
+                  className={cn("h-4 w-4 transition-transform", showFeatures && "rotate-180")}
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+
+              {showFeatures && (
+                <div className="mt-3 space-y-2">
+                  {featureEntries.map(({ key, label, value, icon }) => {
+                    const pct = Math.round(value * 100);
+                    const barColor =
+                      value >= 0.7 ? "bg-emerald-500" : value >= 0.4 ? "bg-amber-500" : "bg-rose-500";
+                    return (
+                      <div key={key} className="flex items-center gap-2.5">
+                        <span className="text-sm w-5 text-center">{icon}</span>
+                        <span className="text-sm text-muted-foreground w-28 shrink-0 truncate">
+                          {label}
+                        </span>
+                        <div className="flex-1 h-2 bg-muted/50 rounded-full overflow-hidden">
+                          <div
+                            className={cn("h-full rounded-full transition-all", barColor)}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                        <span className="text-sm text-muted-foreground w-8 text-right">
+                          {pct}%
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Explanation text */}
+          {scoreData.explicacao && (
+            <div className="border-t border-border/30 pt-3">
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                {scoreData.explicacao}
+              </p>
+            </div>
+          )}
         </div>
       )}
     </section>

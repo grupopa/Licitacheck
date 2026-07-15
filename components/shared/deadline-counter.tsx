@@ -67,21 +67,21 @@ const urgencyConfig: Record<
   },
   normal: {
     icon: Clock,
-    textClass: "text-sky-400 dark:text-sky-300",
+    textClass: "text-sky-400",
     containerClass: "",
-    iconClass: "text-sky-400 dark:text-sky-300",
+    iconClass: "text-sky-400",
   },
   warning: {
     icon: AlertTriangle,
-    textClass: "text-amber-400 dark:text-amber-300",
+    textClass: "text-amber-600",
     containerClass: "",
-    iconClass: "text-amber-400 dark:text-amber-300",
+    iconClass: "text-amber-600",
   },
   critical: {
     icon: AlertCircle,
-    textClass: "text-rose-400 dark:text-rose-300 font-semibold",
+    textClass: "text-rose-600 font-semibold",
     containerClass: "",
-    iconClass: "text-rose-400 dark:text-rose-300",
+    iconClass: "text-rose-600",
   },
 };
 
@@ -89,7 +89,7 @@ const sizeClasses = {
   sm: {
     container: "gap-1",
     icon: "h-3 w-3",
-    text: "text-[11px]",
+    text: "text-xs",
   },
   md: {
     container: "gap-1.5",

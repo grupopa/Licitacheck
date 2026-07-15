@@ -203,7 +203,7 @@ export const AppSidebar = memo(function AppSidebar({
       {/* Logo */}
       <div
         className={cn(
-          "flex items-center border-b border-white/10 py-5",
+          "flex items-center border-b border-border py-5",
           desktopCollapsed ? "justify-center px-3" : "px-5"
         )}
       >
@@ -216,8 +216,8 @@ export const AppSidebar = memo(function AppSidebar({
           {desktopCollapsed ? (
             <LicitacheckMark className="h-11 w-11" />
           ) : (
-            <LicitacheckLogo
-              tone="light"
+          <LicitacheckLogo
+              tone="dark"
               markClassName="h-11 w-11"
               wordmarkClassName="text-[1.25rem]"
             />
@@ -248,7 +248,7 @@ export const AppSidebar = memo(function AppSidebar({
         </SidebarGroup>
 
         {!desktopCollapsed && (
-          <div className="mx-4 mb-5 h-px bg-gradient-to-r from-transparent via-gray-400/20 to-transparent" />
+          <div className="mx-4 mb-5 h-px bg-gradient-to-r from-transparent via-border to-transparent" />
         )}
 
         <SidebarGroup
@@ -284,20 +284,20 @@ export const AppSidebar = memo(function AppSidebar({
 
       {/* Plan card + user */}
       {!desktopCollapsed && (
-        <div className="border-t border-white/10 px-4 py-4 space-y-3">
+        <div className="border-t border-border px-4 py-4 space-y-3">
           {copy.showFooter && (
-            <div className="rounded-xl bg-card/10 px-4 py-3">
-              <p className="text-[11px] font-semibold uppercase tracking-widest text-foreground/50">
+            <div className="rounded-xl bg-muted/50 px-4 py-3">
+              <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
                 {copy.footerTitle}
               </p>
-              <p className="mt-1.5 text-xs leading-5 text-foreground/70">
+              <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
                 {copy.footerText}
               </p>
             </div>
           )}
           <div className="flex items-center gap-3 rounded-xl px-2 py-2">
-            <Avatar className="h-8 w-8 ring-1 ring-white/20">
-              <AvatarFallback className="text-xs bg-primary/80 text-primary-foreground">
+            <Avatar className="h-8 w-8 ring-1 ring-border">
+              <AvatarFallback className="text-xs bg-muted text-foreground">
                 {userName ? getInitials(userName) : "?"}
               </AvatarFallback>
             </Avatar>
@@ -305,7 +305,7 @@ export const AppSidebar = memo(function AppSidebar({
               <p className="truncate text-sm font-medium text-foreground">
                 {userName || planName}
               </p>
-              <p className="truncate text-xs text-foreground/50">
+              <p className="truncate text-xs text-muted-foreground">
                 {planName}
               </p>
             </div>
@@ -326,7 +326,7 @@ export const AppSidebar = memo(function AppSidebar({
         }}
         onMouseLeave={() => setHoverExpanded(false)}
         className={cn(
-          "sticky top-0 hidden h-screen shrink-0 flex-col bg-[#0A2540] transition-[width] duration-200 ease-out print:hidden lg:flex",
+          "sticky top-0 hidden h-screen shrink-0 flex-col bg-card transition-[width] duration-200 ease-out print:hidden lg:flex border-r border-border",
           desktopCollapsed ? "w-[72px]" : "w-[260px]"
         )}
       >
@@ -335,7 +335,7 @@ export const AppSidebar = memo(function AppSidebar({
 
       {/* Mobile sheet */}
       <Sheet open={mobileOpen} onOpenChange={(open) => { if (!open) onCloseMobile?.(); }}>
-        <SheetContent side="left" className="w-[88vw] max-w-[320px] bg-[#0A2540] p-0 [&>button]:text-white/70 [&>button]:hover:text-white">
+        <SheetContent side="left" className="w-[88vw] max-w-[320px] bg-card p-0 border-r border-border [&>button]:text-muted-foreground [&>button]:hover:text-foreground">
           {sidebarContent}
         </SheetContent>
       </Sheet>
@@ -355,7 +355,7 @@ function SidebarGroup({
   return (
     <section className="mb-6">
       {!collapsed && (
-        <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-300/60">
+        <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
           {label}
         </p>
       )}
@@ -394,21 +394,21 @@ const SidebarLink = memo(function SidebarLink({
       title={collapsed ? item.label : undefined}
       onClick={handleClick}
       className={cn(
-        "group flex items-center rounded-xl py-2.5 text-sm font-medium transition-all duration-150",
+        "group flex items-center rounded-xl py-3 text-sm font-medium transition-all duration-150",
         collapsed ? "justify-center px-2" : "gap-3 px-3",
         isActive
-          ? "bg-[#2563EB] text-white shadow-sm"
-          : "text-slate-300 hover:bg-card/10 hover:text-white"
+          ? "bg-primary/10 text-primary border border-primary/20 shadow-sm"
+          : "text-muted-foreground hover:bg-muted hover:text-foreground border border-transparent"
       )}
     >
-      <Icon className="h-4 w-4 shrink-0" />
+      <Icon className="h-5 w-5 shrink-0" />
       {!collapsed && (
         <>
           <span className="flex-1">{item.label}</span>
           {item.shortcut && (
             <span className="ml-1 hidden gap-0.5 opacity-0 transition-opacity group-hover:opacity-60 lg:flex">
               {item.shortcut.split(" ").map((k, i) => (
-                <kbd key={i} className="rounded border border-white/20 bg-card/10 px-1 py-0.5 font-mono text-[9px] text-slate-200/80">
+                <kbd key={i} className="rounded border border-border bg-muted px-1 py-0.5 font-mono text-xs text-muted-foreground">
                   {k}
                 </kbd>
               ))}

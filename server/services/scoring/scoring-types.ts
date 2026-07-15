@@ -58,7 +58,8 @@ export interface ScoreCache {
 export const SCORING_WEIGHTS = {
   riscoPolitico: 0.15,
   complexidadeEdital: 0.20,
-  taxaSucessoEmpresa: 0.25,
+  taxaSucessoEmpresa: 0.20, // reduzido de 0.25 para dar espaço ao taxaSucessoSetor
+  taxaSucessoSetor: 0.05,   // novo: sinal histórico do setor no órgão
   fitTecnologico: 0.15,
   fitSetorial: 0.10,
   prazoDisponivel: 0.15,

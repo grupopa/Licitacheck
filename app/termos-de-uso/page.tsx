@@ -143,7 +143,7 @@ export default async function TermsOfUsePage() {
         </p>
         <p>
           Dúvidas sobre estes termos podem ser enviadas para{" "}
-          <a className="font-semibold text-blue-600 dark:text-blue-400" href={`mailto:${publicContactEmail}`}>
+          <a className="font-semibold text-blue-600" href={`mailto:${publicContactEmail}`}>
             {publicContactEmail}
           </a>
           .

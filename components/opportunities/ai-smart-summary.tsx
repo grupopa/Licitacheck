@@ -155,15 +155,15 @@ export function AiSmartSummary({ analysisId }: Props) {
       <div className="space-y-3">
         {/* Chip skeletons */}
         <div className="flex flex-wrap gap-2">
-          <div className="h-6 w-16 animate-pulse rounded-full bg-slate-700/50" />
-          <div className="h-6 w-20 animate-pulse rounded-full bg-slate-700/50" />
-          <div className="h-6 w-24 animate-pulse rounded-full bg-slate-700/50" />
+          <div className="h-6 w-16 animate-pulse rounded-full bg-muted" />
+          <div className="h-6 w-20 animate-pulse rounded-full bg-muted" />
+          <div className="h-6 w-24 animate-pulse rounded-full bg-muted" />
         </div>
         {/* Text skeletons */}
         <div className="space-y-2">
-          <div className="h-4 w-full animate-pulse rounded bg-slate-700/40" />
-          <div className="h-4 w-4/5 animate-pulse rounded bg-slate-700/40" />
-          <div className="h-4 w-3/5 animate-pulse rounded bg-slate-700/40" />
+          <div className="h-4 w-full animate-pulse rounded bg-muted/80" />
+          <div className="h-4 w-4/5 animate-pulse rounded bg-muted/80" />
+          <div className="h-4 w-3/5 animate-pulse rounded bg-muted/80" />
         </div>
       </div>
     );
@@ -186,10 +186,10 @@ export function AiSmartSummary({ analysisId }: Props) {
   const firstLine = summary.reply.split("\n")[0] ?? "";
 
   const chipToneClasses: Record<string, string> = {
-    success: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400",
-    warning: "border-amber-500/30 bg-amber-500/10 text-amber-400",
-    danger: "border-red-500/30 bg-red-500/10 text-red-400",
-    neutral: "border-white/[0.06] bg-slate-800/60 text-slate-400"
+    success: "border-emerald-200 bg-emerald-50 text-emerald-600",
+    warning: "border-amber-200 bg-amber-50 text-amber-600",
+    danger: "border-red-200 bg-red-50 text-red-600",
+    neutral: "border-border/30 bg-muted/60 text-muted-foreground"
   };
 
   return (
@@ -200,11 +200,11 @@ export function AiSmartSummary({ analysisId }: Props) {
           {executiveChips.map((chip, i) => (
             <div
               key={i}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${chipToneClasses[chip.tone]}`}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${chipToneClasses[chip.tone]}`}
               title={`${chip.label}: ${chip.value}`}
             >
               {chip.icon}
-              <span className="text-[9px] font-medium uppercase tracking-wider opacity-70">
+              <span className="text-xs font-medium uppercase tracking-wider opacity-70">
                 {chip.label}
               </span>
               <span>{chip.value}</span>
@@ -216,7 +216,7 @@ export function AiSmartSummary({ analysisId }: Props) {
       {/* Summary text with decision icon */}
       <div className="flex items-start gap-2.5">
         {resolveDecisionIcon(firstLine)}
-        <div className="whitespace-pre-wrap text-[13px] leading-6 text-slate-200">
+        <div className="whitespace-pre-wrap text-sm leading-6 text-foreground">
           {summary.reply}
         </div>
       </div>
@@ -228,7 +228,7 @@ export function AiSmartSummary({ analysisId }: Props) {
           size="sm"
           onClick={() => setRefreshKey((k) => k + 1)}
           disabled={isLoading}
-          className="h-7 text-xs text-slate-400 hover:text-slate-200"
+          className="h-7 text-xs text-muted-foreground hover:text-foreground"
         >
           {isLoading ? (
             <Loader2 className="mr-1 h-3 w-3 animate-spin" />
@@ -242,6 +242,7 @@ export function AiSmartSummary({ analysisId }: Props) {
           variant="outline"
           size="sm"
           onClick={() => {
+            router.prefetch(`/ai-lab-report/${analysisId}`);
             router.push(`/ai-lab-report/${analysisId}`);
           }}
           className="h-7 text-xs"
@@ -251,7 +252,7 @@ export function AiSmartSummary({ analysisId }: Props) {
         </Button>
 
         {summary.provider !== "deterministic" && (
-          <span className="ml-auto text-[10px] text-slate-600">
+          <span className="ml-auto text-xs text-slate-600">
             Via AI LAB
           </span>
         )}

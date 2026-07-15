@@ -21,7 +21,7 @@ export function LegalDocumentPage({
       <SiteHeader isAuthenticated={isAuthenticated} />
       <main className="px-4 py-12 sm:px-6 lg:px-8">
         <article className="mx-auto max-w-4xl rounded-[14px] border border-border bg-card p-6 shadow-sm sm:p-8">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-600 dark:text-amber-400">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-600">
             {eyebrow}
           </p>
           <h1 className="mt-3 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
@@ -32,7 +32,7 @@ export function LegalDocumentPage({
             Versão {version}
           </p>
 
-          <div className="mt-8 space-y-8 text-sm leading-7 text-[#334155]">{children}</div>
+          <div className="mt-8 space-y-8 text-sm leading-7 text-foreground">{children}</div>
         </article>
       </main>
       <SiteFooter />

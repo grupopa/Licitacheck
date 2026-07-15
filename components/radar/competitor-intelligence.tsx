@@ -47,10 +47,10 @@ const formatCnpj = (cnpj: string) =>
   cnpj.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, "$1.$2.$3/$4-$5");
 
 const nivelColors: Record<string, string> = {
-  BAIXA: "bg-green-500/20 text-green-300 border-green-500/30",
-  MEDIA: "bg-yellow-500/20 text-yellow-300 border-yellow-500/30",
-  ALTA: "bg-orange-500/20 text-orange-300 border-orange-500/30",
-  CRITICA: "bg-red-500/20 text-red-300 border-red-500/30",
+  BAIXA: "bg-green-50 text-green-700 border-green-200",
+  MEDIA: "bg-yellow-50 text-yellow-700 border-yellow-200",
+  ALTA: "bg-orange-50 text-orange-700 border-orange-200",
+  CRITICA: "bg-red-50 text-red-700 border-red-200",
 };
 
 export function CompetitorIntelligence() {
@@ -97,7 +97,7 @@ export function CompetitorIntelligence() {
             value={cnpj}
             onChange={(e) => setCnpj(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-            className="w-full pl-10 pr-3 py-2 rounded-lg border border-white/10 bg-card/[0.06] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+            className="w-full pl-10 pr-3 py-2 rounded-lg border border-border bg-muted/50 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50"
           />
         </div>
         <button
@@ -111,7 +111,7 @@ export function CompetitorIntelligence() {
       </div>
 
       {error && (
-        <div className="p-3 rounded-lg border border-red-500/30 bg-red-500/10 text-red-300 text-sm">
+        <div className="p-3 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm">
           {error}
         </div>
       )}
@@ -119,7 +119,7 @@ export function CompetitorIntelligence() {
       {data && (
         <div className="space-y-4">
           {/* Cabeçalho */}
-          <div className="rounded-lg border border-white/10 bg-card/[0.04] p-4">
+          <div className="rounded-lg border border-border bg-muted/40 p-4">
             <div className="flex items-start justify-between">
               <div>
                 <h3 className="text-lg font-semibold">
@@ -168,21 +168,21 @@ export function CompetitorIntelligence() {
           </div>
 
           {/* Resumo estratégico */}
-          <div className="rounded-lg border border-white/10 bg-card/[0.04] p-4">
+          <div className="rounded-lg border border-border bg-muted/40 p-4">
             <h4 className="text-sm font-semibold mb-2">📊 Resumo Estratégico</h4>
             <p className="text-sm text-muted-foreground">{data.resumo_estrategico}</p>
           </div>
 
           {/* Alertas */}
           {data.alertas.length > 0 && (
-            <div className="rounded-lg border border-yellow-500/30 bg-yellow-500/10 p-4">
+            <div className="rounded-lg border border-yellow-200 bg-yellow-500/10 p-4">
               <h4 className="text-sm font-semibold mb-2 flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-yellow-400" />
+                <AlertTriangle className="w-4 h-4 text-yellow-700" />
                 Alertas
               </h4>
               <ul className="space-y-1">
                 {data.alertas.map((alerta, i) => (
-                  <li key={i} className="text-sm text-yellow-100">
+                  <li key={i} className="text-sm text-yellow-700">
                     {alerta}
                   </li>
                 ))}
@@ -192,7 +192,7 @@ export function CompetitorIntelligence() {
 
           {/* Último contrato */}
           {data.ultimo_contrato && (
-            <div className="rounded-lg border border-white/10 bg-card/[0.04] p-4">
+            <div className="rounded-lg border border-border bg-muted/40 p-4">
               <h4 className="text-sm font-semibold mb-2">📋 Último Contrato</h4>
               <div className="space-y-1 text-sm">
                 <p>
@@ -219,7 +219,7 @@ export function CompetitorIntelligence() {
 
 function MetricCard({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-white/10 bg-card/[0.04] p-3">
+    <div className="rounded-lg border border-border bg-muted/40 p-3">
       <div className="flex items-center gap-2 text-muted-foreground mb-1">
         {icon}
         <span className="text-xs font-medium uppercase tracking-wide">{label}</span>

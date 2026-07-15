@@ -86,8 +86,8 @@ export function RadarTimelineView({
 
   if (groups.length === 0) {
     return (
-      <div className="rounded-3xl border border-white/10 bg-card/[0.06] p-10 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-card/10">
+      <div className="rounded-3xl border border-border bg-muted/50 p-10 text-center">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-muted/50">
           <CalendarClock className="h-5 w-5 text-muted-foreground" />
         </div>
         <h2 className="mt-4 text-lg font-semibold text-foreground">
@@ -109,7 +109,7 @@ export function RadarTimelineView({
         {groups.map((group) => (
           <div key={group.dateValue} className="relative">
             <div className="mb-3 flex items-center gap-3">
-              <span className="relative z-10 flex h-[15px] w-[15px] shrink-0 items-center justify-center rounded-full border-2 border-white/10 bg-card">
+              <span className="relative z-10 flex h-[15px] w-[15px] shrink-0 items-center justify-center rounded-full border-2 border-border bg-card">
                 <span className="h-[5px] w-[5px] rounded-full bg-card/30" />
               </span>
               <span className="text-sm font-semibold text-foreground">
@@ -135,31 +135,32 @@ export function RadarTimelineView({
                     className={cn(
                       "group block rounded-2xl border p-4 transition-all hover:border-primary/40 hover:shadow-lg",
                       urgent
-                        ? "border-rose-400/30 bg-rose-500/5"
+                        ? "border-rose-200 bg-rose-500/5"
                         : isPriority
                           ? "border-emerald-400/20 bg-emerald-500/5 hover:border-emerald-400/40"
-                          : "border-white/[0.06] bg-card/[0.03]"
+                          : "border-border/30 bg-muted/30"
                     )}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
                           {isPriority && (
-                            <span className="shrink-0 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                            <span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700">
                               PRIORIDADE
                             </span>
                           )}
                           {item.modality && (
-                            <span className="shrink-0 rounded-full border border-white/10 bg-card/[0.06] px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                            <span className="shrink-0 rounded-full border border-border bg-muted/50 px-2 py-0.5 text-xs font-semibold text-muted-foreground">
                               {item.modality}
                             </span>
                           )}
                         </div>
                         <p
                           className={cn(
-                            "mt-1.5 line-clamp-2 text-sm font-semibold leading-5",
-                            urgent ? "text-rose-200" : "text-foreground"
+                            "mt-1.5 line-clamp-4 text-sm font-semibold leading-5",
+                            urgent ? "text-rose-700" : "text-foreground"
                           )}
+                          title={item.objectSummary || item.caseName}
                         >
                           {item.objectSummary || item.caseName}
                         </p>
@@ -176,10 +177,10 @@ export function RadarTimelineView({
                           {item.closingAt && (
                             <span
                               className={cn(
-                                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold",
+                                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold",
                                 urgent
-                                  ? "border-rose-400/40 bg-rose-500/10 text-rose-300"
-                                  : "border-white/10 bg-card/[0.05] text-muted-foreground"
+                                  ? "border-rose-400/40 bg-rose-500/10 text-rose-700"
+                                  : "border-border bg-muted/50 text-muted-foreground"
                               )}
                             >
                               <Clock className="h-2.5 w-2.5" />
@@ -187,16 +188,16 @@ export function RadarTimelineView({
                             </span>
                           )}
                           {item.estimatedValue != null && (
-                            <span className="text-xs font-semibold text-blue-400">
+                            <span className="text-xs font-semibold text-primary">
                               {formatCurrency(item.estimatedValue)}
                             </span>
                           )}
                           {score !== null && (
                             <span className={cn(
-                              "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold",
-                              score >= 70 ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300"
-                                : score >= 40 ? "border-amber-400/30 bg-amber-400/10 text-amber-300"
-                                : "border-white/10 bg-card/[0.05] text-muted-foreground"
+                              "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-bold",
+                              score >= 70 ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                : score >= 40 ? "border-amber-200 bg-amber-50 text-amber-700"
+                                : "border-border bg-muted/50 text-muted-foreground"
                             )}>
                               Score {score}
                             </span>
@@ -205,7 +206,7 @@ export function RadarTimelineView({
                       </div>
 
                       {item.modality && (
-                        <span className="shrink-0 rounded-full border border-white/10 bg-card/[0.05] px-2.5 py-1 text-[10px] font-medium text-muted-foreground">
+                        <span className="shrink-0 rounded-full border border-border bg-muted/50 px-2.5 py-1 text-xs font-medium text-muted-foreground">
                           {item.modality}
                         </span>
                       )}

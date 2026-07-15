@@ -89,7 +89,7 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
   });
 
   return (
-    <div className="w-full rounded-lg border border-slate-200/80 bg-card/95 p-6 shadow-[0_24px_80px_-48px_rgba(15,23,42,0.55)] backdrop-blur sm:p-8">
+    <div className="w-full rounded-lg border border-border/80 bg-card/95 p-6 shadow-[0_24px_80px_-48px_rgba(15,23,42,0.55)] backdrop-blur sm:p-8">
       <div className="space-y-2 text-center">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
           LicitaCheck
@@ -124,7 +124,7 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
 
             <div className="relative">
               <div className="absolute inset-0 flex items-center" aria-hidden="true">
-                <span className="w-full border-t border-slate-200" />
+                <span className="w-full border-t border-border" />
               </div>
               <div className="relative flex justify-center">
                 <span className="bg-card px-3 text-xs font-medium text-muted-foreground">
@@ -232,11 +232,11 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
             />
           </Field>
 
-          <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
+          <div className="space-y-3 rounded-lg border border-border bg-slate-50 p-4">
             <label className="flex items-start gap-3 text-sm leading-6 text-muted-foreground">
               <input
                 type="checkbox"
-                className="mt-1 h-4 w-4 rounded border border-slate-300"
+                className="mt-1 h-4 w-4 rounded border border-border"
                 disabled={isPending}
                 {...form.register("acceptTerms")}
               />
@@ -249,13 +249,13 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
               </span>
             </label>
             {form.formState.errors.acceptTerms?.message ? (
-              <p className="text-sm text-red-700">{form.formState.errors.acceptTerms.message}</p>
+              <p className="text-sm text-destructive">{form.formState.errors.acceptTerms.message}</p>
             ) : null}
 
             <label className="flex items-start gap-3 text-sm leading-6 text-muted-foreground">
               <input
                 type="checkbox"
-                className="mt-1 h-4 w-4 rounded border border-slate-300"
+                className="mt-1 h-4 w-4 rounded border border-border"
                 disabled={isPending}
                 {...form.register("acceptPrivacyPolicy")}
               />
@@ -273,7 +273,7 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
               </span>
             </label>
             {form.formState.errors.acceptPrivacyPolicy?.message ? (
-              <p className="text-sm text-red-700">
+              <p className="text-sm text-destructive">
                 {form.formState.errors.acceptPrivacyPolicy.message}
               </p>
             ) : null}
@@ -281,7 +281,7 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
             <label className="flex items-start gap-3 text-sm leading-6 text-muted-foreground">
               <input
                 type="checkbox"
-                className="mt-1 h-4 w-4 rounded border border-slate-300"
+                className="mt-1 h-4 w-4 rounded border border-border"
                 disabled={isPending}
                 {...form.register("radarPersonalizationConsent")}
               />
@@ -294,7 +294,7 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
             <label className="flex items-start gap-3 text-sm leading-6 text-muted-foreground">
               <input
                 type="checkbox"
-                className="mt-1 h-4 w-4 rounded border border-slate-300"
+                className="mt-1 h-4 w-4 rounded border border-border"
                 disabled={isPending}
                 {...form.register("marketingEmailConsent")}
               />
@@ -364,7 +364,7 @@ function Field({
       {errorId
         ? <div aria-describedby={errorId} aria-invalid={Boolean(error)}>{children}</div>
         : children}
-      {error ? <p id={errorId} className="text-sm text-red-700" role="alert">{error}</p> : null}
+      {error ? <p id={errorId} className="text-sm text-destructive" role="alert">{error}</p> : null}
     </div>
   );
 }

@@ -7,12 +7,97 @@ import { resolvePublicBiddingIdentity } from "@/src/lib/bidding/resolve-public-b
 
 const SAO_PAULO_TIME_ZONE = "America/Sao_Paulo";
 
+/**
+ * Tenta buscar a oportunidade diretamente do PNCP quando não está no radar index.
+ */
+async function fetchFromPncpFallback(numeroControlePncp: string) {
+  const match = numeroControlePncp.match(/^(\d{14})-\d+-(\d+)\/(\d{4})$/);
+  if (!match) return null;
+
+  const [, cnpj, seqStr, anoStr] = match;
+  const ano = parseInt(anoStr);
+  const sequencial = parseInt(seqStr);
+
+  try {
+    const url = `https://pncp.gov.br/api/consulta/v1/orgaos/${cnpj}/compras/${ano}/${sequencial}`;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10_000);
+
+    const res = await fetch(url, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+
+    if (!res.ok) return null;
+
+    const data = (await res.json()) as any;
+
+    // Upsert into radarOpportunityIndex so future lookups work
+    const now = new Date();
+    await prisma.radarOpportunityIndex.upsert({
+      where: { numeroControlePncp },
+      create: {
+        numeroControlePncp,
+        source: "PNCP",
+        objetoCompra: data.objetoCompra ?? null,
+        agency: data.orgaoEntidade?.razaoSocial ?? null,
+        cnpj: data.orgaoEntidade?.cnpj ?? null,
+        uf: data.unidadeOrgao?.ufSigla ?? null,
+        city: data.unidadeOrgao?.municipioNome ?? null,
+        modalidadeNome: data.modalidadeNome ?? null,
+        valorTotalEstimado: data.valorTotalEstimado ?? null,
+        dataPublicacaoPncp: data.dataPublicacaoPncp ? new Date(data.dataPublicacaoPncp) : null,
+        dataAberturaProposta: data.dataAberturaProposta ? new Date(data.dataAberturaProposta) : null,
+        dataEncerramentoProposta: data.dataEncerramentoProposta ? new Date(data.dataEncerramentoProposta) : null,
+        situacaoCompraNome: data.situacaoCompraNome ?? null,
+        linkSistemaOrigem: data.linkSistemaOrigem ?? null,
+        linkProcessoEletronico: data.linkProcessoEletronico ?? null,
+        sourceKind: "pncp-fallback",
+        codigoIbge: data.unidadeOrgao?.codigoIbge ?? null,
+        codigoUnidadeAdministrativa: data.unidadeOrgao?.codigoUnidade ?? null,
+      },
+      update: {
+        objetoCompra: data.objetoCompra ?? null,
+        agency: data.orgaoEntidade?.razaoSocial ?? null,
+        cnpj: data.orgaoEntidade?.cnpj ?? null,
+        uf: data.unidadeOrgao?.ufSigla ?? null,
+        city: data.unidadeOrgao?.municipioNome ?? null,
+        modalidadeNome: data.modalidadeNome ?? null,
+        valorTotalEstimado: data.valorTotalEstimado ?? null,
+        dataAberturaProposta: data.dataAberturaProposta ? new Date(data.dataAberturaProposta) : null,
+        dataEncerramentoProposta: data.dataEncerramentoProposta ? new Date(data.dataEncerramentoProposta) : null,
+        situacaoCompraNome: data.situacaoCompraNome ?? null,
+        linkSistemaOrigem: data.linkSistemaOrigem ?? null,
+        linkProcessoEletronico: data.linkProcessoEletronico ?? null,
+      },
+    });
+
+    return {
+      numeroControlePncp,
+      objetoCompra: data.objetoCompra ?? null,
+      agency: data.orgaoEntidade?.razaoSocial ?? null,
+      city: data.unidadeOrgao?.municipioNome ?? null,
+      uf: data.unidadeOrgao?.ufSigla ?? null,
+      modalidadeNome: data.modalidadeNome ?? null,
+      valorTotalEstimado: data.valorTotalEstimado ?? null,
+      dataAberturaProposta: data.dataAberturaProposta ? new Date(data.dataAberturaProposta) : null,
+      dataEncerramentoProposta: data.dataEncerramentoProposta ? new Date(data.dataEncerramentoProposta) : null,
+      linkProcessoEletronico: data.linkProcessoEletronico ?? null,
+      linkSistemaOrigem: data.linkSistemaOrigem ?? null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function addOpportunityToAgenda(input: {
   userId: string;
   opportunityId: string;
   createdFrom?: string;
 }) {
-  const opportunity = await prisma.radarOpportunityIndex.findUnique({
+  let opportunity = await prisma.radarOpportunityIndex.findUnique({
     where: {
       numeroControlePncp: input.opportunityId
     },
@@ -40,9 +125,17 @@ export async function addOpportunityToAgenda(input: {
     }
   });
 
+  // Fallback: buscar direto do PNCP se não estiver no radar index
+  if (!opportunity) {
+    const pncpData = await fetchFromPncpFallback(input.opportunityId);
+    if (pncpData) {
+      opportunity = pncpData as any;
+    }
+  }
+
   if (!opportunity) {
     throw new AppError({
-      message: "Oportunidade não encontrada no Radar.",
+      message: "Oportunidade nao encontrada no Radar.",
       code: "AGENDA_OPPORTUNITY_NOT_FOUND",
       statusCode: 404,
       exposeMessage: true
@@ -52,7 +145,7 @@ export async function addOpportunityToAgenda(input: {
   const eventDate = opportunity.dataEncerramentoProposta ?? opportunity.dataAberturaProposta;
   if (!eventDate) {
     throw new AppError({
-      message: "Esta oportunidade ainda não tem data-chave para entrar na agenda.",
+      message: "Esta oportunidade ainda nao tem data-chave para entrar na agenda.",
       code: "AGENDA_OPPORTUNITY_DATE_MISSING",
       statusCode: 422,
       exposeMessage: true
@@ -193,7 +286,7 @@ export async function updateOpportunityAgendaItem(input: {
 
   if (!existing) {
     throw new AppError({
-      message: "Item de agenda não encontrado.",
+      message: "Item de agenda nao encontrado.",
       code: "AGENDA_ITEM_NOT_FOUND",
       statusCode: 404,
       exposeMessage: true
@@ -228,7 +321,7 @@ export async function removeOpportunityAgendaItem(input: {
 
   if (!existing) {
     throw new AppError({
-      message: "Item de agenda não encontrado.",
+      message: "Item de agenda nao encontrado.",
       code: "AGENDA_ITEM_NOT_FOUND",
       statusCode: 404,
       exposeMessage: true

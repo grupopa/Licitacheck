@@ -1,29 +1,25 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
 import { prisma } from "@/server/db";
 import { handleApiRouteError } from "@/server/http/api-response";
+import { assertCronAuthorized } from "@/server/security/cron-auth";
 import { syncCatalog } from "@/server/services/catalog/catalog-service";
 
-const CRON_SECRET = process.env.CATALOG_SYNC_CRON_SECRET;
-
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
-    if (!CRON_SECRET) {
-      return NextResponse.json({ error: "CRON_SECRET not configured" }, { status: 500 });
-    }
-
-    const authHeader = request.headers.get("authorization");
-    if (authHeader !== `Bearer ${CRON_SECRET}`) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = assertCronAuthorized(request);
+    if (!auth.ok) {
+      return auth.response;
     }
 
     const body = await request.json().catch(() => ({}));
     const type = body.type === "CATSER" ? "CATSER" : "CATMAT";
-    const maxPages = Math.min(Math.max(Number(body.maxPages ?? 10), 1), 200);
+    const maxPages = Math.min(Math.max(Number(body.maxPages ?? 50), 1), 200);
+    const startPage = Math.max(Number(body.page ?? 1), 1);
 
     const result = await syncCatalog({
       type,
-      page: 1,
+      page: startPage,
       maxPages,
       pageSize: 500,
     });
@@ -42,15 +38,11 @@ export async function POST(request: Request) {
   }
 }
 
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
   try {
-    if (!CRON_SECRET) {
-      return NextResponse.json({ error: "CRON_SECRET not configured" }, { status: 500 });
-    }
-
-    const authHeader = request.headers.get("authorization");
-    if (authHeader !== `Bearer ${CRON_SECRET}`) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = assertCronAuthorized(request);
+    if (!auth.ok) {
+      return auth.response;
     }
 
     const logs = await prisma.catalogSyncLog.findMany({
@@ -67,7 +59,12 @@ export async function GET(request: Request) {
       },
     });
 
-    return NextResponse.json({ logs });
+    const [catmatCount, catserCount] = await Promise.all([
+      prisma.catalogMaterial.count(),
+      prisma.catalogServiceItem.count(),
+    ]);
+
+    return NextResponse.json({ logs, catmatCount, catserCount });
   } catch (error) {
     return handleApiRouteError({
       error,

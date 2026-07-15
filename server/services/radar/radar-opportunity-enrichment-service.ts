@@ -37,16 +37,14 @@ function normalizeScore(value: number | null | undefined) {
 }
 
 function resolveEstimatedRelevance(input: RadarOpportunityEnrichmentInput) {
-  const decisionScore =
-    typeof input.decisionConfidence === "number" && Number.isFinite(input.decisionConfidence)
-      ? Math.round(Math.max(0, Math.min(1, input.decisionConfidence)) * 100)
-      : null;
-  if (decisionScore != null) {
-    return decisionScore;
+  // decisionConfidence chega em escala 0-100 do caller (route.ts)
+  if (typeof input.decisionConfidence === "number" && Number.isFinite(input.decisionConfidence)) {
+    return Math.round(Math.max(0, Math.min(100, input.decisionConfidence)));
   }
 
+  // aiRelevanceScore chega em escala 0-10
   if (typeof input.aiRelevanceScore === "number" && Number.isFinite(input.aiRelevanceScore)) {
-    return Math.round(Math.max(0, Math.min(1, input.aiRelevanceScore)) * 100);
+    return Math.round(Math.max(0, Math.min(10, input.aiRelevanceScore)) * 10);
   }
 
   return normalizeScore(input.profileFitScore);
@@ -114,9 +112,9 @@ export function enrichRadarOpportunity(input: RadarOpportunityEnrichmentInput): 
   const estimatedRelevance = resolveEstimatedRelevance(input);
   const confidenceScore = normalizeScore(
     typeof input.decisionConfidence === "number"
-      ? input.decisionConfidence * 100
+      ? input.decisionConfidence  // já em 0-100
       : typeof input.aiRelevanceScore === "number"
-        ? input.aiRelevanceScore * 100
+        ? input.aiRelevanceScore * 10  // 0-10 → 0-100
         : null
   );
   const aiSummaryCache =

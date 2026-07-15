@@ -228,7 +228,7 @@ export function AgentDownloadPage() {
           <CardTitle className="flex items-center gap-2">
             <Download className="h-5 w-5 text-primary" />
             Downloads
-            <Badge variant="outline" className="ml-2 text-[10px]">
+            <Badge variant="outline" className="ml-2 text-xs">
               v{monitorRelease.version}
               {monitorRelease.source === "fallback" ? " (offline)" : ""}
             </Badge>
@@ -236,7 +236,7 @@ export function AgentDownloadPage() {
               <Button
                 variant="ghost"
                 size="sm"
-                className="ml-auto h-6 px-2 text-[10px]"
+                className="ml-auto h-6 px-2 text-xs"
                 onClick={loadMonitorRelease}
               >
                 <RefreshCw className="mr-1 h-3 w-3" />
@@ -635,11 +635,11 @@ function DeviceRow({
           <p className="truncate text-sm font-medium text-foreground">
             {device.deviceName}
           </p>
-          <Badge variant={device.status === "ACTIVE" ? "success" : "destructive"} className="text-[10px]">
+          <Badge variant={device.status === "ACTIVE" ? "success" : "destructive"} className="text-xs">
             {device.status === "ACTIVE" ? "Ativo" : "Revogado"}
           </Badge>
           {device.status === "ACTIVE" && isOnline && (
-            <Badge variant="outline" className="text-[10px] text-green-600 border-green-200">
+            <Badge variant="outline" className="text-xs text-green-600 border-green-200">
               Online
             </Badge>
           )}

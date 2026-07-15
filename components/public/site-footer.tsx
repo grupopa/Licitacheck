@@ -12,7 +12,7 @@ import {
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-border/10 bg-[#060F1E]">
+    <footer className="border-t border-border/10 bg-slate-950">
       <div className="grid w-full gap-8 px-4 py-12 text-sm sm:px-6 lg:grid-cols-[1.2fr_0.8fr] lg:px-8">
         <div>
           <LicitacheckLogo

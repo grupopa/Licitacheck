@@ -164,7 +164,7 @@ export function AuditAndDueDiligencePanel({ objectText, agency, cnpj }: Props) {
   return (
     <div className="space-y-4">
       {!hasText && !cnpj && (
-        <Card className="border-dashed border-white/10 bg-card/[0.02]">
+        <Card className="border-dashed border-border bg-muted/20">
           <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
             <FileSearch className="h-10 w-10 text-muted-foreground/40" />
             <p className="text-sm text-muted-foreground">
@@ -175,18 +175,18 @@ export function AuditAndDueDiligencePanel({ objectText, agency, cnpj }: Props) {
       )}
 
       {loading && !auditResult && !ddiResult && (
-        <Card className="border-white/10 bg-card/[0.02]">
+        <Card className="border-border bg-muted/20">
           <CardContent className="flex items-center gap-3 py-8">
-            <Loader2 className="h-5 w-5 animate-spin text-blue-400" />
+            <Loader2 className="h-5 w-5 animate-spin text-primary" />
             <p className="text-sm text-muted-foreground">Analisando edital e verificando integridade...</p>
           </CardContent>
         </Card>
       )}
 
       {error && (
-        <Card className="border-red-500/30 bg-red-500/5">
+        <Card className="border-red-200 bg-red-500/5">
           <CardContent className="py-4">
-            <p className="text-sm text-red-400 flex items-center gap-2">
+            <p className="text-sm text-red-600 flex items-center gap-2">
               <XCircle className="h-4 w-4" /> {error}
             </p>
           </CardContent>
@@ -195,16 +195,16 @@ export function AuditAndDueDiligencePanel({ objectText, agency, cnpj }: Props) {
 
       {/* ── Auditoria do Edital ─────────────────────────────────────────── */}
       {auditResult && (
-        <Card className="border-white/10 bg-card/[0.03]">
+        <Card className="border-border bg-muted/30">
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-base">
-              <Scale className="h-5 w-5 text-amber-400" />
+              <Scale className="h-5 w-5 text-amber-600" />
               Auditoria do Edital — Lei 14.133/2021
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             {/* Índice de Risco */}
-            <div className="rounded-lg border border-white/10 bg-card/[0.04] p-4">
+            <div className="rounded-lg border border-border bg-muted/40 p-4">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-sm font-medium">Índice de Risco de Nulidade</span>
                 <Badge variant={auditResult.indice_risco_nulidade > 50 ? "destructive" : auditResult.indice_risco_nulidade > 25 ? "secondary" : "default"}>
@@ -234,19 +234,19 @@ export function AuditAndDueDiligencePanel({ objectText, agency, cnpj }: Props) {
             {/* Achados críticos */}
             {auditResult.achados.filter(a => a.status === "inconformidade" && a.severidade === "alta").length > 0 && (
               <div className="space-y-2">
-                <p className="text-xs font-semibold text-red-400">Inconformidades Críticas</p>
+                <p className="text-xs font-semibold text-red-600">Inconformidades Críticas</p>
                 {auditResult.achados
                   .filter(a => a.status === "inconformidade" && a.severidade === "alta")
                   .slice(0, 5)
                   .map(a => (
                     <div key={a.id_regra} className="rounded-md border border-red-500/20 bg-red-500/5 p-3">
                       <div className="flex items-start gap-2">
-                        <ShieldX className="h-4 w-4 text-red-400 mt-0.5 shrink-0" />
+                        <ShieldX className="h-4 w-4 text-red-600 mt-0.5 shrink-0" />
                         <div>
-                          <p className="text-sm font-medium text-red-300">{a.descricao}</p>
-                          <p className="text-xs text-red-400/70 mt-1">{a.fundamento_legal}</p>
+                          <p className="text-sm font-medium text-red-700">{a.descricao}</p>
+                          <p className="text-xs text-red-600/70 mt-1">{a.fundamento_legal}</p>
                           {a.acao_recomendada && (
-                            <p className="text-xs text-red-400/50 mt-1">💡 {a.acao_recomendada}</p>
+                            <p className="text-xs text-red-600/50 mt-1">💡 {a.acao_recomendada}</p>
                           )}
                         </div>
                       </div>
@@ -260,10 +260,10 @@ export function AuditAndDueDiligencePanel({ objectText, agency, cnpj }: Props) {
 
       {/* ── Due Diligence ───────────────────────────────────────────────── */}
       {ddiResult && (
-        <Card className="border-white/10 bg-card/[0.03]">
+        <Card className="border-border bg-muted/30">
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-base">
-              <Building2 className="h-5 w-5 text-blue-400" />
+              <Building2 className="h-5 w-5 text-primary" />
               Due Diligence de Integridade
             </CardTitle>
           </CardHeader>
@@ -272,15 +272,15 @@ export function AuditAndDueDiligencePanel({ objectText, agency, cnpj }: Props) {
             <div className="flex items-center gap-3">
               <div className={`p-3 rounded-full ${
                 ddiResult.score_integridade >= 80 ? "bg-green-500/10" :
-                ddiResult.score_integridade >= 50 ? "bg-amber-500/10" :
-                "bg-red-500/10"
+                ddiResult.score_integridade >= 50 ? "bg-amber-50" :
+                "bg-red-50"
               }`}>
                 {ddiResult.score_integridade >= 80 ? (
-                  <ShieldCheck className="h-6 w-6 text-green-400" />
+                  <ShieldCheck className="h-6 w-6 text-green-700" />
                 ) : ddiResult.score_integridade >= 50 ? (
-                  <ShieldAlert className="h-6 w-6 text-amber-400" />
+                  <ShieldAlert className="h-6 w-6 text-amber-600" />
                 ) : (
-                  <ShieldX className="h-6 w-6 text-red-400" />
+                  <ShieldX className="h-6 w-6 text-red-600" />
                 )}
               </div>
               <div>
@@ -291,11 +291,11 @@ export function AuditAndDueDiligencePanel({ objectText, agency, cnpj }: Props) {
 
             {/* CEIS / CNEP */}
             <div className="grid grid-cols-2 gap-2">
-              <div className={`rounded-md border p-3 ${ddiResult.ceis.presente ? "border-red-500/30 bg-red-500/5" : "border-green-500/20 bg-green-500/5"}`}>
+              <div className={`rounded-md border p-3 ${ddiResult.ceis.presente ? "border-red-200 bg-red-500/5" : "border-green-500/20 bg-green-500/5"}`}>
                 <p className="text-xs font-semibold">CEIS</p>
                 <p className="text-sm mt-1">{ddiResult.ceis.presente ? `🚨 ${ddiResult.ceis.sancao || "Sanção ativa"}` : "✅ Sem registros"}</p>
               </div>
-              <div className={`rounded-md border p-3 ${ddiResult.cnep.presente ? "border-red-500/30 bg-red-500/5" : "border-green-500/20 bg-green-500/5"}`}>
+              <div className={`rounded-md border p-3 ${ddiResult.cnep.presente ? "border-red-200 bg-red-500/5" : "border-green-500/20 bg-green-500/5"}`}>
                 <p className="text-xs font-semibold">CNEP</p>
                 <p className="text-sm mt-1">{ddiResult.cnep.presente ? `🚨 ${ddiResult.cnep.sancao || "Punição ativa"}` : "✅ Sem registros"}</p>
               </div>
@@ -305,7 +305,7 @@ export function AuditAndDueDiligencePanel({ objectText, agency, cnpj }: Props) {
             {ddiResult.alertas.length > 0 && (
               <div className="space-y-1">
                 {ddiResult.alertas.map((a, i) => (
-                  <p key={i} className="text-xs text-amber-400 flex items-center gap-1">
+                  <p key={i} className="text-xs text-amber-600 flex items-center gap-1">
                     <AlertTriangle className="h-3 w-3" /> {a}
                   </p>
                 ))}
@@ -355,17 +355,17 @@ function StatBadge({ label, value, color, icon: Icon }: {
   icon: React.ComponentType<{ className?: string }>;
 }) {
   const colors = {
-    red: "border-red-500/20 bg-red-500/5 text-red-400",
-    amber: "border-amber-500/20 bg-amber-500/5 text-amber-400",
-    blue: "border-blue-500/20 bg-blue-500/5 text-blue-400",
-    green: "border-green-500/20 bg-green-500/5 text-green-400",
+    red: "border-red-500/20 bg-red-500/5 text-red-600",
+    amber: "border-amber-500/20 bg-amber-500/5 text-amber-600",
+    blue: "border-blue-500/20 bg-blue-500/5 text-primary",
+    green: "border-green-500/20 bg-green-500/5 text-green-700",
   };
 
   return (
     <div className={`rounded-md border ${colors[color]} p-3 text-center`}>
       <Icon className="h-4 w-4 mx-auto mb-1" />
       <p className="text-lg font-bold">{value}</p>
-      <p className="text-[10px] uppercase tracking-wider opacity-70">{label}</p>
+      <p className="text-xs uppercase tracking-wider opacity-70">{label}</p>
     </div>
   );
 }

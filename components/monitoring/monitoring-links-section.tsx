@@ -46,15 +46,15 @@ interface Props {
 const STATUS_CONFIG: Record<string, { label: string; className: string }> = {
   monitoring: {
     label: "Monitorando",
-    className: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400",
+    className: "bg-success/10 text-success",
   },
   waiting_agent: {
     label: "Aguardando monitor",
-    className: "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400",
+    className: "bg-warning/10 text-warning-foreground",
   },
   active: {
     label: "Ativo",
-    className: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400",
+    className: "bg-success/10 text-success",
   },
   paused: {
     label: "Pausado",
@@ -62,7 +62,7 @@ const STATUS_CONFIG: Record<string, { label: string; className: string }> = {
   },
   error: {
     label: "Erro",
-    className: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400",
+    className: "bg-destructive/10 text-destructive",
   },
   expired: {
     label: "Expirado",
@@ -175,7 +175,7 @@ export function MonitoredLinksSection({ links, onAddLink, onRefresh }: Props) {
             {pausedLinks.length > 0 && (
               <>
                 <div className="my-3 border-t border-border" />
-                <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                   Pausados ({pausedLinks.length})
                 </p>
                 {pausedLinks.map((link) => (
@@ -223,7 +223,7 @@ function LinkRow({
   return (
     <div className="group relative flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 transition-colors hover:bg-muted/30">
       <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-muted/50">
-        <span className="text-[10px] font-bold text-muted-foreground">{portalLabel}</span>
+        <span className="text-xs font-bold text-muted-foreground">{portalLabel}</span>
       </div>
 
       <div className="min-w-0 flex-1">
@@ -231,17 +231,17 @@ function LinkRow({
           <span className="truncate text-sm font-medium text-foreground">
             {link.label || truncateUrl(link.url)}
           </span>
-          <Badge variant="outline" className={`shrink-0 text-[9px] ${config.className}`}>
+          <Badge variant="outline" className={`shrink-0 text-xs ${config.className}`}>
             {config.label}
           </Badge>
         </div>
-        <div className="mt-0.5 flex items-center gap-3 text-[11px] text-muted-foreground">
+        <div className="mt-0.5 flex items-center gap-3 text-xs text-muted-foreground">
           <span className="truncate max-w-[200px]">{truncateUrl(link.url)}</span>
           {link.lastCheckedAt && (
             <span>Verificado: {formatShortDate(link.lastCheckedAt)}</span>
           )}
           {link.status === "error" && link.lastError && (
-            <span className="text-red-600 truncate max-w-[150px]">{link.lastError}</span>
+            <span className="text-destructive truncate max-w-[150px]">{link.lastError}</span>
           )}
         </div>
       </div>
@@ -287,7 +287,7 @@ function LinkRow({
             )}
             <button
               onClick={onDelete}
-              className="flex w-full items-center gap-2 px-3 py-2 text-xs text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20"
+              className="flex w-full items-center gap-2 px-3 py-2 text-xs text-destructive hover:bg-destructive/10"
             >
               <Trash2 className="h-3.5 w-3.5" />
               Excluir

@@ -342,30 +342,3 @@
   outline: 2px solid var(--ds-primary);
   outline-offset: 2px;
 }
-
-/* Dark mode support */
-@media (prefers-color-scheme: dark) {
-  .enterprise-card {
-    background: var(--ds-neutral-900);
-    border-color: var(--ds-neutral-700);
-  }
-
-  .enterprise-title {
-    color: white;
-  }
-
-  .enterprise-subtitle,
-  .enterprise-feature-description {
-    color: var(--ds-neutral-300);
-  }
-
-  .enterprise-button-secondary {
-    border-color: var(--ds-neutral-600);
-    color: var(--ds-neutral-300);
-  }
-
-  .enterprise-button-secondary:hover {
-    background: var(--ds-neutral-800);
-    color: white;
-  }
-}

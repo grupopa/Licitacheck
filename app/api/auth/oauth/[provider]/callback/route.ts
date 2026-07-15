@@ -140,6 +140,16 @@ export async function GET(request: Request, { params }: Params) {
 
     await setCurrentSessionCookie(authResult.session.token, authResult.session.expiresAt);
 
+    const oauthCookieDomain = resolveOAuthCookieDomain();
+    oauthCallbackLogger.info("OAuth callback completed successfully", {
+      event: "oauth_callback_success",
+      provider,
+      intent,
+      userId: authResult.user.id,
+      oauthCookieDomain,
+      sessionCookiePath: "/",
+    });
+
     const redirectPath = await resolveAuthenticatedAppEntryPath(authResult.user.id);
     const response = NextResponse.redirect(buildAppAuthUrl(redirectPath));
     clearOAuthCookies(response);

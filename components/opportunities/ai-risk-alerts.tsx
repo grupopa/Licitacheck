@@ -35,26 +35,26 @@ const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutos
 function getSeverityIcon(severity: RiskAlert["severity"]) {
   switch (severity) {
     case "IMPEDITIVO":
-      return <ShieldAlert className="h-3 w-3 text-red-400" />;
+      return <ShieldAlert className="h-3 w-3 text-rose-600" />;
     case "ALTO":
-      return <AlertTriangle className="h-3 w-3 text-orange-400" />;
+      return <AlertTriangle className="h-3 w-3 text-orange-600" />;
     case "MEDIO":
-      return <AlertCircle className="h-3 w-3 text-amber-400" />;
+      return <AlertCircle className="h-3 w-3 text-amber-700" />;
     default:
-      return <ShieldCheck className="h-3 w-3 text-slate-500" />;
+      return <ShieldCheck className="h-3 w-3 text-slate-600" />;
   }
 }
 
 function getSeverityClasses(severity: RiskAlert["severity"]) {
   switch (severity) {
     case "IMPEDITIVO":
-      return "border-red-500/30 bg-red-500/10 text-red-400";
+      return "border border-rose-200 bg-rose-50 text-rose-600";
     case "ALTO":
-      return "border-orange-500/30 bg-orange-500/10 text-orange-400";
+      return "border border-orange-200 bg-orange-50 text-orange-600";
     case "MEDIO":
-      return "border-amber-500/30 bg-amber-500/10 text-amber-400";
+      return "border border-amber-200 bg-amber-50 text-amber-700";
     default:
-      return "border-white/[0.06] bg-slate-800/40 text-slate-500";
+      return "border border-slate-200 bg-slate-50 text-slate-600";
   }
 }
 
@@ -140,7 +140,7 @@ export function AiRiskAlerts({ analysisId }: Props) {
     return (
       <div className="flex items-center gap-1.5 py-1">
         <Loader2 className="h-3 w-3 animate-spin text-slate-600" />
-        <span className="text-[10px] text-slate-600">Verificando...</span>
+        <span className="text-xs text-slate-600">Verificando...</span>
       </div>
     );
   }
@@ -152,7 +152,7 @@ export function AiRiskAlerts({ analysisId }: Props) {
           type="button"
           variant="ghost"
           size="sm"
-          className="h-auto p-0 text-[10px] text-slate-500 hover:text-slate-400"
+          className="h-auto p-0 text-xs text-slate-500 hover:text-muted-foreground"
           onClick={handleRefresh}
         >
           <RefreshCw className="mr-1 h-3 w-3" />
@@ -169,7 +169,7 @@ export function AiRiskAlerts({ analysisId }: Props) {
       {result.alerts.slice(0, 3).map((alert) => (
         <div
           key={alert.id}
-          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-semibold ${getSeverityClasses(alert.severity)}`}
+          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold ${getSeverityClasses(alert.severity)}`}
           title={sanitizeForTitle(alert.detail)}
         >
           {getSeverityIcon(alert.severity)}

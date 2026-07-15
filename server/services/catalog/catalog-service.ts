@@ -430,10 +430,10 @@ async function hydrateExactCode(query: string) {
   ]);
 
   if (materialResult.status === "fulfilled") {
-    for (const item of materialResult.value.resultado ?? []) await upsertMaterial(item);
+    await Promise.all((materialResult.value.resultado ?? []).map(item => upsertMaterial(item)));
   }
   if (serviceResult.status === "fulfilled") {
-    for (const item of serviceResult.value.resultado ?? []) await upsertServiceItem(item);
+    await Promise.all((serviceResult.value.resultado ?? []).map(item => upsertServiceItem(item)));
   }
 }
 

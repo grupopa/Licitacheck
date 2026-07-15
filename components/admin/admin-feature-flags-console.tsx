@@ -208,12 +208,12 @@ function FlagsBlock({
       <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
       <div className="mt-3 space-y-2">
         {rows.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-[#CBD5E1] bg-background px-3 py-3 text-sm text-muted-foreground">
+          <p className="rounded-xl border border-dashed border-border bg-background px-3 py-3 text-sm text-muted-foreground">
             Sem flags neste escopo.
           </p>
         ) : (
           rows.map((entry) => (
-            <div key={`${entry.target}-${entry.key}`} className="flex items-center justify-between rounded-xl border border-[#E2E8F0] bg-background px-3 py-2">
+            <div key={`${entry.target}-${entry.key}`} className="flex items-center justify-between rounded-xl border border-border bg-background px-3 py-2">
               <div>
                 <p className="text-sm font-semibold text-card-foreground">{entry.key}</p>
                 <p className="text-xs text-muted-foreground">{entry.value ? "Habilitada" : "Desabilitada"}</p>
@@ -246,16 +246,16 @@ function ScopedFlagsBlock({
       <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
       <div className="mt-3 space-y-3">
         {rows.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-[#CBD5E1] bg-background px-3 py-3 text-sm text-muted-foreground">
+          <p className="rounded-xl border border-dashed border-border bg-background px-3 py-3 text-sm text-muted-foreground">
             Sem flags neste escopo.
           </p>
         ) : (
           rows.map(([scopeKey, map]) => (
-            <div key={scopeKey} className="rounded-xl border border-[#E2E8F0] bg-background p-3">
+            <div key={scopeKey} className="rounded-xl border border-border bg-background p-3">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{scopeKey}</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {Object.entries(map).map(([flagName, enabled]) => (
-                  <div key={`${scopeKey}-${flagName}`} className="inline-flex items-center gap-2 rounded-full border border-[#CBD5E1] bg-card px-3 py-1 text-xs text-muted-foreground">
+                  <div key={`${scopeKey}-${flagName}`} className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-xs text-muted-foreground">
                     <span>{flagName}</span>
                     <span className={enabled ? "font-semibold text-emerald-700" : "font-semibold text-rose-700"}>
                       {enabled ? "ON" : "OFF"}

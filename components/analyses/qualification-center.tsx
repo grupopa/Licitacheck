@@ -133,26 +133,26 @@ function toDateInputValue(value: string | null) {
 
 function statusBadgeTone(status: string) {
   if (status === "OK") {
-    return "border-[#BBF7D0] bg-[#ECFDF3] text-[#166534] dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200";
+    return "border-success/30 bg-success/10 text-success";
   }
 
   if (status === "VENCIDO" || status === "FALTANTE") {
-    return "border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200";
+    return "border-destructive/30 bg-destructive/10 text-destructive";
   }
 
-  return "border-[#FDE68A] bg-[#FFFBEB] text-amber-700 dark:text-amber-300 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200";
+    return "border-warning/30 bg-warning/10 text-warning";
 }
 
 function certidaoStatusBadgeTone(status: CertidaoResult["status"]) {
   if (status === "OK") {
-    return "border-[#BBF7D0] bg-[#ECFDF3] text-[#166534] dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200";
+    return "border-success/30 bg-success/10 text-success";
   }
 
   if (status === "IRREGULAR" || status === "VENCIDA") {
-    return "border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200";
+    return "border-destructive/30 bg-destructive/10 text-destructive";
   }
 
-  return "border-[#FDE68A] bg-[#FFFBEB] text-amber-700 dark:text-amber-300 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200";
+    return "border-warning/30 bg-warning/10 text-warning";
 }
 
 function certidaoStatusLabel(status: CertidaoResult["status"]) {
@@ -184,14 +184,14 @@ function certidaoActionLabel(acao: CertidaoAcao) {
 
 function scoreBadgeTone(label: CertidoesWorkerResult["score_label"]) {
   if (label === "Regularidade alta") {
-    return "border-[#BBF7D0] bg-[#ECFDF3] text-[#166534] dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200";
+    return "border-success/30 bg-success/10 text-success";
   }
 
   if (label === "Risco de habilitação") {
-    return "border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200";
+    return "border-destructive/30 bg-destructive/10 text-destructive";
   }
 
-  return "border-[#FDE68A] bg-[#FFFBEB] text-amber-700 dark:text-amber-300 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200";
+    return "border-warning/30 bg-warning/10 text-warning";
 }
 
 function certidaoTipoToUploadCategory(tipo: CertidaoResult["tipo"]): UploadCategory | null {
@@ -206,14 +206,14 @@ function certidaoTipoToUploadCategory(tipo: CertidaoResult["tipo"]): UploadCateg
 
 function trafficTone(status: QualificationCenterSnapshot["trafficLight"]["status"]) {
   if (status === "OK") {
-    return "text-[#166534]";
+    return "text-success";
   }
 
   if (status === "CRITICO") {
-    return "text-[#B91C1C]";
+    return "text-destructive";
   }
 
-  return "text-amber-700 dark:text-amber-300";
+  return "text-warning";
 }
 
 function isQualificationCenterSnapshot(
@@ -614,7 +614,7 @@ export function QualificationCenter({
   return (
     <div className="space-y-5">
       <section className="surface-strong px-6 py-6">
-        <p className="panel-label dark:text-muted-foreground">Empresa vinculada</p>
+        <p className="panel-label">Empresa vinculada</p>
         <h2 className="mt-2 text-xl font-semibold text-foreground">
           {snapshot.company.companyName || snapshot.company.tradeName || "Empresa sem nome"}
         </h2>
@@ -646,11 +646,11 @@ export function QualificationCenter({
             </div>
           </div>
 
-          <div className="mt-4 rounded-xl border border-border bg-card px-4 py-3 dark:border-border dark:bg-card">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">
+          <div className="mt-4 rounded-xl border border-border bg-card px-4 py-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               Resumo operacional
             </p>
-            <p className="mt-2 text-sm text-[#334155] dark:text-muted-foreground">
+            <p className="mt-2 text-sm text-foreground">
               {autoFetchResult.categories.filter((item) => item.status === "FOUND").length} categoria(s)
               localizada(s) automaticamente e{" "}
               {autoFetchResult.categories.filter((item) => item.status !== "FOUND").length} ainda
@@ -658,10 +658,10 @@ export function QualificationCenter({
             </p>
           </div>
 
-          <div className="mt-4 rounded-xl border border-border bg-card px-4 py-4 dark:border-border dark:bg-card">
+          <div className="mt-4 rounded-xl border border-border bg-card px-4 py-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                   Motor hibrido de certidoes
                 </p>
                 <h4 className="mt-1 text-base font-semibold text-foreground">
@@ -679,11 +679,11 @@ export function QualificationCenter({
               {autoFetchResult.workerResult.certidoes.map((certidao) => (
                 <article
                   key={`${certidao.tipo}-${certidao.fonte}`}
-                  className="rounded-xl border border-border bg-background px-4 py-3 dark:border-border dark:bg-background"
+                  className="rounded-xl border border-border bg-background px-4 py-3"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <p className="text-sm font-semibold text-card-foreground dark:text-foreground">
+                      <p className="text-sm font-semibold text-card-foreground">
                         {certidaoTipoLabel(certidao.tipo)}
                       </p>
                       <p className="mt-1 text-xs text-muted-foreground">
@@ -691,7 +691,7 @@ export function QualificationCenter({
                       </p>
                     </div>
                     <span
-                      className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] ${certidaoStatusBadgeTone(certidao.status)}`}
+                      className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold uppercase tracking-[0.12em] ${certidaoStatusBadgeTone(certidao.status)}`}
                     >
                       {certidaoStatusLabel(certidao.status)}
                     </span>
@@ -716,7 +716,7 @@ export function QualificationCenter({
                     </p>
                   </div>
 
-                  <p className="mt-3 text-sm text-[#334155] dark:text-muted-foreground">
+                  <p className="mt-3 text-sm text-foreground">
                     {certidao.mensagem}
                   </p>
 
@@ -749,7 +749,7 @@ export function QualificationCenter({
                         href={certidao.url_emissao}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                        className="inline-flex text-xs font-semibold text-blue-600 hover:underline"
                       >
                         Abrir portal oficial
                       </a>
@@ -760,15 +760,15 @@ export function QualificationCenter({
             </div>
           </div>
 
-          <div className="mt-4 rounded-xl border border-border bg-card px-4 py-3 dark:border-border dark:bg-card">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">
+          <div className="mt-4 rounded-xl border border-border bg-card px-4 py-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               Fontes consultadas
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
               {autoFetchResult.sourceChecks.map((item) => (
                 <span
                   key={`${item.source}-${item.status}`}
-                  className="inline-flex rounded-full border border-[#CBD5E1] bg-background px-2.5 py-1 text-[11px] font-semibold text-[#334155] dark:border-border dark:bg-background dark:text-muted-foreground"
+                  className="inline-flex rounded-full border border-border bg-background px-2.5 py-1 text-xs font-semibold text-foreground"
                 >
                   {item.source}: {item.status}
                 </span>
@@ -793,31 +793,31 @@ export function QualificationCenter({
           icon={Clock3}
           label="Vencendo hoje"
           value={String(snapshot.counters.expiringToday)}
-          tone="text-amber-700 dark:text-amber-300"
+          tone="text-warning"
         />
         <Metric
           icon={AlertTriangle}
           label="Próximos 7 dias"
           value={String(snapshot.counters.expiringNext7Days)}
-          tone="text-amber-700 dark:text-amber-300"
+          tone="text-warning"
         />
         <Metric
           icon={ShieldAlert}
           label="Vencidos"
           value={String(snapshot.counters.expired)}
-          tone="text-[#B91C1C]"
+          tone="text-destructive"
         />
         <Metric
           icon={Clock3}
           label="Com atenção"
           value={String(snapshot.counters.attention)}
-          tone="text-amber-700 dark:text-amber-300"
+          tone="text-warning"
         />
         <Metric
           icon={CheckCircle2}
           label="Total documentos"
           value={String(snapshot.counters.totalDocuments)}
-          tone="text-[#166534]"
+          tone="text-success"
         />
       </div>
 
@@ -837,11 +837,11 @@ export function QualificationCenter({
       <section className="surface px-6 py-5">
         <div className="grid gap-3 md:grid-cols-4 xl:grid-cols-5">
           <label className="space-y-1">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8] dark:text-muted-foreground">
+            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               Categoria
             </span>
             <select
-              className="h-10 w-full rounded-xl border border-input/90 bg-card px-3 text-sm dark:bg-card dark:text-foreground"
+              className="h-10 w-full rounded-xl border border-input/90 bg-card px-3 text-sm"
               value={category}
               onChange={(event) => {
                 const next = event.target.value as CategoryFilter;
@@ -860,11 +860,11 @@ export function QualificationCenter({
           </label>
 
           <label className="space-y-1">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8] dark:text-muted-foreground">
+            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               Status
             </span>
             <select
-              className="h-10 w-full rounded-xl border border-input/90 bg-card px-3 text-sm dark:bg-card dark:text-foreground"
+              className="h-10 w-full rounded-xl border border-input/90 bg-card px-3 text-sm"
               value={status}
               onChange={(event) => {
                 const next = event.target.value as StatusFilter;
@@ -883,11 +883,11 @@ export function QualificationCenter({
           </label>
 
           <label className="space-y-1">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8] dark:text-muted-foreground">
+            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               Vencimento
             </span>
             <select
-              className="h-10 w-full rounded-xl border border-input/90 bg-card px-3 text-sm dark:bg-card dark:text-foreground"
+              className="h-10 w-full rounded-xl border border-input/90 bg-card px-3 text-sm"
               value={expiryWindow}
               onChange={(event) => {
                 const next = event.target.value as ExpiryFilter;
@@ -906,7 +906,7 @@ export function QualificationCenter({
           </label>
 
           <label className="space-y-1 md:col-span-2 xl:col-span-2">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8] dark:text-muted-foreground">
+            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               Buscar
             </span>
             <div className="flex gap-2">
@@ -929,7 +929,7 @@ export function QualificationCenter({
       </section>
 
       <section ref={uploadSectionRef} className="surface">
-        <header className="border-b border-border px-6 py-4 dark:border-border">
+        <header className="border-b border-border px-6 py-4">
           <h3 className="text-lg font-semibold text-foreground">
             Upload manual de habilitacao
           </h3>
@@ -939,13 +939,13 @@ export function QualificationCenter({
         </header>
         <div className="grid gap-3 px-6 py-5 md:grid-cols-2 xl:grid-cols-5">
           <label className="space-y-1">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">
+            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               Categoria
             </span>
             <select
               value={uploadCategory}
               onChange={(event) => setUploadCategory(event.target.value as UploadCategory)}
-              className="h-10 w-full rounded-xl border border-input/90 bg-card px-3 text-sm dark:bg-card dark:text-foreground"
+              className="h-10 w-full rounded-xl border border-input/90 bg-card px-3 text-sm"
             >
               {uploadCategoryOptions.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -955,35 +955,35 @@ export function QualificationCenter({
             </select>
           </label>
           <label className="space-y-1">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">
+            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               Emissao
             </span>
             <input
               type="date"
-              className="h-10 w-full rounded-xl border border-input/90 bg-card px-3 text-sm dark:bg-card dark:text-foreground"
+              className="h-10 w-full rounded-xl border border-input/90 bg-card px-3 text-sm"
               value={uploadIssueDate}
               onChange={(event) => setUploadIssueDate(event.target.value)}
             />
           </label>
           <label className="space-y-1">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">
+            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               Vencimento
             </span>
             <input
               type="date"
-              className="h-10 w-full rounded-xl border border-input/90 bg-card px-3 text-sm dark:bg-card dark:text-foreground"
+              className="h-10 w-full rounded-xl border border-input/90 bg-card px-3 text-sm"
               value={uploadExpiryDate}
               onChange={(event) => setUploadExpiryDate(event.target.value)}
             />
           </label>
           <label className="space-y-1 md:col-span-2 xl:col-span-3">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">
+            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               Arquivo
             </span>
             <input
               key={uploadInputKey}
               type="file"
-              className="h-10 w-full rounded-xl border border-input/90 bg-card px-3 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-[#E2E8F0] file:px-2.5 file:py-1.5 file:text-xs file:font-semibold dark:bg-card dark:text-foreground dark:file:bg-[#1E2A44] dark:file:text-[#E2E8F0]"
+              className="h-10 w-full rounded-xl border border-input/90 bg-card px-3 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-2.5 file:py-1.5 file:text-xs file:font-semibold"
               accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
               onChange={(event) => {
                 const files = event.target.files ? Array.from(event.target.files) : [];
@@ -1000,7 +1000,7 @@ export function QualificationCenter({
       </section>
 
       <section ref={documentsSectionRef} className="surface">
-        <header className="border-b border-border px-6 py-4 dark:border-border">
+        <header className="border-b border-border px-6 py-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h3 className="text-lg font-semibold text-foreground">
@@ -1034,12 +1034,12 @@ export function QualificationCenter({
         </header>
 
         {vencidoCount > 0 ? (
-          <div className="mx-6 mt-4 rounded-xl border border-rose-400/20 bg-rose-500/[0.06] px-4 py-3 text-sm text-rose-200">
+          <div className="mx-6 mt-4 rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
             <ShieldAlert className="inline h-4 w-4 -mt-0.5 mr-1.5" />
             {`Voce tem ${vencidoCount} documento(s) vencido(s). Renove para manter a regularidade.`}
           </div>
         ) : atencaoCount > 0 ? (
-          <div className="mx-6 mt-4 rounded-xl border border-amber-400/20 bg-amber-500/[0.06] px-4 py-3 text-sm text-amber-200">
+          <div className="mx-6 mt-4 rounded-xl border border-warning/20 bg-warning/10 px-4 py-3 text-sm text-warning">
             <AlertTriangle className="inline h-4 w-4 -mt-0.5 mr-1.5" />
             {`${atencaoCount} documento(s) proximo(s) do vencimento. Renove antecipadamente.`}
           </div>
@@ -1047,7 +1047,7 @@ export function QualificationCenter({
 
         <div className="space-y-3 px-6 py-5">
           {sortedDocuments.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-[#CBD5E1] bg-background px-4 py-4 text-sm text-muted-foreground dark:border-border dark:bg-card dark:text-muted-foreground">
+            <p className="rounded-xl border border-dashed border-border bg-background px-4 py-4 text-sm text-muted-foreground">
               Nenhum documento encontrado no filtro atual.
 
 (Showing lines 1003-1060 of 1191. Use offset=1061 to continue.)
@@ -1055,19 +1055,19 @@ export function QualificationCenter({
             </p>
           ) : (
             ([
-              ["VENCIDO", "Vencidos", "text-rose-300"] as const,
-              ["ATENCAO", "A vencer", "text-amber-300"] as const,
-              ["OK", "Em dia", "text-emerald-300"] as const
+              ["VENCIDO", "Vencidos", "text-destructive"] as const,
+              ["ATENCAO", "A vencer", "text-warning"] as const,
+              ["OK", "Em dia", "text-success"] as const
             ] as const).map(([key, label, labelColor]) => {
               const groupItems = groupedDocuments[key];
               if (groupItems.length === 0) return null;
               return (
                 <div key={key}>
                   <div className="mb-2 flex items-center gap-2">
-                    <span className={`text-[11px] font-semibold uppercase tracking-[0.14em] ${labelColor}`}>
+                    <span className={`text-xs font-semibold uppercase tracking-[0.14em] ${labelColor}`}>
                       {label}
                     </span>
-                    <span className="rounded-full bg-card/10 px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                    <span className="rounded-full bg-muted/50 px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">
                       {groupItems.length}
                     </span>
                   </div>
@@ -1082,10 +1082,10 @@ export function QualificationCenter({
               const isEditing = editingId === row.id;
 
               return (
-                <article key={row.id} className="rounded-2xl border border-border bg-card px-4 py-4 dark:border-border dark:bg-card">
+                <article key={row.id} className="rounded-2xl border border-border bg-card px-4 py-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <p className="text-sm font-semibold text-card-foreground dark:text-foreground">
+                      <p className="text-sm font-semibold text-card-foreground">
                         {row.originalName}
                       </p>
                       <p className="mt-1 text-xs text-muted-foreground">
@@ -1114,11 +1114,11 @@ export function QualificationCenter({
                   {isEditing ? (
                     <div className="mt-3 grid gap-3 md:grid-cols-4">
                       <label className="space-y-1">
-                        <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">
+                        <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                           Validacao
                         </span>
                         <select
-                          className="h-10 w-full rounded-xl border border-input/90 bg-card px-3 text-sm dark:bg-background dark:text-foreground"
+                          className="h-10 w-full rounded-xl border border-input/90 bg-card px-3 text-sm"
                           value={draft.validationStatus}
                           onChange={(event) =>
                             setDraftById((current) => ({
@@ -1136,12 +1136,12 @@ export function QualificationCenter({
                         </select>
                       </label>
                       <label className="space-y-1">
-                        <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">
+                        <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                           Emissao
                         </span>
                         <input
                           type="date"
-                          className="h-10 w-full rounded-xl border border-input/90 bg-card px-3 text-sm dark:bg-background dark:text-foreground"
+                          className="h-10 w-full rounded-xl border border-input/90 bg-card px-3 text-sm"
                           value={draft.issueDate}
                           onChange={(event) =>
                             setDraftById((current) => ({
@@ -1152,12 +1152,12 @@ export function QualificationCenter({
                         />
                       </label>
                       <label className="space-y-1">
-                        <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">
+                        <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                           Vencimento
                         </span>
                         <input
                           type="date"
-                          className="h-10 w-full rounded-xl border border-input/90 bg-card px-3 text-sm dark:bg-background dark:text-foreground"
+                          className="h-10 w-full rounded-xl border border-input/90 bg-card px-3 text-sm"
                           value={draft.expiryDate}
                           onChange={(event) =>
                             setDraftById((current) => ({
@@ -1177,11 +1177,11 @@ export function QualificationCenter({
                         </Button>
                       </div>
                       <label className="space-y-1 md:col-span-4">
-                        <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">
+                        <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                           Nota interna
                         </span>
                         <textarea
-                          className="min-h-[88px] w-full rounded-xl border border-input/90 bg-card px-3 py-2 text-sm dark:bg-background dark:text-foreground"
+                          className="min-h-[88px] w-full rounded-xl border border-input/90 bg-card px-3 py-2 text-sm"
                           value={draft.internalNote}
                           onChange={(event) =>
                             setDraftById((current) => ({
@@ -1208,8 +1208,8 @@ export function QualificationCenter({
         <div
           className={
             messageTone === "success"
-              ? "rounded-xl border border-emerald-300/70 bg-emerald-50 px-3 py-2 text-sm text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200"
-              : "rounded-xl border border-rose-300/70 bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200"
+              ? "rounded-xl border border-success/70 bg-success/10 px-3 py-2 text-sm text-success"
+              : "rounded-xl border border-destructive/70 bg-destructive/10 px-3 py-2 text-sm text-destructive"
           }
         >
           {message}
@@ -1231,12 +1231,12 @@ function Metric({
   tone: string;
 }) {
   return (
-    <div className="rounded-[18px] border border-[#D7DEEA] bg-card px-4 py-4 dark:border-border dark:bg-background">
-      <div className={`flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] ${tone}`}>
+    <div className="rounded-[18px] border border-border bg-card px-4 py-4">
+      <div className={`flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] ${tone}`}>
         <Icon className="h-3.5 w-3.5" />
         {label}
       </div>
-      <p className="mt-2 text-2xl font-semibold tracking-tight text-card-foreground dark:text-foreground">
+      <p className="mt-2 text-2xl font-semibold tracking-tight text-card-foreground">
         {value}
       </p>
     </div>

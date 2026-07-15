@@ -118,32 +118,6 @@
     --radius: 0.5rem;                /* 8px */
   }
 
-  .dark {
-    --background: 213 74% 8%;
-    --foreground: 213 31% 91%;
-    --card: 213 60% 11%;
-    --card-foreground: 213 31% 91%;
-    --popover: 213 55% 11%;
-    --popover-foreground: 213 31% 91%;
-    --primary: 217 91% 60%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 217 33% 22%;
-    --secondary-foreground: 213 31% 91%;
-    --muted: 217 33% 18%;
-    --muted-foreground: 217 19% 72%;
-    --accent: 217 33% 22%;
-    --accent-foreground: 213 31% 91%;
-    --destructive: 0 63% 46%;
-    --destructive-foreground: 0 0% 100%;
-    --success: 142 70% 42%;
-    --success-foreground: 0 0% 100%;
-    --warning: 38 92% 50%;
-    --warning-foreground: 0 0% 100%;
-    --border: 217 33% 23%;
-    --input: 217 33% 23%;
-    --ring: 217 91% 60%;
-  }
-
   * {
     @apply border-border;
   }
@@ -167,19 +141,6 @@
 
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"])::placeholder,
   textarea::placeholder {
-    color: hsl(var(--muted-foreground));
-  }
-
-  .dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
-  .dark select,
-  .dark textarea {
-    background-color: hsl(var(--card));
-    border-color: hsl(var(--border));
-    color: hsl(var(--foreground));
-  }
-
-  .dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"])::placeholder,
-  .dark textarea::placeholder {
     color: hsl(var(--muted-foreground));
   }
 
@@ -351,15 +312,15 @@
 
   /* Surface Components */
   .surface {
-    @apply rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900;
+    @apply rounded-xl border border-gray-200 bg-white shadow-sm;
   }
 
   .surface-strong {
-    @apply rounded-xl border border-gray-200 bg-white shadow-md dark:border-gray-700 dark:bg-gray-900;
+    @apply rounded-xl border border-gray-200 bg-white shadow-md;
   }
 
   .surface-card {
-    @apply rounded-lg border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900;
+    @apply rounded-lg border border-gray-200 bg-white shadow-sm;
   }
 
   .surface-card-hover {
@@ -372,7 +333,7 @@
   }
 
   .stat-card-accent {
-    @apply surface-card border-primary/20 bg-primary-50/50 dark:bg-primary-900/20 dark:border-primary-800;
+    @apply surface-card border-primary/20 bg-primary-50/50;
   }
 
   /* Button Components */
@@ -608,15 +569,15 @@
   }
 
   .subtle-card {
-    @apply rounded-xl border border-gray-200/70 bg-gray-50/45 p-4 dark:bg-gray-900;
+    @apply rounded-xl border border-gray-200/70 bg-gray-50/45 p-4;
   }
 
   .interactive-card {
-    @apply rounded-xl border border-gray-300/75 bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-md dark:border-gray-700 dark:hover:border-primary-500;
+    @apply rounded-xl border border-gray-300/75 bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-md;
   }
 
   .icon-tile {
-    @apply inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary-200 bg-primary-50 text-primary-600 dark:border-primary-800 dark:bg-primary-900/20 dark:text-primary-400;
+    @apply inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary-200 bg-primary-50 text-primary-600;
   }
 
   .admin-page {
@@ -624,7 +585,7 @@
   }
 
   .admin-panel {
-    @apply surface bg-white/95 p-5 dark:bg-card;
+    @apply surface bg-white/95 p-5;
   }
 
   .admin-header-panel {
@@ -632,7 +593,7 @@
   }
 
   .shimmer {
-    @apply relative overflow-hidden bg-gray-200 dark:bg-gray-700;
+    @apply relative overflow-hidden bg-gray-200;
   }
 
   .shimmer::after {
@@ -942,216 +903,62 @@
   }
 }
 
-/* ── FullCalendar dark theme (Centro Operacional) ─────────────────────────── */
-
+/* FullCalendar */
 .cop-calendar .fc {
-  --fc-border-color: rgba(255, 255, 255, 0.06);
-  --fc-page-bg-color: transparent;
-  --fc-neutral-bg-color: rgba(255, 255, 255, 0.02);
-  --fc-list-event-hover-bg-color: rgba(255, 255, 255, 0.04);
-  font-size: 13px;
-}
-
-.cop-calendar .fc-toolbar-title {
-  font-size: 15px !important;
-  font-weight: 600 !important;
-  color: #fff !important;
-}
-
-.cop-calendar .fc-button {
-  background: rgba(255, 255, 255, 0.04) !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  color: #94a3b8 !important;
-  font-size: 12px !important;
-  font-weight: 500 !important;
-  padding: 6px 12px !important;
-  border-radius: 10px !important;
-  text-transform: none !important;
-  transition: all 0.15s ease !important;
-}
-
-.cop-calendar .fc-button:hover {
-  background: rgba(255, 255, 255, 0.08) !important;
-  color: #e2e8f0 !important;
-}
-
-.cop-calendar .fc-button-active {
-  background: rgba(59, 130, 246, 0.15) !important;
-  border-color: rgba(59, 130, 246, 0.3) !important;
-  color: #93c5fd !important;
-}
-
-.cop-calendar .fc-button-primary:not(:disabled).fc-button-active:focus,
-.cop-calendar .fc-button-primary:not(:disabled):active {
-  box-shadow: none !important;
-}
-
-.cop-calendar .fc-col-header-cell {
-  padding: 8px 0 !important;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #64748B;
-  background: rgba(255, 255, 255, 0.015);
-  border-bottom-width: 1px !important;
-}
-
-.cop-calendar .fc-daygrid-day-number {
-  font-size: 11px;
-  color: #94a3b8;
-  padding: 6px !important;
-}
-
-.cop-calendar .fc-day-today {
-  background: rgba(59, 130, 246, 0.06) !important;
-}
-
-.cop-calendar .fc-day-today .fc-daygrid-day-number {
-  color: #60a5fa;
-  font-weight: 700;
-}
-
-.cop-calendar .fc-daygrid-day.fc-day-other .fc-daygrid-day-number {
-  color: #475569;
-}
-
-.cop-calendar .fc-event {
-  border-radius: 6px !important;
-  font-size: 11px !important;
-  font-weight: 500 !important;
-  padding: 2px 5px !important;
-  border: none !important;
-  margin: 1px 2px !important;
-  opacity: 0.92;
-  transition: opacity 0.15s;
-}
-
-.cop-calendar .fc-event:hover {
-  opacity: 1;
-}
-
-.cop-calendar .fc-timegrid-slot {
-  height: 36px !important;
-  border-bottom-style: dashed !important;
-}
-
-.cop-calendar .fc-timegrid-slot-label {
-  font-size: 10px;
-  color: #64748b;
-}
-
-.cop-calendar .fc-timegrid-axis {
-  font-size: 10px;
-  color: #64748b;
-}
-
-.cop-calendar .fc-list-event-time {
-  color: #94a3b8;
-}
-
-.cop-calendar .fc-list-event-title {
-  color: #e2e8f0;
-}
-
-.cop-calendar .fc-list-empty {
-  background: transparent !important;
-}
-
-.cop-calendar .fc-scrollgrid {
-  border-radius: 0 !important;
-}
-
-/* FullCalendar light mode */
-html:not(.dark) .cop-calendar .fc {
   --fc-border-color: #e2e8f0;
   --fc-page-bg-color: #ffffff;
   --fc-neutral-bg-color: #f8fafc;
   --fc-list-event-hover-bg-color: #f1f5f9;
 }
 
-html:not(.dark) .cop-calendar .fc-toolbar-title {
+.cop-calendar .fc-toolbar-title {
   color: #0f172a !important;
 }
 
-html:not(.dark) .cop-calendar .fc-button {
+.cop-calendar .fc-button {
   background: #f8fafc !important;
   border: 1px solid #cbd5e1 !important;
   color: #334155 !important;
 }
 
-html:not(.dark) .cop-calendar .fc-button:hover {
+.cop-calendar .fc-button:hover {
   background: #f1f5f9 !important;
   color: #0f172a !important;
 }
 
-html:not(.dark) .cop-calendar .fc-button-active {
+.cop-calendar .fc-button-active {
   background: #dbeafe !important;
   border-color: #93c5fd !important;
   color: #1e40af !important;
 }
 
-html:not(.dark) .cop-calendar .fc-col-header-cell {
+.cop-calendar .fc-col-header-cell {
   color: #64748b;
   background: #f8fafc;
 }
 
-html:not(.dark) .cop-calendar .fc-daygrid-day-number {
+.cop-calendar .fc-daygrid-day-number {
   color: #475569;
 }
 
-html:not(.dark) .cop-calendar .fc-day-today {
+.cop-calendar .fc-day-today {
   background: #eff6ff !important;
 }
 
-html:not(.dark) .cop-calendar .fc-day-today .fc-daygrid-day-number {
+.cop-calendar .fc-day-today .fc-daygrid-day-number {
   color: #1d4ed8;
 }
 
-html:not(.dark) .cop-calendar .fc-daygrid-day.fc-day-other .fc-daygrid-day-number {
+.cop-calendar .fc-daygrid-day.fc-day-other .fc-daygrid-day-number {
   color: #94a3b8;
 }
 
-html:not(.dark) .cop-calendar .fc-timegrid-slot-label,
-html:not(.dark) .cop-calendar .fc-timegrid-axis,
-html:not(.dark) .cop-calendar .fc-list-event-time {
+.cop-calendar .fc-timegrid-slot-label,
+.cop-calendar .fc-timegrid-axis,
+.cop-calendar .fc-list-event-time {
   color: #64748b;
 }
 
-html:not(.dark) .cop-calendar .fc-list-event-title {
+.cop-calendar .fc-list-event-title {
   color: #0f172a;
-}
-
-/* ── Theme tokens for semantic colors (dark mode only) ─────────────────── */
-
-/* Success colors */
-.text-emerald-700 {
-  color: hsl(var(--success));
-}
-.text-emerald-600 {
-  color: hsl(var(--success));
-}
-
-/* Warning colors */
-.text-amber-700 {
-  color: hsl(var(--warning));
-}
-.text-amber-600 {
-  color: hsl(var(--warning));
-}
-
-/* Error colors */
-.text-red-700 {
-  color: hsl(var(--destructive));
-}
-.text-red-600 {
-  color: hsl(var(--destructive));
-}
-
-/* Info/Link colors */
-.text-blue-700 {
-  color: hsl(var(--primary));
-}
-.text-blue-600 {
-  color: hsl(var(--primary));
 }

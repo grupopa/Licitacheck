@@ -165,7 +165,7 @@ export function AddMonitoredLinkModal({ open, onClose, onSuccess }: Props) {
               className="mt-1.5"
               required
             />
-            <p className="mt-1 text-[10px] text-muted-foreground">
+            <p className="mt-1 text-xs text-muted-foreground">
               Cole a URL completa da pagina de mensagens da licitacao.
             </p>
           </div>
@@ -210,7 +210,7 @@ export function AddMonitoredLinkModal({ open, onClose, onSuccess }: Props) {
 
           {/* Info */}
           <div className="rounded-lg border border-border bg-muted/30 px-3 py-2">
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Apos salvar, o link sera enviado ao monitor local na proxima sincronizacao.
               O status mudara para &ldquo;Monitorando&rdquo; quando o monitor confirmar o recebimento.
             </p>

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { handleApiRouteError } from "@/server/http/api-response";
 import { logger } from "@/server/logging/logger";
 import { healthCheck, isEnabled, knowledgeStats, resolveAiLabApiKey } from "@/server/integrations/ai-lab";
+import { requireCurrentUserForApi } from "@/server/auth/session";
 
 const routeLogger = logger.child({
   scope: "api",
@@ -12,6 +13,12 @@ const routeLogger = logger.child({
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  try {
+    await requireCurrentUserForApi(request);
+  } catch {
+    return NextResponse.json({ error: "Autenticação necessária." }, { status: 401 });
+  }
+
   const startedAt = Date.now();
   try {
     const aiLabEnabled = isEnabled();

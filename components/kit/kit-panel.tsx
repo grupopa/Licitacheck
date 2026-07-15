@@ -173,13 +173,13 @@ export function KitPanel({ opportunityId, className }: KitPanelProps) {
 
       {checklist.length > 0 && (
         <div className="mt-3 space-y-1.5">
-          <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span>Documentos obrigatórios</span>
             <span>
               {readyCount}/{totalCount} prontos
             </span>
           </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/10">
             <div
               className={cn(
                 "h-full rounded-full transition-all",
@@ -205,7 +205,7 @@ export function KitPanel({ opportunityId, className }: KitPanelProps) {
                 {item.documento && (
                   <span
                     className={cn(
-                      "text-[10px]",
+                      "text-xs",
                       item.status === "vencido"
                         ? "text-red-400"
                         : item.documento.diasParaVencer <= 30
@@ -227,7 +227,7 @@ export function KitPanel({ opportunityId, className }: KitPanelProps) {
       {avisos.length > 0 && (
         <div className="mt-2 space-y-1">
           {avisos.map((aviso, i) => (
-            <p key={i} className="text-[10px] text-amber-300">
+            <p key={i} className="text-xs text-amber-300">
               {aviso}
             </p>
           ))}

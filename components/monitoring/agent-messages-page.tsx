@@ -269,26 +269,26 @@ function MessageRow({
       {/* Content */}
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline" className="text-[10px]">
+          <Badge variant="outline" className="text-xs">
             {message.portal}
           </Badge>
           <span className="text-xs font-medium text-foreground">
             {message.sender}
           </span>
           {message.isHighPriority && (
-            <Badge variant="warning" className="text-[10px]">
+            <Badge variant="warning" className="text-xs">
               <AlertTriangle className="mr-1 h-3 w-3" />
               Prioridade
             </Badge>
           )}
-          <span className="text-[10px] text-muted-foreground">{dateStr}</span>
+          <span className="text-xs text-muted-foreground">{dateStr}</span>
         </div>
 
         <p className="mt-1 line-clamp-2 text-sm text-foreground/90">
           {message.text}
         </p>
 
-        <div className="mt-1 flex flex-wrap items-center gap-3 text-[10px] text-muted-foreground">
+        <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
           <span>CNPJ: {message.cnpj}</span>
           <span>Compra: {message.compraId}</span>
           {message.matchedClientName && (

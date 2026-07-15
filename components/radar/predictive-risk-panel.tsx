@@ -34,23 +34,23 @@ type PredictiveRiskPanelProps = {
 // ─── Helpers visuais ────────────────────────────────────────────────────────
 
 const SEMAPHORE_CONFIG = {
-  GREEN: { bg: "bg-emerald-50 dark:bg-emerald-950/30", border: "border-emerald-200 dark:border-emerald-800", text: "text-emerald-700 dark:text-emerald-300", label: "Baixo Risco", icon: CheckCircle },
-  YELLOW: { bg: "bg-amber-50 dark:bg-amber-950/30", border: "border-amber-200 dark:border-amber-800", text: "text-amber-700 dark:text-amber-300", label: "Risco Moderado", icon: AlertTriangle },
-  RED: { bg: "bg-red-50 dark:bg-red-950/30", border: "border-red-200 dark:border-red-800", text: "text-red-700 dark:text-red-300", label: "Risco Elevado", icon: FileWarning }
+  GREEN: { bg: "bg-emerald-50", border: "border-emerald-200", text: "text-emerald-700", label: "Baixo Risco", icon: CheckCircle },
+  YELLOW: { bg: "bg-amber-50", border: "border-amber-200", text: "text-amber-700", label: "Risco Moderado", icon: AlertTriangle },
+  RED: { bg: "bg-red-50", border: "border-red-200", text: "text-red-700", label: "Risco Elevado", icon: FileWarning }
 } as const;
 
 const LEVEL_COLORS: Record<RiskLevel, string> = {
-  LOW: "text-emerald-600 dark:text-emerald-400",
-  MEDIUM: "text-amber-600 dark:text-amber-400",
-  HIGH: "text-red-600 dark:text-red-400",
-  CRITICAL: "text-red-700 dark:text-red-300 font-semibold"
+  LOW: "text-emerald-600",
+  MEDIUM: "text-amber-600",
+  HIGH: "text-red-600",
+  CRITICAL: "text-red-700 font-semibold"
 };
 
 const LEVEL_BG: Record<RiskLevel, string> = {
-  LOW: "bg-emerald-100 dark:bg-emerald-900/40",
-  MEDIUM: "bg-amber-100 dark:bg-amber-900/40",
-  HIGH: "bg-red-100 dark:bg-red-900/40",
-  CRITICAL: "bg-red-200 dark:bg-red-900/60"
+  LOW: "bg-emerald-100",
+  MEDIUM: "bg-amber-100",
+  HIGH: "bg-red-100",
+  CRITICAL: "bg-red-200"
 };
 
 const LEVEL_LABELS: Record<RiskLevel, string> = {
@@ -65,7 +65,7 @@ function ProgressBar({ value, max = 1 }: { value: number; max?: number }) {
   const color = pct >= 75 ? "bg-red-500" : pct >= 50 ? "bg-amber-500" : pct >= 25 ? "bg-amber-400" : "bg-emerald-500";
 
   return (
-    <div className="h-2 w-full rounded-full bg-gray-200 dark:bg-gray-700">
+    <div className="h-2 w-full rounded-full bg-gray-200">
       <div className={`h-2 rounded-full transition-all ${color}`} style={{ width: `${pct}%` }} />
     </div>
   );
@@ -73,11 +73,11 @@ function ProgressBar({ value, max = 1 }: { value: number; max?: number }) {
 
 function RiskCard({ title, icon: Icon, prediction }: { title: string; icon: typeof Clock; prediction: RiskPrediction }) {
   return (
-    <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-3 space-y-2">
+    <div className="rounded-lg border border-gray-200 p-3 space-y-2">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Icon className="h-4 w-4 text-gray-500" />
-          <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{title}</span>
+          <span className="text-sm font-medium text-gray-700">{title}</span>
         </div>
         <span className={`text-xs px-2 py-0.5 rounded-full ${LEVEL_BG[prediction.level]} ${LEVEL_COLORS[prediction.level]}`}>
           {LEVEL_LABELS[prediction.level]}
@@ -98,7 +98,7 @@ function RiskCard({ title, icon: Icon, prediction }: { title: string; icon: type
               <span className={factor.direction === "increases_risk" ? "text-red-500" : "text-emerald-500"}>
                 {factor.direction === "increases_risk" ? "▲" : "▼"}
               </span>
-              <span className="text-gray-600 dark:text-gray-400">{factor.label}</span>
+              <span className="text-gray-600">{factor.label}</span>
             </div>
           ))}
         </div>
@@ -142,12 +142,12 @@ export function PredictiveRiskPanel({ opportunityData }: PredictiveRiskPanelProp
   // Estado inicial — botão para gerar predição
   if (!result && !loading) {
     return (
-      <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+      <div className="rounded-lg border border-gray-200 p-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <TrendingUp className="h-5 w-5 text-indigo-500" />
             <div>
-              <h3 className="text-sm font-medium text-gray-900 dark:text-gray-100">Análise Preditiva de Risco</h3>
+              <h3 className="text-sm font-medium text-gray-900">Análise Preditiva de Risco</h3>
               <p className="text-xs text-gray-500">Previsão de atraso, impugnação e rescisão</p>
             </div>
           </div>
@@ -166,10 +166,10 @@ export function PredictiveRiskPanel({ opportunityData }: PredictiveRiskPanelProp
   // Loading
   if (loading) {
     return (
-      <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+      <div className="rounded-lg border border-gray-200 p-4">
         <div className="flex items-center gap-2">
           <div className="h-4 w-4 animate-spin rounded-full border-2 border-indigo-500 border-t-transparent" />
-          <span className="text-sm text-gray-600 dark:text-gray-400">Calculando predição de risco...</span>
+          <span className="text-sm text-gray-600">Calculando predição de risco...</span>
         </div>
       </div>
     );
@@ -201,7 +201,7 @@ export function PredictiveRiskPanel({ opportunityData }: PredictiveRiskPanelProp
                   ? color === "GREEN" ? "bg-emerald-500 border-emerald-600"
                     : color === "YELLOW" ? "bg-amber-500 border-amber-600"
                     : "bg-red-500 border-red-600"
-                  : "bg-gray-200 dark:bg-gray-700 border-gray-300 dark:border-gray-600"
+                  : "bg-gray-200 border-gray-300"
               }`}
             />
           ))}
@@ -216,16 +216,16 @@ export function PredictiveRiskPanel({ opportunityData }: PredictiveRiskPanelProp
       </div>
 
       {/* Recomendação */}
-      <div className="rounded-md bg-card/60 dark:bg-gray-800/60 p-3">
-        <p className="text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Recomendação</p>
-        <p className="text-xs text-gray-600 dark:text-gray-400">{result.recommendation}</p>
+      <div className="rounded-md bg-card/60 p-3">
+        <p className="text-xs font-medium text-gray-700 mb-1">Recomendação</p>
+        <p className="text-xs text-gray-600">{result.recommendation}</p>
       </div>
 
       {/* Botão para recalcular */}
       <div className="flex justify-end">
         <button
           onClick={runPrediction}
-          className="text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 underline"
+          className="text-xs text-gray-500 hover:text-gray-700 underline"
         >
           Recalcular
         </button>

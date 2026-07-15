@@ -4,10 +4,18 @@ import type { Route } from "next";
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
 import { prisma } from "@/server/db";
+import { checkRateLimit, getClientIdentifier, rateLimitResponse } from "@/server/security/api-rate-limit";
 
 export async function GET(request: Request) {
   try {
     const user = await requireCurrentUserForApi(request);
+
+    // Rate limiting
+    const identifier = getClientIdentifier(request, user.id);
+    const rateLimit = checkRateLimit(identifier, "proposals");
+    if (!rateLimit.allowed) {
+      return rateLimitResponse(rateLimit);
+    }
 
     const proposals = await prisma.proposal.findMany({
       where: { userId: user.id },

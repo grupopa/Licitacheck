@@ -110,8 +110,8 @@ const PORTAL_LABELS: Record<string, string> = {
 };
 
 const PORTAL_COLORS: Record<string, string> = {
-  comprasgov: "bg-blue-100 text-blue-900 border-blue-300 dark:bg-blue-500/15 dark:text-blue-200 dark:border-blue-400/25",
-  comprasnet: "bg-blue-100 text-blue-900 border-blue-300 dark:bg-blue-500/15 dark:text-blue-200 dark:border-blue-400/25",
+  comprasgov: "bg-blue-100 text-blue-900 border-blue-300",
+  comprasnet: "bg-blue-100 text-blue-900 border-blue-300",
   bll: "bg-purple-500/15 text-purple-200 border-purple-400/25",
   bnc: "bg-orange-500/15 text-orange-200 border-orange-400/25",
 };
@@ -253,12 +253,12 @@ export function MonitoringCommandCenter() {
         className={cn(
           "flex items-center gap-3 rounded-xl px-4 py-2.5 text-xs",
           isOnline
-            ? "border border-emerald-400/20 bg-emerald-500/[0.06] text-emerald-200"
-            : "border border-slate-400/20 bg-slate-500/[0.06] text-muted-foreground"
+            ? "border border-emerald-400/20 bg-emerald-500/[0.06] text-emerald-700"
+            : "border border-border bg-muted-foreground/[0.06] text-muted-foreground"
         )}
       >
         {isOnline ? (
-          <Wifi className="h-3.5 w-3.5 text-emerald-400" />
+          <Wifi className="h-3.5 w-3.5 text-emerald-600" />
         ) : (
           <WifiOff className="h-3.5 w-3.5" />
         )}
@@ -282,8 +282,8 @@ export function MonitoringCommandCenter() {
             className={cn(
               "rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors",
               activeFilter === tab.key
-                ? "bg-card/10 text-foreground"
-                : "text-muted-foreground hover:text-foreground hover:bg-card/[0.06]"
+                ? "bg-muted/50 text-foreground"
+                : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
             )}
           >
             {tab.label}
@@ -298,12 +298,12 @@ export function MonitoringCommandCenter() {
       {/* Inbox layout */}
       <div
         className={cn(
-          "grid gap-0 overflow-hidden rounded-2xl border border-white/10 bg-[#0B1220] shadow-sm shadow-black/30",
+          "grid gap-0 overflow-hidden rounded-2xl border border-border bg-card shadow-sm",
           selectedMessage ? "lg:grid-cols-[340px_1fr]" : "lg:grid-cols-1"
         )}
       >
         {/* Left panel — message list */}
-        <div className={cn("flex flex-col overflow-hidden", selectedMessage && "border-r border-white/10")}>
+        <div className={cn("flex flex-col overflow-hidden", selectedMessage && "border-r border-border")}>
           <div className="flex-1 overflow-y-auto">
             {filteredMessages.length === 0 ? (
               <div className="flex flex-col items-center justify-center px-4 py-16 text-center">
@@ -333,9 +333,9 @@ export function MonitoringCommandCenter() {
                       if (!msg.readAt) markAsRead(msg.id);
                     }}
                     className={cn(
-                      "flex w-full gap-3 px-4 py-3.5 text-left transition-colors hover:bg-card/[0.04]",
-                      selectedMessage?.id === msg.id && "bg-card/[0.06]",
-                      !msg.readAt && "bg-blue-100/70 dark:bg-blue-500/[0.04]"
+                      "flex w-full gap-3 px-4 py-3.5 text-left transition-colors hover:bg-muted",
+                      selectedMessage?.id === msg.id && "bg-muted/50",
+                      !msg.readAt && "bg-blue-100/70"
                     )}
                   >
                     {/* Priority indicator */}
@@ -350,14 +350,14 @@ export function MonitoringCommandCenter() {
                       <div className="flex items-center gap-2">
                         <span
                           className={cn(
-                            "rounded-full border px-1.5 py-0.5 text-[10px] font-semibold",
-                            PORTAL_COLORS[msg.portal] || "bg-slate-500/15 text-muted-foreground border-slate-400/25"
+                            "rounded-full border px-1.5 py-0.5 text-xs font-semibold",
+                            PORTAL_COLORS[msg.portal] || "bg-muted text-muted-foreground border-slate-400/25"
                           )}
                         >
                           {PORTAL_LABELS[msg.portal] || msg.portal || "Portal"}
                         </span>
                         {msg.compraId && (
-                          <span className="truncate text-[10px] text-muted-foreground">{msg.compraId}</span>
+                          <span className="truncate text-xs text-muted-foreground">{msg.compraId}</span>
                         )}
                       </div>
                       {msg.sender && (
@@ -373,14 +373,14 @@ export function MonitoringCommandCenter() {
                       </p>
                       {msg.isHighPriority && msg.highPriorityReason && (
                         <div className="mt-1.5 flex items-center gap-1">
-                          <AlertTriangle className="h-3 w-3 text-rose-400" />
-                          <span className="text-[10px] text-rose-300">{msg.highPriorityReason}</span>
+                          <AlertTriangle className="h-3 w-3 text-rose-600" />
+                          <span className="text-xs text-rose-700">{msg.highPriorityReason}</span>
                         </div>
                       )}
                     </div>
 
                     <div className="flex shrink-0 flex-col items-end gap-1.5">
-                      <span className="text-[10px] text-muted-foreground">
+                      <span className="text-xs text-muted-foreground">
                         {msg.collectedAt ? formatRelativeTime(msg.collectedAt) : ""}
                       </span>
                       {!msg.readAt && (
@@ -398,22 +398,22 @@ export function MonitoringCommandCenter() {
         {/* Right panel — message detail */}
         {selectedMessage ? (
           <div className="flex flex-col overflow-hidden">
-            <div className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-4">
+            <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <span
                     className={cn(
-                      "rounded-full border px-2 py-0.5 text-[10px] font-semibold",
-                      PORTAL_COLORS[selectedMessage.portal] || "bg-slate-500/15 text-muted-foreground border-slate-400/25"
+                      "rounded-full border px-2 py-0.5 text-xs font-semibold",
+                      PORTAL_COLORS[selectedMessage.portal] || "bg-muted text-muted-foreground border-slate-400/25"
                     )}
                   >
                     {PORTAL_LABELS[selectedMessage.portal] || selectedMessage.portal || "Portal"}
                   </span>
                   {selectedMessage.isHighPriority && (
-                    <Badge variant="destructive" className="text-[10px]">Alta prioridade</Badge>
+                    <Badge variant="destructive" className="text-xs">Alta prioridade</Badge>
                   )}
                   {!selectedMessage.readAt && (
-                    <Badge variant="secondary" className="text-[10px] bg-blue-100 text-blue-900 border-blue-300 dark:bg-blue-500/15 dark:text-blue-200 dark:border-blue-400/25">
+                    <Badge variant="secondary" className="text-xs bg-blue-100 text-blue-900 border-blue-300">
                       Não lida
                     </Badge>
                   )}
@@ -422,7 +422,7 @@ export function MonitoringCommandCenter() {
               <button
                 type="button"
                 onClick={() => setSelectedMessage(null)}
-                className="shrink-0 rounded-lg p-1.5 text-muted-foreground hover:bg-card/10 hover:text-foreground"
+                className="shrink-0 rounded-lg p-1.5 text-muted-foreground hover:bg-muted/50 hover:text-foreground"
               >
                 <ChevronRight className="h-4 w-4 rotate-180" />
               </button>
@@ -433,28 +433,28 @@ export function MonitoringCommandCenter() {
               <div className="grid gap-3 text-sm">
                 {selectedMessage.sender && (
                   <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Remetente</p>
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Remetente</p>
                     <p className="mt-1 text-muted-foreground">{selectedMessage.sender}</p>
                   </div>
                 )}
 
                 {selectedMessage.compraId && (
                   <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Licitação</p>
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Licitação</p>
                     <p className="mt-1 text-muted-foreground">{selectedMessage.compraId}</p>
                   </div>
                 )}
 
                 {selectedMessage.cnpj && (
                   <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">CNPJ</p>
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">CNPJ</p>
                     <p className="mt-1 font-mono text-xs text-muted-foreground">{selectedMessage.cnpj}</p>
                   </div>
                 )}
 
                 {selectedMessage.parsedDate && (
                   <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Data</p>
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Data</p>
                     <p className="mt-1 text-muted-foreground">
                       {new Date(selectedMessage.parsedDate).toLocaleString("pt-BR")}
                     </p>
@@ -463,13 +463,13 @@ export function MonitoringCommandCenter() {
 
                 {selectedMessage.matchedClientName && (
                   <div className="rounded-xl border border-emerald-400/20 bg-emerald-500/[0.06] px-3 py-2">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-300">
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-emerald-700">
                       Sua empresa foi mencionada
                     </p>
                     <p className="mt-1 text-sm text-emerald-100">
                       {selectedMessage.matchedClientName}
                       {selectedMessage.matchedClientCnpj && (
-                        <span className="ml-2 font-mono text-xs text-emerald-300">
+                        <span className="ml-2 font-mono text-xs text-emerald-700">
                           CNPJ {selectedMessage.matchedClientCnpj}
                         </span>
                       )}
@@ -480,8 +480,8 @@ export function MonitoringCommandCenter() {
                 {selectedMessage.highPriorityReason && (
                   <div className="rounded-xl border border-rose-400/20 bg-rose-500/[0.06] px-3 py-2">
                     <div className="flex items-center gap-2">
-                      <AlertTriangle className="h-4 w-4 text-rose-400" />
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-rose-300">
+                      <AlertTriangle className="h-4 w-4 text-rose-600" />
+                      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-rose-700">
                         Motivo da prioridade
                       </p>
                     </div>
@@ -491,15 +491,15 @@ export function MonitoringCommandCenter() {
 
                 {/* Message content */}
                 <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Conteúdo</p>
-                  <div className="mt-2 whitespace-pre-wrap rounded-xl border border-white/10 bg-[#0F172A] px-4 py-3 text-sm leading-6 text-muted-foreground">
+                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Conteúdo</p>
+                  <div className="mt-2 whitespace-pre-wrap rounded-xl border border-border bg-card px-4 py-3 text-sm leading-6 text-muted-foreground">
                     {selectedMessage.text}
                   </div>
                 </div>
 
                 {selectedMessage.collectedAt && (
                   <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Recebida em</p>
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Recebida em</p>
                     <p className="mt-1 text-xs text-muted-foreground">
                       {new Date(selectedMessage.collectedAt).toLocaleString("pt-BR")}
                     </p>
@@ -509,7 +509,7 @@ export function MonitoringCommandCenter() {
             </div>
 
             {/* Detail actions */}
-            <div className="flex items-center gap-2 border-t border-white/10 px-5 py-3">
+            <div className="flex items-center gap-2 border-t border-border px-5 py-3">
               {!selectedMessage.readAt && (
                 <Button
                   variant="outline"
@@ -537,7 +537,7 @@ export function MonitoringCommandCenter() {
             </div>
           </div>
         ) : filteredMessages.length > 0 ? (
-          <div className="hidden lg:flex flex-col items-center justify-center border-l border-white/10 px-6 py-16 text-center">
+          <div className="hidden lg:flex flex-col items-center justify-center border-l border-border px-6 py-16 text-center">
             <MessageSquare className="h-12 w-12 text-muted-foreground" />
             <p className="mt-4 text-sm font-medium text-muted-foreground">
               Selecione uma mensagem
@@ -580,9 +580,9 @@ function MonitorStatusCard({
 }) {
   if (!monitor || monitor.devicesTotal === 0) {
     return (
-      <div className="rounded-2xl border border-white/10 bg-[#0B1220] p-5 shadow-sm shadow-black/30">
+      <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
         <div className="flex items-start gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-card/[0.04]">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted/40">
             <Monitor className="h-4 w-4 text-muted-foreground" />
           </div>
           <div>
@@ -603,12 +603,12 @@ function MonitorStatusCard({
   }
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-[#0B1220] p-5 shadow-sm shadow-black/30">
+    <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
       <div className="flex items-center gap-3">
         <div
           className={cn(
             "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
-            isOnline ? "bg-emerald-500/[0.12] text-emerald-400" : "bg-card/[0.04] text-muted-foreground"
+            isOnline ? "bg-emerald-500/[0.12] text-emerald-600" : "bg-muted/40 text-muted-foreground"
           )}
         >
           {isOnline ? <Wifi className="h-4 w-4" /> : <WifiOff className="h-4 w-4" />}
@@ -620,10 +620,10 @@ function MonitorStatusCard({
             </h3>
             <Badge
               className={cn(
-                "text-[10px]",
+                "text-xs",
                 isOnline
-                  ? "bg-emerald-500/15 text-emerald-200 border-emerald-400/25"
-                  : "bg-slate-500/15 text-muted-foreground border-slate-400/25"
+                  ? "bg-emerald-500/15 text-emerald-700 border-emerald-400/25"
+                  : "bg-muted text-muted-foreground border-slate-400/25"
               )}
               variant="outline"
             >

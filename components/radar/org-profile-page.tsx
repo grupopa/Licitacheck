@@ -20,13 +20,31 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { OrgProfileCard } from "./org-profile-card";
+import { OrganConsolidatedScoreCard } from "./organ-consolidated-score-card";
 
 type Tab = "perfil" | "contratos" | "gastos";
+
+/** Extrai a UF do CNPJ (dígitos 10-11 do CNPJ base = código do estado IBGE) */
+function ufFromCnpj(cnpj: string): string {
+  const map: Record<string, string> = {
+    "01":"DF","02":"GO","03":"MS","04":"MT","05":"AL","06":"AM","07":"AP",
+    "08":"BA","09":"CE","10":"ES","11":"MA","12":"MG","13":"MT","14":"PA",
+    "15":"PB","16":"PR","17":"PE","18":"PI","19":"RJ","20":"RN","21":"RS",
+    "22":"RO","23":"RR","24":"SC","25":"SP","26":"SE","27":"TO","28":"AC",
+    "29":"ZZ",
+  };
+  // Os dígitos 9-10 do CNPJ (índices 8-9) identificam o estado
+  const digits = cnpj.replace(/\D/g, "");
+  if (digits.length < 10) return "SP";
+  const seq = parseInt(digits.substring(8, 10), 10);
+  return map[String(seq).padStart(2, "0")] ?? "SP";
+}
 
 function OrgaoPageInner({ cnpj }: { cnpj: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab") as Tab | null;
+  const uf = ufFromCnpj(cnpj);
   const [activeTab, setActiveTab] = useState<Tab>(tabParam ?? "perfil");
   const [contratosLoading, setContratosLoading] = useState(false);
   const [contratos, setContratos] = useState<unknown>(null);
@@ -36,6 +54,7 @@ function OrgaoPageInner({ cnpj }: { cnpj: string }) {
   const [gastos, setGastos] = useState<unknown>(null);
   const [gastosError, setGastosError] = useState<string | null>(null);
   const [gastosAno, setGastosAno] = useState<number | null>(null);
+  const [orgProfile, setOrgProfile] = useState<{ municipio?: string | null } | null>(null);
 
   const formatCnpj = (c: string) =>
     c.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, "$1.$2.$3/$4-$5");
@@ -43,6 +62,19 @@ function OrgaoPageInner({ cnpj }: { cnpj: string }) {
   useEffect(() => {
     if (tabParam) setActiveTab(tabParam);
   }, [tabParam]);
+
+  // Carrega perfil do órgão para obter município
+  useEffect(() => {
+    const limpo = cnpj.replace(/\D/g, "");
+    if (limpo.length !== 14) return;
+
+    fetch(`/api/radar/org-profile-unified?cnpj=${limpo}`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.profile) setOrgProfile(d.profile);
+      })
+      .catch(() => {});
+  }, [cnpj]);
 
   // Carrega contratos ao selecionar aba
   useEffect(() => {
@@ -103,7 +135,7 @@ function OrgaoPageInner({ cnpj }: { cnpj: string }) {
       <div className="flex items-center gap-3">
         <button
           onClick={() => router.back()}
-          className="p-2 rounded-lg border border-white/10 hover:bg-white/5 transition-colors"
+          className="p-2 rounded-lg border border-border hover:bg-muted transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
         </button>
@@ -117,14 +149,14 @@ function OrgaoPageInner({ cnpj }: { cnpj: string }) {
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 border-b border-white/10">
+      <div className="flex gap-1 border-b border-border">
         {tabs.map((tab) => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
             className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
               activeTab === tab.id
-                ? "border-blue-500 text-blue-400"
+                ? "border-blue-500 text-primary"
                 : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -136,7 +168,14 @@ function OrgaoPageInner({ cnpj }: { cnpj: string }) {
 
       {/* Conteúdo das abas */}
       {activeTab === "perfil" && (
-        <OrgProfileCard cnpj={cnpj} autoLoad />
+        <div className="space-y-4">
+          <OrganConsolidatedScoreCard
+            cnpj={cnpj}
+            uf={ufFromCnpj(cnpj)}
+            municipio={orgProfile?.municipio}
+          />
+          <OrgProfileCard cnpj={cnpj} autoLoad />
+        </div>
       )}
 
       {activeTab === "contratos" && (
@@ -198,12 +237,12 @@ function ContratosTab({
 
   if (error) {
     return (
-      <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-4 flex items-center gap-2">
-        <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
-        <span className="text-sm text-red-300">{error}</span>
+      <div className="rounded-lg border border-red-200 bg-red-50 p-4 flex items-center gap-2">
+        <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+        <span className="text-sm text-red-700">{error}</span>
         <button
           onClick={() => onPageChange(page)}
-          className="ml-auto text-xs text-red-400 hover:underline"
+          className="ml-auto text-xs text-red-600 hover:underline"
         >
           Tentar novamente
         </button>
@@ -216,7 +255,7 @@ function ContratosTab({
 
   if (contratos.length === 0) {
     return (
-      <div className="rounded-lg border border-white/10 bg-card/[0.04] p-8 text-center">
+      <div className="rounded-lg border border-border bg-muted/40 p-8 text-center">
         <FileText className="w-8 h-8 mx-auto text-muted-foreground mb-3" />
         <p className="text-muted-foreground">Nenhum contrato encontrado.</p>
       </div>
@@ -225,10 +264,10 @@ function ContratosTab({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border border-white/10 bg-card/[0.04] overflow-hidden">
+      <div className="rounded-lg border border-border bg-muted/40 overflow-hidden">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-white/10 text-left">
+            <tr className="border-b border-border text-left">
               <th className="px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Contrato</th>
               <th className="px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Fornecedor</th>
               <th className="px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Objeto</th>
@@ -265,7 +304,7 @@ function ContratosTab({
           <button
             onClick={() => onPageChange(Math.max(1, page - 1))}
             disabled={page <= 1}
-            className="px-3 py-1 text-xs rounded border border-white/10 disabled:opacity-30 hover:bg-white/5"
+            className="px-3 py-1 text-xs rounded border border-border disabled:opacity-30 hover:bg-muted"
           >
             Anterior
           </button>
@@ -273,7 +312,7 @@ function ContratosTab({
           <button
             onClick={() => onPageChange(page + 1)}
             disabled={contratos.length < 20}
-            className="px-3 py-1 text-xs rounded border border-white/10 disabled:opacity-30 hover:bg-white/5"
+            className="px-3 py-1 text-xs rounded border border-border disabled:opacity-30 hover:bg-muted"
           >
             Próxima
           </button>
@@ -313,8 +352,8 @@ function GastosTab({
           onClick={() => onAnoChange(null)}
           className={`px-3 py-1.5 text-xs rounded border ${
             selectedAno === null
-              ? "border-blue-500 bg-blue-500/20 text-blue-300"
-              : "border-white/10 text-muted-foreground hover:bg-white/5"
+              ? "border-blue-500 bg-primary/10 text-primary"
+              : "border-border text-muted-foreground hover:bg-muted"
           }`}
         >
           Último disponível
@@ -325,8 +364,8 @@ function GastosTab({
             onClick={() => onAnoChange(ano)}
             className={`px-3 py-1.5 text-xs rounded border ${
               selectedAno === ano
-                ? "border-blue-500 bg-blue-500/20 text-blue-300"
-                : "border-white/10 text-muted-foreground hover:bg-white/5"
+                ? "border-blue-500 bg-primary/10 text-primary"
+                : "border-border text-muted-foreground hover:bg-muted"
             }`}
           >
             {ano}
@@ -341,9 +380,9 @@ function GastosTab({
       )}
 
       {error && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-4 flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
-          <span className="text-sm text-red-300">{error}</span>
+        <div className="rounded-lg border border-red-200 bg-red-50 p-4 flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+          <span className="text-sm text-red-700">{error}</span>
         </div>
       )}
 
@@ -387,7 +426,7 @@ function GastosDataView({
           { label: "Liquidado", valor: typed.totalLiquidado },
           { label: "Pago", valor: typed.totalPago },
         ].map(({ label, valor }) => (
-          <div key={label} className="rounded-lg border border-white/10 bg-card/[0.04] p-3">
+          <div key={label} className="rounded-lg border border-border bg-muted/40 p-3">
             <p className="text-xs text-muted-foreground mb-1">{label}</p>
             <p className="text-base font-semibold">{valor != null ? formatCurrency(valor) : "—"}</p>
           </div>
@@ -396,10 +435,10 @@ function GastosDataView({
 
       {/* Tabela de despesas */}
       {typed.despesas && typed.despesas.length > 0 && (
-        <div className="rounded-lg border border-white/10 bg-card/[0.04] overflow-hidden">
+        <div className="rounded-lg border border-border bg-muted/40 overflow-hidden">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-white/10 text-left">
+              <tr className="border-b border-border text-left">
                 <th className="px-4 py-3 text-xs font-semibold text-muted-foreground uppercase">Função</th>
                 <th className="px-4 py-3 text-xs font-semibold text-muted-foreground uppercase">Elemento</th>
                 <th className="px-4 py-3 text-xs font-semibold text-muted-foreground uppercase text-right">Empenhado</th>
@@ -423,7 +462,7 @@ function GastosDataView({
             </tbody>
           </table>
           {typed.despesas.length > 50 && (
-            <p className="px-4 py-2 text-xs text-muted-foreground border-t border-white/5">
+            <p className="px-4 py-2 text-xs text-muted-foreground border-t border-border/30">
               Exibindo 50 de {typed.despesas.length} itens.
             </p>
           )}
@@ -438,18 +477,18 @@ function GastosDataView({
 function SituacaoBadge({ situacao }: { situacao?: string | null }) {
   const s = situacao?.toLowerCase() ?? "";
   const map: Record<string, { label: string; cls: string }> = {
-    ativo: { label: "Ativo", cls: "bg-green-500/20 text-green-300 border-green-500/30" },
-    vigente: { label: "Vigente", cls: "bg-green-500/20 text-green-300 border-green-500/30" },
-    concluido: { label: "Concluído", cls: "bg-blue-500/20 text-blue-300 border-blue-500/30" },
-    concluído: { label: "Concluído", cls: "bg-blue-500/20 text-blue-300 border-blue-500/30" },
+    ativo: { label: "Ativo", cls: "bg-green-50 text-green-700 border-green-200" },
+    vigente: { label: "Vigente", cls: "bg-green-50 text-green-700 border-green-200" },
+    concluido: { label: "Concluído", cls: "bg-primary/10 text-primary border-blue-200" },
+    concluído: { label: "Concluído", cls: "bg-primary/10 text-primary border-blue-200" },
     encerrado: { label: "Encerrado", cls: "bg-gray-500/20 text-gray-300 border-gray-500/30" },
-    rescindido: { label: "Rescindido", cls: "bg-red-500/20 text-red-300 border-red-500/30" },
-    anulado: { label: "Anulado", cls: "bg-red-500/20 text-red-300 border-red-500/30" },
+    rescindido: { label: "Rescindido", cls: "bg-red-50 text-red-700 border-red-200" },
+    anulado: { label: "Anulado", cls: "bg-red-50 text-red-700 border-red-200" },
   };
 
   const entry = Object.entries(map).find(([k]) => s.includes(k)) as [string, { label: string; cls: string }] | undefined;
   const label: string = entry?.[1]?.label ?? situacao ?? "—";
-  const cls: string = entry?.[1]?.cls ?? "bg-white/5 text-muted-foreground border-white/10";
+  const cls: string = entry?.[1]?.cls ?? "bg-muted/50 text-muted-foreground border-border";
 
   return (
     <span className={`inline-flex px-2 py-0.5 rounded text-xs border ${cls}`}>
@@ -465,8 +504,8 @@ export function OrgProfilePage({ cnpj }: { cnpj: string }) {
     <Suspense fallback={
       <div className="container mx-auto px-4 py-8 max-w-5xl">
         <div className="animate-pulse space-y-4">
-          <div className="h-8 w-64 bg-card/[0.06] rounded" />
-          <div className="h-64 bg-card/[0.06] rounded-lg" />
+          <div className="h-8 w-64 bg-muted/50 rounded" />
+          <div className="h-64 bg-muted/50 rounded-lg" />
         </div>
       </div>
     }>

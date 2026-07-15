@@ -65,7 +65,9 @@ function gerarExplicacao(result: ScoringResult): string {
 
   let explicacao = `Score ${score.toFixed(1)}/10. ${emoji} ${principal?.nome || "Análise concluída"}.`;
 
-  if (features.diasParaEncerrar < 7) {
+  if (features.diasParaEncerrar < 0) {
+    explicacao += " 📅 prazo não informado.";
+  } else if (features.diasParaEncerrar < 7) {
     explicacao += " ⏰ Prazo muito curto!";
   } else if (features.diasParaEncerrar < 15) {
     explicacao += " ⚠️ prazo apertado.";
@@ -87,12 +89,18 @@ function calcularTopFatores(features: ScoringFeatures): ScoringFator[] {
       direcao: features.taxaSucessoEmpresa >= 0.5 ? "positivo" : "negativo",
     },
     {
-      nome: `Prazo disponível (${features.diasParaEncerrar}d)`,
-      peso: Math.min(features.diasParaEncerrar / 45, 1) * 0.8,
+      nome:
+        features.diasParaEncerrar < 0
+          ? `Prazo não informado`
+          : `Prazo disponível (${features.diasParaEncerrar}d)`,
+      peso:
+        features.diasParaEncerrar < 0
+          ? 0
+          : Math.min(features.diasParaEncerrar / 45, 1) * 0.8,
       direcao: features.diasParaEncerrar >= 15 ? "positivo" : "negativo",
     },
     {
-      nome: `Fit técnico com objeto`,
+      nome: `Compatibilidade técnica com o objeto`,
       peso: features.fitTecnologico,
       direcao: features.fitTecnologico >= 0.5 ? "positivo" : "negativo",
     },
@@ -141,25 +149,35 @@ export async function calculateScore(
     // 1. Calcular features
     const features = await calculateFeatures(oportunidadeId, usuarioId);
 
+    // Prazo: quando desconhecido (-1), usa contribuição neutra (0.5) para não
+    // penalizar por ausência de dado. Caso contrário, normaliza 0..45 dias.
+    const prazoDesconhecido = features.diasParaEncerrar < 0;
+    const prazoContribuicao = prazoDesconhecido
+      ? 0.5
+      : Math.min(features.diasParaEncerrar / 45, 1);
+
     // 2. Calcular score raw com weighted average
+    // Nota: riscoPolitico e complexidadeEdital são invertidos (maior valor = pior),
+    // portanto usamos (1 - feature) para que o score aumente quando o risco/complexidade diminui.
     const scoreRaw =
-      features.riscoPolitico * SCORING_WEIGHTS.riscoPolitico +
+      (1 - features.riscoPolitico) * SCORING_WEIGHTS.riscoPolitico +
       (1 - features.complexidadeEdital) * SCORING_WEIGHTS.complexidadeEdital +
       features.taxaSucessoEmpresa * SCORING_WEIGHTS.taxaSucessoEmpresa +
+      features.taxaSucessoSetor * SCORING_WEIGHTS.taxaSucessoSetor +
       features.fitTecnologico * SCORING_WEIGHTS.fitTecnologico +
       features.fitSetorial * SCORING_WEIGHTS.fitSetorial +
-      Math.min(features.diasParaEncerrar / 45, 1) * SCORING_WEIGHTS.prazoDisponivel;
+      prazoContribuicao * SCORING_WEIGHTS.prazoDisponivel;
 
     // 3. Converter para escala 0-10
     let score = scoreRaw * 10;
 
-    // 4. Aplicar penalidades
+    // 4. Aplicar penalidades (apenas quando o prazo é conhecido)
     if (features.riscoPolitico > 0.7) {
       score -= SCORING_PENALTIES.orgaoSuspenso;
     }
-    if (features.diasParaEncerrar < 7) {
+    if (!prazoDesconhecido && features.diasParaEncerrar < 7) {
       score -= SCORING_PENALTIES.prazoMuitoCurto;
-    } else if (features.diasParaEncerrar < 15) {
+    } else if (!prazoDesconhecido && features.diasParaEncerrar < 15) {
       score -= SCORING_PENALTIES.prazoCurto;
     }
 

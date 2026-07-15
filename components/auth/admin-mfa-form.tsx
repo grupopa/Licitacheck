@@ -46,7 +46,7 @@ export function AdminMfaForm({ tokenId }: { tokenId: string }) {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">
+        <label className="block text-sm font-medium text-foreground mb-1">
           Codigo de verificacao
         </label>
         <Input
@@ -59,13 +59,13 @@ export function AdminMfaForm({ tokenId }: { tokenId: string }) {
           className="text-center text-2xl tracking-[0.5em] font-mono"
           autoFocus
         />
-        <p className="text-xs text-gray-500 mt-1">
+        <p className="text-xs text-muted-foreground mt-1">
           Digite o codigo de 6 digitos enviado para seu e-mail.
         </p>
       </div>
 
       {error && (
-        <p className="text-sm text-red-600 bg-red-50 rounded-md p-2">{error}</p>
+        <p className="text-sm text-destructive bg-destructive/10 rounded-md p-2">{error}</p>
       )}
 
       <Button type="submit" disabled={loading || code.length !== 6} className="w-full">

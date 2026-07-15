@@ -224,19 +224,19 @@ export function NewAnalysisWizard() {
   });
 
   return (
-    <Card className="rounded-3xl border border-border bg-[#0F172A] shadow-[0_30px_100px_-65px_rgba(15,23,42,0.95)]">
+    <Card className="rounded-3xl border border-border bg-background shadow-xl">
       <CardHeader>
         <div className="flex items-center justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#94A3B8]">
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
               Fluxo guiado
             </p>
-            <CardTitle className="mt-2 text-3xl text-[#F8FAFC]">{steps[stepIndex].title}</CardTitle>
-            <CardDescription className="mt-2 text-[#94A3B8]">
+            <CardTitle className="mt-2 text-3xl text-foreground">{steps[stepIndex].title}</CardTitle>
+            <CardDescription className="mt-2 text-muted-foreground">
               {steps[stepIndex].description}
             </CardDescription>
           </div>
-          <div className="hidden rounded-xl border border-border bg-[#111C31] px-4 py-3 text-sm font-semibold text-[#E2E8F0] md:block">
+          <div className="hidden rounded-xl border border-border bg-card px-4 py-3 text-sm font-semibold text-foreground md:block">
             Etapa {stepIndex + 1} de {steps.length}
           </div>
         </div>
@@ -248,17 +248,17 @@ export function NewAnalysisWizard() {
                 key={step.id}
                 className={`rounded-lg border px-4 py-3 text-sm ${
                   index === stepIndex
-                    ? "border-blue-300 bg-blue-100 text-blue-900 dark:border-ring dark:bg-blue-400/10 dark:text-blue-100"
+                    ? "border-primary/30 bg-primary/10 text-blue-900"
                     : index < stepIndex
-                      ? "border-[#34D399] bg-emerald-400/10 text-emerald-100"
-                      : "border-border bg-[#111C31] text-[#CBD5E1]"
+                      ? "border-success/30 bg-success/10 text-success"
+                      : "border-border bg-card text-foreground"
                 }`}
               >
                 <div className="flex items-center gap-2 font-semibold">
                   {index < stepIndex ? (
-                    <CheckCircle2 className="h-4 w-4 text-[#16A34A]" />
+                    <CheckCircle2 className="h-4 w-4 text-success" />
                   ) : (
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#2563EB] text-[10px] text-foreground">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-xs text-foreground">
                       {index + 1}
                     </span>
                   )}
@@ -338,11 +338,11 @@ export function NewAnalysisWizard() {
                   }}
                 />
               </Field>
-              <div className="rounded-2xl border border-border bg-[#111C31] p-5">
-                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#94A3B8]">
+              <div className="rounded-2xl border border-border bg-card p-5">
+                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
                   O que acontece depois
                 </p>
-                <p className="mt-3 text-sm leading-6 text-[#CBD5E1]">
+                <p className="mt-3 text-sm leading-6 text-foreground">
                   Vamos organizar o caso e destacar pontos que merecem conferência.
                 </p>
               </div>
@@ -381,7 +381,7 @@ export function NewAnalysisWizard() {
                   placeholder="Descreva o contexto, suspeitas iniciais ou pontos prioritários."
                   {...form.register("notes")}
                 />
-                <label className="mt-3 inline-flex items-start gap-3 rounded-xl border border-border bg-[#111C31] px-3 py-2 text-sm text-[#CBD5E1]">
+                <label className="mt-3 inline-flex items-start gap-3 rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground">
                   <input
                     type="checkbox"
                     checked={finalReviewConfirmed}
@@ -391,15 +391,15 @@ export function NewAnalysisWizard() {
                         setSubmissionError(null);
                       }
                     }}
-                    className="mt-1 h-4 w-4 rounded border-[#CBD5E1]"
+                    className="mt-1 h-4 w-4 rounded border-border"
                   />
                   <span>
                     Confirmo que revisei os dados e desejo criar esta análise.
                   </span>
                 </label>
               </Field>
-              <div className="rounded-2xl border border-border bg-[#111C31] p-5">
-                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#94A3B8]">
+              <div className="rounded-2xl border border-border bg-card p-5">
+                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
                   Resumo
                 </p>
                 <dl className="mt-4 space-y-3 text-sm">
@@ -428,10 +428,10 @@ export function NewAnalysisWizard() {
           ) : null}
 
           {submissionError ? (
-            <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]">
+            <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
               {submissionError}
               {createdAnalysisId ? (
-                <Button asChild variant="outline" className="mt-3 border-[#FECACA] bg-card">
+                <Button asChild variant="outline" className="mt-3 border-destructive/30 bg-card">
                   <a href={`/analyses/${createdAnalysisId}`}>Abrir caso criado</a>
                 </Button>
               ) : null}
@@ -542,7 +542,7 @@ function FileUploadBox({
   return (
     <div
       className={`rounded-2xl border-2 border-dashed p-5 transition ${
-        isDragging ? "border-blue-300 bg-blue-100 dark:border-ring dark:bg-blue-400/10" : "border-border bg-[#111C31]"
+        isDragging ? "border-primary/30 bg-primary/10" : "border-border bg-card"
       }`}
       onDragOver={(event) => {
         event.preventDefault();
@@ -556,21 +556,21 @@ function FileUploadBox({
       }}
     >
       <div className="flex items-start gap-4">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#2563EB]/30 bg-[#2563EB]/10">
-          <FileUp className="h-5 w-5 text-blue-400 dark:text-blue-300" />
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-primary/30 bg-primary/10">
+          <FileUp className="h-5 w-5 text-primary" />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#94A3B8]">
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
             Upload obrigatório
           </p>
-          <h3 className="mt-2 text-lg font-semibold text-[#F8FAFC]">{title}</h3>
-          <p className="mt-2 text-sm leading-6 text-[#94A3B8]">{description}</p>
+          <h3 className="mt-2 text-lg font-semibold text-foreground">{title}</h3>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
           <div className="mt-4 flex flex-wrap gap-3">
             <Button type="button" onClick={() => inputRef.current?.click()} className="gap-2">
               <FileText className="h-4 w-4" />
               Selecionar arquivos
             </Button>
-            <p className="self-center text-xs text-[#94A3B8]">ou arraste para esta área</p>
+            <p className="self-center text-xs text-muted-foreground">ou arraste para esta área</p>
           </div>
           <input
             ref={inputRef}
@@ -585,16 +585,16 @@ function FileUploadBox({
               {files.map((file, index) => (
                 <div
                   key={`${file.name}-${file.size}-${index}`}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-border bg-[#0F172A] px-3 py-2"
+                  className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background px-3 py-2"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-[#E2E8F0]">{file.name}</p>
-                    <p className="text-xs text-[#94A3B8]">{(file.size / 1024 / 1024).toFixed(2)} MB</p>
+                    <p className="truncate text-sm font-medium text-foreground">{file.name}</p>
+                    <p className="text-xs text-muted-foreground">{(file.size / 1024 / 1024).toFixed(2)} MB</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => onRemoveFile(index)}
-                    className="rounded-lg border border-border p-2 text-[#94A3B8] transition hover:text-foreground"
+                    className="rounded-lg border border-border p-2 text-muted-foreground transition hover:text-foreground"
                     aria-label={`Remover ${file.name}`}
                   >
                     <X className="h-4 w-4" />
@@ -620,7 +620,7 @@ function Field({
 }) {
   return (
     <div className="space-y-2">
-      <Label className="text-[#CBD5E1]">{label}</Label>
+      <Label className="text-foreground">{label}</Label>
       {children}
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
     </div>
@@ -630,10 +630,10 @@ function Field({
 function SummaryItem({ label, value }: { label: string; value: string }) {
   return (
     <div className="grid gap-1">
-      <dt className="text-xs font-semibold uppercase tracking-[0.18em] text-[#94A3B8]">
+      <dt className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
         {label}
       </dt>
-      <dd className="font-medium text-[#E2E8F0]">{value}</dd>
+      <dd className="font-medium text-foreground">{value}</dd>
     </div>
   );
 }

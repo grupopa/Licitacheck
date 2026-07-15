@@ -3,58 +3,6 @@ import { randomBytes } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
-// ─── Scanner / pentest path blocking ─────────────────────────────────────────
-const SCANNER_PATTERNS = [
-  /^\/.env(\b|$)/i,
-  /^\/.git(\/|$)/i,
-  /^\/\.svn(\/|$)/i,
-  /^\/wp-(admin|login|config|content|includes)(\/|$)/i,
-  /^\/administrator(\/|$)/i,
-  /^\/phpmyadmin(\/|$)/i,
-  /^\/phpinfo/i,
-  /^\/xmlrpc\.php/i,
-  /^\/config\.(yml|yaml|json|php|rb|py)/i,
-  /^\/(etc|proc|sys)\//i,
-  /^\/cgi-bin\//i,
-];
-
-function isScannerPath(pathname: string) {
-  return SCANNER_PATTERNS.some((p) => p.test(pathname));
-}
-
-// ─── In-memory rate limit (per-process) for /api/auth/* ──────────────────────
-interface RLBucket { count: number; resetAt: number }
-const RL_STORE = new Map<string, RLBucket>();
-const RL_WINDOW_MS = 60_000;
-const RL_MAX_REQUESTS = 20;
-
-function getRealIp(request: NextRequest): string {
-  return (
-    request.headers.get("fly-client-ip") ??
-    request.headers.get("x-real-ip") ??
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    "unknown"
-  );
-}
-
-function checkAuthRateLimit(request: NextRequest): boolean {
-  const now = Date.now();
-  const ip = getRealIp(request);
-  const key = `auth:${ip}`;
-
-  if (RL_STORE.size > 5000) {
-    for (const [k, v] of RL_STORE) if (v.resetAt < now) RL_STORE.delete(k);
-  }
-
-  const bucket = RL_STORE.get(key);
-  if (!bucket || bucket.resetAt < now) {
-    RL_STORE.set(key, { count: 1, resetAt: now + RL_WINDOW_MS });
-    return true;
-  }
-  bucket.count += 1;
-  return bucket.count <= RL_MAX_REQUESTS;
-}
-
 import {
   buildContentSecurityPolicy,
   getSecurityHeaderEntries,
@@ -62,7 +10,8 @@ import {
   isMutationMethod
 } from "@/lib/security/http-security";
 
-const isProduction = process.env.NODE_ENV === "production";
+const isProduction =
+  process.env.NODE_ENV === "production" && process.env.ALLOW_INSECURE_HTTP !== "true";
 
 const DEFAULT_BASE_URL = "http://localhost:3000";
 const APEX_HOSTNAME = "licitacheck.com.br";
@@ -146,6 +95,13 @@ function resolveRuntimeBaseUrl(base: URL, request: NextRequest) {
 function isLocalHostname(hostname: string) {
   const normalized = hostname.toLowerCase().trim();
   return normalized === "localhost" || normalized === "127.0.0.1" || normalized === "0.0.0.0";
+}
+
+function isPrivateIpv4Hostname(hostname: string) {
+  const normalized = hostname.trim();
+  return /^(10\.(?:\d{1,3}\.){2}\d{1,3}|192\.168\.(?:\d{1,3})\.(?:\d{1,3})|172\.(?:1[6-9]|2\d|3[0-1])\.(?:\d{1,3})\.(?:\d{1,3}))$/.test(
+    normalized
+  );
 }
 
 function isAdminHostname(hostname: string) {
@@ -233,6 +189,7 @@ function isAllowedAdminPortalPath(pathname: string) {
 const CRON_PROTECTED_API_PATHS = new Set([
   "/api/agenda/immediate-reminders",
   "/api/agenda/reminders",
+  "/api/cron/catalog-sync",
   "/api/opportunities/bidding/automation",
   "/api/opportunities/cleanup",
   "/api/radar/daily",
@@ -307,37 +264,36 @@ function collectAllowedOrigins(request: NextRequest) {
 }
 
 export function proxy(request: NextRequest) {
-  const forwardedProto = request.headers.get("x-forwarded-proto") || request.nextUrl.protocol.replace(":", "");
-
-  // HTTPS redirect (antes de qualquer outra lógica)
-  if (isProduction && forwardedProto === "http") {
-    const httpsUrl = new URL(request.url);
-    httpsUrl.protocol = "https:";
-    const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
-    if (host) {
-      httpsUrl.host = host;
+  const host = request.headers.get("host") || "";
+  const isLocalhost = host.includes("localhost") || host.includes("127.0.0.1");
+  
+  if (isProduction && !isLocalhost) {
+    const headerForwardedProto = request.headers.get("x-forwarded-proto");
+    if (headerForwardedProto === "http") {
+      const httpsUrl = new URL(request.url);
+      httpsUrl.protocol = "https:";
+      const fwdHost = request.headers.get("x-forwarded-host") || request.headers.get("host");
+      if (fwdHost) {
+        httpsUrl.host = fwdHost;
+      }
+      return applySecurityHeaders(NextResponse.redirect(httpsUrl, 301));
     }
-    return applySecurityHeaders(NextResponse.redirect(httpsUrl, 301));
   }
 
   const pathname = normalizePathname(request.nextUrl.pathname);
-
-  // Bloquear scanners / ferramentas de pentest imediatamente
-  if (isScannerPath(pathname)) {
-    return new NextResponse(null, { status: 404 });
-  }
-
-  // Rate limit em /api/auth/* antes de chegar no banco
-  if (pathname.startsWith("/api/auth/") && request.method !== "GET") {
-    if (!checkAuthRateLimit(request)) {
-      return NextResponse.json(
-        { error: "Muitas tentativas. Tente novamente em alguns minutos." },
-        { status: 429, headers: { "Retry-After": "60" } }
-      );
-    }
-  }
   const search = request.nextUrl.search;
   const requestHostname = getRequestHostname(request);
+  const localLanModeEnabled = process.env.ALLOW_INSECURE_HTTP === "true";
+
+  if (
+    localLanModeEnabled &&
+    requestHostname &&
+    isPrivateIpv4Hostname(requestHostname) &&
+    pathname === "/" &&
+    (request.method === "GET" || request.method === "HEAD")
+  ) {
+    return applySecurityHeaders(NextResponse.redirect(new URL("/login", request.url), 307));
+  }
 
   if (
     isProduction &&
@@ -369,6 +325,12 @@ export function proxy(request: NextRequest) {
       (requestHostname === publicHostname || requestHostname === appHostname);
 
     if (!adminSharesLocalAppHost && (requestHostname === adminHostname || isAdminHostname(requestHostname))) {
+      // Raiz do subdomínio admin → redireciona para /admin
+      if (pathname === "/") {
+        return applySecurityHeaders(
+          NextResponse.redirect(buildHostRedirectUrl(adminPortalBase, "/admin", ""))
+        );
+      }
       if (!isAllowedAdminPortalPath(pathname)) {
         return applySecurityHeaders(
           NextResponse.redirect(buildHostRedirectUrl(adminPortalBase, "/admin-login", ""))

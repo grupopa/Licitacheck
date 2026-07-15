@@ -46,7 +46,7 @@ export function SeoLicitacoesLanding({
   const hasData = stats.total > 0;
 
   return (
-    <div className="min-h-screen bg-[#060F1E] text-slate-200">
+    <div className="min-h-screen bg-slate-950 text-slate-200">
       <SiteHeader />
 
       <main>
@@ -70,7 +70,7 @@ export function SeoLicitacoesLanding({
               </ol>
             </nav>
 
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-400">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-400">
               Licitações públicas
             </p>
             <h1 className="mt-2 text-3xl font-bold text-white sm:text-4xl">{h1}</h1>
@@ -129,7 +129,7 @@ export function SeoLicitacoesLanding({
               <div className="mt-4 flex flex-wrap gap-3">
                 <Link
                   href={"/register" as Route}
-                  className="rounded-lg bg-amber-400 px-4 py-2 text-sm font-semibold text-[#060F1E] transition-colors hover:bg-amber-300"
+                  className="rounded-lg bg-amber-400 px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-amber-300"
                 >
                   Começar grátis
                 </Link>

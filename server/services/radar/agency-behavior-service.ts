@@ -14,6 +14,7 @@
 
 import { prisma } from "@/server/db";
 import { parseNumeroControlePncp } from "@/server/services/radar/radar-utils";
+import { normalizeAgencyName } from "@/server/services/radar/opportunity-normalization";
 
 const TERMINAL_EFFECTIVE_TOKENS = ["homologad", "encerrad", "finalizad", "adjudicad"];
 const TERMINAL_FRUSTRATED_TOKENS = ["cancelad", "revogad", "anulad", "fracassad", "desert", "suspend"];
@@ -75,7 +76,11 @@ export async function getAgencyBehaviorProfile(params: {
     ? parseNumeroControlePncp(params.numeroControlePncp)?.cnpj ?? null
     : null;
   const cnpj = (params.cnpj?.replace(/\D/g, "") || cnpjFromControl) || null;
-  const where = buildAgencyWhere(cnpj, params.agencyNormalized ?? null);
+  const normalizedAgency =
+    params.agencyNormalized?.trim().toLowerCase() ||
+    normalizeAgencyName(params.agencyName ?? null) ||
+    null;
+  const where = buildAgencyWhere(cnpj, normalizedAgency);
 
   if (!where) return null;
 

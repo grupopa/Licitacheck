@@ -355,7 +355,7 @@ export function AdminIntegrationsOperationsManager({
             snapshot.radarIndexSourceBreakdown.map((item) => (
               <span
                 key={item.sourceKind}
-                className="inline-flex rounded-full border border-[#D7DEEA] bg-background px-3 py-1 text-xs font-semibold text-[#334155]"
+                className="inline-flex rounded-full border border-border bg-background px-3 py-1 text-xs font-semibold text-foreground"
               >
                 {item.sourceKind}: {item.count}
               </span>

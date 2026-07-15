@@ -7,25 +7,25 @@ export type BannerVariant = "info" | "success" | "warning" | "error";
 
 const bannerStyles: Record<BannerVariant, { bg: string; border: string; icon: string; iconComponent: typeof Info }> = {
   info: {
-    bg: "bg-primary/5 dark:bg-primary/10",
+    bg: "bg-primary/5",
     border: "border-primary/20",
     icon: "text-primary",
     iconComponent: Info,
   },
   success: {
-    bg: "bg-success/5 dark:bg-success/10",
+    bg: "bg-success/5",
     border: "border-success/20",
     icon: "text-success",
     iconComponent: CheckCircle2,
   },
   warning: {
-    bg: "bg-warning/5 dark:bg-warning/10",
+    bg: "bg-warning/5",
     border: "border-warning/20",
     icon: "text-warning-foreground",
     iconComponent: AlertCircle,
   },
   error: {
-    bg: "bg-destructive/5 dark:bg-destructive/10",
+    bg: "bg-destructive/5",
     border: "border-destructive/20",
     icon: "text-destructive",
     iconComponent: AlertCircle,

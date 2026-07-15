@@ -84,7 +84,7 @@ export function StatusOverview({
                 <p className="truncate text-xs font-medium text-foreground">
                   {segment.label}
                 </p>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {segment.count} {segment.count === 1 ? "item" : "itens"}
                   <span className="ml-1">· {pct}%</span>
                 </p>

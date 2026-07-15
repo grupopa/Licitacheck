@@ -45,6 +45,12 @@ import { normalizePncpItemToRadarItem, upsertPncpRadarOpportunityItems } from "@
 import { semanticSearchRadarOpportunities } from "@/server/services/embeddings/radar-embedding-pipeline";
 import { computeProfileVectorFitScores } from "@/server/services/embeddings/profile-embedding-pipeline";
 import { searchCatalogSuggestions } from "@/server/services/catalog/catalog-service";
+import {
+  inferCatalogCodeFromDescription,
+  expandQueryForPncpSearch,
+  type CatalogInferenceResult
+} from "@/server/services/catalog/catalog-inference-service";
+import { checkRateLimit, getClientIdentifier, rateLimitResponse } from "@/server/security/api-rate-limit";
 
 function parseBooleanQuery(value: string | null) {
   if (value == null) {
@@ -153,27 +159,93 @@ function normalizeCatalogCodeQuery(value: string | null | undefined) {
 }
 
 async function resolveSelectedCatalogFromQuery(query: string | null | undefined) {
+  if (!query) {
+    return null;
+  }
+
+  // Primeiro tenta encontrar código numérico exato
   const code = normalizeCatalogCodeQuery(query);
-  if (!code) {
-    return null;
+  if (code) {
+    const suggestions = await searchCatalogSuggestions(code, 8);
+    const exactMatches = suggestions.filter((suggestion) => String(suggestion.code) === code);
+
+    if (exactMatches.length > 0) {
+      // Se há múltiplos tipos (CATMAT e CATSER), usar ambos
+      // Pega o primeiro (pode ser qualquer um) mas inclui termos de todos
+      const allTerms = exactMatches.flatMap(s => s.equivalentTerms ?? []);
+      
+      // Remove duplicatas e adiciona descrição de cada um
+      const uniqueTerms = [...new Set(allTerms)];
+      
+      // Se tem múltiplos tipos, adiciona as descrições também como termos
+      if (exactMatches.length > 1) {
+        exactMatches.forEach(m => {
+          const descTerms = (m.description || "")
+            .toLowerCase()
+            .split(/[,;\-\s]+/)
+            .filter(t => t.length >= 4);
+          uniqueTerms.push(...descTerms);
+        });
+      }
+
+      // Ordena por score e pega o melhor match
+      exactMatches.sort((left, right) => right.score - left.score);
+      const bestMatch = exactMatches[0];
+
+      return {
+        type: bestMatch.type,
+        code: bestMatch.code,
+        description: bestMatch.description,
+        equivalentTerms: [...new Set(uniqueTerms)].slice(0, 20)
+      } satisfies SelectedCatalogSearch;
+    }
   }
 
-  const suggestions = await searchCatalogSuggestions(code, 8);
-  const exactMatches = suggestions.filter((suggestion) => String(suggestion.code) === code);
+  // Se não encontrou código numérico, tenta inferir via busca local
+  const trimmedQuery = query.trim();
+  if (trimmedQuery.length >= 3) {
+    // Tenta buscar no catálogo local com a descrição
+    const suggestions = await searchCatalogSuggestions(trimmedQuery, 8);
+    if (suggestions.length > 0) {
+      // Ordena por score e retorna o melhor match
+      suggestions.sort((left, right) => right.score - left.score);
+      const bestMatch = suggestions[0];
 
-  if (exactMatches.length === 0) {
-    return null;
+      // Só considera se tiver score razoável (evita matches ruins)
+      if (bestMatch.score >= 30) {
+        return {
+          type: bestMatch.type,
+          code: bestMatch.code,
+          description: bestMatch.description,
+          equivalentTerms: bestMatch.equivalentTerms ?? []
+        } satisfies SelectedCatalogSearch;
+      }
+    }
+
+    // Se ainda não encontrou, tenta inferência via IA (fallback)
+    try {
+      const inferredCode = await inferCatalogCodeFromDescription(trimmedQuery, {
+        useAI: false, // Primeiro tenta busca local que já fizemos
+        fallbackToLocal: true
+      });
+
+      if (inferredCode) {
+        // Gera termos equivalentes baseados na descrição
+        const { expandedTerms } = await expandQueryForPncpSearch(trimmedQuery);
+
+        return {
+          type: inferredCode.type,
+          code: inferredCode.code,
+          description: inferredCode.description,
+          equivalentTerms: expandedTerms
+        } satisfies SelectedCatalogSearch;
+      }
+    } catch {
+      // Silencia erro e continua com busca textual normal
+    }
   }
 
-  exactMatches.sort((left, right) => right.score - left.score);
-  const bestMatch = exactMatches[0];
-
-  return {
-    type: bestMatch.type,
-    code: bestMatch.code,
-    description: bestMatch.description,
-    equivalentTerms: bestMatch.equivalentTerms ?? []
-  } satisfies SelectedCatalogSearch;
+  return null;
 }
 
 function hasCatalogTextEvidence(text: string, value: string | null | undefined) {
@@ -221,16 +293,33 @@ function buildCatalogExpandedQuery(
     return query ?? undefined;
   }
 
-  const groups = [
-    query,
-    String(catalog.code),
-    catalog.description,
-    catalog.equivalentTerms.slice(0, 8).join(" ")
-  ]
-    .map((value) => String(value ?? "").trim())
-    .filter(Boolean);
+  // Extrair apenas termos significativos da descrição do catálogo
+  const stopwords = new Set([
+    "de", "do", "da", "dos", "das", "em", "para", "por", "com", "sem",
+    "sobre", "uma", "uns", "umas", "que", "ou", "nao", "tipo",
+    "temporaria", "temporario", "cessao", "direitos", "aquisicao",
+    "contratacao", "prestacao", "servico", "servicos", "material",
+    "materiais", "fornecimento", "execucao", "objeto"
+  ]);
 
-  return [...new Set(groups)].join(", ");
+  const descriptionTerms = (catalog.description || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .split(/[\s,;\-\/]+/)
+    .filter(t => t.length >= 4 && !stopwords.has(t));
+
+  // Combina: query original + termos únicos da descrição + termos equivalentes
+  const allTerms = [
+    ...(query ? [query.trim()] : []),
+    ...descriptionTerms,
+    ...catalog.equivalentTerms.slice(0, 8)
+  ].filter(Boolean);
+
+  // Remove duplicatas mantendo a ordem
+  const uniqueTerms = [...new Set(allTerms)].slice(0, 8);
+
+  return uniqueTerms.join(", ");
 }
 
 type CatalogEvidence = {
@@ -618,15 +707,18 @@ function isExplicitRadarPersonalizationRequested(searchParams: URLSearchParams) 
 }
 
 function isExplicitDeterministicRerankRequested(searchParams: URLSearchParams) {
-  const explicitBoolean =
+  // Params dedicados ao rerank determinístico (true/false explícito)
+  const dedicatedBoolean =
     parseBooleanQuery(searchParams.get("deterministicRerank")) ??
-    parseBooleanQuery(searchParams.get("deterministic_rerank")) ??
-    parseBooleanQuery(searchParams.get("rerank"));
-  if (typeof explicitBoolean === "boolean") {
-    return explicitBoolean;
+    parseBooleanQuery(searchParams.get("deterministic_rerank"));
+  if (typeof dedicatedBoolean === "boolean") {
+    return dedicatedBoolean;
   }
 
-  return searchParams.get("rerank")?.trim().toLowerCase() === "deterministic";
+  // O param genérico ?rerank aceita valores nomeados; não interpreta "true"/"false"
+  // como determinístico pois isso conflita com semantic e causa ambiguidade.
+  const rerankValue = searchParams.get("rerank")?.trim().toLowerCase();
+  return rerankValue === "deterministic";
 }
 
 function isSemanticRerankRequested(searchParams: URLSearchParams) {
@@ -942,6 +1034,13 @@ export async function GET(request: Request) {
     userId = user.id;
     timer.mark("auth");
 
+    // Rate limiting
+    const identifier = getClientIdentifier(request, user.id);
+    const rateLimit = checkRateLimit(identifier, "radar");
+    if (!rateLimit.allowed) {
+      return rateLimitResponse(rateLimit);
+    }
+
     const { searchParams } = new URL(request.url);
     const rawUfs = [
       ...searchParams.getAll("uf"),
@@ -1181,6 +1280,8 @@ export async function GET(request: Request) {
         const itemControlNumbers = await searchRadarItemsByCatalogCode({
           catalogCode: String(selectedCatalog.code),
           catalogType: selectedCatalog.type,
+          catalogDescription: selectedCatalog.description,
+          catalogTerms: selectedCatalog.equivalentTerms,
           somenteAbertas: effectivePayload.somenteAbertas !== false,
           selectedUfs: effectiveUfs,
           selectedModalityIds: effectiveModalityIds,
@@ -1213,10 +1314,10 @@ export async function GET(request: Request) {
     }
 
     // ── Keyword fallback to RadarOpportunityItem ─────────────────────
-    // When the primary index/PNCP search returns 0 or very few results
-    // AND the user typed a keyword query, also search item descriptions
-    // directly. This catches opportunities where the keyword appears only
-    // inside items (e.g. "scanner", "notebook", "nobreak", "licenca").
+    // When the primary index/PNCP search returns 0 or very few results,
+    // also search item descriptions directly. This catches opportunities
+    // where the keyword appears only inside items (e.g. "scanner",
+    // "notebook", "nobreak", "licenca", or catalog descriptions).
     const KEYWORD_FALLBACK_THRESHOLD = 5;
     const phraseMatchedControlNumbers = new Set<string>();
     let itemKeywordSearchMeta: {
@@ -1225,17 +1326,22 @@ export async function GET(request: Request) {
       extraMerged: number;
       phraseMatched?: boolean;
     } = { searched: false, extraFound: 0, extraMerged: 0 };
-    if (
-      !selectedCatalog &&
-      result.total < KEYWORD_FALLBACK_THRESHOLD &&
-      (payload.query ?? effectivePayload.query)
-    ) {
-      const keywordTokens = (payload.query ?? effectivePayload.query ?? "")
+
+    // Busca nos itens quando: resultados poucos E (tem query OU tem catálogo selecionado)
+    const hasSearchableQuery = Boolean(payload.query ?? effectivePayload.query);
+    const shouldSearchItems = result.total < KEYWORD_FALLBACK_THRESHOLD && (hasSearchableQuery || selectedCatalog);
+
+    if (shouldSearchItems) {
+      // Se tem catálogo, usa termos da descrição do catálogo; senão usa a query
+      const rawTokenSource = selectedCatalog
+        ? (selectedCatalog.description + " " + selectedCatalog.equivalentTerms.join(" "))
+        : (payload.query ?? effectivePayload.query ?? "");
+      const keywordTokens = rawTokenSource
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "")
         .toLowerCase()
         .split(/[^a-z0-9]+/)
-        .filter((t) => t.length >= 3)
+        .filter((t) => t.length >= 4)
         .slice(0, 10);
       if (keywordTokens.length > 0) {
         const effectiveUfs = effectivePayload.ufs?.length
@@ -1345,7 +1451,13 @@ export async function GET(request: Request) {
     const responseItems = personalizationContext
       ? applyRadarPersonalizationToOpportunities(rankedItems, personalizationContext)
       : rankedItems;
-    const enrichedResponseItems = await Promise.all(responseItems.map(async (item) => {
+    // Enriquece cada item com decisão, fit, catálogo etc.
+    // Quando há selectedCatalog, cada item pode fazer uma query externa ao PNCP
+    // (resolveCatalogEvidenceWithPncpItems). Para evitar N+1 ilimitado, processamos
+    // em batches de 5 itens concorrentes — suficiente para não travar a resposta e
+    // não estourar conexões do PNCP.
+    const CATALOG_EVIDENCE_CONCURRENCY = 5;
+    async function enrichSingleItem(item: (typeof responseItems)[number]) {
       const rawAiRelevanceScore = rerankResult.scoreById[item.numeroControlePncp];
       const aiRelevanceScore =
         typeof rawAiRelevanceScore === "number" && Number.isFinite(rawAiRelevanceScore)
@@ -1411,7 +1523,15 @@ export async function GET(request: Request) {
         matchedAsPhrase: phraseMatchedControlNumbers.has(item.numeroControlePncp),
         ...enrichment
       };
-    }));
+    }
+
+    // Processa em batches para limitar concorrência de queries externas ao PNCP
+    const enrichedResponseItems: Awaited<ReturnType<typeof enrichSingleItem>>[] = [];
+    for (let i = 0; i < responseItems.length; i += CATALOG_EVIDENCE_CONCURRENCY) {
+      const batch = responseItems.slice(i, i + CATALOG_EVIDENCE_CONCURRENCY);
+      const batchResults = await Promise.all(batch.map(enrichSingleItem));
+      enrichedResponseItems.push(...batchResults);
+    }
     const shouldPrioritizePersonalization =
       Boolean(personalizationContext?.fitContext.hasSignals) &&
       !effectivePayload.query &&
@@ -1496,6 +1616,13 @@ export async function GET(request: Request) {
         : null;
     const responsePayload = {
       ...result,
+      stats: {
+        ...result.stats,
+        avgDecisionConfidence: decisionSummary.averageConfidence,
+        highConfidenceCount: decisionSummary.highConfidenceCount,
+        prioritizeCount: decisionSummary.actionDistribution.PRIORIZAR,
+        actionDistribution: decisionSummary.actionDistribution
+      },
       total: selectedCatalog ? responseItemsWithAnalysisState.length : result.total,
       items: responseItemsWithAnalysisState,
       selectedCatalog: selectedCatalog

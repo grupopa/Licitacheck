@@ -83,50 +83,50 @@ export default async function PrivacyPolicyPage() {
         <p>
           Cada tratamento é fundamentado em base legal específica, conforme o art. 7º da LGPD:
         </p>
-        <div className="mt-3 overflow-x-auto rounded-lg border border-[#E2E8F0]">
+        <div className="mt-3 overflow-x-auto rounded-lg border border-border">
           <table className="min-w-full text-sm">
             <thead className="bg-background">
               <tr>
-                <th className="px-4 py-2 text-left font-semibold text-[#1E293B]">Finalidade</th>
-                <th className="px-4 py-2 text-left font-semibold text-[#1E293B]">Base legal (LGPD)</th>
+                <th className="px-4 py-2 text-left font-semibold text-foreground">Finalidade</th>
+                <th className="px-4 py-2 text-left font-semibold text-foreground">Base legal (LGPD)</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F1F5F9]">
+            <tbody className="divide-y divide-border">
               <tr>
-                <td className="px-4 py-2 text-[#475569]">Criar, autenticar e proteger contas de usuários</td>
-                <td className="px-4 py-2 text-[#475569]">Execução de contrato (art. 7º, V)</td>
+                <td className="px-4 py-2 text-muted-foreground">Criar, autenticar e proteger contas de usuários</td>
+                <td className="px-4 py-2 text-muted-foreground">Execução de contrato (art. 7º, V)</td>
               </tr>
               <tr>
-                <td className="px-4 py-2 text-[#475569]">Prestar os serviços contratados (radar, análise, decisões assistidas, kanban)</td>
-                <td className="px-4 py-2 text-[#475569]">Execução de contrato (art. 7º, V)</td>
+                <td className="px-4 py-2 text-muted-foreground">Prestar os serviços contratados (radar, análise, decisões assistidas, kanban)</td>
+                <td className="px-4 py-2 text-muted-foreground">Execução de contrato (art. 7º, V)</td>
               </tr>
               <tr>
-                <td className="px-4 py-2 text-[#475569]">Processar documentos e arquivos enviados</td>
-                <td className="px-4 py-2 text-[#475569]">Execução de contrato (art. 7º, V)</td>
+                <td className="px-4 py-2 text-muted-foreground">Processar documentos e arquivos enviados</td>
+                <td className="px-4 py-2 text-muted-foreground">Execução de contrato (art. 7º, V)</td>
               </tr>
               <tr>
-                <td className="px-4 py-2 text-[#475569]">Comunicações transacionais (conta, segurança, cobrança)</td>
-                <td className="px-4 py-2 text-[#475569]">Execução de contrato (art. 7º, V)</td>
+                <td className="px-4 py-2 text-muted-foreground">Comunicações transacionais (conta, segurança, cobrança)</td>
+                <td className="px-4 py-2 text-muted-foreground">Execução de contrato (art. 7º, V)</td>
               </tr>
               <tr>
-                <td className="px-4 py-2 text-[#475569]">Cumprir obrigações legais, fiscais e regulatórias</td>
-                <td className="px-4 py-2 text-[#475569]">Obrigação legal ou regulatória (art. 7º, II)</td>
+                <td className="px-4 py-2 text-muted-foreground">Cumprir obrigações legais, fiscais e regulatórias</td>
+                <td className="px-4 py-2 text-muted-foreground">Obrigação legal ou regulatória (art. 7º, II)</td>
               </tr>
               <tr>
-                <td className="px-4 py-2 text-[#475569]">Registros de auditoria e segurança da informação</td>
-                <td className="px-4 py-2 text-[#475569]">Legítimo interesse (art. 7º, IX) e obrigação legal</td>
+                <td className="px-4 py-2 text-muted-foreground">Registros de auditoria e segurança da informação</td>
+                <td className="px-4 py-2 text-muted-foreground">Legítimo interesse (art. 7º, IX) e obrigação legal</td>
               </tr>
               <tr>
-                <td className="px-4 py-2 text-[#475569]">Envio de comunicações de marketing e conteúdo</td>
-                <td className="px-4 py-2 text-[#475569]">Consentimento (art. 7º, I) — opcional, revogável</td>
+                <td className="px-4 py-2 text-muted-foreground">Envio de comunicações de marketing e conteúdo</td>
+                <td className="px-4 py-2 text-muted-foreground">Consentimento (art. 7º, I) — opcional, revogável</td>
               </tr>
               <tr>
-                <td className="px-4 py-2 text-[#475569]">Personalização do radar com CNPJ/CNAE</td>
-                <td className="px-4 py-2 text-[#475569]">Consentimento (art. 7º, I) — opcional, revogável</td>
+                <td className="px-4 py-2 text-muted-foreground">Personalização do radar com CNPJ/CNAE</td>
+                <td className="px-4 py-2 text-muted-foreground">Consentimento (art. 7º, I) — opcional, revogável</td>
               </tr>
               <tr>
-                <td className="px-4 py-2 text-[#475569]">Analytics de uso da plataforma (PostHog)</td>
-                <td className="px-4 py-2 text-[#475569]">Consentimento (art. 7º, I) — opcional, revogável</td>
+                <td className="px-4 py-2 text-muted-foreground">Analytics de uso da plataforma (PostHog)</td>
+                <td className="px-4 py-2 text-muted-foreground">Consentimento (art. 7º, I) — opcional, revogável</td>
               </tr>
             </tbody>
           </table>
@@ -138,50 +138,50 @@ export default async function PrivacyPolicyPage() {
           Mantemos os dados pessoais pelo tempo necessário às finalidades declaradas ou conforme
           exigido por lei:
         </p>
-        <div className="mt-3 overflow-x-auto rounded-lg border border-[#E2E8F0]">
+        <div className="mt-3 overflow-x-auto rounded-lg border border-border">
           <table className="min-w-full text-sm">
             <thead className="bg-background">
               <tr>
-                <th className="px-4 py-2 text-left font-semibold text-[#1E293B]">Categoria de dado</th>
-                <th className="px-4 py-2 text-left font-semibold text-[#1E293B]">Prazo de retenção</th>
+                <th className="px-4 py-2 text-left font-semibold text-foreground">Categoria de dado</th>
+                <th className="px-4 py-2 text-left font-semibold text-foreground">Prazo de retenção</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F1F5F9]">
+            <tbody className="divide-y divide-border">
               <tr>
-                <td className="px-4 py-2 text-[#475569]">Dados de conta ativa</td>
-                <td className="px-4 py-2 text-[#475569]">Enquanto a conta estiver ativa</td>
+                <td className="px-4 py-2 text-muted-foreground">Dados de conta ativa</td>
+                <td className="px-4 py-2 text-muted-foreground">Enquanto a conta estiver ativa</td>
               </tr>
               <tr>
-                <td className="px-4 py-2 text-[#475569]">Sessões de autenticação</td>
-                <td className="px-4 py-2 text-[#475569]">30 dias ou até logout/expiração</td>
+                <td className="px-4 py-2 text-muted-foreground">Sessões de autenticação</td>
+                <td className="px-4 py-2 text-muted-foreground">30 dias ou até logout/expiração</td>
               </tr>
               <tr>
-                <td className="px-4 py-2 text-[#475569]">Tokens de verificação de e-mail</td>
-                <td className="px-4 py-2 text-[#475569]">24 horas</td>
+                <td className="px-4 py-2 text-muted-foreground">Tokens de verificação de e-mail</td>
+                <td className="px-4 py-2 text-muted-foreground">24 horas</td>
               </tr>
               <tr>
-                <td className="px-4 py-2 text-[#475569]">Tokens de redefinição de senha</td>
-                <td className="px-4 py-2 text-[#475569]">1 hora</td>
+                <td className="px-4 py-2 text-muted-foreground">Tokens de redefinição de senha</td>
+                <td className="px-4 py-2 text-muted-foreground">1 hora</td>
               </tr>
               <tr>
-                <td className="px-4 py-2 text-[#475569]">Documentos enviados pelo usuário</td>
-                <td className="px-4 py-2 text-[#475569]">Enquanto a análise/conta estiver ativa; excluídos com a conta</td>
+                <td className="px-4 py-2 text-muted-foreground">Documentos enviados pelo usuário</td>
+                <td className="px-4 py-2 text-muted-foreground">Enquanto a análise/conta estiver ativa; excluídos com a conta</td>
               </tr>
               <tr>
-                <td className="px-4 py-2 text-[#475569]">Registros de consentimento</td>
-                <td className="px-4 py-2 text-[#475569]">Enquanto necessário para comprovação legal (mínimo 5 anos)</td>
+                <td className="px-4 py-2 text-muted-foreground">Registros de consentimento</td>
+                <td className="px-4 py-2 text-muted-foreground">Enquanto necessário para comprovação legal (mínimo 5 anos)</td>
               </tr>
               <tr>
-                <td className="px-4 py-2 text-[#475569]">Solicitações de titulares (DSR)</td>
-                <td className="px-4 py-2 text-[#475569]">730 dias após encerramento da solicitação</td>
+                <td className="px-4 py-2 text-muted-foreground">Solicitações de titulares (DSR)</td>
+                <td className="px-4 py-2 text-muted-foreground">730 dias após encerramento da solicitação</td>
               </tr>
               <tr>
-                <td className="px-4 py-2 text-[#475569]">Logs de auditoria administrativa</td>
-                <td className="px-4 py-2 text-[#475569]">1 ano</td>
+                <td className="px-4 py-2 text-muted-foreground">Logs de auditoria administrativa</td>
+                <td className="px-4 py-2 text-muted-foreground">1 ano</td>
               </tr>
               <tr>
-                <td className="px-4 py-2 text-[#475569]">Dados após exclusão de conta</td>
-                <td className="px-4 py-2 text-[#475569]">Excluídos em até 30 dias, salvo obrigação legal</td>
+                <td className="px-4 py-2 text-muted-foreground">Dados após exclusão de conta</td>
+                <td className="px-4 py-2 text-muted-foreground">Excluídos em até 30 dias, salvo obrigação legal</td>
               </tr>
             </tbody>
           </table>
@@ -194,7 +194,7 @@ export default async function PrivacyPolicyPage() {
           funcionamento da plataforma. Cookies não essenciais — como os de análise (PostHog) e
           de funcionalidade — são utilizados apenas com a escolha registrada pelo usuário no
           banner de consentimento. Veja nossa{" "}
-          <a className="font-semibold text-blue-600 dark:text-blue-400" href="/politica-de-cookies">
+          <a className="font-semibold text-blue-600" href="/politica-de-cookies">
             Política de Cookies
           </a>{" "}
           para lista completa e detalhes de cada categoria.
@@ -206,46 +206,46 @@ export default async function PrivacyPolicyPage() {
           Compartilhamos dados com operadores e subprocessadores que viabilizam o serviço, sempre
           na medida mínima necessária e com controles contratuais adequados:
         </p>
-        <div className="mt-3 overflow-x-auto rounded-lg border border-[#E2E8F0]">
+        <div className="mt-3 overflow-x-auto rounded-lg border border-border">
           <table className="min-w-full text-sm">
             <thead className="bg-background">
               <tr>
-                <th className="px-4 py-2 text-left font-semibold text-[#1E293B]">Terceiro</th>
-                <th className="px-4 py-2 text-left font-semibold text-[#1E293B]">Finalidade</th>
-                <th className="px-4 py-2 text-left font-semibold text-[#1E293B]">Dados compartilhados</th>
-                <th className="px-4 py-2 text-left font-semibold text-[#1E293B]">País</th>
+                <th className="px-4 py-2 text-left font-semibold text-foreground">Terceiro</th>
+                <th className="px-4 py-2 text-left font-semibold text-foreground">Finalidade</th>
+                <th className="px-4 py-2 text-left font-semibold text-foreground">Dados compartilhados</th>
+                <th className="px-4 py-2 text-left font-semibold text-foreground">País</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F1F5F9]">
+            <tbody className="divide-y divide-border">
               <tr>
-                <td className="px-4 py-2 text-[#475569]">Google Cloud (hospedagem)</td>
-                <td className="px-4 py-2 text-[#475569]">Infraestrutura e banco de dados</td>
-                <td className="px-4 py-2 text-[#475569]">Todos os dados em repouso</td>
-                <td className="px-4 py-2 text-[#475569]">Brasil (São Paulo)</td>
+                <td className="px-4 py-2 text-muted-foreground">Google Cloud (hospedagem)</td>
+                <td className="px-4 py-2 text-muted-foreground">Infraestrutura e banco de dados</td>
+                <td className="px-4 py-2 text-muted-foreground">Todos os dados em repouso</td>
+                <td className="px-4 py-2 text-muted-foreground">Brasil (São Paulo)</td>
               </tr>
               <tr>
-                <td className="px-4 py-2 text-[#475569]">Brevo (e-mail transacional)</td>
-                <td className="px-4 py-2 text-[#475569]">Envio de e-mails de conta e notificações</td>
-                <td className="px-4 py-2 text-[#475569]">E-mail de destino, assunto, corpo</td>
-                <td className="px-4 py-2 text-[#475569]">França / UE</td>
+                <td className="px-4 py-2 text-muted-foreground">Brevo (e-mail transacional)</td>
+                <td className="px-4 py-2 text-muted-foreground">Envio de e-mails de conta e notificações</td>
+                <td className="px-4 py-2 text-muted-foreground">E-mail de destino, assunto, corpo</td>
+                <td className="px-4 py-2 text-muted-foreground">França / UE</td>
               </tr>
               <tr>
-                <td className="px-4 py-2 text-[#475569]">PostHog (analytics)</td>
-                <td className="px-4 py-2 text-[#475569]">Análise de uso da plataforma</td>
-                <td className="px-4 py-2 text-[#475569]">Eventos de uso, páginas acessadas (sem dados pessoais identificáveis para visitantes)</td>
-                <td className="px-4 py-2 text-[#475569]">EUA / EU (opcional)</td>
+                <td className="px-4 py-2 text-muted-foreground">PostHog (analytics)</td>
+                <td className="px-4 py-2 text-muted-foreground">Análise de uso da plataforma</td>
+                <td className="px-4 py-2 text-muted-foreground">Eventos de uso, páginas acessadas (sem dados pessoais identificáveis para visitantes)</td>
+                <td className="px-4 py-2 text-muted-foreground">EUA / EU (opcional)</td>
               </tr>
               <tr>
-                <td className="px-4 py-2 text-[#475569]">Asaas / Stripe (pagamentos)</td>
-                <td className="px-4 py-2 text-[#475569]">Processamento de cobranças e assinaturas</td>
-                <td className="px-4 py-2 text-[#475569]">E-mail de cobrança, CNPJ, valor</td>
-                <td className="px-4 py-2 text-[#475569]">Brasil / EUA</td>
+                <td className="px-4 py-2 text-muted-foreground">Asaas / Stripe (pagamentos)</td>
+                <td className="px-4 py-2 text-muted-foreground">Processamento de cobranças e assinaturas</td>
+                <td className="px-4 py-2 text-muted-foreground">E-mail de cobrança, CNPJ, valor</td>
+                <td className="px-4 py-2 text-muted-foreground">Brasil / EUA</td>
               </tr>
               <tr>
-                <td className="px-4 py-2 text-[#475569]">Provedores de IA (OpenAI, Gemini, Groq)</td>
-                <td className="px-4 py-2 text-[#475569]">Processamento de textos de editais para análise</td>
-                <td className="px-4 py-2 text-[#475569]">Textos extraídos de documentos (sem dados pessoais quando possível)</td>
-                <td className="px-4 py-2 text-[#475569]">EUA</td>
+                <td className="px-4 py-2 text-muted-foreground">Provedores de IA (OpenAI, Gemini, Groq)</td>
+                <td className="px-4 py-2 text-muted-foreground">Processamento de textos de editais para análise</td>
+                <td className="px-4 py-2 text-muted-foreground">Textos extraídos de documentos (sem dados pessoais quando possível)</td>
+                <td className="px-4 py-2 text-muted-foreground">EUA</td>
               </tr>
             </tbody>
           </table>
@@ -334,7 +334,7 @@ export default async function PrivacyPolicyPage() {
         />
         <p>
           Para comunicar suspeita de incidente ou vulnerabilidade, entre em contato com:{" "}
-          <a className="font-semibold text-blue-600 dark:text-blue-400" href={`mailto:${publicContactEmail}`}>
+          <a className="font-semibold text-blue-600" href={`mailto:${publicContactEmail}`}>
             {publicContactEmail}
           </a>
           .
@@ -352,13 +352,13 @@ export default async function PrivacyPolicyPage() {
         </p>
         <p>
           E-mail:{" "}
-          <a className="font-semibold text-blue-600 dark:text-blue-400" href={`mailto:${publicContactEmail}`}>
+          <a className="font-semibold text-blue-600" href={`mailto:${publicContactEmail}`}>
             {publicContactEmail}
           </a>
         </p>
         <p>
           Canal de solicitações LGPD:{" "}
-          <a className="font-semibold text-blue-600 dark:text-blue-400" href="/account/privacy">
+          <a className="font-semibold text-blue-600" href="/account/privacy">
             Centro de Privacidade (usuários autenticados)
           </a>
         </p>

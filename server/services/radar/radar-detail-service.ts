@@ -376,7 +376,7 @@ export async function getRadarOpportunityByControl(
         `https://pncp.gov.br/api/consulta/v1/orgaos/${parsedControl.cnpj}/compras/${parsedControl.ano}/${parsedControl.sequencial}`,
         {
           provider: "pncp-radar",
-          timeoutMs: 15_000
+          timeoutMs: 10_000
         }
       ).catch((error) => {
         radarLogger.warn("PNCP detail endpoint failed for radar detail page. Will try fallbacks.", {
@@ -412,15 +412,20 @@ export async function getRadarOpportunityByControl(
   }).catch(() => null);
 
   const [detailFromApi, indexed] = await Promise.all([detailPromise, indexedPromise]);
-  detail = detailFromApi;
 
-  if (!detail && indexed) {
+  // Prefer the local index (fast, always available) over the external API (fragile).
+  if (indexed) {
     const effectiveParsedControl = parsedControl ?? {
       cnpj: indexed.cnpj ?? control,
       ano: String(indexed.anoCompra ?? ""),
       sequencial: String(indexed.sequencialCompra ?? "")
     };
     detail = mapIndexedOpportunityToPurchaseDetail(indexed, effectiveParsedControl);
+  }
+
+  // Only hit the PNCP API if the index has nothing.
+  if (!detail) {
+    detail = detailFromApi;
   }
 
   if (!detail && parsedControl) {
@@ -440,6 +445,53 @@ export async function getRadarOpportunityByControl(
       radarLogger.warn("PNCP search fallback also failed.", {
         numeroControlePncp: control,
         fallbackError
+      });
+    }
+  }
+
+  // Fallback: try to construct a minimal detail from the index data that may
+  // have been persisted by the AI Lab search route in the background.
+  if (!detail) {
+    try {
+      const fallbackIndexed = await prisma.radarOpportunityIndex.findUnique({
+        where: { numeroControlePncp: control },
+        select: {
+          numeroControlePncp: true,
+          anoCompra: true,
+          sequencialCompra: true,
+          procurementNumber: true,
+          processo: true,
+          objetoCompra: true,
+          modalidadeNome: true,
+          valorTotalEstimado: true,
+          dataPublicacaoPncp: true,
+          dataAberturaProposta: true,
+          dataEncerramentoProposta: true,
+          situacaoCompraNome: true,
+          linkSistemaOrigem: true,
+          linkProcessoEletronico: true,
+          cnpj: true,
+          agency: true,
+          uf: true,
+          city: true
+        }
+      });
+      if (fallbackIndexed) {
+        const effectiveParsedControl = parsedControl ?? {
+          cnpj: fallbackIndexed.cnpj ?? control,
+          ano: String(fallbackIndexed.anoCompra ?? ""),
+          sequencial: String(fallbackIndexed.sequencialCompra ?? "")
+        };
+        detail = mapIndexedOpportunityToPurchaseDetail(fallbackIndexed, effectiveParsedControl);
+        warnings.push("Detalhes construidos a partir do indice local. Fontes externas indisponiveis no momento.");
+        radarLogger.info("Detail recovered from index fallback.", {
+          numeroControlePncp: control
+        });
+      }
+    } catch (fallbackIndexError) {
+      radarLogger.warn("Index fallback also failed.", {
+        numeroControlePncp: control,
+        fallbackIndexError
       });
     }
   }

@@ -4,7 +4,8 @@ import { getSecurityHeaderEntries } from "./lib/security/http-security";
 
 const ignoreBuildTypeErrors =
   (process.env.NEXT_BUILD_IGNORE_TYPE_ERRORS ?? "false").toLowerCase() === "true";
-const isProduction = process.env.NODE_ENV === "production";
+const isProduction =
+  process.env.NODE_ENV === "production" && process.env.ALLOW_INSECURE_HTTP !== "true";
 const defaultMaxUploadFileSizeBytes = 25 * 1024 * 1024;
 const defaultMaxUploadFilesPerRequest = 5;
 const configuredMaxUploadFileSizeBytes = Number(
@@ -32,7 +33,17 @@ const nextConfig: NextConfig = {
   typedRoutes: true,
   compress: true,
   poweredByHeader: false,
-  allowedDevOrigins: ["192.168.0.68", "localhost"],
+  allowedDevOrigins: ["192.168.0.68"],
+  webpack: (config, { isServer }) => {
+    if (!isServer) {
+      config.resolve = config.resolve ?? {};
+      config.resolve.fallback = {
+        ...(config.resolve.fallback ?? {}),
+        crypto: false,
+      };
+    }
+    return config;
+  },
   images: {
     formats: ["image/avif", "image/webp"],
     qualities: [75, 100],

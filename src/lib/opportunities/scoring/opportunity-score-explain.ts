@@ -35,6 +35,7 @@ export function resolveRecommendationLevel(input: {
 
   if (input.isHardBlock) return "monitor";
 
+  // Explicit negative keyword match → definitely out of profile (threshold 40)
   if (
     input.matchedNegativeCount > 0 &&
     input.matchedPositiveCount === 0 &&
@@ -55,6 +56,12 @@ export function resolveRecommendationLevel(input: {
     return "monitor";
   }
 
+  // Raise threshold to avoid mid-range scores (50-70) being classified as out_of_profile.
+  // Previously 42 was too permissive; 50 requires genuine low compatibility.
+  if (input.commercialFitScore < 50 && input.matchedPositiveCount === 0) {
+    return "out_of_profile";
+  }
+
   if (input.qualificationRiskScore < 58 || input.deadlineFeasibilityScore < 58) {
     return "review_restrictions";
   }
@@ -65,10 +72,6 @@ export function resolveRecommendationLevel(input: {
 
   if (input.licitaScore >= 82 && input.qualificationRiskScore >= 72 && input.deadlineFeasibilityScore >= 72) {
     return "high_priority";
-  }
-
-  if (input.commercialFitScore < 42 && input.matchedPositiveCount === 0) {
-    return "out_of_profile";
   }
 
   return "review_restrictions";

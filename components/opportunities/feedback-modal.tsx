@@ -35,14 +35,14 @@ export function FeedbackModal({
         role="dialog"
         aria-modal="true"
         aria-label="Registrar resultado da licitação"
-        className="w-full max-w-md overflow-hidden rounded-2xl border border-white/10 bg-[bg-slate-950 dark:bg-slate-950] shadow-2xl"
+        className="w-full max-w-md overflow-hidden rounded-2xl border border-border bg-card shadow-2xl"
       >
-        <div className="flex items-start justify-between gap-3 border-b border-white/10 px-5 py-4">
+        <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-300">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
               Finalizar licitação
             </p>
-            <h3 className="mt-1 line-clamp-2 text-sm font-semibold leading-5 text-white">
+            <h3 className="mt-1 line-clamp-2 text-sm font-semibold leading-5 text-foreground">
               {itemName}
             </h3>
           </div>
@@ -50,14 +50,14 @@ export function FeedbackModal({
             type="button"
             onClick={onSkip}
             aria-label="Fechar"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/10 text-slate-400 hover:bg-card/[0.05] hover:text-white"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-border text-muted-foreground hover:bg-muted/50 hover:text-foreground"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <div className="px-5 py-4">
-          <p className="text-sm text-slate-400">Qual foi o resultado desta licitação?</p>
+          <p className="text-sm text-muted-foreground">Qual foi o resultado desta licitação?</p>
 
           <div className="mt-3 grid grid-cols-2 gap-2">
             {FEEDBACK_OPTIONS.map((option) => (
@@ -69,7 +69,7 @@ export function FeedbackModal({
                   "flex flex-col rounded-xl border px-3 py-3 text-left transition-colors",
                   selected === option.result
                     ? option.activeClass
-                    : `${option.accent} bg-card/[0.03] text-slate-300 hover:bg-card/[0.06]`
+                    : `${option.accent} bg-muted/30 text-muted-foreground hover:bg-muted/50`
                 )}
               >
                 <span className="flex items-center gap-1.5 text-sm font-semibold">
@@ -89,7 +89,7 @@ export function FeedbackModal({
 
           {selected && selected !== "NAO_PARTICIPOU" ? (
             <div className="mt-3">
-              <label className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+              <label className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
                 Observação (opcional)
               </label>
               <textarea
@@ -98,18 +98,18 @@ export function FeedbackModal({
                 maxLength={500}
                 rows={2}
                 placeholder="Ex: Perdemos por preço, exigência técnica impediu participação..."
-                className="mt-1.5 w-full resize-none rounded-xl border border-white/10 bg-[bg-gray-900 dark:bg-gray-950] px-3 py-2.5 text-xs text-slate-200 outline-none placeholder:text-slate-600 focus:border-blue-400/60"
+                className="mt-1.5 w-full resize-none rounded-xl border border-border bg-card px-3 py-2.5 text-xs text-foreground outline-none placeholder:text-slate-600 focus:border-primary"
               />
             </div>
           ) : null}
         </div>
 
-        <div className="flex items-center gap-2 border-t border-white/10 px-5 py-4">
+        <div className="flex items-center gap-2 border-t border-border px-5 py-4">
           <Button
             type="button"
             disabled={!selected || submitting}
             onClick={handleSubmit}
-            className="h-10 flex-1 rounded-xl bg-blue-600 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
+            className="h-10 flex-1 rounded-xl bg-blue-600 text-sm font-semibold text-foreground hover:bg-blue-500 disabled:opacity-50"
           >
             {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
             Registrar resultado
@@ -118,7 +118,7 @@ export function FeedbackModal({
             type="button"
             variant="outline"
             onClick={onSkip}
-            className="h-10 rounded-xl border-white/10 bg-card/[0.03] text-sm font-semibold text-slate-300 hover:bg-card/[0.08]"
+            className="h-10 rounded-xl border-border bg-muted/30 text-sm font-semibold text-muted-foreground hover:bg-muted/60"
           >
             Pular
           </Button>

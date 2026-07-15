@@ -205,16 +205,29 @@ export async function fetchRadarIntegratedSearchPage(input: {
     } catch (error) {
       lastError = error;
 
-      if (isRadarRateLimitError(error) && attempt <= radarRateLimitRetryAttempts) {
-        const backoffMs = getRadarRateLimitBackoffMs(error, attempt);
-        pncpLogger.warn("PNCP integrated search rate-limited. Retrying page.", {
+      const isRetryable =
+        isRadarRateLimitError(error) ||
+        (error instanceof TypeError && error.message.includes("fetch failed")) ||
+        (error instanceof Error && (
+          error.name === "ECONNRESET" ||
+          error.name === "ECONNREFUSED" ||
+          error.name === "ETIMEDOUT" ||
+          error.message.includes("fetch failed")
+        ));
+
+      if (isRetryable && attempt <= radarRateLimitRetryAttempts) {
+        const backoffMs = isRadarRateLimitError(error)
+          ? getRadarRateLimitBackoffMs(error, attempt)
+          : Math.min(radarRateLimitBackoffMaxMs, 1000 * 2 ** Math.max(0, attempt - 1));
+        pncpLogger.warn("PNCP integrated search failed. Retrying page.", {
           somenteAbertas: input.somenteAbertas,
           selectedUfs: input.selectedUfs,
           selectedModalityIds: input.selectedModalityIds,
           page: input.page,
           pageSize: input.pageSize,
           attempt,
-          backoffMs
+          backoffMs,
+          errorName: error instanceof Error ? error.name : "unknown"
         });
         await delay(backoffMs);
         continue;

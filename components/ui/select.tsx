@@ -17,7 +17,7 @@ export function SelectTrigger({
   return (
     <SelectPrimitive.Trigger
       className={cn(
-        "flex h-11 w-full items-center justify-between rounded-xl border border-input/90 bg-card px-3.5 text-sm shadow-sm outline-none transition focus:border-primary/45 focus:ring-2 focus:ring-ring/20",
+        "flex h-10 w-full items-center justify-between rounded-xl border border-border bg-card px-3.5 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-ring",
         className
       )}
       {...props}
@@ -39,7 +39,7 @@ export function SelectContent({
     <SelectPrimitive.Portal>
       <SelectPrimitive.Content
         className={cn(
-          "z-50 min-w-[8rem] rounded-xl border border-border/80 bg-card/95 p-1.5 shadow-soft backdrop-blur-xl",
+          "z-50 min-w-[8rem] rounded-xl border border-border bg-card p-1.5 shadow-lg",
           className
         )}
         {...props}
@@ -58,14 +58,14 @@ export function SelectItem({
   return (
     <SelectPrimitive.Item
       className={cn(
-        "relative flex cursor-default select-none items-center rounded-2xl py-2.5 pl-9 pr-3 text-sm outline-none data-[highlighted]:bg-slate-100",
+        "relative flex cursor-default select-none items-center rounded-lg py-2.5 pl-9 pr-3 text-sm text-foreground outline-none data-[highlighted]:bg-accent",
         className
       )}
       {...props}
     >
       <span className="absolute left-3 flex h-3.5 w-3.5 items-center justify-center">
         <SelectPrimitive.ItemIndicator>
-          <Check className="h-4 w-4" />
+          <Check className="h-4 w-4 text-muted-foreground" />
         </SelectPrimitive.ItemIndicator>
       </span>
       <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>

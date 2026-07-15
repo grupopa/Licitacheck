@@ -164,7 +164,7 @@ export default async function AnalysesPage() {
                     <StatusBadge status={analysis.status} />
                     <StatusBadge status={analysis.overallRisk} />
                     {analysis.analysisSnapshots.length > 0 ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-700/40 dark:bg-emerald-900/20 dark:text-emerald-400">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
                         <ShieldCheck className="h-3.5 w-3.5" />
                         Consolidada
                       </span>

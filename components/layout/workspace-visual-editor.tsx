@@ -331,7 +331,7 @@ export function WorkspaceVisualEditor({ enabled }: { enabled: boolean }) {
           Editar tela
         </Button>
       ) : (
-        <div className="w-[360px] rounded-2xl border border-[#CBD5E1] bg-card p-4 text-[#0F172A] shadow-2xl">
+        <div className="w-[360px] rounded-2xl border border-border bg-card p-4 text-foreground shadow-2xl">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
@@ -341,14 +341,14 @@ export function WorkspaceVisualEditor({ enabled }: { enabled: boolean }) {
             </div>
             <button
               type="button"
-              className="rounded-full p-2 text-muted-foreground hover:bg-[#F1F5F9]"
+              className="rounded-full p-2 text-muted-foreground hover:bg-muted"
               onClick={() => setIsEditing(false)}
             >
               <X className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="mt-4 rounded-xl border border-[#E2E8F0] bg-background px-3 py-2 text-xs text-[#475569]">
+          <div className="mt-4 rounded-xl border border-border bg-background px-3 py-2 text-xs text-muted-foreground">
             {selectedLabel}
           </div>
 
@@ -362,7 +362,7 @@ export function WorkspaceVisualEditor({ enabled }: { enabled: boolean }) {
             />
           </div>
 
-          {message ? <p className="mt-2 text-xs text-[#2563EB]">{message}</p> : null}
+          {message ? <p className="mt-2 text-xs text-primary">{message}</p> : null}
 
           <div className="mt-4 grid grid-cols-2 gap-2">
             <Button

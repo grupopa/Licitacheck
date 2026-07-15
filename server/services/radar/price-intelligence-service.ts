@@ -414,7 +414,7 @@ async function searchPncpHistoricalPrices(
         piLogger.warn("PNCP historical price search page failed.", { page, attempt, error });
 
         if (attempt <= PNCP_HISTORICAL_PAGE_RETRIES) {
-          await delay(200 * attempt);
+          await delay(2000 * attempt);
           continue;
         }
       }
@@ -427,6 +427,11 @@ async function searchPncpHistoricalPrices(
     if (Date.now() - searchStartedAt > MAX_SEARCH_DURATION_MS) {
       piLogger.info("PNCP historical price search stopping early due to time limit.", { query, page });
       break;
+    }
+
+    // Delay between pages to avoid PNCP rate limiting
+    if (page < maxPages) {
+      await delay(1500);
     }
   }
 

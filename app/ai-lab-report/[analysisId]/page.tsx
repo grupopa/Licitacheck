@@ -79,17 +79,17 @@ export default function AiLabReportPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#030712] flex items-center justify-center">
+      <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
           <Loader2 className="w-10 h-10 animate-spin text-indigo-400 mx-auto mb-4" />
-          <p className="text-gray-400 text-sm">Analisando edital...</p>
+          <p className="text-muted-foreground text-sm">Analisando edital...</p>
         </div>
       </div>
     );
   }
   if (error) {
     return (
-      <div className="min-h-screen bg-[#030712] flex items-center justify-center text-red-400 p-8 text-center">
+      <div className="min-h-screen bg-background flex items-center justify-center text-red-400 p-8 text-center">
         {error}
       </div>
     );
@@ -129,7 +129,7 @@ export default function AiLabReportPage() {
   );
 
   return (
-    <div className="min-h-screen bg-[#030712] text-gray-100 font-sans">
+    <div className="min-h-screen bg-background text-gray-800 font-sans">
       <div className="max-w-4xl mx-auto px-4 py-6 md:px-8 md:py-10 space-y-6">
 
         {/* ═══════════════════════════════════════════════════════════════════
@@ -156,7 +156,7 @@ export default function AiLabReportPage() {
                     <AlertTriangle className="h-6 w-6 text-amber-400" />
                   )}
                 </span>
-                <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-[0.18em] border ${
+                <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-[0.18em] border ${
                   isPositive
                     ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-300"
                     : isNegative
@@ -174,7 +174,7 @@ export default function AiLabReportPage() {
               </h1>
 
               {resumo && (
-                <p className="mt-3 text-sm md:text-base leading-relaxed text-gray-300 max-w-2xl">
+                <p className="mt-3 text-sm md:text-base leading-relaxed text-gray-600 max-w-2xl">
                   {resumo}
                 </p>
               )}
@@ -194,8 +194,8 @@ export default function AiLabReportPage() {
                   />
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-2xl font-bold text-white">{confianca}</span>
-                  <span className="text-[10px] text-gray-500 uppercase tracking-wider">confianca</span>
+                  <span className="text-2xl font-bold text-gray-800">{confianca}</span>
+                  <span className="text-xs text-gray-500 uppercase tracking-wider">confianca</span>
                 </div>
               </div>
             </div>
@@ -210,27 +210,27 @@ export default function AiLabReportPage() {
             <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.04] p-4">
               <div className="flex items-center gap-2 mb-2">
                 <Target className="h-4 w-4 text-emerald-400" />
-                <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-400">Melhor Oportunidade</span>
+                <span className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-400">Melhor Oportunidade</span>
               </div>
-              <p className="text-sm text-gray-200 leading-relaxed">{melhorOportunidade}</p>
+              <p className="text-sm text-gray-700 leading-relaxed">{melhorOportunidade}</p>
             </div>
           )}
           {maiorAmeaca && (
             <div className="rounded-2xl border border-red-500/20 bg-red-500/[0.04] p-4">
               <div className="flex items-center gap-2 mb-2">
                 <Shield className="h-4 w-4 text-red-400" />
-                <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-red-400">Maior Ameaca</span>
+                <span className="text-xs font-bold uppercase tracking-[0.16em] text-red-400">Maior Ameaca</span>
               </div>
-              <p className="text-sm text-gray-200 leading-relaxed">{maiorAmeaca}</p>
+              <p className="text-sm text-gray-700 leading-relaxed">{maiorAmeaca}</p>
             </div>
           )}
           {condicaoMinima && (
             <div className="rounded-2xl border border-amber-500/20 bg-amber-500/[0.04] p-4">
               <div className="flex items-center gap-2 mb-2">
                 <ShieldCheck className="h-4 w-4 text-amber-400" />
-                <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-amber-400">Condicao Minima</span>
+                <span className="text-xs font-bold uppercase tracking-[0.16em] text-amber-400">Condicao Minima</span>
               </div>
-              <p className="text-sm text-gray-200 leading-relaxed">{condicaoMinima}</p>
+              <p className="text-sm text-gray-700 leading-relaxed">{condicaoMinima}</p>
             </div>
           )}
         </section>
@@ -279,12 +279,12 @@ export default function AiLabReportPage() {
             PROXIMO PASSO (5 segundos)
             ═══════════════════════════════════════════════════════════════════ */}
         {(proximoPasso || fraseFinal) && (
-          <section className="rounded-2xl border border-white/10 bg-card/[0.03] p-5">
+          <section className="rounded-2xl border border-gray-200 bg-gray-50 p-5">
             <div className="flex items-center gap-2 mb-3">
               <Zap className="h-4 w-4 text-indigo-400" />
-              <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-indigo-400">Proximo Passo</span>
+              <span className="text-xs font-bold uppercase tracking-[0.16em] text-indigo-400">Proximo Passo</span>
             </div>
-            <p className="text-sm md:text-base text-gray-200 leading-relaxed">
+            <p className="text-sm md:text-base text-gray-700 leading-relaxed">
               {proximoPasso || fraseFinal}
             </p>
           </section>
@@ -301,7 +301,7 @@ export default function AiLabReportPage() {
             DADOS DO EDITAL + HABILITACAO (colapsado)
             ═══════════════════════════════════════════════════════════════════ */}
         <details className="group">
-          <summary className="cursor-pointer flex items-center gap-2 text-xs text-gray-500 hover:text-gray-300 py-2 select-none">
+          <summary className="cursor-pointer flex items-center gap-2 text-xs text-muted-foreground hover:text-gray-700 py-2 select-none">
             <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
             Dados do edital e documentos de habilitacao
           </summary>
@@ -321,7 +321,7 @@ export default function AiLabReportPage() {
             FOOTER: branding
             ═══════════════════════════════════════════════════════════════════ */}
         <footer className="pt-4 pb-8 text-center">
-          <p className="text-[10px] text-gray-600 uppercase tracking-[0.2em]">
+          <p className="text-xs text-muted-foreground uppercase tracking-[0.2em]">
             Analise gerada por LicitaCheck AI Lab
           </p>
         </footer>
@@ -348,8 +348,8 @@ function QuickData({ icon, label, value, color }: {
   };
   return (
     <div className={`rounded-xl border p-3 ${colors[color] || colors.indigo}`}>
-      <div className="flex items-center gap-1.5 mb-1 opacity-70">{icon}<span className="text-[10px] uppercase tracking-wider font-medium">{label}</span></div>
-      <p className="text-sm font-bold text-gray-100 truncate">{value}</p>
+      <div className="flex items-center gap-1.5 mb-1 opacity-70">{icon}<span className="text-xs uppercase tracking-wider font-medium">{label}</span></div>
+      <p className="text-sm font-bold text-gray-800 truncate">{value}</p>
     </div>
   );
 }
@@ -359,13 +359,13 @@ function RisksPanel({ items }: { items: string[] }) {
     <section className="rounded-2xl border border-red-500/20 bg-red-500/[0.03] p-5">
       <div className="flex items-center gap-2 mb-3">
         <AlertTriangle className="h-4 w-4 text-red-400" />
-        <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-red-400">
+        <span className="text-xs font-bold uppercase tracking-[0.16em] text-red-400">
           Riscos Identificados ({items.length})
         </span>
       </div>
       <div className="space-y-2">
         {items.slice(0, 5).map((item, i) => (
-          <div key={i} className="flex items-start gap-2.5 text-sm text-gray-300">
+          <div key={i} className="flex items-start gap-2.5 text-sm text-gray-700">
             <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-red-400 flex-shrink-0" />
             <span>{item}</span>
           </div>
@@ -393,15 +393,15 @@ function EditalDataGrid({ data }: { data: Record<string, any> }) {
     vigencia: "Vigencia",
   };
   return (
-    <div className="rounded-xl border border-white/10 bg-card/[0.03] p-4">
-      <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-gray-500 mb-3">Dados do Edital</p>
+    <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+      <p className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground mb-3">Dados do Edital</p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-2 gap-x-6">
         {Object.entries(data).map(([k, v]) => {
           if (!v) return null;
           return (
             <div key={k} className="flex items-start gap-2 py-1">
-              <span className="text-xs text-gray-500 min-w-[100px] capitalize">{fieldLabels[k] || k.replace(/_/g, " ")}</span>
-              <span className="text-sm text-gray-200">{typeof v === "string" ? v : JSON.stringify(v)}</span>
+              <span className="text-xs text-muted-foreground min-w-[100px] capitalize">{fieldLabels[k] || k.replace(/_/g, " ")}</span>
+              <span className="text-sm text-gray-700">{typeof v === "string" ? v : JSON.stringify(v)}</span>
             </div>
           );
         })}
@@ -412,11 +412,11 @@ function EditalDataGrid({ data }: { data: Record<string, any> }) {
 
 function HabilitacaoList({ items }: { items: string[] }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-card/[0.03] p-4">
-      <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-gray-500 mb-3">Documentos de Habilitacao</p>
+    <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+      <p className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground mb-3">Documentos de Habilitacao</p>
       <div className="space-y-1.5">
         {items.map((item, i) => (
-          <div key={i} className="flex items-start gap-2.5 text-sm text-gray-300">
+          <div key={i} className="flex items-start gap-2.5 text-sm text-gray-700">
             <CheckCircle2 className="h-3.5 w-3.5 text-blue-400 mt-0.5 flex-shrink-0" />
             <span>{item}</span>
           </div>
@@ -428,11 +428,11 @@ function HabilitacaoList({ items }: { items: string[] }) {
 
 function EntregasList({ items }: { items: string[] }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-card/[0.03] p-4">
-      <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-gray-500 mb-3">Itens / Entregas</p>
+    <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+      <p className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground mb-3">Itens / Entregas</p>
       <div className="space-y-1.5">
         {items.slice(0, 10).map((item, i) => (
-          <div key={i} className="flex items-start gap-2.5 text-sm text-gray-300">
+          <div key={i} className="flex items-start gap-2.5 text-sm text-gray-700">
             <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-indigo-400 flex-shrink-0" />
             <span>{item}</span>
           </div>
@@ -466,14 +466,14 @@ function FullReportAccordion({ report, executive, final, data }: {
 
   return (
     <details className="group">
-      <summary className="cursor-pointer flex items-center gap-2 text-xs text-gray-500 hover:text-gray-300 py-2 select-none">
+      <summary className="cursor-pointer flex items-center gap-2 text-xs text-muted-foreground hover:text-gray-700 py-2 select-none">
         <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
         Relatório completo
       </summary>
       <div className="mt-3 space-y-4">
         {sections.map((section) => (
-          <div key={section.title} className="rounded-xl border border-white/10 bg-card/[0.03] p-4">
-            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-gray-500 mb-3">{section.title}</p>
+          <div key={section.title} className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground mb-3">{section.title}</p>
             <div className="space-y-2">
               {Object.entries(section.data).filter(([, v]) => v).map(([k, v]) => (
                 <ReportField key={k} label={k} value={v} />
@@ -484,7 +484,7 @@ function FullReportAccordion({ report, executive, final, data }: {
         {Array.isArray(report.fontes_utilizadas) && report.fontes_utilizadas.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {report.fontes_utilizadas.map((src: any, i: number) => (
-              <span key={i} className="px-2.5 py-1 rounded-lg text-xs font-medium bg-gray-800 text-gray-400 border border-gray-700">
+              <span key={i} className="px-2.5 py-1 rounded-lg text-xs font-medium bg-gray-100 text-gray-600 border border-gray-300">
                 {src.nome || src.url || `Fonte ${i + 1}`}
               </span>
             ))}
@@ -510,8 +510,8 @@ function ReportField({ label, value }: { label: string; value: unknown }) {
   if (typeof value === "string") {
     return (
       <div className="flex items-start gap-2 py-1">
-        <span className="text-xs text-gray-500 min-w-[120px] capitalize">{displayLabel}</span>
-        <span className="text-sm text-gray-200">{value}</span>
+        <span className="text-xs text-muted-foreground min-w-[120px] capitalize">{displayLabel}</span>
+        <span className="text-sm text-gray-700">{value}</span>
       </div>
     );
   }
@@ -520,8 +520,8 @@ function ReportField({ label, value }: { label: string; value: unknown }) {
   if (typeof value === "boolean" || typeof value === "number") {
     return (
       <div className="flex items-start gap-2 py-1">
-        <span className="text-xs text-gray-500 min-w-[120px] capitalize">{displayLabel}</span>
-        <span className="text-sm text-gray-200">{String(value)}</span>
+        <span className="text-xs text-muted-foreground min-w-[120px] capitalize">{displayLabel}</span>
+        <span className="text-sm text-gray-700">{String(value)}</span>
       </div>
     );
   }
@@ -534,11 +534,11 @@ function ReportField({ label, value }: { label: string; value: unknown }) {
     if (typeof value[0] === "string") {
       return (
         <div className="py-1">
-          <span className="text-xs text-gray-500 capitalize">{displayLabel}</span>
+          <span className="text-xs text-muted-foreground capitalize">{displayLabel}</span>
           <ul className="mt-1 space-y-1 pl-3">
             {value.map((item, i) => (
-              <li key={i} className="flex items-start gap-2 text-sm text-gray-300">
-                <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-gray-600 flex-shrink-0" />
+              <li key={i} className="flex items-start gap-2 text-sm text-gray-700">
+                <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-gray-400 flex-shrink-0" />
                 {item}
               </li>
             ))}
@@ -550,11 +550,11 @@ function ReportField({ label, value }: { label: string; value: unknown }) {
     // Array de objetos
     return (
       <div className="py-1">
-        <span className="text-xs text-gray-500 capitalize">{displayLabel} ({value.length})</span>
+        <span className="text-xs text-muted-foreground capitalize">{displayLabel} ({value.length})</span>
         <div className="mt-2 space-y-2">
           {value.map((item, i) => {
             if (!item || typeof item !== "object") {
-              return <p key={i} className="text-sm text-gray-300 pl-3">{String(item)}</p>;
+              return <p key={i} className="text-sm text-gray-700 pl-3">{String(item)}</p>;
             }
             const obj = item as Record<string, unknown>;
             const title = String(obj.nome || obj.documento || obj.descricao || obj.titulo || obj.name || obj.lei || obj.texto || "");
@@ -566,13 +566,13 @@ function ReportField({ label, value }: { label: string; value: unknown }) {
             const consequence = obj.consequenciaAusencia || obj.risco_se_nao_apresentar;
 
             return (
-              <div key={i} className="rounded-lg border border-white/5 bg-white/[0.02] p-3">
+              <div key={i} className="rounded-lg border border-gray-200 bg-white p-3">
                 <div className="flex items-start justify-between gap-2">
-                  <p className="text-sm font-medium text-gray-200">
+                  <p className="text-sm font-medium text-gray-800">
                     {title || `Item ${i + 1}`}
                   </p>
                   {risk ? (
-                    <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${
+                    <span className={`text-xs font-bold uppercase px-1.5 py-0.5 rounded ${
                       String(risk).toUpperCase() === "ALTO" ? "bg-red-500/20 text-red-400" :
                       String(risk).toUpperCase() === "MEDIO" ? "bg-amber-500/20 text-amber-400" :
                       "bg-emerald-500/20 text-emerald-400"
@@ -583,17 +583,17 @@ function ReportField({ label, value }: { label: string; value: unknown }) {
                 </div>
                 <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5">
                   {subtitle ? (
-                    <span className="text-xs text-gray-500">{String(subtitle)}</span>
+                    <span className="text-xs text-muted-foreground">{String(subtitle)}</span>
                   ) : null}
                   {urgency ? (
-                    <span className="text-xs text-gray-500">⏱ {String(urgency).replace(/_/g, " ")}</span>
+                    <span className="text-xs text-muted-foreground">⏱ {String(urgency).replace(/_/g, " ")}</span>
                   ) : null}
                   {cost && String(cost) !== "Não especificado" ? (
-                    <span className="text-xs text-gray-500">💰 {String(cost)}</span>
+                    <span className="text-xs text-muted-foreground">💰 {String(cost)}</span>
                   ) : null}
                 </div>
                 {obs ? (
-                  <p className="mt-1 text-xs text-gray-400">{String(obs)}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{String(obs)}</p>
                 ) : null}
                 {consequence && String(consequence) !== "Risco não identificado no edital analisado." ? (
                   <p className="mt-0.5 text-xs text-red-400/80">⚠ {String(consequence)}</p>
@@ -610,12 +610,12 @@ function ReportField({ label, value }: { label: string; value: unknown }) {
   if (value && typeof value === "object") {
     return (
       <div className="py-1">
-        <span className="text-xs text-gray-500 capitalize">{displayLabel}</span>
+        <span className="text-xs text-muted-foreground capitalize">{displayLabel}</span>
         <div className="mt-1 pl-3 space-y-1">
           {Object.entries(value as Record<string, unknown>).filter(([, v]) => v).map(([k, v]) => (
             <div key={k} className="flex items-start gap-2 text-sm">
-              <span className="text-xs text-gray-500 min-w-[100px] capitalize">{k.replace(/_/g, " ")}</span>
-              <span className="text-gray-300">{typeof v === "string" ? v : JSON.stringify(v)}</span>
+              <span className="text-xs text-muted-foreground min-w-[100px] capitalize">{k.replace(/_/g, " ")}</span>
+              <span className="text-gray-700">{typeof v === "string" ? v : JSON.stringify(v)}</span>
             </div>
           ))}
         </div>

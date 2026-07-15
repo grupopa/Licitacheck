@@ -65,7 +65,7 @@ export function AddRecommendedOpportunityButton({
       onClick={() => void handleAddToMyBiddings()}
     >
       {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-      {loading ? "Adicionando..." : "Adicionar às Minhas Licitações"}
+      {loading ? "Adicionando..." : "Incluir no pipeline"}
     </Button>
   );
 }

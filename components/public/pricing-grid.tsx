@@ -6,7 +6,7 @@ import { CheckCircle2, Sparkles } from "lucide-react";
 import { SubscribePlanButton } from "@/components/public/subscribe-plan-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { getPlanLinkedCnpjLimit, MAX_SELF_SERVICE_LINKED_CNPJS } from "@/lib/constants";
 import { formatCurrencyBRL } from "@/lib/format";
 import {
@@ -186,7 +186,7 @@ export function PricingGrid({
         <div
           className={`flex w-full max-w-md flex-col items-center gap-3 rounded-full border p-1.5 sm:w-auto sm:flex-row ${
             isDark
-              ? "border-[#334155] bg-[#0A1428]/80"
+              ? "border-[#334155] bg-slate-950/80"
               : "border-slate-200 bg-card/85 shadow-[0_20px_50px_-35px_rgba(15,23,42,0.65)]"
           }`}
         >
@@ -205,8 +205,8 @@ export function PricingGrid({
                         ? "bg-card text-[#0B1220] shadow-sm"
                         : "bg-slate-950 text-white shadow-sm"
                       : isDark
-                        ? "text-[#CBD5E1] hover:bg-card/5"
-                        : "text-muted-foreground hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-card/10"
+                        ? "text-foreground hover:bg-card/5"
+                        : "text-muted-foreground hover:bg-slate-100"
                   }`}
                   aria-pressed={isActive}
                 >
@@ -220,7 +220,7 @@ export function PricingGrid({
               className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${
                 isDark
                   ? "bg-amber-500 text-slate-950"
-                  : "bg-[#FEF3C7] text-amber-700 dark:text-amber-300"
+                  : "bg-warning/10 text-amber-700"
               }`}
             >
               Economize 2 meses
@@ -229,263 +229,270 @@ export function PricingGrid({
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2 2xl:grid-cols-4">
+        <div className="grid gap-6 lg:grid-cols-2 2xl:grid-cols-4">
         {plans.map((plan) => {
           const isFeatured = plan.key === "PRO";
           const isCurrent = currentPlanKey === plan.key;
           const isPaidPlan = plan.key !== "FREE_TRIAL";
           const ctaLabel = getPlanCtaLabel(plan.key);
           const displayPrice = getPlanDisplayPrice(plan, billingCycle);
+
           const cardClassName = isFeatured
             ? isDark
-              ? "border-[#3B82F6]/40 bg-gradient-to-b from-[#0A1732] to-[#081225] text-foreground shadow-[0_28px_70px_-36px_rgba(2,6,23,0.95)]"
-              : "border-slate-900 bg-slate-950 text-white shadow-[0_28px_70px_-36px_rgba(15,23,42,0.78)]"
+              ? "border-blue-500/30 bg-gradient-to-b from-[#0C1A3D] to-[#060E1F] text-foreground shadow-[0_0_0_1px_rgba(59,130,246,0.15),0_28px_70px_-36px_rgba(2,6,23,0.95)]"
+              : "border-slate-900 bg-slate-950 text-white shadow-[0_0_0_1px_rgba(15,23,42,0.08),0_28px_70px_-36px_rgba(15,23,42,0.78)]"
             : isDark
-              ? "border-[#23324A] bg-[#0A1428] text-[#E2E8F0] shadow-[0_24px_60px_-42px_rgba(2,6,23,0.95)]"
-              : "surface-strong text-card-foreground";
+              ? "border-border bg-[#0B1222] text-[#E2E8F0] shadow-[0_0_0_1px_rgba(30,41,59,0.5),0_24px_60px_-42px_rgba(2,6,23,0.95)]"
+              : "border-slate-200 bg-white text-card-foreground shadow-[0_0_0_1px_rgba(15,23,42,0.04),0_1px_3px_rgba(15,23,42,0.06),0_20px_50px_-35px_rgba(15,23,42,0.12)]";
 
           return (
             <Card
               key={plan.key}
-              className={`relative flex h-full min-w-0 flex-col overflow-hidden ${cardClassName}`}
+              className={`relative flex h-full min-w-0 flex-col rounded-2xl transition-all duration-300 hover:-translate-y-1 ${cardClassName}`}
             >
-            {isFeatured ? (
-              <div className="absolute right-4 top-4">
-                <Badge
-                  className={`gap-1 rounded-full px-3 py-1 ${
-                    isDark
-                      ? "bg-[#1E3A8A]/45 text-[#DBEAFE]"
-                      : "bg-card/10 text-white"
-                  }`}
-                >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Mais escolhido
-                </Badge>
-              </div>
-            ) : null}
-
-            <CardHeader className="space-y-5 pb-3 max-sm:p-5">
-              <div>
-                <p
-                  className={`text-[11px] font-semibold uppercase tracking-[0.2em] ${
-                    isFeatured
-                      ? isDark
-                        ? "text-blue-400 dark:text-blue-300"
-                        : "text-slate-300"
-                      : isDark
-                        ? "text-[#94A3B8]"
-                        : "text-muted-foreground"
-                  }`}
-                >
-                  Plano
-                </p>
-                <CardTitle
-                  className={`mt-2 text-[1.8rem] leading-[1.08] tracking-tight sm:text-[2.05rem] ${
-                    isFeatured
-                      ? isDark
-                        ? "text-foreground"
-                        : "text-white"
-                      : isDark
-                        ? "text-[#E2E8F0]"
-                        : "text-card-foreground"
-                  }`}
-                >
-                  {plan.name}
-                </CardTitle>
-                <p
-                  className={`mt-2 text-[13px] leading-6 ${
-                    isFeatured
-                      ? isDark
-                        ? "text-[#BFDBFE]"
-                        : "text-slate-300"
-                      : isDark
-                        ? "text-[#94A3B8]"
-                        : "text-muted-foreground"
-                  }`}
-                >
-                  {getPlanIdealProfile(plan.key)}
-                </p>
-              </div>
-              <div>
-                <p
-                  className={`text-[1.9rem] font-semibold leading-none tracking-tight sm:text-[2.2rem] xl:text-[2.35rem] ${
-                    isFeatured
-                      ? isDark
-                        ? "text-foreground"
-                        : "text-white"
-                      : isDark
-                        ? "text-[#E2E8F0]"
-                        : "text-foreground"
-                  }`}
-                >
-                  {displayPrice.customPriceLabel ?? formatCurrencyBRL(displayPrice.priceCents ?? 0)}
-                </p>
-                <p
-                  className={`mt-2 text-[13px] font-medium uppercase tracking-[0.14em] ${
-                    isFeatured
-                      ? isDark
-                        ? "text-[#BFDBFE]"
-                        : "text-slate-300"
-                      : isDark
-                        ? "text-[#94A3B8]"
-                        : "text-muted-foreground"
-                  }`}
-                >
-                  {displayPrice.periodLabel}
-                </p>
-                {billingCycle === "annual" && plan.key !== "FREE_TRIAL" && plan.key !== "ENTERPRISE" ? (
-                  <div className="mt-4 space-y-2">
-                    {displayPrice.monthlyEquivalentCents ? (
-                      <p
-                        className={`text-sm font-medium ${
-                          isFeatured
-                            ? isDark
-                              ? "text-[#BFDBFE]"
-                              : "text-slate-300"
-                            : isDark
-                              ? "text-[#94A3B8]"
-                              : "text-muted-foreground"
-                        }`}
-                      >
-                        equivale a {formatCurrencyBRL(displayPrice.monthlyEquivalentCents)}/mês
-                      </p>
-                    ) : null}
-                    {displayPrice.annualSavingsCents && displayPrice.annualSavingsCents > 0 ? (
-                      <p
-                        className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
-                          isFeatured
-                            ? "bg-amber-500 hover:bg-amber-600 text-foreground"
-                            : isDark
-                              ? "bg-amber-500 hover:bg-amber-600 text-foreground"
-                              : "bg-[#FEF3C7] text-amber-700 dark:text-amber-300"
-                        }`}
-                      >
-                        Economize {formatCurrencyBRL(displayPrice.annualSavingsCents)} por ano
-                      </p>
-                    ) : null}
-                    {getAnnualPaymentLabel(plan.key) ? (
-                      <p
-                        className={`text-xs font-medium ${
-                          isFeatured
-                            ? isDark
-                              ? "text-[#BFDBFE]"
-                              : "text-slate-300"
-                            : isDark
-                              ? "text-[#94A3B8]"
-                              : "text-muted-foreground"
-                        }`}
-                      >
-                        {getAnnualPaymentLabel(plan.key)}
-                      </p>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
-              <p
-                className={`border-t pt-4 text-sm leading-7 ${
-                  isFeatured
-                    ? isDark
-                      ? "text-[#DBEAFE]"
-                      : "border-white/10 text-slate-300"
-                    : isDark
-                      ? "text-[#CBD5E1]"
-                      : "text-muted-foreground"
-                }`}
-              >
-                {plan.description}
-              </p>
-            </CardHeader>
-
-            <CardContent className="flex grow flex-col space-y-5 pt-2 max-sm:p-5 max-sm:pt-2">
-              <ul className="grow space-y-3">
-                {getPlanFeatures(plan).map((feature) => (
-                  <li
-                    key={feature}
-                    className={`flex items-start gap-3 rounded-[16px] px-3 py-2.5 ${
-                      isFeatured
-                        ? isDark
-                          ? "bg-[#0E1D3A] text-[#E2E8F0]"
-                          : "bg-card/5 text-slate-200"
-                        : isDark
-                          ? "bg-[#0F1D39] text-[#CBD5E1]"
-                          : "bg-secondary/35 text-muted-foreground"
+              {isFeatured ? (
+                <div className="absolute right-4 top-4 z-10">
+                  <Badge
+                    className={`gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+                      isDark
+                        ? "bg-blue-500/20 text-blue-300 ring-1 ring-blue-500/30"
+                        : "bg-slate-900 text-white"
                     }`}
                   >
-                    <CheckCircle2
-                      className={`mt-0.5 h-4 w-4 shrink-0 ${
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Mais escolhido
+                  </Badge>
+                </div>
+              ) : null}
+
+              <CardHeader className="space-y-3 border-b-0 pb-4 px-6 pt-6 sm:px-7 sm:pt-7">
+                <div className="space-y-1">
+                  <p
+                    className={`text-xs font-semibold uppercase tracking-[0.2em] ${
+                      isFeatured
+                        ? isDark
+                          ? "text-blue-400"
+                          : "text-slate-400"
+                        : isDark
+                          ? "text-slate-500"
+                          : "text-slate-400"
+                    }`}
+                  >
+                    Plano
+                  </p>
+                  <h3
+                    className={`text-2xl font-bold tracking-tight ${
+                      isFeatured
+                        ? isDark
+                          ? "text-white"
+                          : "text-white"
+                        : isDark
+                          ? "text-slate-100"
+                          : "text-slate-900"
+                    }`}
+                  >
+                    {plan.name}
+                  </h3>
+                  <p
+                    className={`text-sm leading-relaxed ${
+                      isFeatured
+                        ? isDark
+                          ? "text-blue-200/70"
+                          : "text-slate-300"
+                        : isDark
+                          ? "text-slate-400"
+                          : "text-slate-500"
+                    }`}
+                  >
+                    {getPlanIdealProfile(plan.key)}
+                  </p>
+                </div>
+
+                <div className="space-y-1">
+                  <p
+                    className={`text-4xl font-bold tracking-tight tabular-nums sm:text-[2.5rem] ${
+                      isFeatured
+                        ? isDark
+                          ? "text-white"
+                          : "text-white"
+                        : isDark
+                          ? "text-slate-100"
+                          : "text-slate-900"
+                    }`}
+                  >
+                    {displayPrice.customPriceLabel ?? formatCurrencyBRL(displayPrice.priceCents ?? 0)}
+                  </p>
+                  <p
+                    className={`text-xs font-semibold uppercase tracking-[0.15em] ${
+                      isFeatured
+                        ? isDark
+                          ? "text-blue-300/60"
+                          : "text-slate-400"
+                        : isDark
+                          ? "text-slate-500"
+                          : "text-slate-400"
+                    }`}
+                  >
+                    {displayPrice.periodLabel}
+                  </p>
+                  {billingCycle === "annual" && plan.key !== "FREE_TRIAL" && plan.key !== "ENTERPRISE" ? (
+                    <div className="mt-3 space-y-2">
+                      {displayPrice.monthlyEquivalentCents ? (
+                        <p
+                          className={`text-sm ${
+                            isFeatured
+                              ? isDark
+                                ? "text-blue-200/60"
+                                : "text-slate-300"
+                              : isDark
+                                ? "text-slate-400"
+                                : "text-slate-500"
+                          }`}
+                        >
+                          equivale a {formatCurrencyBRL(displayPrice.monthlyEquivalentCents)}/mês
+                        </p>
+                      ) : null}
+                      {displayPrice.annualSavingsCents && displayPrice.annualSavingsCents > 0 ? (
+                        <span
+                          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                            isFeatured
+                              ? "bg-amber-400/20 text-amber-300"
+                              : isDark
+                                ? "bg-amber-500/15 text-amber-400"
+                                : "bg-amber-100 text-amber-700"
+                          }`}
+                        >
+                          Economize {formatCurrencyBRL(displayPrice.annualSavingsCents)}/ano
+                        </span>
+                      ) : null}
+                      {getAnnualPaymentLabel(plan.key) ? (
+                        <p
+                          className={`text-xs ${
+                            isFeatured
+                              ? isDark
+                                ? "text-blue-200/50"
+                                : "text-slate-400"
+                              : isDark
+                                ? "text-slate-500"
+                                : "text-slate-400"
+                          }`}
+                        >
+                          {getAnnualPaymentLabel(plan.key)}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+
+                <p
+                  className={`border-t pt-4 text-sm leading-relaxed ${
+                    isFeatured
+                      ? isDark
+                        ? "border-blue-500/20 text-blue-100/70"
+                        : "border-white/10 text-slate-300"
+                      : isDark
+                        ? "border-slate-700/50 text-slate-400"
+                        : "border-slate-100 text-slate-500"
+                  }`}
+                >
+                  {plan.description}
+                </p>
+              </CardHeader>
+
+              <CardContent className="flex grow flex-col px-6 pb-6 pt-2 sm:px-7">
+                <ul className="grow space-y-2.5">
+                  {getPlanFeatures(plan).map((feature) => (
+                    <li
+                      key={feature}
+                      className={`flex items-start gap-3 rounded-xl px-3 py-2 ${
                         isFeatured
                           ? isDark
-                            ? "text-[#60A5FA]"
-                            : "text-cyan-300"
+                            ? "bg-blue-500/5 text-blue-50"
+                            : "bg-white/5 text-slate-200"
                           : isDark
-                            ? "text-[#60A5FA]"
-                            : "text-primary"
-                      }`}
-                    />
-                    <span className="text-sm leading-6">{feature}</span>
-                  </li>
-                ))}
-              </ul>
-
-              {showCallToAction ? (
-                isCurrent ? (
-                  <div
-                    className={`rounded-[20px] border px-4 py-3 text-sm font-medium ${
-                      isFeatured
-                        ? isDark
-                          ? "border-[#3B82F6]/35 bg-[#0E1D3A] text-[#DBEAFE]"
-                          : "border-white/15 bg-card/5 text-slate-100"
-                        : isDark
-                          ? "border-[#166534]/40 bg-[#052E16] text-[#86EFAC]"
-                          : "border-success/30 bg-success/10 text-success"
-                    }`}
-                  >
-                    Plano atual
-                  </div>
-                ) : currentPlanKey ? (
-                  isPaidPlan && plan.key !== "ENTERPRISE" ? (
-                    <SubscribePlanButton
-                      planKey={plan.key as "STARTER" | "PRO" | "ENTERPRISE"}
-                      label={ctaLabel}
-                      billingCycle={billingCycle}
-                      planName={plan.name}
-                      amountCents={displayPrice.priceCents ?? undefined}
-                    />
-                  ) : plan.key === "ENTERPRISE" ? (
-                    <Button asChild variant="outline" className="w-full">
-                      <a href="/contato?assunto=plano-empresa">{ctaLabel}</a>
-                    </Button>
-                  ) : (
-                    <div
-                      className={`rounded-[20px] border px-4 py-3 text-sm ${
-                        isDark
-                          ? "border-[#334155] bg-[#0E1A30] text-[#CBD5E1]"
-                          : "border-border/70 bg-secondary/30 text-muted-foreground"
+                            ? "bg-slate-800/50 text-slate-300"
+                            : "bg-slate-50 text-slate-600"
                       }`}
                     >
-                      Disponível para novos cadastros.
-                    </div>
-                  )
-                ) : (
-                  <Button
-                    asChild
-                    variant={isDark ? "default" : isFeatured ? "secondary" : "default"}
-                    className={`w-full ${
-                      isDark
-                        ? isFeatured
-                          ? "bg-card text-[#0B1220] hover:bg-[#E2E8F0]"
-                          : "border-[#3B82F6] bg-[#1D4ED8] text-foreground hover:bg-[#1E40AF] hover:text-foreground"
-                        : ""
-                    }`}
-                  >
-                    <a href={plan.key === "ENTERPRISE" ? "/contato?assunto=plano-empresa" : `/register?plan=${plan.key}&billingCycle=${billingCycle}`}>
-                      {ctaLabel}
-                    </a>
-                  </Button>
-                )
-              ) : null}
-            </CardContent>
-          </Card>
+                      <CheckCircle2
+                        className={`mt-0.5 h-4 w-4 shrink-0 ${
+                          isFeatured
+                            ? isDark
+                              ? "text-blue-400"
+                              : "text-cyan-300"
+                            : isDark
+                              ? "text-blue-400"
+                              : "text-blue-500"
+                        }`}
+                      />
+                      <span className="text-sm leading-relaxed">{feature}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="mt-6">
+                  {showCallToAction ? (
+                    isCurrent ? (
+                      <div
+                        className={`rounded-xl border px-4 py-3 text-center text-sm font-medium ${
+                          isFeatured
+                            ? isDark
+                              ? "border-blue-500/25 bg-blue-500/10 text-blue-300"
+                              : "border-white/15 bg-white/5 text-slate-100"
+                            : isDark
+                              ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-400"
+                              : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                        }`}
+                      >
+                        Plano atual
+                      </div>
+                    ) : currentPlanKey ? (
+                      isPaidPlan && plan.key !== "ENTERPRISE" ? (
+                        <SubscribePlanButton
+                          planKey={plan.key as "STARTER" | "PRO" | "ENTERPRISE"}
+                          label={ctaLabel}
+                          billingCycle={billingCycle}
+                          planName={plan.name}
+                          amountCents={displayPrice.priceCents ?? undefined}
+                        />
+                      ) : plan.key === "ENTERPRISE" ? (
+                        <Button asChild variant="outline" className="w-full rounded-xl">
+                          <a href="/contato?assunto=plano-empresa">{ctaLabel}</a>
+                        </Button>
+                      ) : (
+                        <div
+                          className={`rounded-xl border px-4 py-3 text-center text-sm ${
+                            isDark
+                              ? "border-slate-700 bg-slate-800/50 text-slate-400"
+                              : "border-slate-200 bg-slate-50 text-slate-500"
+                          }`}
+                        >
+                          Disponível para novos cadastros.
+                        </div>
+                      )
+                    ) : (
+                      <Button
+                        asChild
+                        variant={isFeatured ? "secondary" : "default"}
+                        className={`w-full rounded-xl py-5 text-sm font-semibold transition-all duration-200 ${
+                          isFeatured
+                            ? isDark
+                              ? "bg-white text-slate-900 hover:bg-slate-100"
+                              : "bg-slate-900 text-white hover:bg-slate-800"
+                            : isDark
+                              ? "bg-blue-600 text-white hover:bg-blue-500"
+                              : "bg-slate-900 text-white hover:bg-slate-800"
+                        }`}
+                      >
+                        <a href={plan.key === "ENTERPRISE" ? "/contato?assunto=plano-empresa" : `/register?plan=${plan.key}&billingCycle=${billingCycle}`}>
+                          {ctaLabel}
+                        </a>
+                      </Button>
+                    )
+                  ) : null}
+                </div>
+              </CardContent>
+            </Card>
           );
         })}
       </div>

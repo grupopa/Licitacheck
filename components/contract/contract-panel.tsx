@@ -143,11 +143,11 @@ export function ContractPanel({ opportunityId, stage, className }: ContractPanel
 
       {/* Delivery progress */}
       <div className="mt-3">
-        <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+        <div className="flex items-center justify-between text-xs text-muted-foreground">
           <span>Entrega</span>
           <span>{contract.currentDeliveryProgress}%</span>
         </div>
-        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
+        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-black/10">
           <div
             className="h-full rounded-full bg-emerald-400 transition-all"
             style={{ width: `${contract.currentDeliveryProgress}%` }}

@@ -89,7 +89,7 @@ export function ResetPasswordForm({
   });
 
   return (
-    <div className="w-full rounded-lg border border-slate-200/80 bg-card/95 p-6 shadow-[0_24px_80px_-48px_rgba(15,23,42,0.55)] backdrop-blur sm:p-8">
+    <div className="w-full rounded-lg border border-border/80 bg-card/95 p-6 shadow-[0_24px_80px_-48px_rgba(15,23,42,0.55)] backdrop-blur sm:p-8">
       <div className="space-y-2 text-center">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
           Nova senha
@@ -112,7 +112,7 @@ export function ResetPasswordForm({
               {...form.register("password")}
             />
             {form.formState.errors.password?.message ? (
-              <p className="text-sm text-red-700">{form.formState.errors.password.message}</p>
+              <p className="text-sm text-destructive">{form.formState.errors.password.message}</p>
             ) : null}
           </div>
 
@@ -127,7 +127,7 @@ export function ResetPasswordForm({
               {...form.register("confirmPassword")}
             />
             {form.formState.errors.confirmPassword?.message ? (
-              <p className="text-sm text-red-700">{form.formState.errors.confirmPassword.message}</p>
+              <p className="text-sm text-destructive">{form.formState.errors.confirmPassword.message}</p>
             ) : null}
           </div>
 

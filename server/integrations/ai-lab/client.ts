@@ -166,7 +166,7 @@ export async function aiLabRequest<T>(input: {
   schema?: ZodType<T>;
 }): Promise<T> {
   const url = `${aiLabConfig.baseUrl()}${input.path}`;
-  const timeoutMs = input.timeoutMs ?? 30_000;
+  const timeoutMs = input.timeoutMs ?? 10_000; // 10s para radar (era 30s)
   const correlationId = input.correlationId ?? randomUUID();
 
   const retryEnabled = input.retry?.enabled ?? false;

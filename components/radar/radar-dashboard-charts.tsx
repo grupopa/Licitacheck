@@ -43,7 +43,7 @@ function shortenModality(modality: string | null): string {
 const CustomTooltip = ({ active, payload, label }: any) => {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-xl border border-white/10 bg-[#0B1728] px-3 py-2 shadow-xl">
+    <div className="rounded-xl border border-border bg-card px-3 py-2 shadow-xl">
       <p className="text-xs font-semibold text-foreground">{label}</p>
       {payload.map((entry: any, i: number) => (
         <p key={i} className="text-xs text-muted-foreground">
@@ -119,9 +119,9 @@ export const RadarDashboardCharts = memo(function RadarDashboardCharts({ items, 
   return (
     <div className={cn("grid gap-4 sm:grid-cols-2 lg:grid-cols-3", className)}>
       {/* Modalidade chart */}
-      <div className="rounded-2xl border border-white/[0.06] bg-card/[0.03] p-4">
+      <div className="rounded-2xl border border-border/30 bg-muted/30 p-4">
         <div className="flex items-center gap-2 mb-3">
-          <BarChart3 className="h-4 w-4 text-blue-400" />
+          <BarChart3 className="h-4 w-4 text-primary" />
           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Por Modalidade
           </p>
@@ -150,9 +150,9 @@ export const RadarDashboardCharts = memo(function RadarDashboardCharts({ items, 
       </div>
 
       {/* Prazos chart */}
-      <div className="rounded-2xl border border-white/[0.06] bg-card/[0.03] p-4">
+      <div className="rounded-2xl border border-border/30 bg-muted/30 p-4">
         <div className="flex items-center gap-2 mb-3">
-          <TrendingUp className="h-4 w-4 text-amber-400" />
+          <TrendingUp className="h-4 w-4 text-amber-600" />
           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Prazos de Encerramento
           </p>
@@ -190,9 +190,9 @@ export const RadarDashboardCharts = memo(function RadarDashboardCharts({ items, 
       </div>
 
       {/* Estado distribution */}
-      <div className="rounded-2xl border border-white/[0.06] bg-card/[0.03] p-4">
+      <div className="rounded-2xl border border-border/30 bg-muted/30 p-4">
         <div className="flex items-center gap-2 mb-3">
-          <PieChartIcon className="h-4 w-4 text-emerald-400" />
+          <PieChartIcon className="h-4 w-4 text-emerald-600" />
           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Por Estado
           </p>
@@ -228,7 +228,7 @@ export const RadarDashboardCharts = memo(function RadarDashboardCharts({ items, 
               </div>
             ))}
             {stateData.length > 5 && (
-              <p className="text-[10px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 +{stateData.length - 5} outros estados
               </p>
             )}

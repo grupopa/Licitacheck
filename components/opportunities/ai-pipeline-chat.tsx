@@ -130,7 +130,7 @@ export function AiPipelineChat({ analysisId }: Props) {
             key={`${msg.role}-${i}`}
             className={`rounded-xl border p-3 text-sm leading-6 ${
               msg.role === "user"
-                ? "border-[#DBEAFE] bg-blue-50 dark:border-blue-800 dark:bg-blue-950/30"
+                ? "border-primary/20 bg-blue-50"
                 : "border-border bg-card"
             }`}
           >

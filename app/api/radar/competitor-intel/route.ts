@@ -20,12 +20,19 @@ import {
   isCapabilityEnabled
 } from '@/server/integrations/ai-lab';
 import { logger } from '@/server/logging/logger';
+import { requireCurrentUserForApi } from '@/server/auth/session';
 
 const routeLogger = logger.child({ scope: 'competitor-intel' });
 
 // ─── GET /api/radar/competitor-intel?cnpj=XXX ────────────────────────────────
 
 export async function GET(request: NextRequest) {
+  try {
+    await requireCurrentUserForApi(request);
+  } catch {
+    return NextResponse.json({ error: 'Autenticação necessária.' }, { status: 401 });
+  }
+
   const { searchParams } = new URL(request.url);
   const cnpj = searchParams.get('cnpj');
 
@@ -41,7 +48,6 @@ export async function GET(request: NextRequest) {
       const aiLabProfile = await getCompetitorIntelligence(cnpjLimpo);
       routeLogger.info('Perfil de concorrente via AI Lab', { cnpj: cnpjLimpo });
 
-      // Enriquecer com sanções locais para ter CEIS/CNEP detalhado
       const sancoes = await consultarSancoes(cnpjLimpo);
       const temSancao = Object.values(sancoes).some(s => s?.status === 'COM_SANCAO');
       if (temSancao) {
@@ -53,11 +59,9 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ ...aiLabProfile, sancoes });
     } catch (error) {
       routeLogger.warn('AI Lab unavailable for competitor intel, falling back to local', { cnpj: cnpjLimpo, error });
-      // Continua para fallback local
     }
   }
 
-  // Fallback: serviço local original
   try {
     const [contratos, sancoes] = await Promise.all([
       buscarContratosFornecedor(cnpjLimpo),
@@ -85,6 +89,12 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    await requireCurrentUserForApi(request);
+  } catch {
+    return NextResponse.json({ error: 'Autenticação necessária.' }, { status: 401 });
+  }
+
+  try {
     const body = await request.json();
     const { meu_cnpj, concorrentes } = body as { meu_cnpj: string; concorrentes: string[] };
 
@@ -101,7 +111,6 @@ export async function POST(request: NextRequest) {
 
     const comparativo = await gerarComparativoConcorrentes(meuCnpjLimpo, concorrentesLimpos);
 
-    // Buscar sanções para todos em paralelo
     const sancoesPorCnpj = await Promise.all(
       concorrentesLimpos.map(async (cnpj) => ({ cnpj, sancoes: await consultarSancoes(cnpj) }))
     );

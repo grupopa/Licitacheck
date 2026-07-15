@@ -174,7 +174,7 @@ export function InvoicePanel({ opportunityId, className }: InvoicePanelProps) {
           <FileText className="h-4 w-4 text-violet-400" />
           <p className="text-sm font-semibold text-foreground">Notas Fiscais</p>
           {invoices.length > 0 && (
-            <span className="rounded-full bg-violet-400/10 px-2 py-0.5 text-[10px] font-medium text-violet-400">
+            <span className="rounded-full bg-violet-400/10 px-2 py-0.5 text-xs font-medium text-violet-400">
               {invoices.length}
             </span>
           )}
@@ -182,7 +182,7 @@ export function InvoicePanel({ opportunityId, className }: InvoicePanelProps) {
         <Button
           size="sm"
           variant="outline"
-          className="h-7 gap-1 text-[11px]"
+          className="h-7 gap-1 text-xs"
           onClick={() => setShowForm(!showForm)}
         >
           <Plus className="h-3 w-3" />
@@ -191,7 +191,7 @@ export function InvoicePanel({ opportunityId, className }: InvoicePanelProps) {
       </div>
 
       {invoices.length > 0 && (
-        <div className="mt-3 flex gap-3 text-[10px] text-muted-foreground">
+        <div className="mt-3 flex gap-3 text-xs text-muted-foreground">
           <span>
             Emitido: <span className="font-medium text-foreground">{formatCents(totalEmitido)}</span>
           </span>
@@ -211,7 +211,7 @@ export function InvoicePanel({ opportunityId, className }: InvoicePanelProps) {
         <div className="mt-3 space-y-2 rounded-lg border border-border bg-muted/30 p-3">
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <Label className="text-[10px] text-muted-foreground">Nº NF</Label>
+              <Label className="text-xs text-muted-foreground">Nº NF</Label>
               <Input
                 value={formNumber}
                 onChange={(e) => setFormNumber(e.target.value)}
@@ -220,7 +220,7 @@ export function InvoicePanel({ opportunityId, className }: InvoicePanelProps) {
               />
             </div>
             <div>
-              <Label className="text-[10px] text-muted-foreground">Data</Label>
+              <Label className="text-xs text-muted-foreground">Data</Label>
               <Input
                 type="date"
                 value={formDate}
@@ -230,7 +230,7 @@ export function InvoicePanel({ opportunityId, className }: InvoicePanelProps) {
             </div>
           </div>
           <div>
-            <Label className="text-[10px] text-muted-foreground">Valor (R$)</Label>
+            <Label className="text-xs text-muted-foreground">Valor (R$)</Label>
             <Input
               type="number"
               step="0.01"
@@ -242,7 +242,7 @@ export function InvoicePanel({ opportunityId, className }: InvoicePanelProps) {
             />
           </div>
           <div>
-            <Label className="text-[10px] text-muted-foreground">Descrição</Label>
+            <Label className="text-xs text-muted-foreground">Descrição</Label>
             <Input
               value={formDescription}
               onChange={(e) => setFormDescription(e.target.value)}
@@ -252,7 +252,7 @@ export function InvoicePanel({ opportunityId, className }: InvoicePanelProps) {
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <Label className="text-[10px] text-muted-foreground">NFSe Nº</Label>
+              <Label className="text-xs text-muted-foreground">NFSe Nº</Label>
               <Input
                 value={formNfse}
                 onChange={(e) => setFormNfse(e.target.value)}
@@ -261,7 +261,7 @@ export function InvoicePanel({ opportunityId, className }: InvoicePanelProps) {
               />
             </div>
             <div>
-              <Label className="text-[10px] text-muted-foreground">NF-e Nº</Label>
+              <Label className="text-xs text-muted-foreground">NF-e Nº</Label>
               <Input
                 value={formNfe}
                 onChange={(e) => setFormNfe(e.target.value)}
@@ -271,12 +271,12 @@ export function InvoicePanel({ opportunityId, className }: InvoicePanelProps) {
             </div>
           </div>
           <div className="flex justify-end gap-2 pt-1">
-            <Button size="sm" variant="ghost" className="h-7 text-[11px]" onClick={resetForm}>
+            <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={resetForm}>
               Cancelar
             </Button>
             <Button
               size="sm"
-              className="h-7 gap-1 text-[11px]"
+              className="h-7 gap-1 text-xs"
               onClick={handleCreate}
               disabled={saving || !formValue}
             >
@@ -290,7 +290,7 @@ export function InvoicePanel({ opportunityId, className }: InvoicePanelProps) {
       {error && <p className="mt-2 text-xs text-red-400">{error}</p>}
 
       {invoices.length === 0 && !showForm && (
-        <p className="mt-3 text-[11px] text-muted-foreground">
+        <p className="mt-3 text-xs text-muted-foreground">
           Nenhuma nota fiscal registrada.
         </p>
       )}
@@ -309,15 +309,15 @@ export function InvoicePanel({ opportunityId, className }: InvoicePanelProps) {
                     <span className="text-xs font-medium text-foreground">
                       {inv.invoiceNumber ? `NF nº ${inv.invoiceNumber}` : "NF"}
                     </span>
-                    <span className={cn("rounded-full px-1.5 py-0.5 text-[9px] font-medium", status.bg, status.color)}>
+                    <span className={cn("rounded-full px-1.5 py-0.5 text-xs font-medium", status.bg, status.color)}>
                       {status.label}
                     </span>
                   </div>
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     {formatCents(inv.valueCents)} · {formatDate(inv.invoiceDate)}
                   </p>
                   {(inv.nfseNumber || inv.nfeNumber) && (
-                    <p className="text-[10px] text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       {inv.nfseNumber && `NFSe: ${inv.nfseNumber}`}
                       {inv.nfseNumber && inv.nfeNumber && " · "}
                       {inv.nfeNumber && `NF-e: ${inv.nfeNumber}`}
@@ -329,7 +329,7 @@ export function InvoicePanel({ opportunityId, className }: InvoicePanelProps) {
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="h-6 gap-1 text-[10px] text-blue-400 hover:text-blue-300"
+                      className="h-6 gap-1 text-xs text-blue-400 hover:text-blue-300"
                       onClick={() => handleMarkIssued(inv.id)}
                       disabled={saving}
                     >
@@ -341,7 +341,7 @@ export function InvoicePanel({ opportunityId, className }: InvoicePanelProps) {
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="h-6 gap-1 text-[10px] text-emerald-400 hover:text-emerald-300"
+                      className="h-6 gap-1 text-xs text-emerald-400 hover:text-emerald-300"
                       onClick={() => handleMarkPaid(inv.id)}
                       disabled={saving}
                     >

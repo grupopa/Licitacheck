@@ -64,7 +64,7 @@ function statusLabel(status: SubscriptionStatus) {
 }
 
 function statusClass(status: SubscriptionStatus) {
-  const base = "inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold";
+  const base = "inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold";
   if (status === "ACTIVE") return `${base} border-emerald-300/70 bg-emerald-50 text-emerald-700`;
   if (status === "TRIALING") return `${base} border-sky-300/70 bg-sky-50 text-sky-700`;
   if (status === "PAST_DUE") return `${base} border-amber-300/70 bg-amber-50 text-amber-700`;
@@ -343,7 +343,7 @@ export function AdminUsersControlConsole({
                     <TableCell>
                       <div className="space-y-2">
                         <select
-                          className="h-9 w-full rounded-xl border border-[#CBD5E1] bg-card px-2 text-xs"
+                          className="h-9 w-full rounded-xl border border-border bg-card px-2 text-xs"
                           value={draftPlanById[user.id] ?? "FREE_TRIAL"}
                           onChange={(event) =>
                             setDraftPlanById((current) => ({ ...current, [user.id]: event.target.value as PlanKey }))
@@ -354,7 +354,7 @@ export function AdminUsersControlConsole({
                           ))}
                         </select>
                         <select
-                          className="h-9 w-full rounded-xl border border-[#CBD5E1] bg-card px-2 text-xs"
+                          className="h-9 w-full rounded-xl border border-border bg-card px-2 text-xs"
                           value={draftRoleById[user.id] ?? "CUSTOMER"}
                           onChange={(event) =>
                             setDraftRoleById((current) => ({ ...current, [user.id]: event.target.value as UserRole }))
@@ -375,7 +375,7 @@ export function AdminUsersControlConsole({
                     </TableCell>
                     <TableCell>
                       <div className="space-y-1">
-                        {user.plan ? <span className={statusClass(user.plan.status)}>{statusLabel(user.plan.status)}</span> : <span className="inline-flex rounded-full border border-slate-300/70 bg-slate-50 px-2 py-0.5 text-[11px] text-muted-foreground">Sem assinatura</span>}
+                        {user.plan ? <span className={statusClass(user.plan.status)}>{statusLabel(user.plan.status)}</span> : <span className="inline-flex rounded-full border border-slate-300/70 bg-slate-50 px-2 py-0.5 text-xs text-muted-foreground">Sem assinatura</span>}
                         <p className={user.isBlocked ? "text-xs font-semibold text-rose-600" : "text-xs font-semibold text-emerald-600"}>
                           {user.isBlocked ? "Bloqueado" : "Ativo"}
                         </p>

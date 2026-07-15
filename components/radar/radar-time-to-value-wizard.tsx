@@ -493,14 +493,14 @@ export function RadarTimeToValueWizard({
   }
 
   return (
-    <Card className="surface-strong border-2 border-blue-100 dark:border-blue-900/50">
-      <CardHeader className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30 rounded-t-lg">
+    <Card className="surface-strong border-2 border-blue-100">
+      <CardHeader className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-t-lg">
         <div className="flex items-center gap-3">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-600 text-white shadow-lg">
             <Zap className="h-6 w-6" />
           </div>
           <div>
-            <p className="text-sm font-semibold text-blue-600 dark:text-blue-400">Configuração Rápida</p>
+            <p className="text-sm font-semibold text-blue-600">Configuração Rápida</p>
             <CardTitle className="text-xl">Configure seu Radar em 4 passos</CardTitle>
           </div>
         </div>
@@ -508,7 +508,7 @@ export function RadarTimeToValueWizard({
       <CardContent className="space-y-6 pt-6">
         {/* Interactive Stepper */}
         <div className="relative">
-          <div className="absolute left-6 top-0 h-full w-0.5 bg-gray-200 dark:bg-gray-700" />
+          <div className="absolute left-6 top-0 h-full w-0.5 bg-gray-200" />
           <div className="relative space-y-4">
             {steps.map((step, index) => {
               const status = getStepStatus(index);
@@ -521,9 +521,9 @@ export function RadarTimeToValueWizard({
                   onClick={() => isClickable && setStepIndex(index)}
                   className={cn(
                     "relative flex w-full items-start gap-4 rounded-xl p-4 text-left transition-all duration-300",
-                    status === "current" && "bg-blue-50 dark:bg-blue-950/30 ring-2 ring-blue-500 ring-offset-2",
-                    status === "completed" && "bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/30 cursor-pointer",
-                    status === "pending" && isClickable && "bg-gray-50 dark:bg-gray-800/50 hover:bg-gray-100 dark:hover:bg-gray-700/50 cursor-pointer",
+                    status === "current" && "bg-blue-50 ring-2 ring-blue-500 ring-offset-2",
+                    status === "completed" && "bg-emerald-50 hover:bg-emerald-100 cursor-pointer",
+                    status === "pending" && isClickable && "bg-gray-50 hover:bg-gray-100 cursor-pointer",
                     status === "pending" && !isClickable && "opacity-50"
                   )}
                 >
@@ -531,7 +531,7 @@ export function RadarTimeToValueWizard({
                     "relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-all duration-300",
                     status === "current" && "bg-blue-600 text-white shadow-lg shadow-blue-500/30 scale-110",
                     status === "completed" && "bg-emerald-500 text-white shadow-lg shadow-emerald-500/30",
-                    status === "pending" && "bg-gray-200 text-gray-500 dark:bg-gray-700 dark:text-gray-400"
+                    status === "pending" && "bg-gray-200 text-gray-500"
                   )}>
                     {status === "completed" ? (
                       <CheckCircle2 className="h-6 w-6" />
@@ -543,24 +543,24 @@ export function RadarTimeToValueWizard({
                     <div className="flex items-center gap-2">
                       <span className={cn(
                         "text-sm font-bold",
-                        status === "current" && "text-blue-700 dark:text-blue-300",
-                        status === "completed" && "text-emerald-700 dark:text-emerald-300",
-                        status === "pending" && "text-gray-600 dark:text-gray-400"
+                        status === "current" && "text-blue-700",
+                        status === "completed" && "text-emerald-700",
+                        status === "pending" && "text-gray-600"
                       )}>
                         {index + 1}. {step.title}
                       </span>
                       {status === "completed" && (
-                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
+                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">
                           Concluído
                         </span>
                       )}
                       {status === "current" && (
-                        <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-700 dark:bg-blue-900/50 dark:text-blue-300">
+                        <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-700">
                           Em progresso
                         </span>
                       )}
                     </div>
-                    <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                    <p className="mt-1 text-sm text-gray-500">
                       {step.description}
                     </p>
                   </div>
@@ -575,9 +575,9 @@ export function RadarTimeToValueWizard({
 
         {/* Current Step Content */}
         <div className="rounded-xl border border-border bg-card p-6">
-          <div className="mb-4 flex items-start gap-3 rounded-lg bg-blue-50 p-4 dark:bg-blue-950/30">
-            <Info className="mt-0.5 h-5 w-5 shrink-0 text-blue-600 dark:text-blue-400" />
-            <p className="text-sm text-blue-700 dark:text-blue-300">
+          <div className="mb-4 flex items-start gap-3 rounded-lg bg-blue-50 p-4">
+            <Info className="mt-0.5 h-5 w-5 shrink-0 text-blue-600" />
+            <p className="text-sm text-blue-700">
               {steps[stepIndex]?.instruction}
             </p>
           </div>
@@ -594,13 +594,13 @@ export function RadarTimeToValueWizard({
                     type="button"
                     onMouseEnter={() => setShowTooltip("cnpj")}
                     onMouseLeave={() => setShowTooltip(null)}
-                    className="text-gray-400 hover:text-gray-600"
+                    className="rounded-md p-1 text-gray-400 hover:bg-muted hover:text-gray-600"
                   >
                     <Info className="h-4 w-4" />
                   </button>
                 </div>
                 {showTooltip === "cnpj" && (
-                  <div className="rounded-lg bg-gray-100 p-3 text-sm dark:bg-gray-800">
+                  <div className="rounded-lg bg-gray-100 p-3 text-sm">
                     O CNPJ é usado para identificar sua empresa e extrair automaticamente seus CNAEs (atividades econômicas).
                   </div>
                 )}
@@ -638,14 +638,14 @@ export function RadarTimeToValueWizard({
           {stepIndex === 1 && (
             <div className="space-y-4">
               {businessProfile && (
-                <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-800/50 dark:bg-emerald-950/30">
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4">
                   <div className="flex items-center gap-2 mb-2">
                     <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-                    <span className="font-semibold text-emerald-700 dark:text-emerald-300">
+                    <span className="font-semibold text-emerald-700">
                       {businessProfile.tradeName || businessProfile.companyName || "Empresa vinculada"}
                     </span>
                   </div>
-                  <div className="grid gap-2 text-sm text-emerald-600 dark:text-emerald-400">
+                  <div className="grid gap-2 text-sm text-emerald-600">
                     <p>📋 CNAE Principal: {businessProfile.primaryCnaeDescription || "Não identificado"}</p>
                     <p>📋 CNAEs Secundários: {businessProfile.secondaryCnaeDescriptions.length} encontrados</p>
                     {businessProfile.locationCity && businessProfile.locationUf && (
@@ -722,8 +722,8 @@ export function RadarTimeToValueWizard({
                         className={cn(
                           "rounded-lg border px-3 py-2 text-sm font-medium transition-all",
                           selected
-                            ? "border-blue-500 bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300 shadow-sm"
-                            : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700"
+                            ? "border-blue-500 bg-blue-100 text-blue-700 shadow-sm"
+                            : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
                         )}
                         onClick={() => toggleUf(state.uf)}
                       >
@@ -747,8 +747,8 @@ export function RadarTimeToValueWizard({
                         className={cn(
                           "rounded-full border px-4 py-2 text-sm font-medium transition-all",
                           selected
-                            ? "border-blue-500 bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300"
-                            : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700"
+                            ? "border-blue-500 bg-blue-100 text-blue-700"
+                            : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
                         )}
                         onClick={() => toggleModality(modality)}
                       >
@@ -765,25 +765,25 @@ export function RadarTimeToValueWizard({
           {stepIndex === 3 && (
             <div className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-3">
-                <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-center dark:border-blue-800/50 dark:bg-blue-950/30">
-                  <p className="text-3xl font-bold text-blue-700 dark:text-blue-300">{previewTotal}</p>
-                  <p className="text-sm text-blue-600 dark:text-blue-400">Total de oportunidades</p>
+                <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-center">
+                  <p className="text-3xl font-bold text-blue-700">{previewTotal}</p>
+                  <p className="text-sm text-blue-600">Total de oportunidades</p>
                 </div>
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-center dark:border-emerald-800/50 dark:bg-emerald-950/30">
-                  <p className="text-3xl font-bold text-emerald-700 dark:text-emerald-300">{previewWithinRadius}</p>
-                  <p className="text-sm text-emerald-600 dark:text-emerald-400">No seu raio</p>
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-center">
+                  <p className="text-3xl font-bold text-emerald-700">{previewWithinRadius}</p>
+                  <p className="text-sm text-emerald-600">No seu raio</p>
                 </div>
-                <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-center dark:border-amber-800/50 dark:bg-amber-950/30">
-                  <p className="text-3xl font-bold text-amber-700 dark:text-amber-300">
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-center">
+                  <p className="text-3xl font-bold text-amber-700">
                     {previewItems.filter((item) => item.decisionAction === "PRIORIZAR").length}
                   </p>
-                  <p className="text-sm text-amber-600 dark:text-amber-400">Prioritárias</p>
+                  <p className="text-sm text-amber-600">Prioritárias</p>
                 </div>
               </div>
 
               {previewItems.length > 0 ? (
                 <div className="space-y-3">
-                  <h4 className="font-semibold text-gray-700 dark:text-gray-300">
+                  <h4 className="font-semibold text-gray-700">
                     🎯 Melhores oportunidades para começar
                   </h4>
                   {previewItems.map((item, index) => {
@@ -791,14 +791,14 @@ export function RadarTimeToValueWizard({
                     return (
                       <div
                         key={item.numeroControlePncp}
-                        className="rounded-xl border border-border bg-background p-4 dark:bg-gray-800/50"
+                        className="rounded-xl border border-border bg-background p-4"
                       >
                         <div className="flex items-start gap-3">
-                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-sm font-bold text-white">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-sm font-bold text-foreground">
                             {index + 1}
                           </div>
                           <div className="min-w-0 flex-1">
-                            <p className="font-semibold text-gray-900 dark:text-gray-100">{item.caseName}</p>
+                            <p className="font-semibold text-gray-900">{item.caseName}</p>
                             <p className="mt-1 text-sm text-gray-500">
                               {item.agency} · {item.city || "Cidade não informada"} / {item.uf}
                             </p>
@@ -908,29 +908,29 @@ export function RadarTimeToValueWizard({
 
         {/* Feedback Messages */}
         {feedback && (
-          <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 dark:border-emerald-800/50 dark:bg-emerald-950/30">
+          <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-4">
             <div className="flex items-center gap-3">
               <CheckCircle2 className="h-6 w-6 shrink-0 text-emerald-600" />
-              <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">{feedback}</p>
+              <p className="text-sm font-medium text-emerald-700">{feedback}</p>
             </div>
           </div>
         )}
         {error && (
-          <div className="rounded-xl border border-rose-300 bg-rose-50 p-4 dark:border-rose-800/50 dark:bg-rose-950/30">
+          <div className="rounded-xl border border-rose-300 bg-rose-50 p-4">
             <div className="flex items-center gap-3">
               <AlertCircle className="h-6 w-6 shrink-0 text-rose-600" />
-              <p className="text-sm font-medium text-rose-700 dark:text-rose-300">{error}</p>
+              <p className="text-sm font-medium text-rose-700">{error}</p>
             </div>
           </div>
         )}
 
         {/* CTA to Radar */}
         {stepIndex === 3 && previewItems.length > 0 && (
-          <div className="rounded-xl border border-2 border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50 p-6 text-center dark:border-blue-800/50 dark:from-blue-950/30 dark:to-indigo-950/30">
-            <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">
+          <div className="rounded-xl border border-2 border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50 p-6 text-center">
+            <h3 className="text-lg font-bold text-gray-900">
               🎉 Seu Radar está configurado!
             </h3>
-            <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+            <p className="mt-2 text-sm text-gray-600">
               Explore todas as oportunidades personalizadas no Radar completo.
             </p>
             <Button asChild size="lg" className="mt-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700">

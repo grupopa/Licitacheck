@@ -1,18 +1,42 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  AlertTriangle,
-  Bot,
-  CheckCircle2,
-  ChevronDown,
-  Loader2,
-  Send,
-  ShieldAlert,
-  Sparkles,
-  TrendingUp,
-  UserRound,
-} from "lucide-react";
+import { Bot, Loader2, Send, Sparkles, ChevronDown, UserRound, CheckCircle2, AlertTriangle, ShieldAlert, TrendingUp } from "lucide-react";
+
+// ---------------------------------------------------------------------------
+// Simple Markdown Renderer Component
+// ---------------------------------------------------------------------------
+
+function MarkdownContent({ content }: { content: string }) {
+  // Simple markdown-like formatting without external dependencies
+  const formatted = content
+    // Remove excessive newlines
+    .replace(/\n{3,}/g, '\n\n')
+    // Remove markdown headers markers but keep text bold
+    .replace(/^#+\s*/g, '')
+    // Convert bullet points
+    .replace(/^[-*]\s/gm, '• ')
+    // Remove bold markers but keep text
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    // Remove italic markers but keep text
+    .replace(/\*([^*]+)\*/g, '$1')
+    // Remove code blocks markers
+    .replace(/```[\s\S]*?```/g, (match) => match.replace(/```/g, ''))
+    .trim();
+
+  // Split into paragraphs
+  const paragraphs = formatted.split(/\n\n+/);
+
+  return (
+    <div className="space-y-2">
+      {paragraphs.map((para, i) => (
+        <p key={i} className="text-sm text-card-foreground leading-relaxed whitespace-pre-wrap">
+          {para}
+        </p>
+      ))}
+    </div>
+  );
+}
 
 // ---------------------------------------------------------------------------
 // Types
@@ -37,12 +61,15 @@ type ChatMessage = {
 // ---------------------------------------------------------------------------
 
 type Props = {
-  analysisId: string;
+  analysisId?: string | null;
   agency: string | null;
   object: string | null;
   modality: string | null;
   estimatedValue: string | null;
   sessionDate: string | null;
+  controlNumber?: string | null;
+  uf?: string | null;
+  city?: string | null;
 };
 
 // ---------------------------------------------------------------------------
@@ -68,8 +95,13 @@ export function OpportunityAssistantSection({
   modality,
   estimatedValue,
   sessionDate,
+  controlNumber,
+  uf,
+  city,
 }: Props) {
   const [isOpen, setIsOpen] = useState(false);
+  // Usar analysisId ou um ID temporário para chat livre
+  const chatId = analysisId || `radar-detached-${Date.now()}`;
 
   return (
     <section className="mx-auto max-w-5xl px-2 sm:px-0 mt-6">
@@ -89,14 +121,18 @@ export function OpportunityAssistantSection({
       {isOpen && (
         <div className="mt-3 space-y-4">
           <PreliminaryAnalysisPanel
-            analysisId={analysisId}
+            analysisId={analysisId || "radar-detached"}
             agency={agency}
             object={object}
             modality={modality}
             estimatedValue={estimatedValue}
             sessionDate={sessionDate}
           />
-          <ChatPanel analysisId={analysisId} />
+          {/* Chat sempre disponível - usa context da página */}
+          <ChatPanel
+            analysisId={chatId}
+            context={{ agency, object, modality, estimatedValue, sessionDate, controlNumber, uf, city }}
+          />
         </div>
       )}
     </section>
@@ -137,15 +173,14 @@ function PreliminaryAnalysisPanel({
 - Sessão: ${sessionDate || "N/A"}
 
 Responda APENAS em JSON: { "decision": "PARTICIPAR|PARTICIPAR_COM_ATENCAO|ANALISAR|NAO_PRIORIZAR", "confidence": "alta|media|baixa", "summary": "resumo curto", "risks": ["risco1"], "opportunities": ["oport1"], "nextSteps": ["passo1"] }`,
-          pageType: "opportunity_details",
           analysisMode: "quick",
           context: {
+            sourceApp: "licitacheck",
+            currentRoute: "/radar",
+            currentPageType: "opportunity_details",
             opportunity: {
               id: analysisId,
-              object,
-              modality,
-              agency,
-              estimatedValue,
+              object: object ?? undefined,
             },
           },
         }),
@@ -156,7 +191,7 @@ Responda APENAS em JSON: { "decision": "PARTICIPAR|PARTICIPAR_COM_ATENCAO|ANALIS
       }
 
       const json = await res.json();
-      const reply = json.data?.reply ?? json.data?.message ?? "";
+      const reply: string = json.answer ?? json.data?.reply ?? json.data?.message ?? "";
 
       // Tentar parsear JSON da resposta
       const jsonMatch = reply.match(/\{[\s\S]*\}/);
@@ -198,7 +233,7 @@ Responda APENAS em JSON: { "decision": "PARTICIPAR|PARTICIPAR_COM_ATENCAO|ANALIS
           <button
             type="button"
             onClick={fetchAnalysis}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-foreground rounded-lg transition"
           >
             <Sparkles className="h-3 w-3" />
             Gerar
@@ -237,10 +272,10 @@ Responda APENAS em JSON: { "decision": "PARTICIPAR|PARTICIPAR_COM_ATENCAO|ANALIS
   if (!data) return null;
 
   const decisionColors: Record<string, string> = {
-    PARTICIPAR: "border-emerald-500/30 bg-emerald-500/5",
-    PARTICIPAR_COM_ATENCAO: "border-amber-500/30 bg-amber-500/5",
-    ANALISAR: "border-blue-500/30 bg-blue-500/5",
-    NAO_PRIORIZAR: "border-red-500/30 bg-red-500/5",
+    PARTICIPAR: "border-emerald-200 bg-emerald-500/5",
+    PARTICIPAR_COM_ATENCAO: "border-amber-200 bg-amber-500/5",
+    ANALISAR: "border-blue-200 bg-blue-500/5",
+    NAO_PRIORIZAR: "border-red-200 bg-red-500/5",
   };
 
   const decisionIcons: Record<string, React.ReactNode> = {
@@ -263,7 +298,7 @@ Responda APENAS em JSON: { "decision": "PARTICIPAR|PARTICIPAR_COM_ATENCAO|ANALIS
         <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
           {data.risks.length > 0 && (
             <div>
-              <p className="text-[10px] font-bold uppercase text-muted-foreground mb-1 flex items-center gap-1">
+              <p className="text-xs font-bold uppercase text-muted-foreground mb-1 flex items-center gap-1">
                 <ShieldAlert className="h-3 w-3" /> Riscos
               </p>
               <ul className="space-y-0.5">
@@ -275,7 +310,7 @@ Responda APENAS em JSON: { "decision": "PARTICIPAR|PARTICIPAR_COM_ATENCAO|ANALIS
           )}
           {data.opportunities.length > 0 && (
             <div>
-              <p className="text-[10px] font-bold uppercase text-muted-foreground mb-1 flex items-center gap-1">
+              <p className="text-xs font-bold uppercase text-muted-foreground mb-1 flex items-center gap-1">
                 <TrendingUp className="h-3 w-3" /> Oportunidades
               </p>
               <ul className="space-y-0.5">
@@ -287,7 +322,7 @@ Responda APENAS em JSON: { "decision": "PARTICIPAR|PARTICIPAR_COM_ATENCAO|ANALIS
           )}
           {data.nextSteps.length > 0 && (
             <div>
-              <p className="text-[10px] font-bold uppercase text-muted-foreground mb-1 flex items-center gap-1">
+              <p className="text-xs font-bold uppercase text-muted-foreground mb-1 flex items-center gap-1">
                 <CheckCircle2 className="h-3 w-3" /> Próximos passos
               </p>
               <ul className="space-y-0.5">
@@ -307,7 +342,18 @@ Responda APENAS em JSON: { "decision": "PARTICIPAR|PARTICIPAR_COM_ATENCAO|ANALIS
 // Chat Panel
 // ---------------------------------------------------------------------------
 
-function ChatPanel({ analysisId }: { analysisId: string }) {
+interface ChatContext {
+  agency: string | null;
+  object: string | null;
+  modality: string | null;
+  estimatedValue: string | null;
+  sessionDate: string | null;
+  controlNumber?: string | null;
+  uf?: string | null;
+  city?: string | null;
+}
+
+function ChatPanel({ analysisId, context }: { analysisId: string; context?: ChatContext }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -335,22 +381,56 @@ function ChatPanel({ analysisId }: { analysisId: string }) {
       setIsLoading(true);
 
       try {
-        const response = await fetch(`/api/opportunities/${analysisId}/ai-chat`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            message: trimmed,
-            history: messages.slice(-6),
-          }),
-        });
+        // Se tem analysisId real (não começa com "radar-detached"), usa API de chat
+        if (analysisId && !analysisId.startsWith("radar-detached")) {
+          const response = await fetch(`/api/opportunities/${analysisId}/ai-chat`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              message: trimmed,
+              history: messages.slice(-6),
+            }),
+          });
 
-        if (!response.ok) {
-          const body = await response.json().catch(() => null);
-          throw new Error(body?.error ?? "Falha ao obter resposta.");
+          if (!response.ok) {
+            const body = await response.json().catch(() => null);
+            throw new Error(body?.error ?? "Falha ao obter resposta.");
+          }
+
+          const data = await response.json();
+          setMessages((prev) => [...prev, { role: "assistant", content: data.reply }]);
+        } else {
+          // Chat livre com dados do PNCP - usa API específica
+          const response = await fetch("/api/ai-lab/radar-chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              message: trimmed,
+              opportunityContext: context ? {
+                controlNumber: context.controlNumber ?? undefined,
+                agency: context.agency ?? undefined,
+                object: context.object ?? undefined,
+                modality: context.modality ?? undefined,
+                estimatedValue: context.estimatedValue ?? undefined,
+                sessionDate: context.sessionDate ?? undefined,
+                uf: context.uf ?? undefined,
+                city: context.city ?? undefined,
+              } : undefined,
+            }),
+          });
+
+          if (!response.ok) {
+            const body = await response.json().catch(() => ({}));
+            const errorMsg = body?.error ?? `Erro ${response.status}`;
+            throw new Error(errorMsg);
+          }
+
+          const data = await response.json();
+          if (!data.reply) {
+            throw new Error("Resposta vazia do servidor");
+          }
+          setMessages((prev) => [...prev, { role: "assistant", content: data.reply }]);
         }
-
-        const data = await response.json();
-        setMessages((prev) => [...prev, { role: "assistant", content: data.reply }]);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Erro ao enviar mensagem.");
       } finally {
@@ -358,7 +438,7 @@ function ChatPanel({ analysisId }: { analysisId: string }) {
         textareaRef.current?.focus();
       }
     },
-    [analysisId, isLoading, messages]
+    [analysisId, isLoading, messages, context]
   );
 
   const handleSubmit = useCallback(
@@ -413,7 +493,7 @@ function ChatPanel({ analysisId }: { analysisId: string }) {
             key={`${msg.role}-${i}`}
             className={`rounded-xl border p-3 text-sm leading-6 ${
               msg.role === "user"
-                ? "border-indigo-200 bg-indigo-50 dark:border-indigo-800 dark:bg-indigo-950/30"
+                ? "border-indigo-200 bg-indigo-50"
                 : "border-border bg-background"
             }`}
           >
@@ -423,11 +503,15 @@ function ChatPanel({ analysisId }: { analysisId: string }) {
               ) : (
                 <Bot className="h-3 w-3 text-emerald-500" />
               )}
-              <span className="text-[10px] font-medium uppercase text-muted-foreground">
+              <span className="text-xs font-medium uppercase text-muted-foreground">
                 {msg.role === "user" ? "Você" : "AI Lab"}
               </span>
             </div>
-            <div className="whitespace-pre-wrap text-card-foreground">{msg.content}</div>
+            {msg.role === "assistant" ? (
+              <MarkdownContent content={msg.content} />
+            ) : (
+              <div className="whitespace-pre-wrap text-sm text-card-foreground">{msg.content}</div>
+            )}
           </div>
         ))}
 
@@ -462,7 +546,7 @@ function ChatPanel({ analysisId }: { analysisId: string }) {
           <button
             type="submit"
             disabled={!input.trim() || isLoading}
-            className="h-[50px] w-[50px] shrink-0 flex items-center justify-center rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 transition"
+            className="h-[50px] w-[50px] shrink-0 flex items-center justify-center rounded-lg bg-indigo-600 text-foreground hover:bg-indigo-700 disabled:opacity-50 transition"
           >
             {isLoading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
