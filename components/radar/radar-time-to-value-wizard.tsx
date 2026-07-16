@@ -899,10 +899,10 @@ export function RadarTimeToValueWizard({
                 <Button
                   type="button"
                   onClick={handleSaveAndFinish}
-                  disabled={isSearching || isGenerating || isSaving}
+                  disabled={isSearching || isGenerating}
                   variant="outline"
                 >
-                  {isSaving ? (
+                  {isSearching ? (
                     <>
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                       Salvando...
@@ -917,7 +917,7 @@ export function RadarTimeToValueWizard({
                 <Button
                   type="button"
                   onClick={handleSaveAndSearch}
-                  disabled={isSearching || isGenerating || isSaving}
+                  disabled={isSearching || isGenerating}
                   className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700"
                 >
                   {isSearching ? (
