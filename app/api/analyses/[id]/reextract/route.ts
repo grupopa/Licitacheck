@@ -46,8 +46,6 @@ export async function POST(request: Request, { params }: Params) {
     revalidatePath("/dashboard");
     revalidatePath("/analyses");
     revalidatePath(`/analyses/${id}`);
-    revalidatePath(`/analyses/${id}`);
-    revalidatePath(`/opportunities/${id}`);
     revalidatePath(`/opportunities/${id}`);
     revalidatePath("/opportunities");
 

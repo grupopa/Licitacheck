@@ -25,7 +25,6 @@ export async function POST(request: Request, { params }: Params) {
     });
 
     revalidatePath(`/opportunities/${id}`);
-    revalidatePath(`/opportunities/${id}`);
 
     return NextResponse.json({
       ok: true,

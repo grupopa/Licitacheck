@@ -1,4 +1,5 @@
 import { requireAdminPortalPageAccess } from "@/server/auth/admin-portal";
+import { OfficialGazetteClippingPanel } from "@/components/admin/official-gazette-clipping-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -18,5 +19,3 @@ export default async function AdminDiarioOficialPage() {
     </section>
   );
 }
-
-import { OfficialGazetteClippingPanel } from "@/components/admin/official-gazette-clipping-panel";

@@ -15,7 +15,9 @@
       "Bash(node -e ' *)",
       "Bash(mkdir -p /tmp/fly-config)",
       "Bash(chmod 700 /tmp/fly-config)",
-      "Bash(FLY_CONFIG_DIR=/tmp/fly-config flyctl auth whoami)"
+      "Bash(FLY_CONFIG_DIR=/tmp/fly-config flyctl auth whoami)",
+      "Bash(ssh -o StrictHostKeyChecking=no -o ConnectTimeout=10 root@77.37.68.189 \"journalctl -u cloudflared -n 50 --no-pager 2>&1\")",
+      "Bash(ssh -o StrictHostKeyChecking=no -o ConnectTimeout=15 -o PasswordAuthentication=yes root@77.37.68.189 \"journalctl -u cloudflared -n 50 --no-pager; echo '---PS---'; ps aux | grep cloudflared; echo '---SS---'; ss -tlnp | grep ':80'; echo '---HEALTH---'; curl -s http://localhost:80/api/health; echo; echo '---CONFIG---'; cat /etc/cloudflared/config.yml 2>/dev/null || cat ~/.cloudflared/config.yml 2>/dev/null || echo 'no config found'\")"
     ]
   }
 }

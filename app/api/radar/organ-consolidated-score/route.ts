@@ -16,10 +16,14 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/server/db";
+import { requireFastCurrentUserForApi } from "@/server/auth/session";
 import { calculateOrganConsolidatedScore, resolveCityCodeByName } from "@/server/services/radar/organ-consolidated-score-service";
 
 export async function GET(request: NextRequest) {
   try {
+    // Require authentication (throws AppError if not authenticated)
+    await requireFastCurrentUserForApi(request);
+
     const { searchParams } = new URL(request.url);
     const cnpj = searchParams.get("cnpj");
     const cityCodeParam = searchParams.get("cityCode");

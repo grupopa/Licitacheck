@@ -77,7 +77,6 @@ export async function POST(request: Request) {
     revalidatePath("/analyses");
     revalidatePath("/opportunities");
     revalidatePath(`/opportunities/${analysis.id}`);
-    revalidatePath(`/opportunities/${analysis.id}`);
 
     return NextResponse.json({ analysisId: analysis.id }, { status: 201 });
   } catch (error) {
