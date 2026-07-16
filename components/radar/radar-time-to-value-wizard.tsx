@@ -363,6 +363,43 @@ export function RadarTimeToValueWizard({
     }
   }
 
+  async function handleSaveAndFinish() {
+    setIsSearching(true);
+    setError(null);
+    setFeedback(null);
+
+    try {
+      const requestPreferences = normalizePreferences(preferences);
+
+      const saveResponse = await fetch("/api/radar/preferences", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          keywords: requestPreferences.keywords,
+          ufs: requestPreferences.ufs,
+          modalities: requestPreferences.modalities,
+          city: requestPreferences.city,
+          daysBack: requestPreferences.daysBack
+        })
+      });
+      const savePayload = (await saveResponse.json().catch(() => null)) as
+        | RadarPreferencesSaveResponse
+        | null;
+
+      if (!saveResponse.ok) {
+        setError(savePayload?.error ?? "Falha ao salvar preferências.");
+        return;
+      }
+
+      // Redirect to home page
+      router.push("/inicio" as Route);
+    } catch {
+      setError("Falha de comunicação ao salvar preferências.");
+    } finally {
+      setIsSearching(false);
+    }
+  }
+
   async function handleSaveAndSearch() {
     setIsSearching(true);
     setError(null);
@@ -858,24 +895,44 @@ export function RadarTimeToValueWizard({
               </Button>
             )}
             {stepIndex === 2 && (
-              <Button
-                type="button"
-                onClick={handleSaveAndSearch}
-                disabled={isSearching || isGenerating}
-                className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700"
-              >
-                {isSearching ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Buscando...
-                  </>
-                ) : (
-                  <>
-                    <Search className="mr-2 h-4 w-4" />
-                    Ver minhas oportunidades
-                  </>
-                )}
-              </Button>
+              <>
+                <Button
+                  type="button"
+                  onClick={handleSaveAndFinish}
+                  disabled={isSearching || isGenerating || isSaving}
+                  variant="outline"
+                >
+                  {isSaving ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Salvando...
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="mr-2 h-4 w-4" />
+                      Salvar e Finalizar
+                    </>
+                  )}
+                </Button>
+                <Button
+                  type="button"
+                  onClick={handleSaveAndSearch}
+                  disabled={isSearching || isGenerating || isSaving}
+                  className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700"
+                >
+                  {isSearching ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Buscando...
+                    </>
+                  ) : (
+                    <>
+                      <Search className="mr-2 h-4 w-4" />
+                      Ver minhas oportunidades
+                    </>
+                  )}
+                </Button>
+              </>
             )}
             {stepIndex === 3 && previewItems.length > 0 && (
               <Button
