@@ -28,8 +28,6 @@ export async function PATCH(request: Request, { params }: Params) {
     });
 
     revalidatePath(`/analyses/${id}`);
-    revalidatePath(`/analyses/${id}`);
-    revalidatePath(`/opportunities/${id}`);
     revalidatePath(`/opportunities/${id}`);
     revalidatePath("/opportunities");
     revalidatePath("/analyses");

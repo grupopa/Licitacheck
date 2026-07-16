@@ -29,7 +29,6 @@ export async function PATCH(request: Request, { params }: Params) {
     revalidatePath("/analyses");
     revalidatePath("/opportunities");
     revalidatePath(`/opportunities/${id}`);
-    revalidatePath(`/opportunities/${id}`);
 
     return NextResponse.json({ ok: true });
   } catch (error) {

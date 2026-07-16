@@ -5,6 +5,7 @@ import {
   syncRadarOpportunityIndex
 } from "@/server/services/radar/radar-opportunity-service";
 import { assertCronAuthorized } from "@/server/security/cron-auth";
+import { requireFastCurrentUserForApi } from "@/server/auth/session";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -26,13 +27,26 @@ function parseMaxPages(value: string | null) {
   return Math.trunc(parsed);
 }
 
-export async function GET() {
-  const status = await getRadarOpportunityIndexStatus();
+export async function GET(request: NextRequest) {
+  try {
+    // Require authentication (throws AppError if not authenticated)
+    await requireFastCurrentUserForApi(request);
 
-  return NextResponse.json({
-    status: "ok",
-    radarIndex: status
-  });
+    const status = await getRadarOpportunityIndexStatus();
+
+    return NextResponse.json({
+      status: "ok",
+      radarIndex: status
+    });
+  } catch (error) {
+    return NextResponse.json(
+      {
+        error: "Falha ao verificar status do Radar.",
+        message: error instanceof Error ? error.message : "Erro desconhecido"
+      },
+      { status: 500 }
+    );
+  }
 }
 
 export async function POST(request: NextRequest) {
