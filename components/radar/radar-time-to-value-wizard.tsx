@@ -925,17 +925,20 @@ export function RadarTimeToValueWizard({
         )}
 
         {/* CTA to Radar */}
-        {stepIndex === 3 && previewItems.length > 0 && (
+        {stepIndex === 3 && (
           <div className="rounded-xl border border-2 border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50 p-6 text-center">
             <h3 className="text-lg font-bold text-gray-900">
-              🎉 Seu Radar está configurado!
+              {previewItems.length > 0 ? "🎉 Seu Radar está configurado!" : "✅ Preferências salvas!"}
             </h3>
             <p className="mt-2 text-sm text-gray-600">
-              Explore todas as oportunidades personalizadas no Radar completo.
+              {previewItems.length > 0 
+                ? "Explore todas as oportunidades personalizadas no Radar completo."
+                : "Continue no Radar para ver todas as oportunidades disponíveis."
+              }
             </p>
             <Button asChild size="lg" className="mt-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700">
               <Link href={"/radar" as Route} className="gap-2">
-                Abrir Radar Personalizado
+                {previewItems.length > 0 ? "Abrir Radar Personalizado" : "Ir para o Radar"}
                 <ArrowRight className="h-5 w-5" />
               </Link>
             </Button>
