@@ -378,11 +378,11 @@ export function AdminPagesConsole({ initialPages }: { initialPages: ManagedPage[
                   className={
                     isActive
                       ? "rounded-xl border border-primary bg-blue-50 px-4 py-3 text-left"
-                      : "rounded-xl border border-border bg-card px-4 py-3 text-left transition hover:bg-background"
+                      : "rounded-xl border border-neutral-200 bg-white px-4 py-3 text-left transition hover:bg-neutral-50"
                   }
                 >
                   <p className="text-sm font-semibold text-card-foreground">{PAGE_KEY_LABELS[page.key]}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">{page.path}</p>
+                  <p className="mt-1 text-xs text-neutral-500">{page.path}</p>
                   <p className="mt-2 text-xs">
                     <span
                       className={
@@ -398,21 +398,21 @@ export function AdminPagesConsole({ initialPages }: { initialPages: ManagedPage[
           </div>
 
           {activePage ? (
-            <div className="space-y-4 rounded-2xl border border-border bg-card p-4">
+            <div className="space-y-4 rounded-2xl border border-neutral-200 bg-white p-4">
               <div>
                 <p className="text-sm font-semibold text-card-foreground">{activePage.title}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{activePage.description}</p>
+                <p className="mt-1 text-xs text-neutral-500">{activePage.description}</p>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="inline-flex rounded-full border border-border bg-background p-1">
+                <div className="inline-flex rounded-full border border-neutral-200 bg-neutral-50 p-1">
                   <button
                     type="button"
                     onClick={() => setEditorMode("visual")}
                     className={
                       editorMode === "visual"
-                        ? "inline-flex items-center gap-2 rounded-full bg-card px-4 py-2 text-xs font-semibold text-foreground shadow-sm"
-                        : "inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-muted-foreground"
+                        ? "inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-semibold text-neutral-900 shadow-sm"
+                        : "inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-neutral-500"
                     }
                   >
                     <Eye className="h-4 w-4" />
@@ -426,8 +426,8 @@ export function AdminPagesConsole({ initialPages }: { initialPages: ManagedPage[
                     }}
                     className={
                       editorMode === "html"
-                        ? "inline-flex items-center gap-2 rounded-full bg-card px-4 py-2 text-xs font-semibold text-foreground shadow-sm"
-                        : "inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-muted-foreground"
+                        ? "inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-semibold text-neutral-900 shadow-sm"
+                        : "inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-neutral-500"
                     }
                   >
                     <Code2 className="h-4 w-4" />
@@ -485,7 +485,7 @@ export function AdminPagesConsole({ initialPages }: { initialPages: ManagedPage[
                 <Label>{editorMode === "visual" ? "Página" : "HTML da página"}</Label>
                 {editorMode === "visual" ? (
                   <div className="space-y-2">
-                    <div className="rounded-xl border border-border bg-background px-3 py-2 text-xs text-muted-foreground">
+                    <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs text-neutral-500">
                       {selectedElementLabel}
                     </div>
                     <div
@@ -498,7 +498,7 @@ export function AdminPagesConsole({ initialPages }: { initialPages: ManagedPage[
                       onDragStart={handleDragStart}
                       onDragOver={(event) => event.preventDefault()}
                       onDrop={handleDrop}
-                      className="admin-visual-page-editor min-h-[520px] overflow-auto rounded-2xl border border-border bg-card p-5 text-foreground outline-none focus:border-primary"
+                      className="admin-visual-page-editor min-h-[520px] overflow-auto rounded-2xl border border-neutral-200 bg-white p-5 text-neutral-900 outline-none focus:border-primary"
                     />
                   </div>
                 ) : (
@@ -511,7 +511,7 @@ export function AdminPagesConsole({ initialPages }: { initialPages: ManagedPage[
                 )}
               </div>
 
-              <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              <label className="flex items-center gap-2 text-sm text-neutral-500">
                 <input
                   type="checkbox"
                   className="h-4 w-4 accent-slate-900"
@@ -522,11 +522,11 @@ export function AdminPagesConsole({ initialPages }: { initialPages: ManagedPage[
               </label>
 
               {activePage.updatedAt ? (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-neutral-500">
                   Última atualização: {new Date(activePage.updatedAt).toLocaleString("pt-BR")}
                 </p>
               ) : (
-                <p className="text-xs text-muted-foreground">Sem histórico de atualização.</p>
+                <p className="text-xs text-neutral-500">Sem histórico de atualização.</p>
               )}
 
               {message ? (

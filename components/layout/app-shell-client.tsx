@@ -12,7 +12,7 @@ import type { InternalContentPayload } from "@/server/admin/internal-content-ser
 
 const AdminControlShell = dynamic(
   () => import("@/components/admin/admin-control-shell").then((mod) => mod.AdminControlShell),
-  { ssr: false, loading: () => <div className="min-h-screen bg-background" /> }
+  { ssr: false, loading: () => <div className="min-h-screen bg-neutral-50" /> }
 );
 const NotificationPopupHost = dynamic(
   () => import("@/components/layout/notification-popup-host").then((mod) => mod.NotificationPopupHost),
@@ -192,7 +192,7 @@ export function AppShellClient({
   }, [pathname]);
 
   if (isPublic) {
-    return <div className="min-h-screen bg-card">{children}</div>;
+    return <div className="min-h-screen bg-white">{children}</div>;
   }
 
   if (user.isAdmin && isAdminRoute) {
@@ -218,7 +218,7 @@ export function AppShellClient({
   return (
     <>
     <SkipToContent />
-    <div data-app-workspace className="min-h-screen bg-background text-foreground">
+    <div data-app-workspace className="min-h-screen bg-neutral-50 text-neutral-900">
       <div className="flex min-h-screen">
         <AppSidebar
           isAdmin={user.isAdmin}
@@ -248,7 +248,7 @@ export function AppShellClient({
               setMobileMenuOpen((current) => !current);
             }}
           />
-          <main id="main-content" className="flex-1 overflow-x-hidden bg-background print:p-0">
+          <main id="main-content" className="flex-1 overflow-x-hidden bg-neutral-50 print:p-0">
             <div className="page-shell">
               {children}
             </div>

@@ -1,14 +1,12 @@
 import type { Route } from "next";
 import Link from "next/link";
-import { Mail, MessageCircle } from "lucide-react";
+import { Mail } from "lucide-react";
 
 import { LicitacheckLogo } from "@/components/public/brand-logo";
 import {
   publicCompanyCnpj,
   publicCompanyName,
   publicContactEmail,
-  publicWhatsappDisplay,
-  publicWhatsappUrl,
 } from "@/lib/public-contact";
 
 export function EnterpriseFooter() {
@@ -40,10 +38,9 @@ export function EnterpriseFooter() {
             </h3>
             <nav className="mt-4 space-y-2">
               {[
-                { href: "/#produto", label: "Produto" },
-                { href: "/#como-funciona", label: "Como funciona" },
+                { href: "/#demo", label: "Produto" },
+                { href: "/#funcionalidades", label: "Como funciona" },
                 { href: "/#precos", label: "Planos" },
-                { href: "/contato", label: "Contato" },
               ].map((item) => (
                 <Link
                   key={item.href}
@@ -66,7 +63,6 @@ export function EnterpriseFooter() {
                 { href: "/termos-de-uso", label: "Termos de uso" },
                 { href: "/politica-de-privacidade", label: "Política de privacidade" },
                 { href: "/politica-de-cookies", label: "Política de cookies" },
-                { href: "/faq", label: "FAQ" },
               ].map((item) => (
                 <Link
                   key={item.href}
@@ -86,24 +82,13 @@ export function EnterpriseFooter() {
             <p className="text-sm text-neutral-400">
               © {new Date().getFullYear()} {publicCompanyName}. Todos os direitos reservados.
             </p>
-            <div className="flex items-center gap-4">
-              <a
-                href={`mailto:${publicContactEmail}`}
-                className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-neutral-300 transition-colors hover:bg-neutral-800 hover:text-white"
-              >
-                <Mail className="h-4 w-4" aria-hidden="true" />
-                {publicContactEmail}
-              </a>
-              <a
-                href={publicWhatsappUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-neutral-300 transition-colors hover:bg-neutral-800 hover:text-white"
-              >
-                <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                WhatsApp {publicWhatsappDisplay}
-              </a>
-            </div>
+            <a
+              href={`mailto:${publicContactEmail}`}
+              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-neutral-300 transition-colors hover:bg-neutral-800 hover:text-white"
+            >
+              <Mail className="h-4 w-4" aria-hidden="true" />
+              {publicContactEmail}
+            </a>
           </div>
         </div>
       </div>

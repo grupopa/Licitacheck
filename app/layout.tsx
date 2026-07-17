@@ -7,6 +7,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { ServiceWorkerRegister } from "@/components/layout/service-worker-register";
 import { PostHogProvider } from "@/components/providers/posthog-provider";
 import { CookieConsentBanner } from "@/components/public/cookie-consent-banner";
+import { WhatsAppFloatingButton } from "@/components/public/whatsapp-floating-button";
 import { Toaster } from "@/components/ui/sonner";
 import { APP_NAME } from "@/lib/constants";
 import { SITE_DESCRIPTION, SITE_OG_IMAGE_PATH, SITE_URL } from "@/lib/site-metadata";
@@ -108,11 +109,12 @@ export default async function RootLayout({
           }}
         />
       </head>
-      <body className={`${inter.variable} ${sora.variable} bg-background text-foreground antialiased`}>
+      <body className={`${inter.variable} ${sora.variable} bg-neutral-50 text-neutral-900 antialiased`}>
           <PostHogProvider nonce={nonce}>
             <AppShell>{children}</AppShell>
             <ServiceWorkerRegister />
             <CookieConsentBanner />
+            <WhatsAppFloatingButton />
             <Toaster richColors position="bottom-right" />
           </PostHogProvider>
       </body>

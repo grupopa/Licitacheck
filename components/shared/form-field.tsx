@@ -25,7 +25,7 @@ export function FormField({
       {label && (
         <Label
           htmlFor={htmlFor}
-          className="flex items-center gap-1 text-sm font-medium text-foreground"
+          className="flex items-center gap-1 text-sm font-medium text-neutral-900"
         >
           {label}
           {required && (
@@ -42,7 +42,7 @@ export function FormField({
           {error}
         </p>
       ) : hint ? (
-        <p className="text-xs text-muted-foreground">{hint}</p>
+        <p className="text-xs text-neutral-500">{hint}</p>
       ) : null}
     </div>
   );
@@ -63,11 +63,11 @@ export function FormGroup({
     <fieldset className={cn("space-y-5", className)}>
       {title && (
         <div className="space-y-1">
-          <legend className="text-base font-semibold text-foreground">
+          <legend className="text-base font-semibold text-neutral-900">
             {title}
           </legend>
           {description && (
-            <p className="text-sm text-muted-foreground">{description}</p>
+            <p className="text-sm text-neutral-500">{description}</p>
           )}
         </div>
       )}

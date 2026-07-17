@@ -29,8 +29,8 @@ export default async function AdminPage() {
     <section className="admin-page">
       <div className="admin-header-panel">
         <p className="panel-label">Executive overview</p>
-        <h1 className="mt-2 font-semibold text-foreground">Dashboard administrativo</h1>
-        <p className="mt-2 max-w-3xl text-sm leading-7 text-muted-foreground">
+        <h1 className="mt-2 font-semibold text-neutral-900">Dashboard administrativo</h1>
+        <p className="mt-2 max-w-3xl text-sm leading-7 text-neutral-500">
           Visao central para receita, base ativa e operacao critica sem excesso de widgets.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
@@ -53,13 +53,13 @@ export default async function AdminPage() {
 
       <div className="grid gap-4 xl:grid-cols-2">
         <div className="admin-panel">
-          <h2 className="text-lg font-semibold text-foreground">Alertas operacionais</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <h2 className="text-lg font-semibold text-neutral-900">Alertas operacionais</h2>
+          <p className="mt-1 text-sm text-neutral-500">
             Atualizado em {new Date(operationalAlerts.generatedAt).toLocaleString("pt-BR")}
           </p>
           <div className="mt-3 space-y-2">
             {operationalAlerts.alerts.length === 0 ? (
-              <p className="subtle-card border-dashed px-3 py-3 text-sm text-muted-foreground">
+              <p className="subtle-card border-dashed px-3 py-3 text-sm text-neutral-500">
                 Sem alertas críticos neste momento.
               </p>
             ) : (
@@ -71,15 +71,15 @@ export default async function AdminPage() {
                       ? "rounded-xl border border-rose-300/70 bg-rose-50 px-3 py-3"
                       : alert.severity === "warning"
                         ? "rounded-xl border border-amber-300/70 bg-amber-50 px-3 py-3"
-                        : "rounded-xl border border-border bg-background px-3 py-3"
+                        : "rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-3"
                   }
                 >
-                  <p className="text-sm font-semibold text-foreground">{alert.title}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">{alert.description}</p>
-                  <p className="mt-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                  <p className="text-sm font-semibold text-neutral-900">{alert.title}</p>
+                  <p className="mt-1 text-xs text-neutral-500">{alert.description}</p>
+                  <p className="mt-2 text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">
                     {alert.metricLabel}
                   </p>
-                  <p className="text-sm font-semibold text-foreground">{alert.metricValue}</p>
+                  <p className="text-sm font-semibold text-neutral-900">{alert.metricValue}</p>
                 </article>
               ))
             )}
@@ -87,7 +87,7 @@ export default async function AdminPage() {
         </div>
 
         <div className="admin-panel">
-          <h2 className="text-lg font-semibold text-foreground">Indicadores de IA e monitoramento</h2>
+          <h2 className="text-lg font-semibold text-neutral-900">Indicadores de IA e monitoramento</h2>
           <div className="mt-3 grid gap-3 md:grid-cols-2">
             <AdminMetricCard label="Cache report hit" value={String(data.aiOrchestrationMetrics.report.cacheHits)} />
             <AdminMetricCard label="Cache report miss" value={String(data.aiOrchestrationMetrics.report.cacheMisses)} />
@@ -104,7 +104,7 @@ function QuickLink({ href, label }: { href: string; label: string }) {
   return (
     <Link
       href={href as Route}
-      className="inline-flex rounded-xl border border-border/80 bg-card px-4 py-2 text-sm font-medium text-foreground shadow-sm transition hover:border-primary/35 hover:text-primary"
+      className="inline-flex rounded-xl border border-neutral-200/80 bg-white px-4 py-2 text-sm font-medium text-neutral-900 shadow-sm transition hover:border-primary/35 hover:text-primary"
     >
       {label}
     </Link>

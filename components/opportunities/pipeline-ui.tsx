@@ -26,11 +26,11 @@ export function CommandMetric({
           ? "text-amber-700"
           : tone === "info"
             ? "text-primary"
-            : "text-foreground";
+            : "text-neutral-900";
 
   return (
-    <div className="rounded-2xl border border-border bg-card px-4 py-4 shadow-md">
-      <div className="flex items-center gap-2 text-muted-foreground">
+    <div className="rounded-2xl border border-neutral-200 bg-white px-4 py-4 shadow-md">
+      <div className="flex items-center gap-2 text-neutral-500">
         <Icon className="h-4 w-4" />
         <p className="text-xs font-medium">{label}</p>
       </div>
@@ -50,8 +50,8 @@ export function PricingPanelBlock({
   confidence: number;
 }) {
   return (
-    <section className="rounded-2xl border border-border bg-card p-4">
-      <h4 className="text-sm font-semibold text-foreground">Inteligência de preços</h4>
+    <section className="rounded-2xl border border-neutral-200 bg-white p-4">
+      <h4 className="text-sm font-semibold text-neutral-900">Inteligência de preços</h4>
       <div className="mt-4 space-y-3 text-sm">
         <PricingLine label="Base selecionada" value="Internet / Fornecedores" badge />
         <PricingLine
@@ -80,10 +80,10 @@ export function PricingLine({
 }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="text-xs text-neutral-500">{label}</span>
       <span
         className={cn(
-          "text-right text-sm font-semibold text-foreground",
+          "text-right text-sm font-semibold text-neutral-900",
           badge && "rounded-full bg-primary/10 px-2 py-1 text-xs text-primary"
         )}
       >
@@ -127,11 +127,11 @@ export function PanelSection({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-lg border border-border bg-card p-4">
+    <section className="rounded-lg border border-neutral-200 bg-white p-4">
       <p className="text-xs font-semibold uppercase tracking-[0.22em] text-primary">
         {eyebrow}
       </p>
-      <h4 className="mt-2 text-sm font-semibold text-foreground">{title}</h4>
+      <h4 className="mt-2 text-sm font-semibold text-neutral-900">{title}</h4>
       <div className="mt-4">{children}</div>
     </section>
   );
@@ -145,9 +145,9 @@ export function PanelTabHeader({
   description: string;
 }) {
   return (
-    <div className="rounded-lg border border-border bg-card px-4 py-3">
-      <p className="text-sm font-semibold text-foreground">{title}</p>
-      <p className="mt-1 text-sm leading-6 text-muted-foreground">{description}</p>
+    <div className="rounded-lg border border-neutral-200 bg-white px-4 py-3">
+      <p className="text-sm font-semibold text-neutral-900">{title}</p>
+      <p className="mt-1 text-sm leading-6 text-neutral-500">{description}</p>
     </div>
   );
 }
@@ -160,9 +160,9 @@ export function PanelKpi({
   value: string;
 }) {
   return (
-    <div className="rounded-lg border border-border bg-card px-3 py-3">
-      <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      <p className="mt-1 text-base font-semibold text-foreground">{value}</p>
+    <div className="rounded-lg border border-neutral-200 bg-white px-3 py-3">
+      <p className="text-xs font-medium text-neutral-500">{label}</p>
+      <p className="mt-1 text-base font-semibold text-neutral-900">{value}</p>
     </div>
   );
 }
@@ -175,16 +175,16 @@ export function PanelInfoRow({
   value: string;
 }) {
   return (
-    <div className="rounded-lg border border-border bg-card px-4 py-3">
-      <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      <p className="mt-1 text-sm leading-6 text-foreground">{value}</p>
+    <div className="rounded-lg border border-neutral-200 bg-white px-4 py-3">
+      <p className="text-xs font-medium text-neutral-500">{label}</p>
+      <p className="mt-1 text-sm leading-6 text-neutral-900">{value}</p>
     </div>
   );
 }
 
 export function PanelHint({ text }: { text: string }) {
   return (
-    <div className="rounded-lg border border-dashed border-border bg-card px-4 py-4 text-sm leading-6 text-muted-foreground">
+    <div className="rounded-lg border border-dashed border-neutral-200 bg-white px-4 py-4 text-sm leading-6 text-neutral-500">
       {text}
     </div>
   );
@@ -202,10 +202,10 @@ export function PanelState({
   spin?: boolean;
 }) {
   return (
-    <div className="rounded-lg border border-border bg-card px-4 py-6 text-center">
+    <div className="rounded-lg border border-neutral-200 bg-white px-4 py-6 text-center">
       <Icon className={cn("mx-auto h-5 w-5 text-primary", spin && "animate-spin")} />
-      <p className="mt-3 text-sm font-semibold text-foreground">{title}</p>
-      <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
+      <p className="mt-3 text-sm font-semibold text-neutral-900">{title}</p>
+      <p className="mt-2 text-sm leading-6 text-neutral-500">{description}</p>
     </div>
   );
 }

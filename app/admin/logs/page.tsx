@@ -14,16 +14,16 @@ export default async function AdminLogsPage() {
     <section className="admin-page">
       <div className="admin-header-panel">
         <p className="panel-label">Segurança operacional</p>
-        <h1 className="mt-2 text-2xl font-semibold text-foreground">Logs e auditoria</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <h1 className="mt-2 text-2xl font-semibold text-neutral-900">Logs e auditoria</h1>
+        <p className="mt-2 text-sm text-neutral-500">
           Histórico rastreável de ações sensíveis no portal administrativo.
         </p>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
+      <div className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-sm">
         <table className="w-full border-collapse">
           <thead className="bg-slate-50/90">
-            <tr className="text-left text-xs uppercase tracking-[0.14em] text-muted-foreground">
+            <tr className="text-left text-xs uppercase tracking-[0.14em] text-neutral-500">
               <th className="px-4 py-3">Quando</th>
               <th className="px-4 py-3">Admin</th>
               <th className="px-4 py-3">Ação</th>
@@ -33,20 +33,20 @@ export default async function AdminLogsPage() {
           <tbody>
             {logs.length === 0 ? (
               <tr>
-                <td colSpan={4} className="px-4 py-6 text-center text-sm text-muted-foreground">
+                <td colSpan={4} className="px-4 py-6 text-center text-sm text-neutral-500">
                   Nenhum log registrado.
                 </td>
               </tr>
             ) : (
               logs.map((log) => (
-                <tr key={log.id} className="border-t border-border">
-                  <td className="px-4 py-3 text-sm text-muted-foreground">{formatDateTime(log.createdAt)}</td>
+                <tr key={log.id} className="border-t border-neutral-200">
+                  <td className="px-4 py-3 text-sm text-neutral-500">{formatDateTime(log.createdAt)}</td>
                   <td className="px-4 py-3">
                     <p className="text-sm font-semibold text-card-foreground">{log.adminUser?.name ?? "Sistema"}</p>
-                    <p className="text-xs text-muted-foreground">{log.adminUser?.email ?? "-"}</p>
+                    <p className="text-xs text-neutral-500">{log.adminUser?.email ?? "-"}</p>
                   </td>
-                  <td className="px-4 py-3 text-sm text-muted-foreground">{log.action}</td>
-                  <td className="px-4 py-3 text-sm text-muted-foreground">
+                  <td className="px-4 py-3 text-sm text-neutral-500">{log.action}</td>
+                  <td className="px-4 py-3 text-sm text-neutral-500">
                     {log.resourceType}
                     {log.resourceId ? ` (${log.resourceId})` : ""}
                   </td>

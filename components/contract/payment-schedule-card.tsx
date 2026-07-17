@@ -88,7 +88,7 @@ export function PaymentScheduleCard({ opportunityId, className }: PaymentSchedul
     return (
       <Card className={className}>
         <CardContent className="py-6">
-          <p className="text-muted-foreground text-sm">Carregando pagamentos...</p>
+          <p className="text-neutral-500 text-sm">Carregando pagamentos...</p>
         </CardContent>
       </Card>
     );
@@ -102,14 +102,14 @@ export function PaymentScheduleCard({ opportunityId, className }: PaymentSchedul
       <CardHeader>
         <CardTitle className="text-sm flex items-center justify-between">
           <span>Cronograma de Pagamentos</span>
-          <span className="text-muted-foreground font-normal">
+          <span className="text-neutral-500 font-normal">
             {formatCents(totalPaid)} / {formatCents(totalValue)}
           </span>
         </CardTitle>
       </CardHeader>
       <CardContent>
         {payments.length === 0 ? (
-          <p className="text-muted-foreground text-sm">Nenhum pagamento agendado.</p>
+          <p className="text-neutral-500 text-sm">Nenhum pagamento agendado.</p>
         ) : (
           <div className="space-y-3">
             {payments.map((p) => {
@@ -120,7 +120,7 @@ export function PaymentScheduleCard({ opportunityId, className }: PaymentSchedul
                     <p className="font-medium">
                       Parcela {p.installmentNumber}
                     </p>
-                    <p className="text-muted-foreground text-xs">
+                    <p className="text-neutral-500 text-xs">
                       Vencimento: {formatDate(p.dueDate)}
                       {days !== null && days <= 7 && days >= 0 && (
                         <span className="text-amber-600 ml-1">({days}d)</span>

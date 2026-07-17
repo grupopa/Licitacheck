@@ -276,15 +276,15 @@ export function AgentDownloadPage() {
             />
           </div>
 
-          <div className="flex items-start gap-2 rounded-lg border border-border bg-muted/30 px-4 py-3">
-            <HelpCircle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-            <p className="text-xs text-muted-foreground">
-              Nao sabe qual baixar? Em Macs com chip M1, M2, M3 ou M4, escolha <strong className="text-foreground">Apple Silicon</strong>. Em computadores Windows, escolha <strong className="text-foreground">Windows x64</strong>.
+          <div className="flex items-start gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-3">
+            <HelpCircle className="mt-0.5 h-4 w-4 shrink-0 text-neutral-500" />
+            <p className="text-xs text-neutral-500">
+              Nao sabe qual baixar? Em Macs com chip M1, M2, M3 ou M4, escolha <strong className="text-neutral-900">Apple Silicon</strong>. Em computadores Windows, escolha <strong className="text-neutral-900">Windows x64</strong>.
             </p>
           </div>
 
           {monitorRelease.releaseDate ? (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-neutral-500">
               Ultima release publicada em{" "}
               {new Date(monitorRelease.releaseDate).toLocaleDateString("pt-BR", {
                 day: "2-digit",
@@ -329,10 +329,10 @@ export function AgentDownloadPage() {
             ) : (
               <div className="space-y-3">
                 <div className="rounded-lg border border-primary/20 bg-primary/[0.03] p-4">
-                  <p className="mb-1 text-xs font-medium text-muted-foreground">
+                  <p className="mb-1 text-xs font-medium text-neutral-500">
                     Seu token (copie e cole no monitor):
                   </p>
-                  <code className="block break-all text-base font-mono font-semibold text-foreground">
+                  <code className="block break-all text-base font-mono font-semibold text-neutral-900">
                     {token}
                   </code>
                 </div>
@@ -367,7 +367,7 @@ export function AgentDownloadPage() {
                   </Button>
                 </div>
 
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-neutral-500">
                   Expira as {expiresFormatted}. Uso unico.
                 </p>
               </div>
@@ -391,13 +391,13 @@ export function AgentDownloadPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <ol className="space-y-3 text-sm text-muted-foreground">
+            <ol className="space-y-3 text-sm text-neutral-500">
               <li className="flex gap-3">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
                   1
                 </span>
                 <span>
-                  Baixe e instale o <strong className="text-foreground">LicitaCheck Monitor</strong> para
+                  Baixe e instale o <strong className="text-neutral-900">LicitaCheck Monitor</strong> para
                   seu sistema operacional.
                 </span>
               </li>
@@ -406,7 +406,7 @@ export function AgentDownloadPage() {
                   2
                 </span>
                 <span>
-                  Clique em <strong className="text-foreground">&ldquo;Gerar token de ativacao&rdquo;</strong> ao lado
+                  Clique em <strong className="text-neutral-900">&ldquo;Gerar token de ativacao&rdquo;</strong> ao lado
                   para criar um codigo temporario.
                 </span>
               </li>
@@ -416,7 +416,7 @@ export function AgentDownloadPage() {
                 </span>
                 <span>
                   Abra o monitor no computador e cole o token na tela de ativacao.
-                  Clique em <strong className="text-foreground">&ldquo;Ativar&rdquo;</strong>.
+                  Clique em <strong className="text-neutral-900">&ldquo;Ativar&rdquo;</strong>.
                 </span>
               </li>
               <li className="flex gap-3">
@@ -441,7 +441,7 @@ export function AgentDownloadPage() {
               {onlineDevice ? (
                 <Wifi className="h-5 w-5 text-green-600" />
               ) : (
-                <WifiOff className="h-5 w-5 text-muted-foreground" />
+                <WifiOff className="h-5 w-5 text-neutral-500" />
               )}
               Status do monitor local
             </CardTitle>
@@ -449,18 +449,18 @@ export function AgentDownloadPage() {
           <CardContent>
             <div className="flex flex-wrap items-center gap-4">
               <div className="flex items-center gap-2">
-                <span className={`h-2.5 w-2.5 rounded-full ${onlineDevice ? "bg-green-500 animate-pulse" : "bg-muted-foreground/40"}`} />
-                <span className="text-sm font-medium text-foreground">
+                <span className={`h-2.5 w-2.5 rounded-full ${onlineDevice ? "bg-green-500 animate-pulse" : "bg-neutral-100-foreground/40"}`} />
+                <span className="text-sm font-medium text-neutral-900">
                   {onlineDevice ? "Online" : "Offline"}
                 </span>
               </div>
               {onlineDevice && (
-                <span className="text-xs text-muted-foreground">
+                <span className="text-xs text-neutral-500">
                   Ultima comunicacao: {new Date(onlineDevice.lastSeenAt!).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}
                 </span>
               )}
               {!onlineDevice && activeDevices[0]?.lastSeenAt && (
-                <span className="text-xs text-muted-foreground">
+                <span className="text-xs text-neutral-500">
                   Ultima comunicacao: {new Date(activeDevices[0].lastSeenAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}
                 </span>
               )}
@@ -503,17 +503,17 @@ export function AgentDownloadPage() {
               {[1, 2].map((i) => (
                 <div
                   key={i}
-                  className="h-16 animate-pulse rounded-lg border border-border bg-muted/30"
+                  className="h-16 animate-pulse rounded-lg border border-neutral-200 bg-neutral-50"
                 />
               ))}
             </div>
           ) : devices.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-border px-6 py-8 text-center">
-              <Monitor className="mx-auto h-8 w-8 text-muted-foreground/50" />
-              <p className="mt-2 text-sm text-muted-foreground">
+            <div className="rounded-lg border border-dashed border-neutral-200 px-6 py-8 text-center">
+              <Monitor className="mx-auto h-8 w-8 text-neutral-500/50" />
+              <p className="mt-2 text-sm text-neutral-500">
                 Nenhum dispositivo conectado ainda.
               </p>
-              <p className="text-xs text-muted-foreground/70">
+              <p className="text-xs text-neutral-500/70">
                 Gere um token acima e ative o monitor para comecar.
               </p>
             </div>
@@ -530,7 +530,7 @@ export function AgentDownloadPage() {
               ))}
               {revokedDevices.length > 0 && (
                 <>
-                  <p className="pt-2 text-xs font-medium text-muted-foreground">
+                  <p className="pt-2 text-xs font-medium text-neutral-500">
                     Revogados
                   </p>
                   {revokedDevices.map((device) => (
@@ -570,13 +570,13 @@ function DownloadCard({
   disabled?: boolean;
 }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-xl border border-border p-5 text-center transition-colors hover:border-primary/30 hover:bg-primary/[0.02]">
-      <div className="flex h-14 w-14 items-center justify-center rounded-full bg-muted/60 text-muted-foreground">
+    <div className="flex flex-col items-center gap-3 rounded-xl border border-neutral-200 p-5 text-center transition-colors hover:border-primary/30 hover:bg-primary/[0.02]">
+      <div className="flex h-14 w-14 items-center justify-center rounded-full bg-neutral-100/60 text-neutral-500">
         {icon}
       </div>
       <div>
-        <p className="text-sm font-semibold text-foreground">{title}</p>
-        <p className="text-xs text-muted-foreground">{subtitle}</p>
+        <p className="text-sm font-semibold text-neutral-900">{title}</p>
+        <p className="text-xs text-neutral-500">{subtitle}</p>
       </div>
       <Button
         asChild
@@ -623,16 +623,16 @@ function DeviceRow({
     : false;
 
   return (
-    <div className="flex items-center gap-4 rounded-lg border border-border px-4 py-3">
+    <div className="flex items-center gap-4 rounded-lg border border-neutral-200 px-4 py-3">
       <div className="relative">
-        <Monitor className="h-5 w-5 shrink-0 text-muted-foreground" />
+        <Monitor className="h-5 w-5 shrink-0 text-neutral-500" />
         {device.status === "ACTIVE" && (
-          <span className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-white ${isOnline ? "bg-green-500" : "bg-muted-foreground/40"}`} />
+          <span className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-white ${isOnline ? "bg-green-500" : "bg-neutral-100-foreground/40"}`} />
         )}
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <p className="truncate text-sm font-medium text-foreground">
+          <p className="truncate text-sm font-medium text-neutral-900">
             {device.deviceName}
           </p>
           <Badge variant={device.status === "ACTIVE" ? "success" : "destructive"} className="text-xs">
@@ -644,7 +644,7 @@ function DeviceRow({
             </Badge>
           )}
         </div>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-neutral-500">
           {device.os} &middot; v{device.appVersion} &middot; Vinculado em {createdAt} &middot; Visto: {lastSeen}
         </p>
       </div>

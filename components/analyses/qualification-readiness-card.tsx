@@ -22,11 +22,11 @@ export function QualificationReadinessCard({
 }) {
   if (!readiness) {
     return (
-    <section className="rounded-2xl border border-border bg-card p-4">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+    <section className="rounded-2xl border border-neutral-200 bg-white p-4">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-500">
           Documentos
         </p>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="mt-2 text-sm text-neutral-500">
           Envie os documentos para facilitar a conferência antes da disputa.
         </p>
       </section>
@@ -34,13 +34,13 @@ export function QualificationReadinessCard({
   }
 
   return (
-    <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
+    <section className="space-y-3 rounded-2xl border border-neutral-200 bg-white p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-500">
             Documentos
           </p>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 text-sm text-neutral-500">
             Um lembrete simples para revisar a pasta antes de entrar.
           </p>
         </div>
@@ -56,11 +56,11 @@ export function QualificationReadinessCard({
         />
       </div>
 
-      <div className="rounded-xl border border-border bg-background px-3 py-3">
-        <p className="text-sm font-semibold text-foreground">
+      <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-3">
+        <p className="text-sm font-semibold text-neutral-900">
           {readiness.okCount} de {readiness.requiredCount} itens parecem em ordem.
         </p>
-        <p className="mt-1 text-xs leading-5 text-muted-foreground">
+        <p className="mt-1 text-xs leading-5 text-neutral-500">
           Antes da disputa, confira validade e exigências específicas do edital.
         </p>
       </div>
@@ -119,12 +119,12 @@ function MiniLine({
   tone: string;
 }) {
   return (
-    <div className="rounded-lg border border-border bg-background px-3 py-2">
+    <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2">
       <div className={`flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.16em] ${tone}`}>
         <Icon className="h-3.5 w-3.5" />
         {label}
       </div>
-      <p className="mt-1 text-lg font-semibold text-foreground">{value}</p>
+      <p className="mt-1 text-lg font-semibold text-neutral-900">{value}</p>
     </div>
   );
 }

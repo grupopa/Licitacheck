@@ -90,8 +90,8 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
         </div>
 
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)]">
-          <section className="rounded-lg border border-border bg-card p-4">
-            <h3 className="text-base font-semibold text-foreground">Resumo do caso</h3>
+          <section className="rounded-lg border border-neutral-200 bg-white p-4">
+            <h3 className="text-base font-semibold text-neutral-900">Resumo do caso</h3>
             <div className="mt-3 grid gap-2 md:grid-cols-2">
               <InfoRow label="Caso" value={analysis.caseName} />
               <InfoRow label="Órgão" value={analysis.agency} />
@@ -132,8 +132,8 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
           </section>
 
           <div className="space-y-4">
-            <section className="rounded-lg border border-border bg-card p-4">
-              <h3 className="text-base font-semibold text-foreground">Prioridades imediatas</h3>
+            <section className="rounded-lg border border-neutral-200 bg-white p-4">
+              <h3 className="text-base font-semibold text-neutral-900">Prioridades imediatas</h3>
               <div className="mt-3 space-y-2">
                 <InfoRow label="Alertas em fontes publicas" value={String(publicAlerts)} />
                 <InfoRow label="Documentos com ressalva" value={String(extractionPending)} />
@@ -141,9 +141,9 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
               </div>
             </section>
 
-            <section className="rounded-lg border border-border bg-card p-4">
-              <h3 className="text-base font-semibold text-foreground">Resumo da análise</h3>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            <section className="rounded-lg border border-neutral-200 bg-white p-4">
+              <h3 className="text-base font-semibold text-neutral-900">Resumo da análise</h3>
+              <p className="mt-2 text-sm leading-6 text-neutral-500">
                 Consolide documentos, requisitos e conformidade para fechar a decisão operacional.
               </p>
             </section>
@@ -157,10 +157,10 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
           description="Checklist automático do edital com consulta cadastral e evidências públicas no mesmo fluxo."
         />
 
-        <section className="space-y-4 rounded-lg border border-border bg-card p-4">
+        <section className="space-y-4 rounded-lg border border-neutral-200 bg-white p-4">
           <div>
-            <h3 className="text-base font-semibold text-foreground">Dossie automatico do edital</h3>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <h3 className="text-base font-semibold text-neutral-900">Dossie automatico do edital</h3>
+            <p className="mt-1 text-sm text-neutral-500">
               Checklist acionavel com prontidao, pendencias criticas e proximos passos.
             </p>
           </div>
@@ -168,8 +168,8 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
         </section>
 
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.8fr)]">
-          <section className="rounded-lg border border-border bg-card p-4">
-            <h3 className="text-base font-semibold text-foreground">
+          <section className="rounded-lg border border-neutral-200 bg-white p-4">
+            <h3 className="text-base font-semibold text-neutral-900">
               {isOpportunity ? "Perfil da empresa e fontes" : "Consulta cadastral e fontes"}
             </h3>
             <div className="mt-3 grid gap-2 md:grid-cols-2">
@@ -214,8 +214,8 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
             </div>
           </section>
 
-          <section className="rounded-lg border border-border bg-card p-4">
-            <h3 className="text-base font-semibold text-foreground">Red flags</h3>
+          <section className="rounded-lg border border-neutral-200 bg-white p-4">
+            <h3 className="text-base font-semibold text-neutral-900">Red flags</h3>
             {analysis.companyCheck?.redFlags.length ? (
               <div className="mt-3 space-y-2">
                 {analysis.companyCheck.redFlags.map((flag) => (
@@ -240,11 +240,11 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
             {analysis.publicSourceChecks.map((source) => {
               const sourceConfig = getPublicSourceConfig(source.source);
               return (
-                <article key={source.id} className="rounded-lg border border-border bg-card p-4">
+                <article key={source.id} className="rounded-lg border border-neutral-200 bg-white p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <p className="text-base font-semibold text-foreground">{source.source}</p>
-                      <p className="mt-1 text-sm text-muted-foreground">{source.summary}</p>
+                      <p className="text-base font-semibold text-neutral-900">{source.source}</p>
+                      <p className="mt-1 text-sm text-neutral-500">{source.summary}</p>
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <SourceModeBadge mode={sourceConfig.mode} />
@@ -257,7 +257,7 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
                       {source.findings.map((finding) => (
                         <div
                           key={finding}
-                          className="rounded-md border border-border bg-background px-3 py-2 text-sm text-muted-foreground"
+                          className="rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-500"
                         >
                           {finding}
                         </div>
@@ -265,12 +265,12 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
                     </div>
                   ) : null}
 
-                  <div className="mt-3 rounded-md border border-border bg-background px-3 py-2">
-                    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                  <div className="mt-3 rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2">
+                    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-500">
                       Uso da fonte
                     </p>
-                    <p className="mt-1 text-sm text-muted-foreground">{sourceConfig.queryHint}</p>
-                    <p className="mt-1 text-sm text-muted-foreground">{sourceConfig.evidenceHint}</p>
+                    <p className="mt-1 text-sm text-neutral-500">{sourceConfig.queryHint}</p>
+                    <p className="mt-1 text-sm text-neutral-500">{sourceConfig.evidenceHint}</p>
                   </div>
 
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -289,7 +289,7 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
                     ))}
                   </div>
 
-                  <p className="mt-3 text-xs text-muted-foreground">
+                  <p className="mt-3 text-xs text-neutral-500">
                     Consultado em {formatDateTime(source.checkedAt)}
                   </p>
                 </article>
@@ -312,30 +312,30 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
           <StatTile label="Revisão manual" value={String(complianceCounts.MANUAL_REVIEW)} />
         </div>
 
-        <section className="space-y-4 rounded-lg border border-border bg-card p-4">
+        <section className="space-y-4 rounded-lg border border-neutral-200 bg-white p-4">
           <div>
-            <h3 className="text-base font-semibold text-foreground">Documentos do caso</h3>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <h3 className="text-base font-semibold text-neutral-900">Documentos do caso</h3>
+            <p className="mt-1 text-sm text-neutral-500">
               Upload, classificação e evidências usadas na auditoria.
             </p>
           </div>
           <DocumentsPanel analysis={analysis} />
         </section>
 
-        <section className="space-y-4 rounded-lg border border-border bg-card p-4">
+        <section className="space-y-4 rounded-lg border border-neutral-200 bg-white p-4">
           <div>
-            <h3 className="text-base font-semibold text-foreground">Requisitos identificados</h3>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <h3 className="text-base font-semibold text-neutral-900">Requisitos identificados</h3>
+            <p className="mt-1 text-sm text-neutral-500">
               Checklist estruturado para revisar exigências e aderência documental.
             </p>
           </div>
           <RequirementsPanel analysis={analysis} />
         </section>
 
-        <section className="space-y-4 rounded-lg border border-border bg-card p-4">
+        <section className="space-y-4 rounded-lg border border-neutral-200 bg-white p-4">
           <div>
-            <h3 className="text-base font-semibold text-foreground">Matriz de conformidade</h3>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <h3 className="text-base font-semibold text-neutral-900">Matriz de conformidade</h3>
+            <p className="mt-1 text-sm text-neutral-500">
               Comparação direta entre exigências e documentos do caso.
             </p>
           </div>
@@ -355,9 +355,9 @@ function TabHeader({
   description: string;
 }) {
   return (
-    <div className="rounded-lg border border-border bg-card px-4 py-3">
-      <p className="text-lg font-semibold text-foreground">{title}</p>
-      <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+    <div className="rounded-lg border border-neutral-200 bg-white px-4 py-3">
+      <p className="text-lg font-semibold text-neutral-900">{title}</p>
+      <p className="mt-1 text-sm text-neutral-500">{description}</p>
     </div>
   );
 }
@@ -370,9 +370,9 @@ function StatTile({
   value: string;
 }) {
   return (
-    <div className="rounded-lg border border-border bg-card px-4 py-3">
-      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">{label}</p>
-      <p className="mt-2 text-2xl font-semibold text-foreground">{value}</p>
+    <div className="rounded-lg border border-neutral-200 bg-white px-4 py-3">
+      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-500">{label}</p>
+      <p className="mt-2 text-2xl font-semibold text-neutral-900">{value}</p>
     </div>
   );
 }
@@ -385,9 +385,9 @@ function InfoRow({
   value: string;
 }) {
   return (
-    <div className="rounded-md border border-border bg-background px-3 py-2">
-      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">{label}</p>
-      <p className="mt-1 text-sm text-foreground">{value}</p>
+    <div className="rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2">
+      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500">{label}</p>
+      <p className="mt-1 text-sm text-neutral-900">{value}</p>
     </div>
   );
 }
@@ -400,16 +400,16 @@ function TextCard({
   value: string;
 }) {
   return (
-    <div className="rounded-md border border-border bg-background px-3 py-2">
-      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">{title}</p>
-      <p className="mt-1 text-sm leading-6 text-muted-foreground">{value}</p>
+    <div className="rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2">
+      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-500">{title}</p>
+      <p className="mt-1 text-sm leading-6 text-neutral-500">{value}</p>
     </div>
   );
 }
 
 function EmptyPanel({ text }: { text: string }) {
   return (
-    <div className="rounded-lg border border-dashed border-border bg-background px-3 py-3 text-sm text-muted-foreground">
+    <div className="rounded-lg border border-dashed border-neutral-200 bg-neutral-50 px-3 py-3 text-sm text-neutral-500">
       {text}
     </div>
   );

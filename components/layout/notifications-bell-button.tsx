@@ -373,18 +373,18 @@ export function NotificationsBellButton() {
           role="dialog"
           aria-label="Notificações"
           className={cn(
-            "fixed right-3 top-[72px] z-[110] w-[calc(100vw-1.5rem)] max-w-[420px] overflow-hidden rounded-[16px] border border-border bg-card text-card-foreground shadow-2xl",
+            "fixed right-3 top-[72px] z-[110] w-[calc(100vw-1.5rem)] max-w-[420px] overflow-hidden rounded-[16px] border border-neutral-200 bg-white text-card-foreground shadow-2xl",
             "sm:absolute sm:right-0 sm:top-[calc(100%+0.5rem)] sm:w-[420px]"
           )}
         >
-          <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+          <div className="flex items-center justify-between gap-3 border-b border-neutral-200 px-4 py-3">
             <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-500">
                 Central rápida
               </p>
               <div className="mt-1 flex items-center gap-2">
-                <h2 className="text-sm font-semibold text-foreground">Notificações</h2>
-                <span className="rounded-full border border-border px-2 py-0.5 text-xs font-semibold text-muted-foreground">
+                <h2 className="text-sm font-semibold text-neutral-900">Notificações</h2>
+                <span className="rounded-full border border-neutral-200 px-2 py-0.5 text-xs font-semibold text-neutral-500">
                   {unreadLabel}
                 </span>
               </div>
@@ -429,18 +429,18 @@ export function NotificationsBellButton() {
 
           <div className="max-h-[62vh] overflow-y-auto p-2">
             {panelLoading && panelPayload.items.length === 0 ? (
-              <div className="flex min-h-[220px] items-center justify-center text-sm text-muted-foreground">
+              <div className="flex min-h-[220px] items-center justify-center text-sm text-neutral-500">
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 Carregando notificações
               </div>
             ) : panelPayload.items.length === 0 ? (
               <div className="flex min-h-[220px] items-center justify-center px-6 text-center">
                 <div>
-                  <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-border bg-muted/60">
-                    <BellRing className="h-5 w-5 text-muted-foreground" />
+                  <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-neutral-200 bg-neutral-100/60">
+                    <BellRing className="h-5 w-5 text-neutral-500" />
                   </div>
-                  <h3 className="mt-3 text-sm font-semibold text-foreground">Nenhuma notificação</h3>
-                  <p className="mt-1 text-xs text-muted-foreground">Tudo limpo por aqui.</p>
+                  <h3 className="mt-3 text-sm font-semibold text-neutral-900">Nenhuma notificação</h3>
+                  <p className="mt-1 text-xs text-neutral-500">Tudo limpo por aqui.</p>
                 </div>
               </div>
             ) : (
@@ -451,7 +451,7 @@ export function NotificationsBellButton() {
                     className={cn(
                       "rounded-xl border p-3 transition-colors",
                       item.readAt
-                        ? "border-border bg-background/70"
+                        ? "border-neutral-200 bg-neutral-50/70"
                         : "border-primary/25 bg-primary/10"
                     )}
                   >
@@ -459,22 +459,22 @@ export function NotificationsBellButton() {
                       <span
                         className={cn(
                           "mt-1.5 h-2 w-2 shrink-0 rounded-full",
-                          item.readAt ? "bg-muted-foreground/60" : "bg-primary"
+                          item.readAt ? "bg-neutral-100-foreground/60" : "bg-primary"
                         )}
                       />
                       <div className="min-w-0 flex-1 space-y-1.5">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <h3 className="text-sm font-semibold leading-snug text-foreground">
+                          <h3 className="text-sm font-semibold leading-snug text-neutral-900">
                             {formatNotificationTitle(item)}
                           </h3>
-                          <span className="rounded-md bg-background px-1.5 py-0.5 text-xs font-semibold text-primary">
+                          <span className="rounded-md bg-neutral-50 px-1.5 py-0.5 text-xs font-semibold text-primary">
                             {resolveTypeLabel(item.type)}
                           </span>
                         </div>
-                        <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                        <p className="line-clamp-2 text-xs leading-relaxed text-neutral-500">
                           {formatNotificationMessage(item)}
                         </p>
-                        <p className="text-xs text-muted-foreground">{formatDateTime(item.createdAt)}</p>
+                        <p className="text-xs text-neutral-500">{formatDateTime(item.createdAt)}</p>
 
                         <div className="flex flex-wrap gap-2 pt-1">
                           {item.linkUrl ? (
@@ -519,8 +519,8 @@ export function NotificationsBellButton() {
             )}
           </div>
 
-          <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3">
-            <p className="text-xs text-muted-foreground">
+          <div className="flex items-center justify-between gap-3 border-t border-neutral-200 px-4 py-3">
+            <p className="text-xs text-neutral-500">
               {panelPayload.hasMore ? "Mostrando as mais recentes" : "Atualizado agora"}
             </p>
             <Button

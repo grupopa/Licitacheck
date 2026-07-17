@@ -12,8 +12,8 @@ export default async function AdminUsagePage() {
     <section className="admin-page">
       <div className="admin-header-panel">
         <p className="panel-label">Telemetria de produto</p>
-        <h1 className="mt-2 text-2xl font-semibold text-foreground">Uso do sistema</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <h1 className="mt-2 text-2xl font-semibold text-neutral-900">Uso do sistema</h1>
+        <p className="mt-2 text-sm text-neutral-500">
           Visão consolidada de adoção, consumo operacional e atividade de login.
         </p>
       </div>

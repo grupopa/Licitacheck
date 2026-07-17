@@ -12,8 +12,8 @@ export default async function AdminFeatureFlagsPage() {
     <section className="admin-page">
       <div className="admin-header-panel">
         <p className="panel-label">Release control</p>
-        <h1 className="mt-2 text-2xl font-semibold text-foreground">Feature flags</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <h1 className="mt-2 text-2xl font-semibold text-neutral-900">Feature flags</h1>
+        <p className="mt-2 text-sm text-neutral-500">
           Gestão de ativação gradual por ambiente, usuário e empresa.
         </p>
       </div>

@@ -191,10 +191,10 @@ export function AdminMonitoringOperationsManager({
         placeholder="Buscar por portal, URL ou cliente"
       />
 
-      <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
+      <div className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-sm">
         <table className="w-full border-collapse">
           <thead className="bg-slate-50/90">
-            <tr className="text-left text-xs uppercase tracking-[0.14em] text-muted-foreground">
+            <tr className="text-left text-xs uppercase tracking-[0.14em] text-neutral-500">
               <th className="px-4 py-3">Item</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3">Prioridade</th>
@@ -206,7 +206,7 @@ export function AdminMonitoringOperationsManager({
           <tbody>
             {filteredRows.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-6 text-center text-sm text-muted-foreground">
+                <td colSpan={6} className="px-4 py-6 text-center text-sm text-neutral-500">
                   Nenhum item de monitoramento encontrado.
                 </td>
               </tr>
@@ -218,17 +218,17 @@ export function AdminMonitoringOperationsManager({
                 };
 
                 return (
-                  <tr key={row.id} className="border-t border-border align-top">
+                  <tr key={row.id} className="border-t border-neutral-200 align-top">
                     <td className="px-4 py-3">
                       <p className="text-sm font-semibold text-card-foreground">{row.title || row.portal}</p>
-                      <p className="text-xs text-muted-foreground">{row.sourceUrl}</p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-xs text-neutral-500">{row.sourceUrl}</p>
+                      <p className="text-xs text-neutral-500">
                         Atualizado: {formatDateTime(row.updatedAt)}
                       </p>
                     </td>
                     <td className="px-4 py-3">
                       <select
-                        className="h-9 rounded-xl border border-input/90 bg-card px-2 text-sm"
+                        className="h-9 rounded-xl border border-input/90 bg-white px-2 text-sm"
                         value={draft.status}
                         onChange={(event) =>
                           setDraftById((current) => ({
@@ -249,7 +249,7 @@ export function AdminMonitoringOperationsManager({
                     </td>
                     <td className="px-4 py-3">
                       <select
-                        className="h-9 rounded-xl border border-input/90 bg-card px-2 text-sm"
+                        className="h-9 rounded-xl border border-input/90 bg-white px-2 text-sm"
                         value={draft.priority}
                         onChange={(event) =>
                           setDraftById((current) => ({
@@ -267,13 +267,13 @@ export function AdminMonitoringOperationsManager({
                         <option value="CRITICAL">Crítica</option>
                       </select>
                     </td>
-                    <td className="px-4 py-3 text-sm text-muted-foreground">
+                    <td className="px-4 py-3 text-sm text-neutral-500">
                       <p>{row.portalConnection.provider}</p>
-                      <p className="text-xs text-muted-foreground">{row.portalConnection.status}</p>
+                      <p className="text-xs text-neutral-500">{row.portalConnection.status}</p>
                     </td>
                     <td className="px-4 py-3">
                       <p className="text-sm text-card-foreground">{row.user.name}</p>
-                      <p className="text-xs text-muted-foreground">{row.user.email}</p>
+                      <p className="text-xs text-neutral-500">{row.user.email}</p>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-2">

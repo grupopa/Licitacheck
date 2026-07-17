@@ -965,16 +965,16 @@ export function MonitoringV2Dashboard() {
     return (
       <div className="p-6 lg:p-8">
         <div className="mx-auto max-w-7xl space-y-6">
-          <section className="rounded-2xl border border-border bg-card p-5">
+          <section className="rounded-2xl border border-neutral-200 bg-white p-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-500">
                   Ponte de notificacoes
                 </p>
-                <h2 className="mt-1 text-2xl font-semibold text-foreground">
+                <h2 className="mt-1 text-2xl font-semibold text-neutral-900">
                   Atualizacoes recebidas do aplicativo do cliente
                 </h2>
-                <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
+                <p className="mt-2 max-w-3xl text-sm text-neutral-500">
                   O app local faz a leitura e esta tela centraliza o recebimento das atualizacoes
                   para distribuir alertas por e-mail e WhatsApp.
                 </p>
@@ -1015,7 +1015,7 @@ export function MonitoringV2Dashboard() {
               </div>
             ) : null}
 
-            <div className="mt-5 flex flex-wrap gap-2 border-t border-border pt-4">
+            <div className="mt-5 flex flex-wrap gap-2 border-t border-neutral-200 pt-4">
               {[
                 { key: "summary", label: "Resumo" },
                 { key: "events", label: "Entregas" },
@@ -1030,7 +1030,7 @@ export function MonitoringV2Dashboard() {
                     className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
                       active
                         ? "border-blue-600 bg-blue-50"
-                        : "border-border text-muted-foreground hover:bg-background"
+                        : "border-neutral-200 text-neutral-500 hover:bg-neutral-50"
                     }`}
                   >
                     {view.label}
@@ -1039,13 +1039,13 @@ export function MonitoringV2Dashboard() {
               })}
               <Link
                 href="/monitoring/messages"
-                className="rounded-full border border-border px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-background"
+                className="rounded-full border border-neutral-200 px-3 py-1.5 text-sm font-medium text-neutral-500 transition-colors hover:bg-neutral-50"
               >
                 Mensagens
               </Link>
               <Link
                 href="/monitoring/download"
-                className="rounded-full border border-border px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-background"
+                className="rounded-full border border-neutral-200 px-3 py-1.5 text-sm font-medium text-neutral-500 transition-colors hover:bg-neutral-50"
               >
                 Baixar Monitor
               </Link>
@@ -1054,9 +1054,9 @@ export function MonitoringV2Dashboard() {
 
           {activeView === "summary" ? (
             <div className="grid gap-6 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
-              <section className="rounded-2xl border border-border bg-card p-5">
-                <h3 className="text-lg font-semibold text-foreground">Status da ponte</h3>
-                <p className="mt-1 text-sm text-muted-foreground">
+              <section className="rounded-2xl border border-neutral-200 bg-white p-5">
+                <h3 className="text-lg font-semibold text-neutral-900">Status da ponte</h3>
+                <p className="mt-1 text-sm text-neutral-500">
                   A captura roda no aplicativo do cliente. Aqui voce acompanha somente o estado do
                   recebimento e da distribuicao.
                 </p>
@@ -1088,13 +1088,13 @@ export function MonitoringV2Dashboard() {
                   {focusedPortalCards.slice(0, 4).map((card) => (
                     <div
                       key={card.portal.id}
-                      className="flex items-center justify-between rounded-xl border border-border bg-background px-3 py-3"
+                      className="flex items-center justify-between rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-3"
                     >
                       <div className="flex items-center gap-3">
                         <PortalLogo portal={card.portal} />
                         <div>
-                          <p className="text-sm font-semibold text-foreground">{card.portal.name}</p>
-                          <p className="text-xs text-muted-foreground">
+                          <p className="text-sm font-semibold text-neutral-900">{card.portal.name}</p>
+                          <p className="text-xs text-neutral-500">
                             {card.connection?.lastSyncAt
                               ? `Ultimo sync ${formatDateTime(card.connection.lastSyncAt)}`
                               : "Aguardando primeiro envio"}
@@ -1105,18 +1105,18 @@ export function MonitoringV2Dashboard() {
                     </div>
                   ))}
                   {focusedPortalCards.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-gray-300 bg-background px-3 py-4 text-center text-sm text-muted-foreground">
+                    <div className="rounded-xl border border-dashed border-gray-300 bg-neutral-50 px-3 py-4 text-center text-sm text-neutral-500">
                       Nenhuma fonte ativa no momento.
                     </div>
                   ) : null}
                 </div>
               </section>
 
-              <section className="rounded-2xl border border-border bg-card p-5">
+              <section className="rounded-2xl border border-neutral-200 bg-white p-5">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-lg font-semibold text-foreground">Ultimas atualizacoes</h3>
-                    <p className="mt-1 text-sm text-muted-foreground">
+                    <h3 className="text-lg font-semibold text-neutral-900">Ultimas atualizacoes</h3>
+                    <p className="mt-1 text-sm text-neutral-500">
                       Visao rapida das mensagens recebidas pela ponte.
                     </p>
                   </div>
@@ -1127,23 +1127,23 @@ export function MonitoringV2Dashboard() {
 
                 <div className="mt-4 space-y-3">
                   {recentBridgeEvents.map((event) => (
-                    <article key={event.id} className="rounded-xl border border-border bg-background p-3">
+                    <article key={event.id} className="rounded-xl border border-neutral-200 bg-neutral-50 p-3">
                       <div className="flex items-center justify-between gap-3">
-                        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">
                           {event.portalMeta?.name ?? event.portal}
                         </p>
-                        <span className="text-xs text-muted-foreground">{formatDateTime(event.timestamp)}</span>
+                        <span className="text-xs text-neutral-500">{formatDateTime(event.timestamp)}</span>
                       </div>
-                      <p className="mt-1 text-sm font-semibold text-foreground">
+                      <p className="mt-1 text-sm font-semibold text-neutral-900">
                         {event.title || event.message}
                       </p>
-                      <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
+                      <p className="mt-1 line-clamp-2 text-sm text-neutral-500">
                         {event.description || event.message}
                       </p>
                     </article>
                   ))}
                   {recentBridgeEvents.length === 0 && !isLoading ? (
-                    <div className="rounded-xl border border-dashed border-gray-300 bg-background px-3 py-4 text-center text-sm text-muted-foreground">
+                    <div className="rounded-xl border border-dashed border-gray-300 bg-neutral-50 px-3 py-4 text-center text-sm text-neutral-500">
                       Ainda nao existem atualizacoes recebidas.
                     </div>
                   ) : null}
@@ -1153,40 +1153,40 @@ export function MonitoringV2Dashboard() {
           ) : null}
 
           {activeView === "events" ? (
-            <section className="rounded-2xl border border-border bg-card p-5">
+            <section className="rounded-2xl border border-neutral-200 bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-lg font-semibold text-foreground">Entregas e atualizacoes</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">
+                  <h3 className="text-lg font-semibold text-neutral-900">Entregas e atualizacoes</h3>
+                  <p className="mt-1 text-sm text-neutral-500">
                     Historico do que foi recebido do aplicativo local.
                   </p>
                 </div>
-                <span className="text-xs text-muted-foreground">
+                <span className="text-xs text-neutral-500">
                   {isLoading ? "Atualizando..." : `${bridgeEvents.length} atualizacao(oes)`}
                 </span>
               </div>
 
               <div className="mt-4 max-h-[720px] space-y-3 overflow-y-auto pr-1">
                 {bridgeEvents.map((event) => (
-                  <article key={event.id} className="rounded-xl border border-border bg-background p-4">
+                  <article key={event.id} className="rounded-xl border border-neutral-200 bg-neutral-50 p-4">
                     <div className="flex items-center justify-between gap-3">
-                      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-500">
                         {event.portalMeta?.name ?? event.portal}
                       </p>
-                      <span className="text-xs text-muted-foreground">{formatDateTime(event.timestamp)}</span>
+                      <span className="text-xs text-neutral-500">{formatDateTime(event.timestamp)}</span>
                     </div>
-                    <p className="mt-1 text-sm font-semibold text-foreground">
+                    <p className="mt-1 text-sm font-semibold text-neutral-900">
                       {event.title || event.message}
                     </p>
-                    <p className="mt-1 text-sm text-muted-foreground">{event.description || event.message}</p>
+                    <p className="mt-1 text-sm text-neutral-500">{event.description || event.message}</p>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
+                      <span className="rounded-full border border-neutral-200 px-2 py-0.5 text-xs text-neutral-500">
                         {event.eventType}
                       </span>
                       <span
                         className={`rounded-full border px-2 py-0.5 text-xs ${
                           event.readAt
-                            ? "border-gray-300 bg-gray-100 text-muted-foreground"
+                            ? "border-gray-300 bg-gray-100 text-neutral-500"
                             : "border-blue-200 bg-blue-50 text-blue-600"
                         }`}
                       >
@@ -1196,7 +1196,7 @@ export function MonitoringV2Dashboard() {
                   </article>
                 ))}
                 {bridgeEvents.length === 0 && !isLoading ? (
-                  <div className="rounded-xl border border-dashed border-gray-300 bg-background p-6 text-center text-sm text-muted-foreground">
+                  <div className="rounded-xl border border-dashed border-gray-300 bg-neutral-50 p-6 text-center text-sm text-neutral-500">
                     Sem atualizacoes para os filtros atuais.
                   </div>
                 ) : null}
@@ -1206,9 +1206,9 @@ export function MonitoringV2Dashboard() {
 
           {activeView === "configuration" ? (
             <div className="grid gap-6 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
-              <section className="rounded-2xl border border-border bg-card p-5">
-                <h3 className="text-lg font-semibold text-foreground">Canais de entrega</h3>
-                <p className="mt-1 text-sm text-muted-foreground">
+              <section className="rounded-2xl border border-neutral-200 bg-white p-5">
+                <h3 className="text-lg font-semibold text-neutral-900">Canais de entrega</h3>
+                <p className="mt-1 text-sm text-neutral-500">
                   Esta camada so distribui notificacoes. O aplicativo local continua responsavel pela leitura.
                 </p>
 
@@ -1225,30 +1225,30 @@ export function MonitoringV2Dashboard() {
                   />
                 </div>
 
-                <div className="mt-4 rounded-xl border border-border bg-background px-4 py-4 text-sm text-muted-foreground">
+                <div className="mt-4 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-4 text-sm text-neutral-500">
                   Quando o app do cliente enviar uma nova atualizacao, esta ponte consolida o evento
                   e encaminha para os canais configurados no item monitorado.
                 </div>
               </section>
 
-              <section className="rounded-2xl border border-border bg-card p-5">
-                <h3 className="text-lg font-semibold text-foreground">Itens monitorados</h3>
-                <p className="mt-1 text-sm text-muted-foreground">
+              <section className="rounded-2xl border border-neutral-200 bg-white p-5">
+                <h3 className="text-lg font-semibold text-neutral-900">Itens monitorados</h3>
+                <p className="mt-1 text-sm text-neutral-500">
                   Itens e processos que ja possuem entrega configurada nesta ponte.
                 </p>
 
                 <div className="mt-4 space-y-3">
                   {items.map((item) => (
-                    <article key={item.id} className="rounded-xl border border-border bg-background p-4">
+                    <article key={item.id} className="rounded-xl border border-neutral-200 bg-neutral-50 p-4">
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">
                             {item.portalMeta.name}
                           </p>
-                          <p className="mt-1 text-sm font-semibold text-foreground">
+                          <p className="mt-1 text-sm font-semibold text-neutral-900">
                             {item.title || "Item monitorado"}
                           </p>
-                          <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{item.sourceUrl}</p>
+                          <p className="mt-1 line-clamp-2 text-xs text-neutral-500">{item.sourceUrl}</p>
                         </div>
                         <StatusBadge
                           status={
@@ -1269,7 +1269,7 @@ export function MonitoringV2Dashboard() {
                         {item.alertChannels.map((channel) => (
                           <span
                             key={`${item.id}-${channel}`}
-                            className="rounded-full border border-border bg-card px-2 py-0.5 text-xs font-medium text-muted-foreground"
+                            className="rounded-full border border-neutral-200 bg-white px-2 py-0.5 text-xs font-medium text-neutral-500"
                           >
                             {channel}
                           </span>
@@ -1283,7 +1283,7 @@ export function MonitoringV2Dashboard() {
                     </article>
                   ))}
                   {items.length === 0 && !isLoading ? (
-                    <div className="rounded-xl border border-dashed border-gray-300 bg-background px-3 py-4 text-center text-sm text-muted-foreground">
+                    <div className="rounded-xl border border-dashed border-gray-300 bg-neutral-50 px-3 py-4 text-center text-sm text-neutral-500">
                       Nenhum item com entrega configurada ainda.
                     </div>
                   ) : null}
@@ -1942,12 +1942,12 @@ export function MonitoringV2Dashboard() {
   return (
     <div className="p-6 lg:p-8">
       <div className="mx-auto max-w-7xl space-y-6">
-        <section className="rounded-2xl border border-border bg-card p-5">
+        <section className="rounded-2xl border border-neutral-200 bg-white p-5">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">Monitoramento unificado v2</p>
-              <h2 className="mt-1 text-2xl font-semibold text-foreground">Fluxo híbrido de eventos</h2>
-              <p className="mt-2 text-sm text-muted-foreground">API oficial, sessão validada e IMAP no mesmo feed operacional.</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-500">Monitoramento unificado v2</p>
+              <h2 className="mt-1 text-2xl font-semibold text-neutral-900">Fluxo híbrido de eventos</h2>
+              <p className="mt-2 text-sm text-neutral-500">API oficial, sessão validada e IMAP no mesmo feed operacional.</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" className="gap-2" onClick={() => setSoundEnabled((v) => !v)}>
@@ -1988,7 +1988,7 @@ export function MonitoringV2Dashboard() {
             </div>
           ) : null}
 
-          <div className="mt-5 flex flex-wrap gap-2 border-t border-border pt-4">
+          <div className="mt-5 flex flex-wrap gap-2 border-t border-neutral-200 pt-4">
             {[
               { key: "summary", label: "Resumo" },
               { key: "events", label: "Eventos" },
@@ -2003,7 +2003,7 @@ export function MonitoringV2Dashboard() {
                   className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
                     active
                       ? "border-blue-600 bg-blue-50"
-                      : "border-border text-muted-foreground hover:bg-background"
+                      : "border-neutral-200 text-neutral-500 hover:bg-neutral-50"
                   }`}
                 >
                   {view.label}
@@ -2012,13 +2012,13 @@ export function MonitoringV2Dashboard() {
             })}
             <Link
               href="/monitoring/messages"
-              className="rounded-full border border-border px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-background"
+              className="rounded-full border border-neutral-200 px-3 py-1.5 text-sm font-medium text-neutral-500 transition-colors hover:bg-neutral-50"
             >
               Mensagens
             </Link>
             <Link
               href="/monitoring/download"
-              className="rounded-full border border-border px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-background"
+              className="rounded-full border border-neutral-200 px-3 py-1.5 text-sm font-medium text-neutral-500 transition-colors hover:bg-neutral-50"
             >
               Baixar Monitor
             </Link>
@@ -2027,15 +2027,15 @@ export function MonitoringV2Dashboard() {
 
         {activeView === "summary" ? (
           <section className="grid gap-6 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
-            <div className="rounded-2xl border border-border bg-card p-5">
+            <div className="rounded-2xl border border-neutral-200 bg-white p-5">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <h3 className="text-lg font-semibold text-foreground">Resumo operacional</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">
+                  <h3 className="text-lg font-semibold text-neutral-900">Resumo operacional</h3>
+                  <p className="mt-1 text-sm text-neutral-500">
                     O que esta ativo, o que exige atencao e onde vale agir primeiro.
                   </p>
                 </div>
-                <span className="text-xs text-muted-foreground">
+                <span className="text-xs text-neutral-500">
                   {isLoading ? "Atualizando..." : `${focusedPortalCards.length} portal(is) no radar`}
                 </span>
               </div>
@@ -2067,13 +2067,13 @@ export function MonitoringV2Dashboard() {
                 {focusedPortalCards.slice(0, 3).map((card) => (
                   <div
                     key={card.portal.id}
-                    className="flex items-center justify-between rounded-xl border border-border bg-background px-3 py-3"
+                    className="flex items-center justify-between rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-3"
                   >
                     <div className="flex items-center gap-3">
                       <PortalLogo portal={card.portal} />
                       <div>
-                        <p className="text-sm font-semibold text-foreground">{card.portal.name}</p>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-sm font-semibold text-neutral-900">{card.portal.name}</p>
+                        <p className="text-xs text-neutral-500">
                           {card.connection?.lastSyncAt
                             ? `Ultimo sync ${formatDateTime(card.connection.lastSyncAt)}`
                             : "Sem sincronização recente"}
@@ -2084,18 +2084,18 @@ export function MonitoringV2Dashboard() {
                   </div>
                 ))}
                 {focusedPortalCards.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-gray-300 bg-background px-3 py-4 text-center text-xs text-muted-foreground">
+                  <div className="rounded-xl border border-dashed border-gray-300 bg-neutral-50 px-3 py-4 text-center text-xs text-neutral-500">
                     Nenhum portal focal disponivel no momento.
                   </div>
                 ) : null}
               </div>
             </div>
 
-            <div className="rounded-2xl border border-border bg-card p-5">
+            <div className="rounded-2xl border border-neutral-200 bg-white p-5">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <h3 className="text-lg font-semibold text-foreground">Ultimas mensagens</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">
+                  <h3 className="text-lg font-semibold text-neutral-900">Ultimas mensagens</h3>
+                  <p className="mt-1 text-sm text-neutral-500">
                     Visao rapida do que entrou no monitor sem abrir a tabela completa.
                   </p>
                 </div>
@@ -2106,23 +2106,23 @@ export function MonitoringV2Dashboard() {
 
               <div className="mt-4 space-y-3">
                 {recentComprasGovEvents.map((event) => (
-                  <article key={event.id} className="rounded-xl border border-border bg-background p-3">
+                  <article key={event.id} className="rounded-xl border border-neutral-200 bg-neutral-50 p-3">
                     <div className="flex items-center justify-between gap-3">
-                      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">
                         {event.portalMeta?.name ?? event.portal}
                       </p>
-                      <span className="text-xs text-muted-foreground">{formatDateTime(event.timestamp)}</span>
+                      <span className="text-xs text-neutral-500">{formatDateTime(event.timestamp)}</span>
                     </div>
-                    <p className="mt-1 text-sm font-semibold text-foreground">
+                    <p className="mt-1 text-sm font-semibold text-neutral-900">
                       {event.title || event.message}
                     </p>
-                    <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
+                    <p className="mt-1 line-clamp-2 text-sm text-neutral-500">
                       {event.description || event.message}
                     </p>
                   </article>
                 ))}
                 {recentComprasGovEvents.length === 0 && !isLoading ? (
-                  <div className="rounded-xl border border-dashed border-gray-300 bg-background px-3 py-4 text-center text-sm text-muted-foreground">
+                  <div className="rounded-xl border border-dashed border-gray-300 bg-neutral-50 px-3 py-4 text-center text-sm text-neutral-500">
                     Ainda nao existem eventos capturados.
                   </div>
                 ) : null}
@@ -2132,11 +2132,11 @@ export function MonitoringV2Dashboard() {
         ) : null}
 
         {activeView === "events" && COMPRAS_GOV_ONLY_MODE ? (
-          <section className="rounded-2xl border border-border bg-card p-5">
+          <section className="rounded-2xl border border-neutral-200 bg-white p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-lg font-semibold text-foreground">Mensagens do pregoeiro</h3>
+              <h3 className="text-lg font-semibold text-neutral-900">Mensagens do pregoeiro</h3>
               <div className="flex items-center gap-2">
-                <span className="text-xs text-muted-foreground">
+                <span className="text-xs text-neutral-500">
                   {isLoading
                     ? "Atualizando..."
                     : `${comprasGovEvents.length} mensagem(ns) • ${unreadComprasGovEvents} não lida(s)`}
@@ -2160,7 +2160,7 @@ export function MonitoringV2Dashboard() {
                 </Button>
               </div>
             </div>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-1 text-sm text-neutral-500">
               Clique em uma linha para ver a mensagem completa.
             </p>
             <p className="mt-1 text-xs text-emerald-600">
@@ -2177,12 +2177,12 @@ export function MonitoringV2Dashboard() {
             ) : null}
 
             <div className="mt-4 grid gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
-              <aside className="rounded-xl border border-border bg-background">
-                <div className="border-b border-border px-3 py-2">
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+              <aside className="rounded-xl border border-neutral-200 bg-neutral-50">
+                <div className="border-b border-neutral-200 px-3 py-2">
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500">
                     Processos ativos em seleção
                   </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
+                  <p className="mt-1 text-xs text-neutral-500">
                     {isLoading ? "Atualizando..." : `${comprasGovProcesses.length} processo(s) ativo(s)`}
                   </p>
                 </div>
@@ -2197,20 +2197,20 @@ export function MonitoringV2Dashboard() {
                         key={process.processId}
                         type="button"
                         onClick={() => setSelectedProcessId(process.processId)}
-                        className={`w-full border-b border-border px-3 py-3 text-left ${
-                          selected ? "bg-blue-50" : "hover:bg-card"
+                        className={`w-full border-b border-neutral-200 px-3 py-3 text-left ${
+                          selected ? "bg-blue-50" : "hover:bg-white"
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <p className="text-sm font-semibold text-foreground">{process.pregao}</p>
-                          <span className="rounded-full border border-gray-300 bg-card px-2 py-0.5 text-xs text-muted-foreground">
+                          <p className="text-sm font-semibold text-neutral-900">{process.pregao}</p>
+                          <span className="rounded-full border border-gray-300 bg-white px-2 py-0.5 text-xs text-neutral-500">
                             {stats?.total ?? 0} msg
                           </span>
                         </div>
                         <p className="mt-1 line-clamp-2 text-xs text-slate-600">{process.orgao}</p>
-                        <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{process.objeto}</p>
+                        <p className="mt-1 line-clamp-2 text-xs text-neutral-500">{process.objeto}</p>
                         <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                          <span className="rounded-full border border-gray-300 bg-card px-2 py-0.5 text-xs text-muted-foreground">
+                          <span className="rounded-full border border-gray-300 bg-white px-2 py-0.5 text-xs text-neutral-500">
                             {process.situacao}
                           </span>
                           {stats?.unread ? (
@@ -2223,7 +2223,7 @@ export function MonitoringV2Dashboard() {
                     );
                   })}
                   {comprasGovProcesses.length === 0 && !isLoading ? (
-                    <div className="px-3 py-4 text-center text-xs text-muted-foreground">
+                    <div className="px-3 py-4 text-center text-xs text-neutral-500">
                       Nenhum processo ativo encontrado na sua participação atual.
                     </div>
                   ) : null}
@@ -2237,9 +2237,9 @@ export function MonitoringV2Dashboard() {
                   </div>
                 ) : null}
 
-                <div className="overflow-x-auto rounded-xl border border-border">
+                <div className="overflow-x-auto rounded-xl border border-neutral-200">
                   <table className="min-w-full border-collapse text-sm">
-                    <thead className="bg-background text-left text-xs uppercase tracking-[0.16em] text-muted-foreground">
+                    <thead className="bg-neutral-50 text-left text-xs uppercase tracking-[0.16em] text-neutral-500">
                       <tr>
                         <th className="px-3 py-2">Pregão</th>
                         <th className="px-3 py-2">Órgão</th>
@@ -2259,17 +2259,17 @@ export function MonitoringV2Dashboard() {
                         return (
                           <Fragment key={event.id}>
                             <tr
-                              className="cursor-pointer border-t border-border hover:bg-background"
+                              className="cursor-pointer border-t border-neutral-200 hover:bg-neutral-50"
                               onClick={() =>
                                 setExpandedEventId((current) =>
                                   current === event.id ? null : event.id
                                 )
                               }
                             >
-                              <td className="px-3 py-2 font-medium text-foreground">{details.pregao}</td>
+                              <td className="px-3 py-2 font-medium text-neutral-900">{details.pregao}</td>
                               <td className="px-3 py-2 text-slate-600">{details.orgao}</td>
                               <td className="px-3 py-2 text-slate-600">{details.objeto}</td>
-                              <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">
+                              <td className="px-3 py-2 whitespace-nowrap text-neutral-500">
                                 {formatDateTime(event.timestamp)}
                               </td>
                               <td className="px-3 py-2 text-slate-600">
@@ -2280,7 +2280,7 @@ export function MonitoringV2Dashboard() {
                                   <span
                                     className={`rounded-full border px-2 py-0.5 text-xs font-medium ${
                                       isRead
-                                        ? "border-gray-300 bg-gray-100 text-muted-foreground"
+                                        ? "border-gray-300 bg-gray-100 text-neutral-500"
                                         : "border-blue-200 bg-blue-50 text-blue-600"
                                     }`}
                                   >
@@ -2312,8 +2312,8 @@ export function MonitoringV2Dashboard() {
                               </td>
                             </tr>
                             {expanded ? (
-                              <tr className="border-t border-border bg-background">
-                                <td colSpan={6} className="px-3 py-3 text-sm text-foreground">
+                              <tr className="border-t border-neutral-200 bg-neutral-50">
+                                <td colSpan={6} className="px-3 py-3 text-sm text-neutral-900">
                                   {event.message}
                                 </td>
                               </tr>
@@ -2326,7 +2326,7 @@ export function MonitoringV2Dashboard() {
                 </div>
 
                 {selectedProcessEvents.length === 0 && !isLoading ? (
-                  <div className="rounded-xl border border-dashed border-gray-300 bg-background px-3 py-4 text-center text-xs text-muted-foreground">
+                  <div className="rounded-xl border border-dashed border-gray-300 bg-neutral-50 px-3 py-4 text-center text-xs text-neutral-500">
                     {selectedProcessId
                       ? "Esse processo ainda não tem mensagens capturadas no histórico."
                       : "Selecione um processo ativo para ver as mensagens do pregão."}
@@ -2338,10 +2338,10 @@ export function MonitoringV2Dashboard() {
         ) : null}
 
         {activeView === "configuration" ? (
-          <section className="rounded-2xl border border-border bg-card p-5">
+          <section className="rounded-2xl border border-neutral-200 bg-white p-5">
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-foreground">Portais conectados</h3>
-              <span className="text-xs text-muted-foreground">
+              <h3 className="text-lg font-semibold text-neutral-900">Portais conectados</h3>
+              <span className="text-xs text-neutral-500">
                 {isLoading
                   ? "Atualizando..."
                   : COMPRAS_GOV_ONLY_MODE
@@ -2351,18 +2351,18 @@ export function MonitoringV2Dashboard() {
             </div>
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               {focusedPortalCards.map((card) => (
-                <article key={card.portal.id} className="rounded-xl border border-border bg-card p-4">
+                <article key={card.portal.id} className="rounded-xl border border-neutral-200 bg-white p-4">
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                       <PortalLogo portal={card.portal} />
                       <div>
-                        <p className="font-medium text-foreground">{card.portal.name}</p>
-                        <p className="text-xs text-muted-foreground">{card.monitoredItems} item(ns)</p>
+                        <p className="font-medium text-neutral-900">{card.portal.name}</p>
+                        <p className="text-xs text-neutral-500">{card.monitoredItems} item(ns)</p>
                       </div>
                     </div>
                     <StatusBadge status={card.connection?.status ?? "DISCONNECTED"} />
                   </div>
-                  <p className="mt-2 text-xs text-muted-foreground">
+                  <p className="mt-2 text-xs text-neutral-500">
                     {card.connection?.lastSyncAt
                       ? `Ultimo sync: ${formatDateTime(card.connection.lastSyncAt)}`
                       : "Sem sincronização recente"}
@@ -2397,7 +2397,7 @@ export function MonitoringV2Dashboard() {
                 </article>
               ))}
               {focusedPortalCards.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-gray-300 bg-background px-3 py-4 text-center text-xs text-muted-foreground">
+                <div className="rounded-xl border border-dashed border-gray-300 bg-neutral-50 px-3 py-4 text-center text-xs text-neutral-500">
                   Nenhum portal focal disponivel no momento.
                 </div>
               ) : null}
@@ -2408,9 +2408,9 @@ export function MonitoringV2Dashboard() {
         {activeView === "configuration" ? (
         <div className={`${COMPRAS_GOV_ONLY_MODE ? "hidden" : "grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(340px,0.9fr)]"}`}>
           <section className="space-y-6">
-            <section className="rounded-2xl border border-border bg-card p-5">
-              <h3 className="text-lg font-semibold text-foreground">Cadastro rápido por link</h3>
-              <p className="mt-1 text-sm text-muted-foreground">
+            <section className="rounded-2xl border border-neutral-200 bg-white p-5">
+              <h3 className="text-lg font-semibold text-neutral-900">Cadastro rápido por link</h3>
+              <p className="mt-1 text-sm text-neutral-500">
                 Cole o link do item/processo. O sistema detecta o portal automaticamente e inicia o monitoramento.
               </p>
 
@@ -2418,19 +2418,19 @@ export function MonitoringV2Dashboard() {
                 <input
                   value={quickUrl}
                   onChange={(event) => setQuickUrl(event.target.value)}
-                  className="w-full rounded-xl border border-border px-3 py-3 text-sm outline-none ring-blue-200 focus:ring-2"
+                  className="w-full rounded-xl border border-neutral-200 px-3 py-3 text-sm outline-none ring-blue-200 focus:ring-2"
                   placeholder="https://portal.../item"
                 />
 
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Prioridade</label>
+                    <label className="text-xs font-medium uppercase tracking-[0.18em] text-neutral-500">Prioridade</label>
                     <select
                       value={quickPriority}
                       onChange={(event) =>
                         setQuickPriority(event.target.value as "LOW" | "MEDIUM" | "HIGH" | "CRITICAL")
                       }
-                      className="mt-1 w-full rounded-lg border border-border px-3 py-2 text-sm outline-none ring-blue-200 focus:ring-2"
+                      className="mt-1 w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm outline-none ring-blue-200 focus:ring-2"
                     >
                       {priorityOptions.map((option) => (
                         <option key={option.value} value={option.value}>
@@ -2439,27 +2439,27 @@ export function MonitoringV2Dashboard() {
                       ))}
                     </select>
                   </div>
-                  <div className="rounded-xl border border-border bg-background px-3 py-2 text-sm">
+                  <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm">
                     {quickDetecting ? (
                       <p className="inline-flex items-center gap-2 text-blue-600">
                         <Loader2 className="h-4 w-4 animate-spin" />
                         Detectando portal...
                       </p>
                     ) : quickDetection ? (
-                      <p className="font-medium text-foreground">
+                      <p className="font-medium text-neutral-900">
                         Portal: {quickDetection.portal.name}
-                        <span className="ml-2 text-xs text-muted-foreground">
+                        <span className="ml-2 text-xs text-neutral-500">
                           ({quickDetection.confidence}) - {quickDetection.reason}
                         </span>
                       </p>
                     ) : (
-                      <p className="text-muted-foreground">Cole um link para detectar o portal.</p>
+                      <p className="text-neutral-500">Cole um link para detectar o portal.</p>
                     )}
                   </div>
                 </div>
 
-                <div className="space-y-2 rounded-xl border border-border bg-background px-3 py-3">
-                  <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Alertas</p>
+                <div className="space-y-2 rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-3">
+                  <p className="text-xs font-medium uppercase tracking-[0.18em] text-neutral-500">Alertas</p>
                   <div className="flex flex-wrap gap-3 text-sm text-slate-600">
                     <label className="inline-flex items-center gap-2">
                       <input
@@ -2489,16 +2489,16 @@ export function MonitoringV2Dashboard() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+                  <label className="text-xs font-medium uppercase tracking-[0.18em] text-neutral-500">
                     Palavras-chave adicionais
                   </label>
                   <textarea
                     value={quickMatchKeywords}
                     onChange={(event) => setQuickMatchKeywords(event.target.value)}
-                    className="mt-1 min-h-[72px] w-full rounded-xl border border-border px-3 py-2 text-sm outline-none ring-blue-200 focus:ring-2"
+                    className="mt-1 min-h-[72px] w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm outline-none ring-blue-200 focus:ring-2"
                     placeholder="Ex.: 12.345.678/0001-90, Nome Fantasia, Razão Social"
                   />
-                  <p className="mt-1 text-xs text-muted-foreground">
+                  <p className="mt-1 text-xs text-neutral-500">
                     Use vírgula, ponto e vírgula ou quebra de linha para separar termos.
                   </p>
                 </div>
@@ -2534,7 +2534,7 @@ export function MonitoringV2Dashboard() {
               </div>
             </section>
 
-            <section className="rounded-2xl border border-border bg-card p-5">
+            <section className="rounded-2xl border border-neutral-200 bg-white p-5">
               <div className="mb-3 flex flex-wrap gap-2">
                 {severityOptions.map((option) => (
                   <button
@@ -2544,7 +2544,7 @@ export function MonitoringV2Dashboard() {
                     className={`rounded-full border px-3 py-1 text-sm transition-colors ${
                       severity === option.value
                         ? "border-blue-600 bg-blue-50"
-                        : "border-border text-muted-foreground hover:bg-gray-50"
+                        : "border-neutral-200 text-neutral-500 hover:bg-gray-50"
                     }`}
                   >
                     {option.label}
@@ -2554,7 +2554,7 @@ export function MonitoringV2Dashboard() {
                   value={portalFilter}
                   onChange={(event) => setPortalFilter(event.target.value)}
                   placeholder="Portal (ex: bll, comprasgov)"
-                  className="ml-auto min-w-[220px] rounded-full border border-border px-3 py-1.5 text-sm text-foreground outline-none ring-blue-200 focus:ring-2"
+                  className="ml-auto min-w-[220px] rounded-full border border-neutral-200 px-3 py-1.5 text-sm text-neutral-900 outline-none ring-blue-200 focus:ring-2"
                 />
               </div>
 
@@ -2566,22 +2566,22 @@ export function MonitoringV2Dashboard() {
 
               <div className="max-h-[640px] space-y-3 overflow-y-auto pr-1">
                 {events.map((event) => (
-                  <article key={event.id} className="rounded-xl border border-border bg-card p-4">
+                  <article key={event.id} className="rounded-xl border border-neutral-200 bg-white p-4">
                     <div className="flex items-center justify-between">
-                      <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+                      <p className="text-xs font-medium uppercase tracking-[0.18em] text-neutral-500">
                         {event.portalMeta?.name ?? event.portal}
                       </p>
-                      <span className="text-xs text-muted-foreground">{formatDateTime(event.timestamp)}</span>
+                      <span className="text-xs text-neutral-500">{formatDateTime(event.timestamp)}</span>
                     </div>
-                    <p className="mt-1 text-sm font-medium text-foreground">{event.title || event.message}</p>
-                    <p className="mt-1 text-sm text-muted-foreground">{event.description || event.message}</p>
-                    <span className="mt-2 inline-flex rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
+                    <p className="mt-1 text-sm font-medium text-neutral-900">{event.title || event.message}</p>
+                    <p className="mt-1 text-sm text-neutral-500">{event.description || event.message}</p>
+                    <span className="mt-2 inline-flex rounded-full border border-neutral-200 px-2 py-0.5 text-xs text-neutral-500">
                       {event.eventType}
                     </span>
                   </article>
                 ))}
                 {events.length === 0 && !isLoading ? (
-                  <div className="rounded-xl border border-dashed border-gray-300 bg-background p-6 text-center text-sm text-muted-foreground">
+                  <div className="rounded-xl border border-dashed border-gray-300 bg-neutral-50 p-6 text-center text-sm text-neutral-500">
                     Sem eventos para os filtros atuais.
                   </div>
                 ) : null}
@@ -2589,27 +2589,27 @@ export function MonitoringV2Dashboard() {
             </section>
           </section>
 
-          <section className="rounded-2xl border border-border bg-card p-5">
-            <h3 className="text-lg font-semibold text-foreground">Itens monitorados</h3>
+          <section className="rounded-2xl border border-neutral-200 bg-white p-5">
+            <h3 className="text-lg font-semibold text-neutral-900">Itens monitorados</h3>
             <div className="mt-3 space-y-2">
               {items.map((item) => (
-                <article key={item.id} className="rounded-xl border border-border bg-card p-3">
+                <article key={item.id} className="rounded-xl border border-neutral-200 bg-white p-3">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">{item.portalMeta.name}</p>
-                      <p className="text-sm font-medium text-foreground">{item.title || "Item monitorado"}</p>
+                      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-500">{item.portalMeta.name}</p>
+                      <p className="text-sm font-medium text-neutral-900">{item.title || "Item monitorado"}</p>
                     </div>
                     <StatusBadge status={item.status === "ACTIVE" ? "ACTIVE" : item.status === "PAUSED" ? "PAUSED" : item.status === "EXPIRED" ? "EXPIRED" : item.status === "ERROR" ? "ERROR" : "DISCONNECTED"} />
                   </div>
-                  <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{item.sourceUrl}</p>
-                  <div className="mt-2 text-xs text-muted-foreground">
+                  <p className="mt-2 line-clamp-2 text-xs text-neutral-500">{item.sourceUrl}</p>
+                  <div className="mt-2 text-xs text-neutral-500">
                     Falhas: {item.failureCount} {item.nextPollAt ? `| Próx.: ${formatDateTime(item.nextPollAt)}` : ""}
                   </div>
                   <div className="mt-2 flex flex-wrap gap-1">
                     {item.alertChannels.map((channel) => (
                       <span
                         key={`${item.id}-${channel}`}
-                        className="rounded-full border border-border bg-background px-2 py-0.5 text-xs font-medium text-muted-foreground"
+                        className="rounded-full border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-xs font-medium text-neutral-500"
                       >
                         {channel}
                       </span>
@@ -2631,7 +2631,7 @@ export function MonitoringV2Dashboard() {
                 </article>
               ))}
               {items.length === 0 && !isLoading ? (
-                <div className="rounded-xl border border-dashed border-gray-300 bg-background px-3 py-4 text-center text-xs text-muted-foreground">
+                <div className="rounded-xl border border-dashed border-gray-300 bg-neutral-50 px-3 py-4 text-center text-xs text-neutral-500">
                   Nenhum item monitorado ainda.
                 </div>
               ) : null}
@@ -2643,11 +2643,11 @@ export function MonitoringV2Dashboard() {
 
       {showConnectionModal ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-xl rounded-2xl border border-border bg-card p-6 shadow-2xl">
+          <div className="w-full max-w-xl rounded-2xl border border-neutral-200 bg-white p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-2xl font-semibold text-foreground">{connectionModalTitle}</h3>
-                <p className="mt-1 text-sm text-muted-foreground">{connectionModalSubtitle}</p>
+                <h3 className="text-2xl font-semibold text-neutral-900">{connectionModalTitle}</h3>
+                <p className="mt-1 text-sm text-neutral-500">{connectionModalSubtitle}</p>
               </div>
               <button
                 type="button"
@@ -2663,7 +2663,7 @@ export function MonitoringV2Dashboard() {
                   cloudSessionPortalRef.current = null;
                   closeLoginPopup();
                 }}
-                className="rounded-full border border-border p-2 text-muted-foreground hover:bg-gray-50"
+                className="rounded-full border border-neutral-200 p-2 text-neutral-500 hover:bg-gray-50"
                 aria-label="Fechar"
               >
                 <X className="h-4 w-4" />
@@ -2672,10 +2672,10 @@ export function MonitoringV2Dashboard() {
             <div className="mt-4 space-y-3">
               {COMPRAS_GOV_ONLY_MODE && isFocusedPortalSelected ? (
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground">
+                  <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-900">
                     Portal: {selectablePortalCards.find((card) => card.portal.id === connectionForm.portalId)?.portal.name ?? connectionForm.portalId}
                   </div>
-                  <div className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground">
+                  <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-900">
                     Conexão: Login do portal
                   </div>
                 </div>
@@ -2688,7 +2688,7 @@ export function MonitoringV2Dashboard() {
                       setConnectionForm((v) => ({ ...v, portalId: event.target.value }));
                       setShowAdvancedConnectionFields(false);
                     }}
-                    className="w-full rounded-lg border border-border px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm"
                   >
                     {selectablePortalCards.map((card) => (
                       <option key={card.portal.id} value={card.portal.id}>
@@ -2703,7 +2703,7 @@ export function MonitoringV2Dashboard() {
                       setConnectionForm((v) => ({ ...v, provider: event.target.value as MonitoringProvider }));
                       setShowAdvancedConnectionFields(false);
                     }}
-                    className="w-full rounded-lg border border-border px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm"
                   >
                     <option value="SESSION">Login do portal</option>
                     <option value="API">Integração automática</option>
@@ -2744,7 +2744,7 @@ export function MonitoringV2Dashboard() {
                     <button
                       type="button"
                       onClick={() => void openPortalLoginPopup(connectionForm.portalId)}
-                      className="inline-flex items-center rounded-md bg-green-700 px-3 py-2 text-xs font-semibold text-foreground hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
+                      className="inline-flex items-center rounded-md bg-green-700 px-3 py-2 text-xs font-semibold text-neutral-900 hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
                       disabled={isLoginPopupOpen || isStartingCloudLogin}
                     >
                       {isStartingCloudLogin
@@ -2771,7 +2771,7 @@ export function MonitoringV2Dashboard() {
                     </p>
                   </div>
 
-                  <div className="rounded-lg border border-green-100 bg-card p-3">
+                  <div className="rounded-lg border border-green-100 bg-white p-3">
                     <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-600">
                       Passo 1 · Instalar extensão
                     </p>
@@ -2785,14 +2785,14 @@ export function MonitoringV2Dashboard() {
                       <button
                         type="button"
                         onClick={openComprasGovExtensionInstallGuide}
-                        className="inline-flex items-center rounded-md bg-emerald-800 px-3 py-2 text-xs font-semibold text-foreground hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="inline-flex items-center rounded-md bg-emerald-800 px-3 py-2 text-xs font-semibold text-neutral-900 hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         Instalar extensão
                       </button>
                       <button
                         type="button"
                         onClick={() => void checkComprasGovBridgeAvailability()}
-                        className="inline-flex items-center rounded-md border border-emerald-600 bg-card px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-green-50 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="inline-flex items-center rounded-md border border-emerald-600 bg-white px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-green-50 disabled:cursor-not-allowed disabled:opacity-60"
                         disabled={isCheckingBridge}
                       >
                         {isCheckingBridge ? "Verificando..." : "Verificar extensão"}
@@ -2803,7 +2803,7 @@ export function MonitoringV2Dashboard() {
                             ? "border-green-200 bg-green-50 text-green-700"
                             : isBridgeInstalled === false
                               ? "border-red-200 bg-red-50 text-red-700"
-                              : "border-gray-300 bg-gray-50 text-muted-foreground"
+                              : "border-gray-300 bg-gray-50 text-neutral-500"
                         }`}
                       >
                         {isBridgeInstalled
@@ -2815,7 +2815,7 @@ export function MonitoringV2Dashboard() {
                     </div>
                   </div>
 
-                  <div className="rounded-lg border border-green-100 bg-card p-3">
+                  <div className="rounded-lg border border-green-100 bg-white p-3">
                     <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-600">
                       Passo 2 · Login Gov.br
                     </p>
@@ -2826,7 +2826,7 @@ export function MonitoringV2Dashboard() {
                       <button
                         type="button"
                         onClick={() => void openPortalLoginPopup(connectionForm.portalId)}
-                        className="inline-flex items-center rounded-md bg-green-700 px-3 py-2 text-xs font-semibold text-foreground hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="inline-flex items-center rounded-md bg-green-700 px-3 py-2 text-xs font-semibold text-neutral-900 hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
                         disabled={isLoginPopupOpen || isStartingCloudLogin || isBridgeInstalled === false}
                       >
                         {isStartingCloudLogin
@@ -2838,7 +2838,7 @@ export function MonitoringV2Dashboard() {
                     </div>
                   </div>
 
-                  <div className="rounded-lg border border-green-100 bg-card p-3">
+                  <div className="rounded-lg border border-green-100 bg-white p-3">
                     <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-600">
                       Passo 3 · Capturar sessão automática
                     </p>
@@ -2849,7 +2849,7 @@ export function MonitoringV2Dashboard() {
                       <button
                         type="button"
                         onClick={() => void captureComprasGovAutomaticSession()}
-                        className="inline-flex items-center rounded-md border border-emerald-600 bg-card px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-green-50 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="inline-flex items-center rounded-md border border-emerald-600 bg-white px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-green-50 disabled:cursor-not-allowed disabled:opacity-60"
                         disabled={isCapturingAutomaticSession || isStartingCloudLogin || isBridgeInstalled !== true}
                       >
                         {isCapturingAutomaticSession ? "Capturando sessão..." : "Capturar sessão automática"}
@@ -2872,7 +2872,7 @@ export function MonitoringV2Dashboard() {
                       setConnectionError(null);
                       setConnectionForm((v) => ({ ...v, sessionItemUrl: event.target.value }));
                     }}
-                    className="w-full rounded-lg border border-border px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm"
                     placeholder={isComprasGovPortalSelected ? "Link do pregão (opcional)" : "URL do item (opcional)"}
                   />
                   <input
@@ -2881,7 +2881,7 @@ export function MonitoringV2Dashboard() {
                       setConnectionError(null);
                       setConnectionForm((v) => ({ ...v, sessionProcessId: event.target.value }));
                     }}
-                    className="w-full rounded-lg border border-border px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm"
                     placeholder={isComprasGovPortalSelected ? "Número da compra (opcional)" : "ID do processo (opcional)"}
                   />
                 </div>
@@ -2897,7 +2897,7 @@ export function MonitoringV2Dashboard() {
                       setConnectionError(null);
                       setConnectionForm((v) => ({ ...v, apiPollUrl: event.target.value }));
                     }}
-                    className="w-full rounded-lg border border-border px-3 py-2 text-sm sm:col-span-2"
+                    className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm sm:col-span-2"
                     placeholder={
                       isComprasGovPortalSelected
                         ? "URL/template de polling (opcional no Comprasnet)"
@@ -2910,7 +2910,7 @@ export function MonitoringV2Dashboard() {
                       setConnectionError(null);
                       setConnectionForm((v) => ({ ...v, apiBearerToken: event.target.value }));
                     }}
-                    className="w-full rounded-lg border border-border px-3 py-2 text-sm sm:col-span-2"
+                    className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm sm:col-span-2"
                     placeholder="Bearer token (opcional)"
                   />
                 </div>
@@ -2930,7 +2930,7 @@ export function MonitoringV2Dashboard() {
                         setConnectionError(null);
                         setConnectionForm((v) => ({ ...v, comprasGovProcessId: event.target.value }));
                       }}
-                      className="w-full rounded-lg border border-border px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm"
                       placeholder="ID da compra/processo"
                     />
                     <input
@@ -2939,7 +2939,7 @@ export function MonitoringV2Dashboard() {
                         setConnectionError(null);
                         setConnectionForm((v) => ({ ...v, comprasGovCaptchaToken: event.target.value }));
                       }}
-                      className="w-full rounded-lg border border-border px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm"
                       placeholder="Token captcha"
                     />
                     <input
@@ -2948,7 +2948,7 @@ export function MonitoringV2Dashboard() {
                         setConnectionError(null);
                         setConnectionForm((v) => ({ ...v, comprasGovPageCount: event.target.value }));
                       }}
-                      className="w-full rounded-lg border border-border px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm"
                       placeholder="Páginas por varredura (1-20)"
                     />
                     <input
@@ -2957,7 +2957,7 @@ export function MonitoringV2Dashboard() {
                         setConnectionError(null);
                         setConnectionForm((v) => ({ ...v, comprasGovPageSize: event.target.value }));
                       }}
-                      className="w-full rounded-lg border border-border px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm"
                       placeholder="Itens por página (1-100)"
                     />
                     <input
@@ -2967,7 +2967,7 @@ export function MonitoringV2Dashboard() {
                         setConnectionError(null);
                         setConnectionForm((v) => ({ ...v, comprasGovBaseUrl: event.target.value }));
                       }}
-                      className="w-full rounded-lg border border-border px-3 py-2 text-sm sm:col-span-2"
+                      className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm sm:col-span-2"
                       placeholder="Base URL (ex.: https://cnetmobile.estaleiro.serpro.gov.br)"
                     />
                     <input
@@ -2976,7 +2976,7 @@ export function MonitoringV2Dashboard() {
                         setConnectionError(null);
                         setConnectionForm((v) => ({ ...v, comprasGovReferer: event.target.value }));
                       }}
-                      className="w-full rounded-lg border border-border px-3 py-2 text-sm sm:col-span-2"
+                      className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm sm:col-span-2"
                       placeholder="Referer (opcional)"
                     />
                     <textarea
@@ -2985,7 +2985,7 @@ export function MonitoringV2Dashboard() {
                         setConnectionError(null);
                         setConnectionForm((v) => ({ ...v, comprasGovCookie: event.target.value }));
                       }}
-                      className="min-h-[82px] w-full rounded-lg border border-border px-3 py-2 text-sm sm:col-span-2"
+                      className="min-h-[82px] w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm sm:col-span-2"
                       placeholder="Cookie de sessão (opcional)"
                     />
                   </div>
@@ -3000,7 +3000,7 @@ export function MonitoringV2Dashboard() {
                       setConnectionError(null);
                       setConnectionForm((v) => ({ ...v, emailHost: event.target.value }));
                     }}
-                    className="w-full rounded-lg border border-border px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm"
                     placeholder="Host IMAP (obrigatório)"
                   />
                   <input
@@ -3009,7 +3009,7 @@ export function MonitoringV2Dashboard() {
                       setConnectionError(null);
                       setConnectionForm((v) => ({ ...v, emailPort: event.target.value }));
                     }}
-                    className="w-full rounded-lg border border-border px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm"
                     placeholder="Porta (ex.: 993)"
                   />
                   <input
@@ -3018,7 +3018,7 @@ export function MonitoringV2Dashboard() {
                       setConnectionError(null);
                       setConnectionForm((v) => ({ ...v, emailUser: event.target.value }));
                     }}
-                    className="w-full rounded-lg border border-border px-3 py-2 text-sm sm:col-span-2"
+                    className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm sm:col-span-2"
                     placeholder="Usuário IMAP (obrigatório)"
                   />
                   <input
@@ -3028,10 +3028,10 @@ export function MonitoringV2Dashboard() {
                       setConnectionError(null);
                       setConnectionForm((v) => ({ ...v, emailPassword: event.target.value }));
                     }}
-                    className="w-full rounded-lg border border-border px-3 py-2 text-sm sm:col-span-2"
+                    className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm sm:col-span-2"
                     placeholder="Senha IMAP (obrigatória)"
                   />
-                  <label className="inline-flex items-center gap-2 text-sm text-muted-foreground sm:col-span-2">
+                  <label className="inline-flex items-center gap-2 text-sm text-neutral-500 sm:col-span-2">
                     <input
                       type="checkbox"
                       checked={connectionForm.emailSecure}
@@ -3242,10 +3242,10 @@ function parsePositiveIntegerInRange(value: string, fieldName: string, min: numb
   return parsed;
 }
 
-function MetricCard({ label, value, tone = "text-foreground" }: { label: string; value: string; tone?: string }) {
+function MetricCard({ label, value, tone = "text-neutral-900" }: { label: string; value: string; tone?: string }) {
   return (
-    <div className="rounded-xl border border-border bg-background px-4 py-3">
-      <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">{label}</p>
+    <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3">
+      <p className="text-xs uppercase tracking-[0.18em] text-neutral-500">{label}</p>
       <p className={`mt-1 text-2xl font-semibold ${tone}`}>{value}</p>
     </div>
   );
@@ -3261,10 +3261,10 @@ function SummaryTile({
   hint: string;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-background px-4 py-3">
-      <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">{label}</p>
-      <p className="mt-1 text-2xl font-semibold text-foreground">{value}</p>
-      <p className="mt-1 text-sm text-muted-foreground">{hint}</p>
+    <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3">
+      <p className="text-xs uppercase tracking-[0.18em] text-neutral-500">{label}</p>
+      <p className="mt-1 text-2xl font-semibold text-neutral-900">{value}</p>
+      <p className="mt-1 text-sm text-neutral-500">{hint}</p>
     </div>
   );
 }
@@ -3276,14 +3276,14 @@ function StatusBadge({ status }: { status: MonitoringConnectionStatus | "DISCONN
     ERROR: "border-red-200 bg-red-50 text-red-700",
     EXPIRED: "border-amber-200 bg-amber-50 text-amber-600",
     ATTENTION_REQUIRED: "border-amber-200 bg-amber-50 text-amber-600",
-    DISCONNECTED: "border-border bg-background text-muted-foreground"
+    DISCONNECTED: "border-neutral-200 bg-neutral-50 text-neutral-500"
   };
   return <span className={`rounded-full border px-2 py-0.5 text-xs ${map[status]}`}>{status.toLowerCase()}</span>;
 }
 
 function PortalLogo({ portal }: { portal: PortalMeta }) {
   return (
-    <span className="relative h-11 w-32 overflow-hidden rounded-md border border-border bg-card">
+    <span className="relative h-11 w-32 overflow-hidden rounded-md border border-neutral-200 bg-white">
       <Image
         src={portal.logoUrl}
         alt={portal.name}

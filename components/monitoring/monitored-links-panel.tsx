@@ -131,8 +131,8 @@ export function MonitoredLinksPanel() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-sm font-semibold text-foreground">Links monitorados</h3>
-          <p className="text-xs text-muted-foreground">
+          <h3 className="text-sm font-semibold text-neutral-900">Links monitorados</h3>
+          <p className="text-xs text-neutral-500">
             Cadastre links de sessão BLL/BNC. O monitor local receberá e acompanhará automaticamente.
           </p>
         </div>
@@ -145,12 +145,12 @@ export function MonitoredLinksPanel() {
       {/* Links list */}
       {loading ? (
         <div className="flex items-center justify-center py-8">
-          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+          <Loader2 className="h-5 w-5 animate-spin text-neutral-500" />
         </div>
       ) : links.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border bg-card px-6 py-8 text-center">
-          <p className="text-sm font-medium text-foreground">Nenhum link cadastrado</p>
-          <p className="mt-1 text-xs text-muted-foreground">
+        <div className="rounded-xl border border-dashed border-neutral-200 bg-white px-6 py-8 text-center">
+          <p className="text-sm font-medium text-neutral-900">Nenhum link cadastrado</p>
+          <p className="mt-1 text-xs text-neutral-500">
             Cadastre links de sessão BLL ou BNC para o monitor local acompanhar automaticamente.
           </p>
           <Button size="sm" variant="outline" onClick={() => setShowAddModal(true)} className="mt-3 gap-1.5">
@@ -159,23 +159,23 @@ export function MonitoredLinksPanel() {
           </Button>
         </div>
       ) : (
-        <div className="divide-y divide-border rounded-xl border border-border bg-card">
+        <div className="divide-y divide-border rounded-xl border border-neutral-200 bg-white">
           {links.map((link) => (
             <div key={link.id} className="flex items-center gap-3 px-4 py-3">
               {/* Portal badge */}
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-xs font-bold uppercase text-muted-foreground">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-xs font-bold uppercase text-neutral-500">
                 {link.portal}
               </span>
 
               {/* Info */}
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <span className="truncate text-sm font-medium text-foreground">
+                  <span className="truncate text-sm font-medium text-neutral-900">
                     {link.label || formatUrl(link.url)}
                   </span>
                   {getStatusBadge(link.status)}
                 </div>
-                <div className="mt-0.5 flex items-center gap-3 text-xs text-muted-foreground">
+                <div className="mt-0.5 flex items-center gap-3 text-xs text-neutral-500">
                   <span className="truncate">{formatUrl(link.url)}</span>
                   {link.lastCheckedAt && (
                     <span>Verificado: {formatDate(link.lastCheckedAt)}</span>
@@ -190,7 +190,7 @@ export function MonitoredLinksPanel() {
               <div className="flex shrink-0 items-center gap-1">
                 <button
                   onClick={() => window.open(link.url, "_blank")}
-                  className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  className="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
                   title="Abrir sessão"
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
@@ -199,7 +199,7 @@ export function MonitoredLinksPanel() {
                   <button
                     onClick={() => handlePause(link.id)}
                     disabled={actionLoading === link.id}
-                    className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+                    className="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 disabled:opacity-50"
                     title="Pausar"
                   >
                     <Pause className="h-3.5 w-3.5" />
@@ -208,7 +208,7 @@ export function MonitoredLinksPanel() {
                   <button
                     onClick={() => handleReactivate(link.id)}
                     disabled={actionLoading === link.id}
-                    className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+                    className="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 disabled:opacity-50"
                     title="Reativar"
                   >
                     <Play className="h-3.5 w-3.5" />
@@ -217,7 +217,7 @@ export function MonitoredLinksPanel() {
                 <button
                   onClick={() => handleDelete(link.id)}
                   disabled={actionLoading === link.id}
-                  className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-destructive disabled:opacity-50"
+                  className="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-destructive disabled:opacity-50"
                   title="Excluir"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -305,11 +305,11 @@ function AddLinkModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-xl">
+      <div className="w-full max-w-md rounded-2xl border border-neutral-200 bg-white p-6 shadow-xl">
         {/* Header */}
         <div className="mb-5 flex items-center justify-between">
-          <h3 className="text-base font-semibold text-foreground">Adicionar link BLL/BNC</h3>
-          <button onClick={onClose} className="rounded-md p-1 text-muted-foreground hover:text-foreground">
+          <h3 className="text-base font-semibold text-neutral-900">Adicionar link BLL/BNC</h3>
+          <button onClick={onClose} className="rounded-md p-1 text-neutral-500 hover:text-neutral-900">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -318,14 +318,14 @@ function AddLinkModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
         <div className="space-y-4">
           {/* Portal */}
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-foreground">Portal</label>
+            <label className="mb-1.5 block text-xs font-medium text-neutral-900">Portal</label>
             <div className="flex gap-2">
               <button
                 onClick={() => setPortal("bll")}
                 className={`flex-1 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
                   portal === "bll"
                     ? "border-primary bg-primary/5 text-primary"
-                    : "border-border text-muted-foreground hover:border-primary/40"
+                    : "border-neutral-200 text-neutral-500 hover:border-primary/40"
                 }`}
               >
                 BLL Compras
@@ -335,7 +335,7 @@ function AddLinkModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
                 className={`flex-1 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
                   portal === "bnc"
                     ? "border-primary bg-primary/5 text-primary"
-                    : "border-border text-muted-foreground hover:border-primary/40"
+                    : "border-neutral-200 text-neutral-500 hover:border-primary/40"
                 }`}
               >
                 BNC Compras
@@ -345,42 +345,42 @@ function AddLinkModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
 
           {/* URL */}
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-foreground">Link da sessão</label>
+            <label className="mb-1.5 block text-xs font-medium text-neutral-900">Link da sessão</label>
             <input
               type="url"
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               placeholder="https://..."
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary/20"
+              className="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary/20"
               autoFocus
             />
           </div>
 
           {/* Label */}
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-foreground">
-              Nome/apelido <span className="text-muted-foreground">(opcional)</span>
+            <label className="mb-1.5 block text-xs font-medium text-neutral-900">
+              Nome/apelido <span className="text-neutral-500">(opcional)</span>
             </label>
             <input
               type="text"
               value={label}
               onChange={(e) => setLabel(e.target.value)}
               placeholder="Ex: Pregão 123/2024 - Material de escritório"
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary/20"
+              className="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary/20"
             />
           </div>
 
           {/* CNPJ */}
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-foreground">
-              CNPJ vinculado <span className="text-muted-foreground">(opcional)</span>
+            <label className="mb-1.5 block text-xs font-medium text-neutral-900">
+              CNPJ vinculado <span className="text-neutral-500">(opcional)</span>
             </label>
             <input
               type="text"
               value={companyCnpj}
               onChange={(e) => setCompanyCnpj(e.target.value)}
               placeholder="00.000.000/0000-00"
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary/20"
+              className="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary/20"
             />
           </div>
 
@@ -406,7 +406,7 @@ function AddLinkModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
             </Button>
           </div>
 
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-neutral-500">
             O monitor local receberá este link automaticamente e iniciará o acompanhamento.
           </p>
         </div>

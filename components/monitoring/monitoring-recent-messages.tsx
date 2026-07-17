@@ -103,12 +103,12 @@ export function RecentMessagesPanel({ messages, onRefresh }: Props) {
       </CardHeader>
       <CardContent>
         {messages.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-border bg-muted/20 px-5 py-8 text-center">
-            <MessageSquare className="mx-auto h-8 w-8 text-muted-foreground/50" />
-            <p className="mt-3 text-sm font-medium text-foreground">
+          <div className="rounded-lg border border-dashed border-neutral-200 bg-neutral-100/20 px-5 py-8 text-center">
+            <MessageSquare className="mx-auto h-8 w-8 text-neutral-500/50" />
+            <p className="mt-3 text-sm font-medium text-neutral-900">
               Nenhum alerta prioritário recebido até agora.
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-xs text-neutral-500">
               Configure o Compras.gov no monitor local ou cadastre links BLL/BNC para começar a receber alertas.
             </p>
           </div>
@@ -155,7 +155,7 @@ function MessageRow({
       className={`group rounded-lg px-3 py-2.5 transition-colors ${
         isUnread
           ? "bg-primary/[0.03] border border-primary/10"
-          : "hover:bg-muted/30"
+          : "hover:bg-neutral-50"
       }`}
     >
       <div className="flex items-start gap-2">
@@ -179,15 +179,15 @@ function MessageRow({
                 Alta prioridade
               </Badge>
             )}
-            <span className="ml-auto text-xs text-muted-foreground shrink-0">
+            <span className="ml-auto text-xs text-neutral-500 shrink-0">
               {formatMessageTime(timeStr)}
             </span>
           </div>
 
-          <p className="mt-1 text-xs font-medium text-foreground">
+          <p className="mt-1 text-xs font-medium text-neutral-900">
             {message.sender || "Sistema"}
           </p>
-          <p className="mt-0.5 text-xs text-muted-foreground line-clamp-2">
+          <p className="mt-0.5 text-xs text-neutral-500 line-clamp-2">
             {message.text}
           </p>
 
@@ -202,7 +202,7 @@ function MessageRow({
           <button
             onClick={onMarkRead}
             title="Marcar como lida"
-            className="mt-1 shrink-0 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground group-hover:opacity-100"
+            className="mt-1 shrink-0 rounded p-1 text-neutral-500 opacity-0 transition-opacity hover:bg-neutral-100 hover:text-neutral-900 group-hover:opacity-100"
           >
             <CheckCircle2 className="h-3.5 w-3.5" />
           </button>

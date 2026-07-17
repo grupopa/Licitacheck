@@ -169,14 +169,14 @@ export function AdminFinanceOperationsManager({
         placeholder="Buscar por cliente, plano ou referência"
       />
 
-      <p className="text-xs text-muted-foreground">
+      <p className="text-xs text-neutral-500">
         Valores exibidos nas transações são históricos e refletem o preço vigente no momento da cobrança.
       </p>
 
-      <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
+      <div className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-sm">
         <table className="w-full border-collapse">
           <thead className="bg-slate-50/90">
-            <tr className="text-left text-xs uppercase tracking-[0.14em] text-muted-foreground">
+            <tr className="text-left text-xs uppercase tracking-[0.14em] text-neutral-500">
               <th className="px-4 py-3">Cliente</th>
               <th className="px-4 py-3">Plano/Valor</th>
               <th className="px-4 py-3">Status</th>
@@ -187,7 +187,7 @@ export function AdminFinanceOperationsManager({
           <tbody>
             {filteredRows.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-sm text-muted-foreground">
+                <td colSpan={5} className="px-4 py-6 text-center text-sm text-neutral-500">
                   Nenhuma transação encontrada.
                 </td>
               </tr>
@@ -199,21 +199,21 @@ export function AdminFinanceOperationsManager({
                 };
 
                 return (
-                  <tr key={row.id} className="border-t border-border align-top">
+                  <tr key={row.id} className="border-t border-neutral-200 align-top">
                     <td className="px-4 py-3">
                       <p className="text-sm font-semibold text-card-foreground">{row.userName}</p>
-                      <p className="text-xs text-muted-foreground">{row.userEmail}</p>
-                      <p className="text-xs text-muted-foreground">{row.provider}</p>
+                      <p className="text-xs text-neutral-500">{row.userEmail}</p>
+                      <p className="text-xs text-neutral-500">{row.provider}</p>
                     </td>
                     <td className="px-4 py-3">
                       <p className="text-sm text-card-foreground">{row.planKey}</p>
-                      <p className="text-xs text-muted-foreground">{formatCurrencyBRL(row.amountCents)}</p>
-                      <p className="text-xs text-muted-foreground">{formatBillingCycle(row.billingCycle)}</p>
-                      <p className="text-xs text-muted-foreground">Criado: {formatDateTime(row.createdAt)}</p>
+                      <p className="text-xs text-neutral-500">{formatCurrencyBRL(row.amountCents)}</p>
+                      <p className="text-xs text-neutral-500">{formatBillingCycle(row.billingCycle)}</p>
+                      <p className="text-xs text-neutral-500">Criado: {formatDateTime(row.createdAt)}</p>
                     </td>
                     <td className="px-4 py-3">
                       <select
-                        className="h-9 rounded-xl border border-input/90 bg-card px-2 text-sm"
+                        className="h-9 rounded-xl border border-input/90 bg-white px-2 text-sm"
                         value={draft.status}
                         onChange={(event) =>
                           setDraftById((current) => ({
@@ -234,7 +234,7 @@ export function AdminFinanceOperationsManager({
                     <td className="px-4 py-3">
                       <input
                         type="datetime-local"
-                        className="h-9 rounded-xl border border-input/90 bg-card px-2 text-sm"
+                        className="h-9 rounded-xl border border-input/90 bg-white px-2 text-sm"
                         value={draft.paidAt}
                         onChange={(event) =>
                           setDraftById((current) => ({
@@ -246,10 +246,10 @@ export function AdminFinanceOperationsManager({
                           }))
                         }
                       />
-                      <p className="mt-1 text-xs text-muted-foreground">
+                      <p className="mt-1 text-xs text-neutral-500">
                         {row.paidAt ? formatDateTime(row.paidAt) : "Sem confirmação"}
                       </p>
-                      <div className="mt-2 space-y-1 text-xs text-muted-foreground">
+                      <div className="mt-2 space-y-1 text-xs text-neutral-500">
                         <p>{formatPaymentMethod(row.paymentMethod)}</p>
                         {row.providerCheckoutId ? <p>Checkout: {row.providerCheckoutId}</p> : null}
                         {row.providerPaymentId ? <p>Pagamento: {row.providerPaymentId}</p> : null}

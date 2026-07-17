@@ -224,19 +224,19 @@ export function NewAnalysisWizard() {
   });
 
   return (
-    <Card className="rounded-3xl border border-border bg-background shadow-xl">
+    <Card className="rounded-3xl border border-neutral-200 bg-neutral-50 shadow-xl">
       <CardHeader>
         <div className="flex items-center justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-neutral-500">
               Fluxo guiado
             </p>
-            <CardTitle className="mt-2 text-3xl text-foreground">{steps[stepIndex].title}</CardTitle>
-            <CardDescription className="mt-2 text-muted-foreground">
+            <CardTitle className="mt-2 text-3xl text-neutral-900">{steps[stepIndex].title}</CardTitle>
+            <CardDescription className="mt-2 text-neutral-500">
               {steps[stepIndex].description}
             </CardDescription>
           </div>
-          <div className="hidden rounded-xl border border-border bg-card px-4 py-3 text-sm font-semibold text-foreground md:block">
+          <div className="hidden rounded-xl border border-neutral-200 bg-white px-4 py-3 text-sm font-semibold text-neutral-900 md:block">
             Etapa {stepIndex + 1} de {steps.length}
           </div>
         </div>
@@ -251,14 +251,14 @@ export function NewAnalysisWizard() {
                     ? "border-primary/30 bg-primary/10 text-blue-900"
                     : index < stepIndex
                       ? "border-success/30 bg-success/10 text-success"
-                      : "border-border bg-card text-foreground"
+                      : "border-neutral-200 bg-white text-neutral-900"
                 }`}
               >
                 <div className="flex items-center gap-2 font-semibold">
                   {index < stepIndex ? (
                     <CheckCircle2 className="h-4 w-4 text-success" />
                   ) : (
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-xs text-foreground">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-xs text-neutral-900">
                       {index + 1}
                     </span>
                   )}
@@ -338,11 +338,11 @@ export function NewAnalysisWizard() {
                   }}
                 />
               </Field>
-              <div className="rounded-2xl border border-border bg-card p-5">
-                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+              <div className="rounded-2xl border border-neutral-200 bg-white p-5">
+                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-neutral-500">
                   O que acontece depois
                 </p>
-                <p className="mt-3 text-sm leading-6 text-foreground">
+                <p className="mt-3 text-sm leading-6 text-neutral-900">
                   Vamos organizar o caso e destacar pontos que merecem conferência.
                 </p>
               </div>
@@ -381,7 +381,7 @@ export function NewAnalysisWizard() {
                   placeholder="Descreva o contexto, suspeitas iniciais ou pontos prioritários."
                   {...form.register("notes")}
                 />
-                <label className="mt-3 inline-flex items-start gap-3 rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground">
+                <label className="mt-3 inline-flex items-start gap-3 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900">
                   <input
                     type="checkbox"
                     checked={finalReviewConfirmed}
@@ -391,15 +391,15 @@ export function NewAnalysisWizard() {
                         setSubmissionError(null);
                       }
                     }}
-                    className="mt-1 h-4 w-4 rounded border-border"
+                    className="mt-1 h-4 w-4 rounded border-neutral-200"
                   />
                   <span>
                     Confirmo que revisei os dados e desejo criar esta análise.
                   </span>
                 </label>
               </Field>
-              <div className="rounded-2xl border border-border bg-card p-5">
-                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+              <div className="rounded-2xl border border-neutral-200 bg-white p-5">
+                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-neutral-500">
                   Resumo
                 </p>
                 <dl className="mt-4 space-y-3 text-sm">
@@ -431,14 +431,14 @@ export function NewAnalysisWizard() {
             <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
               {submissionError}
               {createdAnalysisId ? (
-                <Button asChild variant="outline" className="mt-3 border-destructive/30 bg-card">
+                <Button asChild variant="outline" className="mt-3 border-destructive/30 bg-white">
                   <a href={`/analyses/${createdAnalysisId}`}>Abrir caso criado</a>
                 </Button>
               ) : null}
             </div>
           ) : null}
 
-          <div className="flex flex-col justify-between gap-3 border-t border-border pt-6 md:flex-row">
+          <div className="flex flex-col justify-between gap-3 border-t border-neutral-200 pt-6 md:flex-row">
             <Button
               type="button"
               variant="outline"
@@ -542,7 +542,7 @@ function FileUploadBox({
   return (
     <div
       className={`rounded-2xl border-2 border-dashed p-5 transition ${
-        isDragging ? "border-primary/30 bg-primary/10" : "border-border bg-card"
+        isDragging ? "border-primary/30 bg-primary/10" : "border-neutral-200 bg-white"
       }`}
       onDragOver={(event) => {
         event.preventDefault();
@@ -560,17 +560,17 @@ function FileUploadBox({
           <FileUp className="h-5 w-5 text-primary" />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-neutral-500">
             Upload obrigatório
           </p>
-          <h3 className="mt-2 text-lg font-semibold text-foreground">{title}</h3>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
+          <h3 className="mt-2 text-lg font-semibold text-neutral-900">{title}</h3>
+          <p className="mt-2 text-sm leading-6 text-neutral-500">{description}</p>
           <div className="mt-4 flex flex-wrap gap-3">
             <Button type="button" onClick={() => inputRef.current?.click()} className="gap-2">
               <FileText className="h-4 w-4" />
               Selecionar arquivos
             </Button>
-            <p className="self-center text-xs text-muted-foreground">ou arraste para esta área</p>
+            <p className="self-center text-xs text-neutral-500">ou arraste para esta área</p>
           </div>
           <input
             ref={inputRef}
@@ -585,16 +585,16 @@ function FileUploadBox({
               {files.map((file, index) => (
                 <div
                   key={`${file.name}-${file.size}-${index}`}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background px-3 py-2"
+                  className="flex items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">{file.name}</p>
-                    <p className="text-xs text-muted-foreground">{(file.size / 1024 / 1024).toFixed(2)} MB</p>
+                    <p className="truncate text-sm font-medium text-neutral-900">{file.name}</p>
+                    <p className="text-xs text-neutral-500">{(file.size / 1024 / 1024).toFixed(2)} MB</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => onRemoveFile(index)}
-                    className="rounded-lg border border-border p-2 text-muted-foreground transition hover:text-foreground"
+                    className="rounded-lg border border-neutral-200 p-2 text-neutral-500 transition hover:text-neutral-900"
                     aria-label={`Remover ${file.name}`}
                   >
                     <X className="h-4 w-4" />
@@ -620,7 +620,7 @@ function Field({
 }) {
   return (
     <div className="space-y-2">
-      <Label className="text-foreground">{label}</Label>
+      <Label className="text-neutral-900">{label}</Label>
       {children}
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
     </div>
@@ -630,10 +630,10 @@ function Field({
 function SummaryItem({ label, value }: { label: string; value: string }) {
   return (
     <div className="grid gap-1">
-      <dt className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+      <dt className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-500">
         {label}
       </dt>
-      <dd className="font-medium text-foreground">{value}</dd>
+      <dd className="font-medium text-neutral-900">{value}</dd>
     </div>
   );
 }

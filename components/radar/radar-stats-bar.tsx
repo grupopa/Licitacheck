@@ -172,12 +172,12 @@ export function RadarStatsBar({
         )}
         <div className="flex items-start justify-between">
           <div className="space-y-1.5">
-            <p className="text-xs font-bold tracking-[0.15em] uppercase text-muted-foreground">
+            <p className="text-xs font-bold tracking-[0.15em] uppercase text-neutral-500">
               {title}
             </p>
             {value}
             {badge && <div className="flex items-center gap-1.5">{badge}</div>}
-            {subtitle && <span className="block text-xs text-muted-foreground">{subtitle}</span>}
+            {subtitle && <span className="block text-xs text-neutral-500">{subtitle}</span>}
           </div>
           <div className={cn("flex h-11 w-11 items-center justify-center rounded-xl", iconBg)}>
             <span>{icon}</span>
@@ -223,7 +223,7 @@ export function RadarStatsBar({
             style={{ width: `${Math.min(100, (stats.openCount / Math.max(stats.totalItems, 1)) * 100)}%` }}
           />
         </div>,
-        <span className="mt-1.5 block text-xs text-muted-foreground">
+        <span className="mt-1.5 block text-xs text-neutral-500">
           Todas as oportunidades estão abertas
         </span>,
         "",
@@ -272,11 +272,11 @@ export function RadarStatsBar({
           <span className="text-sm font-bold text-blue-600">%</span>
         </div>,
         showConfidenceSample ? (
-          <span className="text-xs text-muted-foreground">
+          <span className="text-xs text-neutral-500">
             ~{confidencePercent}% (média de {stats.confidenceSampleSize} visíveis)
           </span>
         ) : (
-          <span className="text-xs text-muted-foreground">{confidenceLabel}</span>
+          <span className="text-xs text-neutral-500">{confidenceLabel}</span>
         ),
         <Gauge className="h-5 w-5 text-blue-600" />,
         "bg-blue-50",
@@ -316,9 +316,9 @@ export function RadarStatsBar({
             Ação urgente
           </span>
         ) : (
-          <span className="text-xs text-muted-foreground">Nenhuma crítica</span>
+          <span className="text-xs text-neutral-500">Nenhuma crítica</span>
         ),
-        <Timer className={cn("h-5 w-5", stats.closingSoonCount > 0 ? "text-amber-600" : "text-muted-foreground")} />,
+        <Timer className={cn("h-5 w-5", stats.closingSoonCount > 0 ? "text-amber-600" : "text-neutral-500")} />,
         stats.closingSoonCount > 0 ? "bg-amber-50" : "bg-slate-50",
         stats.closingSoonCount > 0 ? (
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-amber-100">
@@ -368,7 +368,7 @@ export function RadarCategoryBreakdown({ items, selectedCategory, className, onS
 
   return (
     <div className={cn("space-y-2.5", className)}>
-      <p className="text-xs font-bold tracking-[0.15em] uppercase text-muted-foreground">
+      <p className="text-xs font-bold tracking-[0.15em] uppercase text-neutral-500">
         Categorias
       </p>
       <div className="flex flex-wrap gap-1.5">

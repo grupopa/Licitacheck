@@ -141,21 +141,21 @@ export function AiActionRecommendations({
     return (
       <div className="space-y-4">
         {/* Primary action skeleton */}
-        <div className="animate-pulse rounded-xl border border-border/30 bg-muted/30 p-4">
+        <div className="animate-pulse rounded-xl border border-neutral-200/30 bg-neutral-50 p-4">
           <div className="flex items-start gap-3">
-            <div className="h-10 w-10 rounded-lg bg-muted" />
+            <div className="h-10 w-10 rounded-lg bg-neutral-100" />
             <div className="flex-1 space-y-2">
-              <div className="h-4 w-2/3 rounded bg-muted" />
-              <div className="h-3 w-full rounded bg-muted/80" />
+              <div className="h-4 w-2/3 rounded bg-neutral-100" />
+              <div className="h-3 w-full rounded bg-neutral-100/80" />
             </div>
           </div>
         </div>
         {/* List skeleton */}
         <div className="space-y-2">
-          <div className="h-3 w-1/3 rounded bg-muted/80" />
-          <div className="h-10 rounded-lg bg-muted/60" />
-          <div className="h-10 rounded-lg bg-muted/60" />
-          <div className="h-10 rounded-lg bg-muted/60" />
+          <div className="h-3 w-1/3 rounded bg-neutral-100/80" />
+          <div className="h-10 rounded-lg bg-neutral-100/60" />
+          <div className="h-10 rounded-lg bg-neutral-100/60" />
+          <div className="h-10 rounded-lg bg-neutral-100/60" />
         </div>
       </div>
     );
@@ -192,10 +192,10 @@ export function AiActionRecommendations({
               <p className="text-xs font-semibold uppercase tracking-wider text-primary/70">
                 Próxima ação
               </p>
-              <p className="mt-0.5 text-sm font-semibold text-foreground">
+              <p className="mt-0.5 text-sm font-semibold text-neutral-900">
                 {primaryAction.label}
               </p>
-              <p className="mt-0.5 text-xs text-muted-foreground leading-relaxed">
+              <p className="mt-0.5 text-xs text-neutral-500 leading-relaxed">
                 {primaryAction.detail}
               </p>
             </div>
@@ -229,7 +229,7 @@ export function AiActionRecommendations({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Sparkles className="h-3.5 w-3.5 text-purple-400" />
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <span className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
                 Checklist
               </span>
             </div>
@@ -239,7 +239,7 @@ export function AiActionRecommendations({
           </div>
 
           {/* Progress bar */}
-          <div className="h-1 overflow-hidden rounded-full bg-muted">
+          <div className="h-1 overflow-hidden rounded-full bg-neutral-100">
             <div
               className="h-full rounded-full bg-gradient-to-r from-blue-500 to-blue-400 transition-all duration-300"
               style={{ width: `${progress}%` }}
@@ -258,7 +258,7 @@ export function AiActionRecommendations({
                     "flex w-full items-start gap-2.5 rounded-lg border p-3 text-left transition-all duration-150",
                     isCompleted
                       ? "border-emerald-500/20 bg-emerald-500/5"
-                      : "border-border/30 bg-muted/20 hover:border-white/[0.12] hover:bg-muted/40"
+                      : "border-neutral-200/30 bg-neutral-100/20 hover:border-white/[0.12] hover:bg-neutral-50"
                   )}
                 >
                   {isCompleted ? (
@@ -269,7 +269,7 @@ export function AiActionRecommendations({
                   <span
                     className={cn(
                       "text-xs leading-relaxed",
-                      isCompleted ? "text-slate-500 line-through" : "text-foreground"
+                      isCompleted ? "text-slate-500 line-through" : "text-neutral-900"
                     )}
                   >
                     {action}
@@ -287,7 +287,7 @@ export function AiActionRecommendations({
         size="sm"
         onClick={() => setRefreshKey((k) => k + 1)}
         disabled={isLoading}
-        className="w-full text-xs text-slate-500 hover:text-muted-foreground"
+        className="w-full text-xs text-slate-500 hover:text-neutral-500"
       >
         {isLoading ? (
           <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />

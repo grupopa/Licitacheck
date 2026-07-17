@@ -162,17 +162,17 @@ export function InvoicePanel({ opportunityId, className }: InvoicePanelProps) {
   if (loading) {
     return (
       <div className={cn("flex items-center justify-center p-6", className)}>
-        <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+        <Loader2 className="h-4 w-4 animate-spin text-neutral-500" />
       </div>
     );
   }
 
   return (
-    <div className={cn("rounded-xl border border-border bg-card p-4", className)}>
+    <div className={cn("rounded-xl border border-neutral-200 bg-white p-4", className)}>
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <FileText className="h-4 w-4 text-violet-400" />
-          <p className="text-sm font-semibold text-foreground">Notas Fiscais</p>
+          <p className="text-sm font-semibold text-neutral-900">Notas Fiscais</p>
           {invoices.length > 0 && (
             <span className="rounded-full bg-violet-400/10 px-2 py-0.5 text-xs font-medium text-violet-400">
               {invoices.length}
@@ -191,9 +191,9 @@ export function InvoicePanel({ opportunityId, className }: InvoicePanelProps) {
       </div>
 
       {invoices.length > 0 && (
-        <div className="mt-3 flex gap-3 text-xs text-muted-foreground">
+        <div className="mt-3 flex gap-3 text-xs text-neutral-500">
           <span>
-            Emitido: <span className="font-medium text-foreground">{formatCents(totalEmitido)}</span>
+            Emitido: <span className="font-medium text-neutral-900">{formatCents(totalEmitido)}</span>
           </span>
           <span>
             Recebido: <span className="font-medium text-emerald-400">{formatCents(totalPago)}</span>
@@ -208,10 +208,10 @@ export function InvoicePanel({ opportunityId, className }: InvoicePanelProps) {
       )}
 
       {showForm && (
-        <div className="mt-3 space-y-2 rounded-lg border border-border bg-muted/30 p-3">
+        <div className="mt-3 space-y-2 rounded-lg border border-neutral-200 bg-neutral-50 p-3">
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <Label className="text-xs text-muted-foreground">Nº NF</Label>
+              <Label className="text-xs text-neutral-500">Nº NF</Label>
               <Input
                 value={formNumber}
                 onChange={(e) => setFormNumber(e.target.value)}
@@ -220,7 +220,7 @@ export function InvoicePanel({ opportunityId, className }: InvoicePanelProps) {
               />
             </div>
             <div>
-              <Label className="text-xs text-muted-foreground">Data</Label>
+              <Label className="text-xs text-neutral-500">Data</Label>
               <Input
                 type="date"
                 value={formDate}
@@ -230,7 +230,7 @@ export function InvoicePanel({ opportunityId, className }: InvoicePanelProps) {
             </div>
           </div>
           <div>
-            <Label className="text-xs text-muted-foreground">Valor (R$)</Label>
+            <Label className="text-xs text-neutral-500">Valor (R$)</Label>
             <Input
               type="number"
               step="0.01"
@@ -242,7 +242,7 @@ export function InvoicePanel({ opportunityId, className }: InvoicePanelProps) {
             />
           </div>
           <div>
-            <Label className="text-xs text-muted-foreground">Descrição</Label>
+            <Label className="text-xs text-neutral-500">Descrição</Label>
             <Input
               value={formDescription}
               onChange={(e) => setFormDescription(e.target.value)}
@@ -252,7 +252,7 @@ export function InvoicePanel({ opportunityId, className }: InvoicePanelProps) {
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <Label className="text-xs text-muted-foreground">NFSe Nº</Label>
+              <Label className="text-xs text-neutral-500">NFSe Nº</Label>
               <Input
                 value={formNfse}
                 onChange={(e) => setFormNfse(e.target.value)}
@@ -261,7 +261,7 @@ export function InvoicePanel({ opportunityId, className }: InvoicePanelProps) {
               />
             </div>
             <div>
-              <Label className="text-xs text-muted-foreground">NF-e Nº</Label>
+              <Label className="text-xs text-neutral-500">NF-e Nº</Label>
               <Input
                 value={formNfe}
                 onChange={(e) => setFormNfe(e.target.value)}
@@ -290,7 +290,7 @@ export function InvoicePanel({ opportunityId, className }: InvoicePanelProps) {
       {error && <p className="mt-2 text-xs text-red-400">{error}</p>}
 
       {invoices.length === 0 && !showForm && (
-        <p className="mt-3 text-xs text-muted-foreground">
+        <p className="mt-3 text-xs text-neutral-500">
           Nenhuma nota fiscal registrada.
         </p>
       )}
@@ -302,22 +302,22 @@ export function InvoicePanel({ opportunityId, className }: InvoicePanelProps) {
             return (
               <div
                 key={inv.id}
-                className="flex items-center justify-between rounded-lg border border-border bg-muted/20 px-3 py-2"
+                className="flex items-center justify-between rounded-lg border border-neutral-200 bg-neutral-100/20 px-3 py-2"
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-medium text-foreground">
+                    <span className="text-xs font-medium text-neutral-900">
                       {inv.invoiceNumber ? `NF nº ${inv.invoiceNumber}` : "NF"}
                     </span>
                     <span className={cn("rounded-full px-1.5 py-0.5 text-xs font-medium", status.bg, status.color)}>
                       {status.label}
                     </span>
                   </div>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-neutral-500">
                     {formatCents(inv.valueCents)} · {formatDate(inv.invoiceDate)}
                   </p>
                   {(inv.nfseNumber || inv.nfeNumber) && (
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-xs text-neutral-500">
                       {inv.nfseNumber && `NFSe: ${inv.nfseNumber}`}
                       {inv.nfseNumber && inv.nfeNumber && " · "}
                       {inv.nfeNumber && `NF-e: ${inv.nfeNumber}`}

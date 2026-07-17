@@ -115,7 +115,7 @@ export function ContractPanel({ opportunityId, stage, className }: ContractPanel
   if (loading) {
     return (
       <div className={cn("flex items-center justify-center p-8", className)}>
-        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+        <Loader2 className="h-5 w-5 animate-spin text-neutral-500" />
       </div>
     );
   }
@@ -125,13 +125,13 @@ export function ContractPanel({ opportunityId, stage, className }: ContractPanel
   const statusConfig = STATUS_LABELS[contract.status] ?? STATUS_LABELS.DRAFT;
 
   return (
-    <div className={cn("rounded-xl border border-border bg-card p-4", className)}>
+    <div className={cn("rounded-xl border border-neutral-200 bg-white p-4", className)}>
       <div className="flex items-center gap-3">
         <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/10">
           <ScrollText className="h-5 w-5 text-emerald-400" />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-foreground">Contrato</p>
+          <p className="text-sm font-semibold text-neutral-900">Contrato</p>
           <p className={cn("text-xs", statusConfig.color)}>{statusConfig.label}</p>
         </div>
       </div>
@@ -143,7 +143,7 @@ export function ContractPanel({ opportunityId, stage, className }: ContractPanel
 
       {/* Delivery progress */}
       <div className="mt-3">
-        <div className="flex items-center justify-between text-xs text-muted-foreground">
+        <div className="flex items-center justify-between text-xs text-neutral-500">
           <span>Entrega</span>
           <span>{contract.currentDeliveryProgress}%</span>
         </div>
@@ -158,21 +158,21 @@ export function ContractPanel({ opportunityId, stage, className }: ContractPanel
       {/* Key fields */}
       <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
         <div>
-          <span className="text-muted-foreground">Valor</span>
+          <span className="text-neutral-500">Valor</span>
           <p className="font-medium">{formatCents(contract.contractValueCents)}</p>
         </div>
         <div>
-          <span className="text-muted-foreground">Vigência</span>
+          <span className="text-neutral-500">Vigência</span>
           <p className="font-medium">
             {formatDate(contract.startDate)} → {formatDate(contract.endDate)}
           </p>
         </div>
         <div>
-          <span className="text-muted-foreground">Nº Contrato</span>
+          <span className="text-neutral-500">Nº Contrato</span>
           <p className="font-medium">{contract.contractNumber ?? "—"}</p>
         </div>
         <div>
-          <span className="text-muted-foreground">Pagamento</span>
+          <span className="text-neutral-500">Pagamento</span>
           <p className="font-medium">{contract.paymentMethod ?? "—"}</p>
         </div>
       </div>

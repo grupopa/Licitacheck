@@ -196,31 +196,31 @@ export function AdminBiddingBotsManager({ initialRows }: { initialRows: BidBotRo
 
       <div className="space-y-3">
         {filteredRows.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-border bg-background px-4 py-4 text-sm text-muted-foreground">
+          <p className="rounded-xl border border-dashed border-neutral-200 bg-neutral-50 px-4 py-4 text-sm text-neutral-500">
             Nenhum robô encontrado.
           </p>
         ) : (
           filteredRows.map((row) => {
             const draft = draftById[row.id];
             return (
-              <article key={row.id} className="subtle-card bg-card p-4">
+              <article key={row.id} className="subtle-card bg-white p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <p className="text-sm font-semibold text-card-foreground">{row.analysis.caseName}</p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-xs text-neutral-500">
                       {row.analysis.agency} · Edital {row.analysis.editalNumber}
                     </p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-xs text-neutral-500">
                       {row.user.name} · {row.user.email}
                     </p>
                   </div>
-                  <p className="text-xs text-muted-foreground">{formatDateTime(row.updatedAt)}</p>
+                  <p className="text-xs text-neutral-500">{formatDateTime(row.updatedAt)}</p>
                 </div>
 
                 <div className="mt-3 grid gap-3 md:grid-cols-4">
                   <Field label="Modo">
                     <select
-                      className="h-9 rounded-xl border border-input/90 bg-card px-2 text-sm"
+                      className="h-9 rounded-xl border border-input/90 bg-white px-2 text-sm"
                       value={draft?.mode ?? row.mode}
                       onChange={(event) =>
                         setDraftById((current) => ({
@@ -303,7 +303,7 @@ export function AdminBiddingBotsManager({ initialRows }: { initialRows: BidBotRo
                     />
                   </Field>
                   <Field label="Habilitado">
-                    <label className="inline-flex h-9 items-center gap-2 rounded-xl border border-input/90 bg-card px-3 text-sm">
+                    <label className="inline-flex h-9 items-center gap-2 rounded-xl border border-input/90 bg-white px-3 text-sm">
                       <input
                         type="checkbox"
                         checked={draft?.isEnabled ?? row.isEnabled}
@@ -346,7 +346,7 @@ export function AdminBiddingBotsManager({ initialRows }: { initialRows: BidBotRo
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="space-y-1">
-      <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</span>
+      <span className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">{label}</span>
       {children}
     </label>
   );

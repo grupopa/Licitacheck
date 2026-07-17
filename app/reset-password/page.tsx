@@ -33,15 +33,15 @@ export default async function ResetPasswordPage({
       {token ? (
         <ResetPasswordForm token={token} />
       ) : (
-        <div className="w-full rounded-lg border border-slate-200/80 bg-card/95 p-6 shadow-[0_24px_80px_-48px_rgba(15,23,42,0.55)] backdrop-blur sm:p-8">
+        <div className="w-full rounded-lg border border-slate-200/80 bg-white/95 p-6 shadow-[0_24px_80px_-48px_rgba(15,23,42,0.55)] backdrop-blur sm:p-8">
           <div className="space-y-2 text-center">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
               Link inválido
             </p>
-            <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+            <h2 className="text-2xl font-semibold tracking-tight text-neutral-900">
               Não foi possível validar o token
             </h2>
-            <p className="text-sm leading-6 text-muted-foreground">
+            <p className="text-sm leading-6 text-neutral-500">
               Solicite um novo link de recuperação para redefinir sua senha com segurança.
             </p>
           </div>

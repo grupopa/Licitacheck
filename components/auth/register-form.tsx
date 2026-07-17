@@ -89,15 +89,15 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
   });
 
   return (
-    <div className="w-full rounded-lg border border-border/80 bg-card/95 p-6 shadow-[0_24px_80px_-48px_rgba(15,23,42,0.55)] backdrop-blur sm:p-8">
+    <div className="w-full rounded-lg border border-neutral-200/80 bg-white/95 p-6 shadow-[0_24px_80px_-48px_rgba(15,23,42,0.55)] backdrop-blur sm:p-8">
       <div className="space-y-2 text-center">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
           LicitaCheck
         </p>
-        <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+        <h2 className="text-2xl font-semibold tracking-tight text-neutral-900">
           Criar sua conta no LicitaCheck
         </h2>
-        <p className="text-sm leading-6 text-muted-foreground">
+        <p className="text-sm leading-6 text-neutral-500">
           Comece a organizar oportunidades, análises e documentos de licitação com mais controle.
         </p>
       </div>
@@ -107,7 +107,7 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
           <>
             <SocialAuthButtons mode="register" enabledProviders={enabledOAuthProviders} />
 
-            <p className="text-center text-xs leading-5 text-muted-foreground">
+            <p className="text-center text-xs leading-5 text-neutral-500">
               Ao continuar com uma conta social, você concorda com os{" "}
               <Link href={"/termos-de-uso" as Route} className="font-semibold text-primary">
                 Termos de Uso
@@ -124,10 +124,10 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
 
             <div className="relative">
               <div className="absolute inset-0 flex items-center" aria-hidden="true">
-                <span className="w-full border-t border-border" />
+                <span className="w-full border-t border-neutral-200" />
               </div>
               <div className="relative flex justify-center">
-                <span className="bg-card px-3 text-xs font-medium text-muted-foreground">
+                <span className="bg-white px-3 text-xs font-medium text-neutral-500">
                   ou cadastre-se com e-mail
                 </span>
               </div>
@@ -185,7 +185,7 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
                 }
               })}
             />
-            <p className="text-xs leading-5 text-muted-foreground">
+            <p className="text-xs leading-5 text-neutral-500">
               Usamos o CNPJ para montar seu perfil inicial e acelerar as primeiras recomendações.
             </p>
           </Field>
@@ -232,11 +232,11 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
             />
           </Field>
 
-          <div className="space-y-3 rounded-lg border border-border bg-slate-50 p-4">
-            <label className="flex items-start gap-3 text-sm leading-6 text-muted-foreground">
+          <div className="space-y-3 rounded-lg border border-neutral-200 bg-slate-50 p-4">
+            <label className="flex items-start gap-3 text-sm leading-6 text-neutral-500">
               <input
                 type="checkbox"
-                className="mt-1 h-4 w-4 rounded border border-border"
+                className="mt-1 h-4 w-4 rounded border border-neutral-200"
                 disabled={isPending}
                 {...form.register("acceptTerms")}
               />
@@ -252,10 +252,10 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
               <p className="text-sm text-destructive">{form.formState.errors.acceptTerms.message}</p>
             ) : null}
 
-            <label className="flex items-start gap-3 text-sm leading-6 text-muted-foreground">
+            <label className="flex items-start gap-3 text-sm leading-6 text-neutral-500">
               <input
                 type="checkbox"
-                className="mt-1 h-4 w-4 rounded border border-border"
+                className="mt-1 h-4 w-4 rounded border border-neutral-200"
                 disabled={isPending}
                 {...form.register("acceptPrivacyPolicy")}
               />
@@ -278,10 +278,10 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
               </p>
             ) : null}
 
-            <label className="flex items-start gap-3 text-sm leading-6 text-muted-foreground">
+            <label className="flex items-start gap-3 text-sm leading-6 text-neutral-500">
               <input
                 type="checkbox"
-                className="mt-1 h-4 w-4 rounded border border-border"
+                className="mt-1 h-4 w-4 rounded border border-neutral-200"
                 disabled={isPending}
                 {...form.register("radarPersonalizationConsent")}
               />
@@ -291,10 +291,10 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
               </span>
             </label>
 
-            <label className="flex items-start gap-3 text-sm leading-6 text-muted-foreground">
+            <label className="flex items-start gap-3 text-sm leading-6 text-neutral-500">
               <input
                 type="checkbox"
-                className="mt-1 h-4 w-4 rounded border border-border"
+                className="mt-1 h-4 w-4 rounded border border-neutral-200"
                 disabled={isPending}
                 {...form.register("marketingEmailConsent")}
               />
@@ -324,7 +324,7 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
             )}
           </Button>
 
-          <p className="text-center text-sm text-muted-foreground">
+          <p className="text-center text-sm text-neutral-500">
             Já possui acesso?{" "}
             <Link href="/login" className="font-semibold text-primary">
               Entrar
@@ -360,7 +360,7 @@ function Field({
 }) {
   return (
     <div className="space-y-2">
-      <Label className="text-sm font-medium text-foreground">{label}</Label>
+      <Label className="text-sm font-medium text-neutral-900">{label}</Label>
       {errorId
         ? <div aria-describedby={errorId} aria-invalid={Boolean(error)}>{children}</div>
         : children}

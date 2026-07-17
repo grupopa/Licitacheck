@@ -3,7 +3,7 @@ export default function Loading() {
     <div className="flex h-[60vh] w-full items-center justify-center">
       <div className="flex flex-col items-center gap-4">
         <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-        <p className="text-sm text-muted-foreground">Carregando notificações...</p>
+        <p className="text-sm text-neutral-500">Carregando notificações...</p>
       </div>
     </div>
   );

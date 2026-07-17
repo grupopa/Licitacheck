@@ -37,14 +37,14 @@ export default async function MapaPage() {
         >
           <div className="subtle-card border-dashed px-5 py-5">
             <div className="flex items-start gap-3">
-              <span className="icon-tile border-border/80 bg-card text-muted-foreground">
+              <span className="icon-tile border-neutral-200/80 bg-white text-neutral-500">
                 <Lock className="h-4 w-4" />
               </span>
               <div>
-                <p className="text-sm font-semibold text-foreground">
+                <p className="text-sm font-semibold text-neutral-900">
                   Mapa de licitacoes indisponivel no plano atual
                 </p>
-                <p className="mt-1 text-sm text-muted-foreground">
+                <p className="mt-1 text-sm text-neutral-500">
                   Faca upgrade para liberar visualizacao geografica, filtros por regiao e priorizacao
                   territorial de licitacoes.
                 </p>

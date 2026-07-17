@@ -11,8 +11,8 @@ export default async function AdminWhatsAppPage() {
     <section className="admin-page">
       <div className="admin-header-panel">
         <p className="panel-label">Comunicacao</p>
-        <h1 className="mt-2 text-2xl font-semibold text-foreground">WhatsApp (Baileys)</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <h1 className="mt-2 text-2xl font-semibold text-neutral-900">WhatsApp (Baileys)</h1>
+        <p className="mt-2 text-sm text-neutral-500">
           Gerencie a conexao WhatsApp nativa. Escaneie o QR Code e envie mensagens de teste.
         </p>
       </div>

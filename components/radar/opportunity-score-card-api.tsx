@@ -158,22 +158,22 @@ export function OpportunityScoreCardApi({
   return (
     <section
       className={cn(
-        "rounded-xl border border-border bg-muted/40 p-5 shadow-sm",
+        "rounded-xl border border-neutral-200 bg-neutral-50 p-5 shadow-sm",
         className
       )}
     >
-      <p className="text-sm font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+      <p className="text-sm font-semibold uppercase tracking-[0.16em] text-neutral-500">
         Score da Oportunidade
       </p>
 
       {loading ? (
         <div className="flex items-center justify-center py-4">
-          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+          <Loader2 className="h-5 w-5 animate-spin text-neutral-500" />
         </div>
       ) : !scoreData ? (
         <div className="flex items-center gap-2 py-2">
-          <TrendingUp className="h-5 w-5 shrink-0 text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">
+          <TrendingUp className="h-5 w-5 shrink-0 text-neutral-500" />
+          <p className="text-sm text-neutral-500">
             {requiresAuth
               ? "Faça login para ver score personalizado por empresa"
               : "Sem histórico de participação neste órgão"}
@@ -267,11 +267,11 @@ export function OpportunityScoreCardApi({
 
           {/* Feature breakdown (collapsible) */}
           {featureEntries.length > 0 && (
-            <div className="border-t border-border/30 pt-3">
+            <div className="border-t border-neutral-200/30 pt-3">
               <button
                 type="button"
                 onClick={() => setShowFeatures(!showFeatures)}
-                className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+                className="flex items-center gap-1.5 text-sm text-neutral-500 hover:text-neutral-900 transition-colors"
               >
                 <span>Detalhes do score</span>
                 <svg
@@ -293,16 +293,16 @@ export function OpportunityScoreCardApi({
                     return (
                       <div key={key} className="flex items-center gap-2.5">
                         <span className="text-sm w-5 text-center">{icon}</span>
-                        <span className="text-sm text-muted-foreground w-28 shrink-0 truncate">
+                        <span className="text-sm text-neutral-500 w-28 shrink-0 truncate">
                           {label}
                         </span>
-                        <div className="flex-1 h-2 bg-muted/50 rounded-full overflow-hidden">
+                        <div className="flex-1 h-2 bg-neutral-50 rounded-full overflow-hidden">
                           <div
                             className={cn("h-full rounded-full transition-all", barColor)}
                             style={{ width: `${pct}%` }}
                           />
                         </div>
-                        <span className="text-sm text-muted-foreground w-8 text-right">
+                        <span className="text-sm text-neutral-500 w-8 text-right">
                           {pct}%
                         </span>
                       </div>
@@ -315,8 +315,8 @@ export function OpportunityScoreCardApi({
 
           {/* Explanation text */}
           {scoreData.explicacao && (
-            <div className="border-t border-border/30 pt-3">
-              <p className="text-sm text-muted-foreground leading-relaxed">
+            <div className="border-t border-neutral-200/30 pt-3">
+              <p className="text-sm text-neutral-500 leading-relaxed">
                 {scoreData.explicacao}
               </p>
             </div>

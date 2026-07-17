@@ -138,15 +138,15 @@ export function LoginForm({
   const hasSocialAuth = visibleOAuthProviders.length > 0;
 
   return (
-    <div className="w-full rounded-lg border border-border/80 bg-card/95 p-6 shadow-[0_24px_80px_-48px_rgba(15,23,42,0.55)] backdrop-blur sm:p-8">
+    <div className="w-full rounded-lg border border-neutral-200/80 bg-white/95 p-6 shadow-[0_24px_80px_-48px_rgba(15,23,42,0.55)] backdrop-blur sm:p-8">
       <div className="space-y-2 text-center">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
           LicitaCheck
         </p>
-        <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+        <h2 className="text-2xl font-semibold tracking-tight text-neutral-900">
           Entrar no LicitaCheck
         </h2>
-        <p className="text-sm leading-6 text-muted-foreground">
+        <p className="text-sm leading-6 text-neutral-500">
           Acesse sua central de oportunidades, análises e propostas em poucos segundos.
         </p>
       </div>
@@ -158,10 +158,10 @@ export function LoginForm({
 
             <div className="relative">
               <div className="absolute inset-0 flex items-center" aria-hidden="true">
-                <span className="w-full border-t border-border" />
+                <span className="w-full border-t border-neutral-200" />
               </div>
               <div className="relative flex justify-center">
-                <span className="bg-card px-3 text-xs font-medium text-muted-foreground">
+                <span className="bg-white px-3 text-xs font-medium text-neutral-500">
                   ou continue com e-mail
                 </span>
               </div>
@@ -193,7 +193,7 @@ export function LoginForm({
               />
               <button
                 type="button"
-                className="absolute right-3 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-card-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50"
+                className="absolute right-3 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-neutral-500 transition hover:bg-neutral-100 hover:text-card-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50"
                 aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
                 aria-pressed={showPassword}
                 title={showPassword ? "Ocultar senha" : "Mostrar senha"}
@@ -254,7 +254,7 @@ export function LoginForm({
           </Button>
 
           {showRegisterLinks ? (
-            <p className="text-center text-sm text-muted-foreground">
+            <p className="text-center text-sm text-neutral-500">
               Ainda não tem conta?{" "}
               <Link href="/register" className="font-semibold text-primary">
                 Criar conta
@@ -300,7 +300,7 @@ function Field({
 }) {
   return (
     <div className="space-y-2">
-      <Label className="text-sm font-medium text-foreground">{label}</Label>
+      <Label className="text-sm font-medium text-neutral-900">{label}</Label>
       {errorId
         ? <div aria-describedby={errorId} aria-invalid={Boolean(error)}>{children}</div>
         : children}

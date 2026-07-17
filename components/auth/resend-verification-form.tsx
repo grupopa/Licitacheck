@@ -68,22 +68,22 @@ export function ResendVerificationForm({
   });
 
   return (
-    <div className="w-full rounded-lg border border-border/80 bg-card/95 p-6 shadow-[0_24px_80px_-48px_rgba(15,23,42,0.55)] backdrop-blur sm:p-8">
+    <div className="w-full rounded-lg border border-neutral-200/80 bg-white/95 p-6 shadow-[0_24px_80px_-48px_rgba(15,23,42,0.55)] backdrop-blur sm:p-8">
       <div className="space-y-2 text-center">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
           Ativação
         </p>
-        <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+        <h2 className="text-2xl font-semibold tracking-tight text-neutral-900">
           Reenviar link de ativação
         </h2>
-        <p className="text-sm leading-6 text-muted-foreground">
+        <p className="text-sm leading-6 text-neutral-500">
           Informe seu e-mail para receber um novo link, se a conta ainda estiver pendente.
         </p>
       </div>
       <div className="mt-6">
         <form className="space-y-5" onSubmit={onSubmit}>
           <div className="space-y-2">
-            <Label className="text-sm font-medium text-foreground">E-mail</Label>
+            <Label className="text-sm font-medium text-neutral-900">E-mail</Label>
             <Input
               type="email"
               placeholder="você@empresa.com.br"

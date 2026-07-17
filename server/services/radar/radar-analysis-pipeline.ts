@@ -943,11 +943,13 @@ async function buildRadarAnalysisStatusResult(input: {
     hasProfessionalReport: Boolean(professionalReportData),
   });
   const lifecycleStatus =
-    professionalReportData
-      ? "completed"
-      : pipelineStatus === "ANALYZED"
-        ? "completed_preliminary"
-        : "processing";
+    analysis.opportunityPipelineStage === "FAILED"
+      ? "failed"
+      : professionalReportData
+        ? "completed"
+        : pipelineStatus === "ANALYZED"
+          ? "completed_preliminary"
+          : "processing";
 
   // Validate analysis state coherence
   const validation = validateAnalysisState({

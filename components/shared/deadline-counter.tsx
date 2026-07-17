@@ -61,9 +61,9 @@ const urgencyConfig: Record<
 > = {
   none: {
     icon: Clock,
-    textClass: "text-muted-foreground",
+    textClass: "text-neutral-500",
     containerClass: "",
-    iconClass: "text-muted-foreground",
+    iconClass: "text-neutral-500",
   },
   normal: {
     icon: Clock,
@@ -123,7 +123,7 @@ export function DeadlineCounter({
 
   if (!displayLabel) {
     return (
-      <span className={cn("inline-flex items-center text-muted-foreground", className)}>
+      <span className={cn("inline-flex items-center text-neutral-500", className)}>
         Sem prazo definido
       </span>
     );

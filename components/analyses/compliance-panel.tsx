@@ -28,7 +28,7 @@ export function CompliancePanel({ analysis }: { analysis: AnalysisDetailView }) 
         <div>
           <p className="panel-label">Comparação determinística</p>
           <CardTitle className="mt-2">Matriz de conformidade</CardTitle>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          <p className="mt-2 text-sm leading-6 text-neutral-500">
             Regras explícitas com linguagem de cautela para apoiar revisão técnica e
             estratégica.
           </p>
@@ -48,7 +48,7 @@ export function CompliancePanel({ analysis }: { analysis: AnalysisDetailView }) 
             description="A matriz de conformidade será gerada depois que o edital for lido e os requisitos forem identificados."
           />
         ) : (
-          <div className="overflow-hidden rounded-[28px] border border-border/70 bg-card/90">
+          <div className="overflow-hidden rounded-[28px] border border-neutral-200/70 bg-white/90">
             <Table>
               <TableHeader className="bg-slate-50/90">
                 <TableRow className="hover:bg-slate-50/90">
@@ -65,7 +65,7 @@ export function CompliancePanel({ analysis }: { analysis: AnalysisDetailView }) 
                     <TableCell>
                       <div>
                         <p className="font-semibold text-card-foreground">{requirement.title}</p>
-                        <p className="mt-1 text-xs text-muted-foreground">
+                        <p className="mt-1 text-xs text-neutral-500">
                           {requirement.category}
                         </p>
                       </div>
@@ -79,28 +79,28 @@ export function CompliancePanel({ analysis }: { analysis: AnalysisDetailView }) 
                       <div className="space-y-1">
                         {(requirement.requirementMatch?.matchedDocumentIds ?? []).map(
                           (documentId) => (
-                            <p key={documentId} className="text-sm text-muted-foreground">
+                            <p key={documentId} className="text-sm text-neutral-500">
                               {documentMap.get(documentId) ?? "Documento não localizado"}
                             </p>
                           )
                         )}
                         {(requirement.requirementMatch?.matchedDocumentIds ?? []).length ===
                         0 ? (
-                          <p className="text-sm text-muted-foreground">
+                          <p className="text-sm text-neutral-500">
                             Nenhum documento associado.
                           </p>
                         ) : null}
                       </div>
                     </TableCell>
                     <TableCell>
-                      <p className="text-sm leading-6 text-muted-foreground">
+                      <p className="text-sm leading-6 text-neutral-500">
                         {requirement.requirementMatch?.explanation ??
                           "Requisito aguardando processamento."}
                       </p>
                       {(requirement.requirementMatch?.warnings ?? []).length > 0 ? (
                         <div className="mt-2 space-y-1">
                           {requirement.requirementMatch?.warnings.map((warning) => (
-                            <p key={warning} className="text-xs text-muted-foreground">
+                            <p key={warning} className="text-xs text-neutral-500">
                               {warning}
                             </p>
                           ))}

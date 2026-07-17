@@ -48,14 +48,14 @@ function getDeadlineColor(
   openingAt: string | null
 ): string {
   const date = closingAt ?? openingAt;
-  if (!date) return "text-muted-foreground";
+  if (!date) return "text-neutral-500";
   const target = new Date(date);
-  if (isNaN(target.getTime())) return "text-muted-foreground";
+  if (isNaN(target.getTime())) return "text-neutral-500";
   const diffMs = target.getTime() - Date.now();
   if (diffMs <= 0) return "text-red-600";
   if (diffMs < 24 * 60 * 60 * 1000) return "text-red-600 font-semibold";
   if (diffMs < 72 * 60 * 60 * 1000) return "text-amber-600 font-semibold";
-  return "text-muted-foreground";
+  return "text-neutral-500";
 }
 
 function getDeadlineLabel(
@@ -106,7 +106,7 @@ function getAdherenceLabel(item: RadarOpportunity): {
   if (item.decisionAction === "ANALISAR")
     return { label: "Media aderencia", color: "text-amber-600" };
   if (item.decisionAction === "MONITORAR")
-    return { label: "Baixa aderencia", color: "text-muted-foreground" };
+    return { label: "Baixa aderencia", color: "text-neutral-500" };
   return null;
 }
 
@@ -201,10 +201,10 @@ export const OpportunityCardCompact = memo(function OpportunityCardCompact({
   return (
     <article
       className={cn(
-        "group relative flex flex-col overflow-hidden rounded-2xl border bg-card p-4 transition hover:border-blue-200 hover:bg-card",
+        "group relative flex flex-col overflow-hidden rounded-2xl border bg-white p-4 transition hover:border-blue-200 hover:bg-white",
         isRejected
           ? "border-rose-500/20 opacity-60 hover:border-rose-500/40 hover:opacity-80"
-          : "border-border"
+          : "border-neutral-200"
       )}
       style={cardStyle}
       aria-label={`Oportunidade: ${card.displayTitle || card.shortObject || item.caseName} — ${item.agency}`}
@@ -233,13 +233,13 @@ export const OpportunityCardCompact = memo(function OpportunityCardCompact({
       <button
         type="button"
         onClick={handleOpenDetail}
-        className="mb-2.5 block w-full text-left text-sm font-semibold leading-snug text-foreground line-clamp-6 transition hover:text-primary"
+        className="mb-2.5 block w-full text-left text-sm font-semibold leading-snug text-neutral-900 line-clamp-6 transition hover:text-primary"
       >
         {highlightText(card.displayTitle || card.shortObject || item.caseName, searchQuery)}
       </button>
 
       {/* Agency + Location */}
-      <div className="mb-3 flex flex-col gap-2 text-xs text-muted-foreground sm:flex-row sm:items-center sm:gap-3">
+      <div className="mb-3 flex flex-col gap-2 text-xs text-neutral-500 sm:flex-row sm:items-center sm:gap-3">
         <span className="inline-flex min-w-0 items-center gap-1">
           <Building2 className="h-3 w-3 shrink-0" />
           <span className="truncate">{item.agency}</span>
@@ -254,12 +254,12 @@ export const OpportunityCardCompact = memo(function OpportunityCardCompact({
       {(item.modality || item.normalizedItemCount > 0) && (
         <div className="mb-2 flex flex-wrap items-center gap-1.5">
           {item.modality && (
-            <span className="rounded-full border border-border bg-muted/50 px-2 py-0.5 text-xs font-semibold text-muted-foreground">
+            <span className="rounded-full border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-xs font-semibold text-neutral-500">
               {item.modality}
             </span>
           )}
           {item.normalizedItemCount > 0 && (
-            <span className="rounded-full border border-border bg-muted/50 px-2 py-0.5 text-xs font-semibold text-muted-foreground">
+            <span className="rounded-full border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-xs font-semibold text-neutral-500">
               {item.normalizedItemCount} {item.normalizedItemCount === 1 ? "item" : "itens"}
             </span>
           )}
@@ -267,9 +267,9 @@ export const OpportunityCardCompact = memo(function OpportunityCardCompact({
       )}
 
       {/* Value + Deadline row */}
-      <div className="mt-auto flex flex-col gap-2 border-t border-border/30 pt-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-          <DollarSign className="h-3.5 w-3.5 text-muted-foreground" />
+      <div className="mt-auto flex flex-col gap-2 border-t border-neutral-200/30 pt-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-1.5 text-xs text-neutral-500">
+          <DollarSign className="h-3.5 w-3.5 text-neutral-500" />
           <span className="truncate">{formatValue(item.estimatedValue)}</span>
         </div>
         {deadlineLabel && (
@@ -303,7 +303,7 @@ export const OpportunityCardCompact = memo(function OpportunityCardCompact({
             );
             window.open(`https://wa.me/?text=${text}`, "_blank");
           }}
-          className="inline-flex h-8 items-center justify-center rounded-xl border border-border px-2 text-muted-foreground transition hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-600"
+          className="inline-flex h-8 items-center justify-center rounded-xl border border-neutral-200 px-2 text-neutral-500 transition hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-600"
           aria-label="Compartilhar via WhatsApp"
           title="WhatsApp"
         >
@@ -315,7 +315,7 @@ export const OpportunityCardCompact = memo(function OpportunityCardCompact({
             const url = `${window.location.origin}/radar/detalhe?controle=${encodeURIComponent(item.numeroControlePncp)}`;
             navigator.clipboard.writeText(url).catch(() => {});
           }}
-          className="inline-flex h-8 items-center justify-center rounded-xl border border-border px-2 text-muted-foreground transition hover:border-border hover:bg-muted/50"
+          className="inline-flex h-8 items-center justify-center rounded-xl border border-neutral-200 px-2 text-neutral-500 transition hover:border-neutral-200 hover:bg-neutral-50"
           aria-label="Copiar link"
           title="Copiar link"
         >
@@ -328,7 +328,7 @@ export const OpportunityCardCompact = memo(function OpportunityCardCompact({
             "inline-flex h-8 items-center justify-center rounded-xl border px-2 transition",
             isFavorite
               ? "border-amber-200 bg-amber-50 text-amber-600"
-              : "border-border text-muted-foreground hover:border-border hover:text-amber-600"
+              : "border-neutral-200 text-neutral-500 hover:border-neutral-200 hover:text-amber-600"
           )}
           aria-label={isFavorite ? "Remover dos favoritos" : "Adicionar aos favoritos"}
         >

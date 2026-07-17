@@ -36,26 +36,26 @@ export default async function AdminLoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-muted">
+    <div className="min-h-screen bg-neutral-100">
       <main className="mx-auto grid min-h-screen w-full max-w-[1200px] gap-8 px-4 py-10 sm:px-6 lg:grid-cols-[0.95fr_1.05fr] lg:px-8">
-        <section className="rounded-[28px] border border-border bg-card p-8 shadow-sm">
+        <section className="rounded-[28px] border border-neutral-200 bg-white p-8 shadow-sm">
           <LicitacheckLogo markClassName="h-8 w-8" wordmarkClassName="text-[1.7rem]" />
           <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/5 text-blue-600">
             <ShieldCheck className="h-6 w-6" />
           </div>
-          <p className="mt-6 text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+          <p className="mt-6 text-xs font-semibold uppercase tracking-[0.2em] text-neutral-500">
             Admin Portal
           </p>
-          <h1 className="mt-3 text-4xl font-semibold tracking-tight text-foreground">
+          <h1 className="mt-3 text-4xl font-semibold tracking-tight text-neutral-900">
             Painel administrativo
           </h1>
-          <p className="mt-4 text-sm leading-7 text-muted-foreground">
+          <p className="mt-4 text-sm leading-7 text-neutral-500">
             Acesso exclusivo para equipe operacional. Aqui você gerencia usuários administrativos,
             páginas públicas em HTML, planos e configuração de produção.
           </p>
 
-          <div className="mt-8 space-y-3 rounded-2xl border border-border bg-background p-4 text-sm text-foreground">
-            <p className="font-medium text-foreground">Boas práticas de acesso</p>
+          <div className="mt-8 space-y-3 rounded-2xl border border-neutral-200 bg-neutral-50 p-4 text-sm text-neutral-900">
+            <p className="font-medium text-neutral-900">Boas práticas de acesso</p>
             <ul className="space-y-2">
               <li>Use e-mail corporativo para cada membro da equipe.</li>
               <li>Não compartilhe credenciais entre operadores.</li>

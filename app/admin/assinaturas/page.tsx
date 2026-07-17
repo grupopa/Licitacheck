@@ -34,8 +34,8 @@ export default async function AdminSubscriptionsPage() {
     <section className="admin-page">
       <div className="admin-header-panel">
         <p className="panel-label">Ciclo comercial</p>
-        <h1 className="mt-2 text-2xl font-semibold text-foreground">Assinaturas</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <h1 className="mt-2 text-2xl font-semibold text-neutral-900">Assinaturas</h1>
+        <p className="mt-2 text-sm text-neutral-500">
           Controle de status, vigência e plano contratado por conta.
         </p>
       </div>

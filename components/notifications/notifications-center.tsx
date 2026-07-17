@@ -221,13 +221,13 @@ export function NotificationsCenter() {
 
         <SectionCard title="Feed de notificações" subtitle="Eventos importantes da operação e do Radar.">
           {payload.items.length === 0 ? (
-          <div className="flex min-h-[360px] items-center justify-center rounded-2xl border border-dashed border-border bg-muted/45">
+          <div className="flex min-h-[360px] items-center justify-center rounded-2xl border border-dashed border-neutral-200 bg-neutral-100/45">
             <div className="text-center">
               <div className="icon-tile mx-auto h-12 w-12">
                 <BellRing className="h-6 w-6" />
               </div>
-              <h3 className="mt-4 text-lg font-semibold text-foreground">Nenhuma notificacao</h3>
-              <p className="mt-2 text-sm text-muted-foreground">Voce nao tem notificacoes no momento</p>
+              <h3 className="mt-4 text-lg font-semibold text-neutral-900">Nenhuma notificacao</h3>
+              <p className="mt-2 text-sm text-neutral-500">Voce nao tem notificacoes no momento</p>
             </div>
           </div>
         ) : (
@@ -237,7 +237,7 @@ export function NotificationsCenter() {
                 key={item.id}
                 className={`rounded-xl border p-4 transition-colors ${
                   item.readAt
-                    ? "border-border bg-card"
+                    ? "border-neutral-200 bg-white"
                     : "border-primary/25 bg-primary/10"
                 }`}
               >
@@ -246,20 +246,20 @@ export function NotificationsCenter() {
                     <div className="flex items-center gap-2">
                       <span
                         className={`inline-flex h-2 w-2 rounded-full ${
-                          item.readAt ? "bg-muted-foreground" : "bg-primary"
+                          item.readAt ? "bg-neutral-100-foreground" : "bg-primary"
                         }`}
                       />
-                      <h4 className="font-semibold text-foreground">
+                      <h4 className="font-semibold text-neutral-900">
                         {formatNotificationTitle(item)}
                       </h4>
-                      <span className="rounded-md bg-card px-2 py-0.5 text-xs font-medium text-primary">
+                      <span className="rounded-md bg-white px-2 py-0.5 text-xs font-medium text-primary">
                         {resolveTypeLabel(item.type)}
                       </span>
                     </div>
-                    <p className="text-sm leading-relaxed text-muted-foreground">
+                    <p className="text-sm leading-relaxed text-neutral-500">
                       {formatNotificationMessage(item)}
                     </p>
-                    <p className="text-xs text-muted-foreground">{formatDateTime(item.createdAt)}</p>
+                    <p className="text-xs text-neutral-500">{formatDateTime(item.createdAt)}</p>
                   </div>
 
                   <div className="flex shrink-0 gap-2">
@@ -295,8 +295,8 @@ export function NotificationsCenter() {
         )}
 
         {page > 1 || payload.hasMore ? (
-          <div className="mt-4 flex items-center justify-between rounded-xl border border-border bg-card px-6 py-4">
-            <p className="text-sm text-muted-foreground">
+          <div className="mt-4 flex items-center justify-between rounded-xl border border-neutral-200 bg-white px-6 py-4">
+            <p className="text-sm text-neutral-500">
               Pagina {page}
             </p>
             <div className="flex gap-2">

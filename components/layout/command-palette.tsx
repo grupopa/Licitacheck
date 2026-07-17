@@ -153,21 +153,21 @@ export function CommandPalette({ isAdmin }: { isAdmin: boolean }) {
       onClick={() => setOpen(false)}
     >
       <div
-        className="mx-4 w-full max-w-lg overflow-hidden rounded-2xl border border-border bg-card shadow-2xl"
+        className="mx-4 w-full max-w-lg overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-3 border-b border-border px-4 py-3">
-          <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+        <div className="flex items-center gap-3 border-b border-neutral-200 px-4 py-3">
+          <Search className="h-4 w-4 shrink-0 text-neutral-500" />
           <input
             ref={inputRef}
-            className="flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+            className="flex-1 bg-transparent text-sm text-neutral-900 outline-none placeholder:text-neutral-500"
             placeholder="Buscar páginas..."
             aria-label="Buscar páginas"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
           />
-          <kbd className="rounded-md border border-border bg-muted/50 px-2 py-0.5 text-xs text-muted-foreground">
+          <kbd className="rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-xs text-neutral-500">
             ESC
           </kbd>
         </div>
@@ -175,7 +175,7 @@ export function CommandPalette({ isAdmin }: { isAdmin: boolean }) {
         <ul ref={listRef} className="max-h-[360px] overflow-y-auto p-2">
           {filteredNav.length > 0 && (
             <>
-              <li className="mb-1 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+              <li className="mb-1 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-neutral-500">
                 Navegação
               </li>
               {filteredNav.map((item, index) => (
@@ -187,14 +187,14 @@ export function CommandPalette({ isAdmin }: { isAdmin: boolean }) {
                     className={cn(
                       "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none",
                       safeIndex === index
-                        ? "bg-primary text-foreground"
-                        : "text-muted-foreground hover:bg-muted/50"
+                        ? "bg-primary text-neutral-900"
+                        : "text-neutral-500 hover:bg-neutral-50"
                     )}
                   >
                     <item.icon className="h-4 w-4 shrink-0" />
                     <span className="flex-1 text-left">{item.label}</span>
                     {item.shortcut && (
-                      <kbd className="text-xs text-muted-foreground">
+                      <kbd className="text-xs text-neutral-500">
                         {item.shortcut}
                       </kbd>
                     )}
@@ -210,7 +210,7 @@ export function CommandPalette({ isAdmin }: { isAdmin: boolean }) {
 
           {filteredTools.length > 0 && (
             <>
-              <li className="mb-1 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+              <li className="mb-1 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-neutral-500">
                 Ferramentas
               </li>
               {filteredTools.map((item, index) => {
@@ -224,14 +224,14 @@ export function CommandPalette({ isAdmin }: { isAdmin: boolean }) {
                       className={cn(
                         "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors",
                         safeIndex === globalIndex
-                          ? "bg-primary text-foreground"
-                          : "text-muted-foreground hover:bg-muted/50"
+                          ? "bg-primary text-neutral-900"
+                          : "text-neutral-500 hover:bg-neutral-50"
                       )}
                     >
                       <item.icon className="h-4 w-4 shrink-0" />
                       <span className="flex-1 text-left">{item.label}</span>
                       {item.shortcut && (
-                        <kbd className="text-xs text-muted-foreground">
+                        <kbd className="text-xs text-neutral-500">
                           {item.shortcut}
                         </kbd>
                       )}
@@ -243,7 +243,7 @@ export function CommandPalette({ isAdmin }: { isAdmin: boolean }) {
           )}
 
           {allVisible.length === 0 && (
-            <li className="py-8 text-center text-sm text-muted-foreground">
+            <li className="py-8 text-center text-sm text-neutral-500">
               Nenhum resultado encontrado.
             </li>
           )}

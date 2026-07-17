@@ -74,7 +74,7 @@ function RequirementCard({
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-3">
             <StatusBadge status={requirement.requirementMatch?.status ?? "MANUAL_REVIEW"} />
-            <span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-muted-foreground">
+            <span className="rounded-full bg-neutral-100 px-3 py-1 text-xs font-semibold text-neutral-500">
               {REQUIREMENT_CATEGORY_LABELS[requirement.category]}
             </span>
             {requirement.manualEdited ? (
@@ -85,8 +85,8 @@ function RequirementCard({
           </div>
 
           <div>
-            <h3 className="text-lg font-semibold text-foreground">{requirement.title}</h3>
-            <p className="mt-2 text-sm leading-7 text-muted-foreground">
+            <h3 className="text-lg font-semibold text-neutral-900">{requirement.title}</h3>
+            <p className="mt-2 text-sm leading-7 text-neutral-500">
               {requirement.description}
             </p>
           </div>
@@ -102,7 +102,7 @@ function RequirementCard({
         </div>
 
         <form
-          className="space-y-4 rounded-[28px] border border-border/70 bg-secondary/25 p-5"
+          className="space-y-4 rounded-[28px] border border-neutral-200/70 bg-neutral-100/25 p-5"
           onSubmit={(event) => {
             event.preventDefault();
             const formData = new FormData(event.currentTarget);
@@ -167,7 +167,7 @@ function RequirementCard({
               id={`${requirement.id}-category`}
               name="category"
               defaultValue={requirement.category}
-              className="flex h-11 w-full rounded-[18px] border border-input bg-card/90 px-4 text-sm outline-none transition-colors focus:border-primary/40"
+              className="flex h-11 w-full rounded-[18px] border border-input bg-white/90 px-4 text-sm outline-none transition-colors focus:border-primary/40"
             >
               {requirementCategories.map(([value, label]) => (
                 <option key={value} value={value}>
@@ -183,7 +183,7 @@ function RequirementCard({
               id={`${requirement.id}-required`}
               name="isRequired"
               defaultValue={requirement.isRequired ? "true" : "false"}
-              className="flex h-11 w-full rounded-[18px] border border-input bg-card/90 px-4 text-sm outline-none transition-colors focus:border-primary/40"
+              className="flex h-11 w-full rounded-[18px] border border-input bg-white/90 px-4 text-sm outline-none transition-colors focus:border-primary/40"
             >
               <option value="true">Obrigatório</option>
               <option value="false">Opcional</option>

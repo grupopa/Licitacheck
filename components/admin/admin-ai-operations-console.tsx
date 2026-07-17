@@ -201,11 +201,11 @@ export function AdminAiOperationsConsole({
         <p className="panel-label">Roteamento de IA</p>
         <div className="mt-3 flex flex-wrap items-end gap-3">
           <label className="space-y-1">
-            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">
               Provedor ativo
             </span>
             <select
-              className="h-10 min-w-[260px] rounded-xl border border-input/90 bg-card px-3 text-sm"
+              className="h-10 min-w-[260px] rounded-xl border border-input/90 bg-white px-3 text-sm"
               value={provider}
               onChange={(event) => setProvider(event.target.value as RuntimeProvider)}
             >
@@ -223,7 +223,7 @@ export function AdminAiOperationsConsole({
             Validar integração
           </Button>
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">
+        <p className="mt-2 text-xs text-neutral-500">
           OpenRouter/OpenAI e DeepSeek usam modo OpenAI-compatible. Groq, Gemini e Ollama dependem das credenciais e base
           URL do ambiente para ficarem disponíveis em produção.
         </p>
@@ -244,10 +244,10 @@ export function AdminAiOperationsConsole({
           placeholder="Buscar por caso, órgão ou cliente"
         />
 
-        <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
+        <div className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-sm">
           <table className="w-full border-collapse">
             <thead className="bg-slate-50/90">
-              <tr className="text-left text-xs uppercase tracking-[0.14em] text-muted-foreground">
+              <tr className="text-left text-xs uppercase tracking-[0.14em] text-neutral-500">
                 <th className="px-4 py-3">Caso</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Cliente</th>
@@ -258,7 +258,7 @@ export function AdminAiOperationsConsole({
             <tbody>
               {filteredReports.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center text-sm text-muted-foreground">
+                  <td colSpan={5} className="px-4 py-6 text-center text-sm text-neutral-500">
                     Nenhuma análise encontrada.
                   </td>
                 </tr>
@@ -269,17 +269,17 @@ export function AdminAiOperationsConsole({
                       ? (`/opportunities/${report.analysisId}` as Route)
                       : (`/analyses/${report.analysisId}` as Route);
                   return (
-                    <tr key={report.id} className="border-t border-border">
+                    <tr key={report.id} className="border-t border-neutral-200">
                       <td className="px-4 py-3">
                         <p className="text-sm font-semibold text-card-foreground">{report.caseName}</p>
-                        <p className="text-xs text-muted-foreground">{report.agency}</p>
+                        <p className="text-xs text-neutral-500">{report.agency}</p>
                       </td>
-                      <td className="px-4 py-3 text-sm text-muted-foreground">{report.status}</td>
+                      <td className="px-4 py-3 text-sm text-neutral-500">{report.status}</td>
                       <td className="px-4 py-3">
                         <p className="text-sm text-card-foreground">{report.userName}</p>
-                        <p className="text-xs text-muted-foreground">{report.userEmail}</p>
+                        <p className="text-xs text-neutral-500">{report.userEmail}</p>
                       </td>
-                      <td className="px-4 py-3 text-sm text-muted-foreground">
+                      <td className="px-4 py-3 text-sm text-neutral-500">
                         {formatDateTime(report.updatedAt)}
                       </td>
                       <td className="px-4 py-3">

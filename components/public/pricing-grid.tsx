@@ -187,7 +187,7 @@ export function PricingGrid({
           className={`flex w-full max-w-md flex-col items-center gap-3 rounded-full border p-1.5 sm:w-auto sm:flex-row ${
             isDark
               ? "border-[#334155] bg-slate-950/80"
-              : "border-slate-200 bg-card/85 shadow-[0_20px_50px_-35px_rgba(15,23,42,0.65)]"
+              : "border-slate-200 bg-white/85 shadow-[0_20px_50px_-35px_rgba(15,23,42,0.65)]"
           }`}
         >
           <div className="grid w-full grid-cols-2 gap-1 sm:w-auto">
@@ -202,11 +202,11 @@ export function PricingGrid({
                   className={`h-10 rounded-full px-6 text-sm font-semibold transition ${
                     isActive
                       ? isDark
-                        ? "bg-card text-[#0B1220] shadow-sm"
+                        ? "bg-white text-[#0B1220] shadow-sm"
                         : "bg-slate-950 text-white shadow-sm"
                       : isDark
-                        ? "text-foreground hover:bg-card/5"
-                        : "text-muted-foreground hover:bg-slate-100"
+                        ? "text-neutral-900 hover:bg-white/5"
+                        : "text-neutral-500 hover:bg-slate-100"
                   }`}
                   aria-pressed={isActive}
                 >
@@ -239,10 +239,10 @@ export function PricingGrid({
 
           const cardClassName = isFeatured
             ? isDark
-              ? "border-blue-500/30 bg-gradient-to-b from-[#0C1A3D] to-[#060E1F] text-foreground shadow-[0_0_0_1px_rgba(59,130,246,0.15),0_28px_70px_-36px_rgba(2,6,23,0.95)]"
+              ? "border-blue-500/30 bg-gradient-to-b from-[#0C1A3D] to-[#060E1F] text-neutral-900 shadow-[0_0_0_1px_rgba(59,130,246,0.15),0_28px_70px_-36px_rgba(2,6,23,0.95)]"
               : "border-slate-900 bg-slate-950 text-white shadow-[0_0_0_1px_rgba(15,23,42,0.08),0_28px_70px_-36px_rgba(15,23,42,0.78)]"
             : isDark
-              ? "border-border bg-[#0B1222] text-[#E2E8F0] shadow-[0_0_0_1px_rgba(30,41,59,0.5),0_24px_60px_-42px_rgba(2,6,23,0.95)]"
+              ? "border-neutral-200 bg-[#0B1222] text-[#E2E8F0] shadow-[0_0_0_1px_rgba(30,41,59,0.5),0_24px_60px_-42px_rgba(2,6,23,0.95)]"
               : "border-slate-200 bg-white text-card-foreground shadow-[0_0_0_1px_rgba(15,23,42,0.04),0_1px_3px_rgba(15,23,42,0.06),0_20px_50px_-35px_rgba(15,23,42,0.12)]";
 
           return (

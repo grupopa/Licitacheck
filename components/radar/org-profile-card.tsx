@@ -56,7 +56,7 @@ function TrendIndicator({
   const abs = Math.abs(diff);
   const Icon = diff > 2 ? TrendingUp : diff < -2 ? TrendingDown : Minus;
   const color =
-    diff > 2 ? "text-green-700" : diff < -2 ? "text-red-600" : "text-muted-foreground";
+    diff > 2 ? "text-green-700" : diff < -2 ? "text-red-600" : "text-neutral-500";
 
   return (
     <span className={`inline-flex items-center gap-1 text-xs font-medium ${color}`}>
@@ -75,8 +75,8 @@ interface MetricCardProps {
 
 function MetricCard({ icon, label, value, sub }: MetricCardProps) {
   return (
-    <div className="rounded-lg border border-border bg-muted/40 p-3">
-      <div className="flex items-center gap-2 text-muted-foreground mb-1">
+    <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-3">
+      <div className="flex items-center gap-2 text-neutral-500 mb-1">
         {icon}
         <span className="text-xs font-medium uppercase tracking-wide">{label}</span>
       </div>
@@ -134,11 +134,11 @@ export function OrgProfileCard({ cnpj, autoLoad = false, reloadKey }: Props) {
 
   if (loading) {
     return (
-      <div className="rounded-xl border border-border bg-muted/40 p-4 animate-pulse space-y-3">
-        <div className="h-5 w-40 bg-muted/50 rounded" />
+      <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4 animate-pulse space-y-3">
+        <div className="h-5 w-40 bg-neutral-50 rounded" />
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-16 bg-muted/50 rounded-lg" />
+            <div key={i} className="h-16 bg-neutral-50 rounded-lg" />
           ))}
         </div>
       </div>
@@ -167,7 +167,7 @@ export function OrgProfileCard({ cnpj, autoLoad = false, reloadKey }: Props) {
   return (
     <div className="space-y-3">
       {/* Cabeçalho */}
-      <div className="rounded-lg border border-border bg-muted/40 p-4">
+      <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
@@ -175,13 +175,13 @@ export function OrgProfileCard({ cnpj, autoLoad = false, reloadKey }: Props) {
             </div>
             <div>
               <p className="text-sm font-semibold">Perfil do Órgão</p>
-              <p className="text-xs text-muted-foreground font-mono">
+              <p className="text-xs text-neutral-500 font-mono">
                 CNPJ: {formatCnpj(data.cnpj)}
               </p>
             </div>
           </div>
           <div className="text-right">
-            <p className="text-xs text-muted-foreground">Contratos totais</p>
+            <p className="text-xs text-neutral-500">Contratos totais</p>
             <p className="text-lg font-bold">{data.totalContratos}</p>
           </div>
         </div>
@@ -219,15 +219,15 @@ export function OrgProfileCard({ cnpj, autoLoad = false, reloadKey }: Props) {
       </div>
 
       {/* Resumo de contratos */}
-      <div className="rounded-lg border border-border bg-muted/40 p-3">
+      <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-3">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-xs text-muted-foreground">Valor médio por contrato</p>
+            <p className="text-xs text-neutral-500">Valor médio por contrato</p>
             <p className="text-base font-semibold">
               {formatCurrency(data.valorMedioContrato)}
             </p>
           </div>
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <div className="flex items-center gap-2 text-xs text-neutral-500">
             <MapPin className="w-3 h-3" />
             <span>
               {formatCurrency(data.gastosAnoAtual + data.gastosAnoAnterior + data.gastosDoisAnosAtras)} total 3 anos
@@ -238,16 +238,16 @@ export function OrgProfileCard({ cnpj, autoLoad = false, reloadKey }: Props) {
 
       {/* Principais categorias */}
       {data.principaisCategorias.length > 0 && (
-        <div className="rounded-lg border border-border bg-muted/40 p-4">
+        <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4">
           <button
             onClick={() => setExpanded((v) => !v)}
             className="w-full flex items-center justify-between text-sm font-semibold mb-3"
           >
             <span>Principais categorias de gasto</span>
             {expanded ? (
-              <ChevronUp className="w-4 h-4 text-muted-foreground" />
+              <ChevronUp className="w-4 h-4 text-neutral-500" />
             ) : (
-              <ChevronDown className="w-4 h-4 text-muted-foreground" />
+              <ChevronDown className="w-4 h-4 text-neutral-500" />
             )}
           </button>
 
@@ -264,11 +264,11 @@ export function OrgProfileCard({ cnpj, autoLoad = false, reloadKey }: Props) {
                   <div key={i}>
                     <div className="flex justify-between text-xs mb-0.5">
                       <span className="truncate flex-1 mr-2">{cat.funcao}</span>
-                      <span className="text-muted-foreground shrink-0">
+                      <span className="text-neutral-500 shrink-0">
                         {formatCurrency(cat.valor)} ({pct.toFixed(1)}%)
                       </span>
                     </div>
-                    <div className="h-1 rounded-full bg-muted/50 overflow-hidden">
+                    <div className="h-1 rounded-full bg-neutral-50 overflow-hidden">
                       <div
                         className="h-full bg-blue-500/60 rounded-full transition-all"
                         style={{ width: `${pct}%` }}

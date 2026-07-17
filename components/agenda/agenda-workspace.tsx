@@ -385,8 +385,8 @@ export function AgendaWorkspace() {
     <div className="flex flex-col gap-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-foreground">Agenda</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <h1 className="text-2xl font-semibold text-neutral-900">Agenda</h1>
+          <p className="mt-1 text-sm text-neutral-500">
             {todayCount > 0
               ? `${todayCount} compromisso(s) hoje · ${pendingProposal} pendente(s)`
               : "Nenhum compromisso hoje"}
@@ -440,9 +440,9 @@ export function AgendaWorkspace() {
         </div>
       ) : null}
 
-      <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+      <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm">
         {loading ? (
-          <div className="flex items-center gap-2 px-4 py-12 text-sm text-muted-foreground">
+          <div className="flex items-center gap-2 px-4 py-12 text-sm text-neutral-500">
             <Loader2 className="h-4 w-4 animate-spin" />
             Carregando agenda...
           </div>
@@ -487,41 +487,41 @@ export function AgendaWorkspace() {
       {selectedEvent ? (
         <>
           <div className="fixed inset-0 z-40 bg-black/50" onClick={() => setSelectedEvent(null)} />
-          <div className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-lg rounded-2xl border border-border bg-card p-5 shadow-2xl sm:inset-x-auto sm:left-1/2 sm:right-auto sm:top-1/2 sm:w-full sm:-translate-x-1/2 sm:-translate-y-1/2 sm:bottom-auto">
+          <div className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-lg rounded-2xl border border-neutral-200 bg-white p-5 shadow-2xl sm:inset-x-auto sm:left-1/2 sm:right-auto sm:top-1/2 sm:w-full sm:-translate-x-1/2 sm:-translate-y-1/2 sm:bottom-auto">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <h2 className="text-lg font-semibold text-foreground">{selectedEvent.title}</h2>
-                <p className="mt-1 text-xs uppercase tracking-[0.12em] text-muted-foreground">
+                <h2 className="text-lg font-semibold text-neutral-900">{selectedEvent.title}</h2>
+                <p className="mt-1 text-xs uppercase tracking-[0.12em] text-neutral-500">
                   {formatStatus(selectedEvent.status)}
                 </p>
                 {selectedEvent.agency ? (
-                  <p className="mt-1 text-sm text-muted-foreground">{selectedEvent.agency}</p>
+                  <p className="mt-1 text-sm text-neutral-500">{selectedEvent.agency}</p>
                 ) : null}
                 {selectedEvent.modality ? (
-                  <p className="text-xs text-muted-foreground">{selectedEvent.modality}</p>
+                  <p className="text-xs text-neutral-500">{selectedEvent.modality}</p>
                 ) : null}
                 {selectedEvent.estimatedValue ? (
                   <p className="mt-2 text-4xl font-semibold leading-none text-emerald-600">
                     {formatCurrencyBRL(selectedEvent.estimatedValue)}
                   </p>
                 ) : null}
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="mt-1 text-xs text-neutral-500">
                   {formatEstimatedValueSource(selectedEvent.estimatedValueSource)}
                 </p>
-                <p className="mt-2 text-xs text-muted-foreground">
+                <p className="mt-2 text-xs text-neutral-500">
                   ID PNCP: {selectedEvent.opportunityId}
                 </p>
-                <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                <p className="mt-1 flex items-center gap-1.5 text-xs text-neutral-500">
                   <CalendarClock className="h-3.5 w-3.5" />
                   {formatDeadlineType(selectedEvent.deadlineType)}
                 </p>
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="mt-1 text-xs text-neutral-500">
                   {new Date(selectedEvent.eventDate).toLocaleDateString("pt-BR", {
                     weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "America/Sao_Paulo"
                   })}
                 </p>
                 {selectedEvent.location ? (
-                  <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <p className="mt-1 flex items-center gap-1.5 text-xs text-neutral-500">
                     <MapPin className="h-3.5 w-3.5" />
                     {selectedEvent.location}
                   </p>
@@ -529,7 +529,7 @@ export function AgendaWorkspace() {
               </div>
               <button
                 type="button"
-                className="rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="rounded-full p-1 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
                 onClick={() => setSelectedEvent(null)}
               >
                 <X className="h-4 w-4" />
@@ -557,8 +557,8 @@ export function AgendaWorkspace() {
                     className={cn(
                       "h-8 rounded-lg text-xs",
                       selectedEvent.status === status
-                        ? "bg-muted text-foreground"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                        ? "bg-neutral-100 text-neutral-900"
+                        : "text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
                     )}
                     onClick={() => { void setStatus(selectedEvent, status); setSelectedEvent(null); }}
                   >
@@ -567,7 +567,7 @@ export function AgendaWorkspace() {
                 ))}
               </div>
 
-              <hr className="border-border" />
+              <hr className="border-neutral-200" />
 
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <Button
@@ -637,7 +637,7 @@ export function AgendaWorkspace() {
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="h-8 w-full justify-center gap-1.5 rounded-xl text-xs text-muted-foreground hover:text-foreground"
+                className="h-8 w-full justify-center gap-1.5 rounded-xl text-xs text-neutral-500 hover:text-neutral-900"
                 onClick={() => { void setStatus(selectedEvent, "DONE"); setSelectedEvent(null); }}
               >
                 <Check className="h-3.5 w-3.5" />

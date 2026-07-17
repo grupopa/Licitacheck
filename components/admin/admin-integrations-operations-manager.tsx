@@ -350,12 +350,12 @@ export function AdminIntegrationsOperationsManager({
         <p className="panel-label">Origem da ingestao ComprasGov</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {snapshot.radarIndexSourceBreakdown.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Sem dados de origem no indice.</p>
+            <p className="text-sm text-neutral-500">Sem dados de origem no indice.</p>
           ) : (
             snapshot.radarIndexSourceBreakdown.map((item) => (
               <span
                 key={item.sourceKind}
-                className="inline-flex rounded-full border border-border bg-background px-3 py-1 text-xs font-semibold text-foreground"
+                className="inline-flex rounded-full border border-neutral-200 bg-neutral-50 px-3 py-1 text-xs font-semibold text-neutral-900"
               >
                 {item.sourceKind}: {item.count}
               </span>
@@ -366,10 +366,10 @@ export function AdminIntegrationsOperationsManager({
 
       <div className="admin-panel">
         <p className="panel-label">Ações operacionais</p>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="mt-2 text-sm text-neutral-500">
           Os botões abaixo disparam os fluxos reais de e-mail do sistema, respeitando os perfis elegíveis e as configurações ativas do ambiente.
         </p>
-        <p className="mt-1 text-xs text-muted-foreground">
+        <p className="mt-1 text-xs text-neutral-500">
           Use &quot;Simular&quot; quando quiser validar elegibilidade sem envio. Use &quot;Disparar agora&quot; quando quiser mandar os e-mails de verdade para os destinatários configurados.
         </p>
         {snapshot.radarPncpRateLimited24h > 0 ? (
@@ -416,28 +416,28 @@ export function AdminIntegrationsOperationsManager({
 
       <div className="admin-panel">
         <p className="panel-label">Disparo manual por cliente</p>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="mt-2 text-sm text-neutral-500">
           Escolha um destinatário elegível e dispare o digest real apenas para esse cliente.
         </p>
-        <p className="mt-1 text-xs text-muted-foreground">
+        <p className="mt-1 text-xs text-neutral-500">
           Elegíveis agora: {radarDigest.enabledProfiles} | Overrides de e-mail: {radarDigest.withRecipientOverride} | Enviados nesta semana: {radarDigest.sentThisWeek}
         </p>
         <div className="mt-3 grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_auto] xl:items-end">
           <label className="flex flex-col gap-2">
-            <span className="text-sm font-medium text-foreground">Filtrar cliente</span>
+            <span className="text-sm font-medium text-neutral-900">Filtrar cliente</span>
             <input
               value={digestRecipientFilter}
               onChange={(event) => setDigestRecipientFilter(event.target.value)}
               placeholder="Nome, e-mail ou CNPJ"
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+              className="flex h-10 w-full rounded-md border border-input bg-neutral-50 px-3 py-2 text-sm text-neutral-900"
             />
           </label>
           <label className="flex flex-col gap-2">
-            <span className="text-sm font-medium text-foreground">Destinatário elegível</span>
+            <span className="text-sm font-medium text-neutral-900">Destinatário elegível</span>
             <select
               value={selectedDigestRecipient?.userId ?? ""}
               onChange={(event) => setSelectedDigestUserId(event.target.value)}
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+              className="flex h-10 w-full rounded-md border border-input bg-neutral-50 px-3 py-2 text-sm text-neutral-900"
             >
               {digestRecipientOptions.length === 0 ? (
                 <option value="">Nenhum cliente elegível</option>
@@ -459,7 +459,7 @@ export function AdminIntegrationsOperationsManager({
               : "Disparar digest real deste cliente"}
           </Button>
         </div>
-        <div className="mt-3 rounded-xl border border-border/80 bg-card px-3 py-3 text-sm text-muted-foreground">
+        <div className="mt-3 rounded-xl border border-neutral-200/80 bg-white px-3 py-3 text-sm text-neutral-500">
           {selectedDigestRecipient ? (
             <p>
               Conta: {selectedDigestRecipient.userEmail} | Destino: {selectedDigestRecipient.recipientEmail} | CNPJ: {maskCnpj(selectedDigestRecipient.cnpj)} | Ultimo envio:{" "}
