@@ -6,6 +6,7 @@ import {
   Building2,
   CircleAlert,
   FileSearch,
+  FileText,
   ShieldAlert,
   TriangleAlert
 } from "lucide-react";
@@ -28,6 +29,7 @@ import { sanitizeOpportunityDisplayName } from "@/lib/opportunity-display";
 import { requireCurrentUser } from "@/server/auth/session";
 import { getAnalysisDetail } from "@/server/services/analysis-service";
 import { getQualificationReadinessByAnalysis } from "@/server/services/compliance/qualification-readiness-service";
+import { prisma } from "@/server/db";
 
 export const dynamic = "force-dynamic";
 
@@ -61,6 +63,20 @@ export default async function AnalysisDetailPage({ params }: Params) {
     analysisId: analysis.id
   }).catch(() => null);
   const company = analysis.companyCheck;
+
+  // Verifica se há relatório profissional do AI Lab salvo em algum snapshot
+  const reportSnapshots = await prisma.analysisSnapshot.findMany({
+    where: { analysisId: analysis.id },
+    orderBy: { createdAt: "desc" },
+    take: 5,
+    select: { contentSnapshot: true },
+  }).catch(() => []);
+  const hasAiLabReport = reportSnapshots.some((snap) => {
+    const cs = snap.contentSnapshot as Record<string, any> | null;
+    const aiInsight = cs?.aiInsight as Record<string, any> | null;
+    const pr = aiInsight?.professionalReport as Record<string, any> | null;
+    return Boolean(pr && typeof pr === "object" && Object.keys(pr).length > 0);
+  });
 
   const warningSources = analysis.publicSourceChecks.filter(
     (source) => source.status === "ALERT" || source.status === "RESTRICTED"
@@ -99,7 +115,7 @@ export default async function AnalysisDetailPage({ params }: Params) {
         description={`${analysis.agency} | Edital/Pregão: ${analysis.editalNumber} | Sessão ${displaySessionDate}`}
         actions={
           <>
-            <Button asChild variant="outline" className="border-border">
+            <Button asChild variant="outline" className="border-neutral-200">
               <Link href={"/analyses" as Route} className="gap-2">
                 <ArrowLeft className="h-4 w-4" />
                 Voltar para análises
@@ -202,7 +218,7 @@ export default async function AnalysisDetailPage({ params }: Params) {
           >
             <div className="space-y-5">
               <div className="space-y-2">
-                <p className="text-sm font-semibold text-foreground">Red flags</p>
+                <p className="text-sm font-semibold text-neutral-900">Red flags</p>
 
                 {company?.redFlags.length ? (
                   <ul className="space-y-2">
@@ -216,17 +232,17 @@ export default async function AnalysisDetailPage({ params }: Params) {
                     ))}
                   </ul>
                 ) : (
-                  <p className="rounded-xl border border-dashed border-border bg-background px-4 py-3 text-sm text-muted-foreground">
+                  <p className="rounded-xl border border-dashed border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-500">
                     Nenhum red flag adicional registrado até agora.
                   </p>
                 )}
               </div>
 
               <div className="space-y-2">
-                <p className="text-sm font-semibold text-foreground">Fontes públicas consultadas</p>
+                <p className="text-sm font-semibold text-neutral-900">Fontes públicas consultadas</p>
 
                 {analysis.publicSourceChecks.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-border bg-background px-4 py-3 text-sm text-muted-foreground">
+                  <p className="rounded-xl border border-dashed border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-500">
                     Nenhuma fonte consolidada nesta rodada.
                   </p>
                 ) : (
@@ -234,14 +250,14 @@ export default async function AnalysisDetailPage({ params }: Params) {
                     {analysis.publicSourceChecks.map((source) => (
                       <article
                         key={source.id}
-                        className="rounded-xl border border-border bg-card px-4 py-4"
+                        className="rounded-xl border border-neutral-200 bg-white px-4 py-4"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
-                            <p className="text-sm font-semibold text-foreground">
+                            <p className="text-sm font-semibold text-neutral-900">
                               {source.source}
                             </p>
-                            <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                            <p className="mt-1 text-sm leading-6 text-neutral-500">
                               {source.summary}
                             </p>
                           </div>
@@ -286,11 +302,11 @@ export default async function AnalysisDetailPage({ params }: Params) {
             subtitle="Encaminhamento operacional do caso."
           >
             <div className="space-y-3">
-              <p className="rounded-xl border border-border bg-background px-4 py-4 text-sm leading-6 text-muted-foreground">
+              <p className="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-4 text-sm leading-6 text-neutral-500">
                 {decisionSummary.nextAction}
               </p>
 
-              <Button asChild variant="outline" className="w-full border-border">
+              <Button asChild variant="outline" className="w-full border-neutral-200">
                 <Link href={`/analyses/${analysis.id}`} className="gap-2">
                   Abrir análise completa
                 </Link>
@@ -366,14 +382,14 @@ function InfoBlock({
   value: string;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-card px-4 py-4">
-      <div className="flex items-center gap-2 text-muted-foreground">
+    <div className="rounded-xl border border-neutral-200 bg-white px-4 py-4">
+      <div className="flex items-center gap-2 text-neutral-500">
         <Icon className="h-4 w-4 text-primary" />
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-500">
           {label}
         </p>
       </div>
-      <p className="mt-2 text-sm font-semibold text-foreground">{value}</p>
+      <p className="mt-2 text-sm font-semibold text-neutral-900">{value}</p>
     </div>
   );
 }
@@ -386,11 +402,11 @@ function TextBlock({
   value: string;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-background px-4 py-4">
-      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+    <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-4">
+      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-500">
         {title}
       </p>
-      <p className="mt-2 text-sm leading-6 text-muted-foreground">{value}</p>
+      <p className="mt-2 text-sm leading-6 text-neutral-500">{value}</p>
     </div>
   );
 }
@@ -409,11 +425,11 @@ function KpiTile({
       ? "text-destructive"
       : tone === "warn"
         ? "text-warning-foreground"
-        : "text-foreground";
+        : "text-neutral-900";
 
   return (
-    <div className="rounded-xl border border-border bg-card px-4 py-4">
-      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+    <div className="rounded-xl border border-neutral-200 bg-white px-4 py-4">
+      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-500">
         {label}
       </p>
       <p className={`mt-2 text-2xl font-semibold ${valueClass}`}>{value}</p>
@@ -429,11 +445,11 @@ function QuickMetric({
   value: string;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-card px-4 py-3">
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+    <div className="rounded-xl border border-neutral-200 bg-white px-4 py-3">
+      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-500">
         {label}
       </p>
-      <p className="mt-1 text-sm font-semibold text-foreground">{value}</p>
+      <p className="mt-1 text-sm font-semibold text-neutral-900">{value}</p>
     </div>
   );
 }

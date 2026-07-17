@@ -59,10 +59,10 @@ export function ContractProgressBar({ currentStage, className }: ContractProgres
               className={cn(
                 "flex flex-col items-center gap-1 text-xs",
                 isActive
-                  ? "font-semibold text-foreground"
+                  ? "font-semibold text-neutral-900"
                   : isCompleted
-                    ? "text-muted-foreground"
-                    : "text-muted-foreground/50"
+                    ? "text-neutral-500"
+                    : "text-neutral-500/50"
               )}
             >
               <div
@@ -71,8 +71,8 @@ export function ContractProgressBar({ currentStage, className }: ContractProgres
                   isActive
                     ? "bg-foreground"
                     : isCompleted
-                      ? "bg-muted-foreground"
-                      : "bg-muted-foreground/30"
+                      ? "bg-neutral-100-foreground"
+                      : "bg-neutral-100-foreground/30"
                 )}
               />
               <span className="hidden sm:inline">{stage.label}</span>

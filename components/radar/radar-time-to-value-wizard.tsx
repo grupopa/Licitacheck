@@ -156,7 +156,7 @@ function decisionTone(action: OpportunityPreviewItem["decisionAction"]) {
   if (action === "PRIORIZAR") return "border-emerald-300 bg-emerald-50 text-emerald-700";
   if (action === "ANALISAR") return "border-amber-300 bg-amber-50 text-amber-700";
   if (action === "MONITORAR") return "border-blue-300 bg-blue-50 text-blue-700";
-  return "border-slate-300 bg-slate-50 text-muted-foreground";
+  return "border-slate-300 bg-slate-50 text-neutral-500";
 }
 
 function fitTierLabel(tier: OpportunityPreviewItem["profileFitTier"], score: number | null | undefined) {
@@ -611,7 +611,7 @@ export function RadarTimeToValueWizard({
         </div>
 
         {/* Current Step Content */}
-        <div className="rounded-xl border border-border bg-card p-6">
+        <div className="rounded-xl border border-neutral-200 bg-white p-6">
           <div className="mb-4 flex items-start gap-3 rounded-lg bg-blue-50 p-4">
             <Info className="mt-0.5 h-5 w-5 shrink-0 text-blue-600" />
             <p className="text-sm text-blue-700">
@@ -631,7 +631,7 @@ export function RadarTimeToValueWizard({
                     type="button"
                     onMouseEnter={() => setShowTooltip("cnpj")}
                     onMouseLeave={() => setShowTooltip(null)}
-                    className="rounded-md p-1 text-gray-400 hover:bg-muted hover:text-gray-600"
+                    className="rounded-md p-1 text-gray-400 hover:bg-neutral-100 hover:text-gray-600"
                   >
                     <Info className="h-4 w-4" />
                   </button>
@@ -748,7 +748,7 @@ export function RadarTimeToValueWizard({
                     {preferences.ufs.length} selecionado(s)
                   </span>
                 </div>
-                <div className="grid max-h-48 grid-cols-4 gap-2 overflow-y-auto rounded-xl border border-border bg-background p-3 sm:grid-cols-6 lg:grid-cols-9">
+                <div className="grid max-h-48 grid-cols-4 gap-2 overflow-y-auto rounded-xl border border-neutral-200 bg-neutral-50 p-3 sm:grid-cols-6 lg:grid-cols-9">
                   {states.map((state) => {
                     const selected = preferences.ufs.includes(state.uf);
                     return (
@@ -828,10 +828,10 @@ export function RadarTimeToValueWizard({
                     return (
                       <div
                         key={item.numeroControlePncp}
-                        className="rounded-xl border border-border bg-background p-4"
+                        className="rounded-xl border border-neutral-200 bg-neutral-50 p-4"
                       >
                         <div className="flex items-start gap-3">
-                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-sm font-bold text-foreground">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-sm font-bold text-neutral-900">
                             {index + 1}
                           </div>
                           <div className="min-w-0 flex-1">

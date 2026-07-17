@@ -22,13 +22,13 @@ const tabs = [
 
 function JsonBlock({ value, title }: { value: unknown; title?: string }) {
   return (
-    <details className="rounded-lg border border-border bg-card" open>
+    <details className="rounded-lg border border-neutral-200 bg-white" open>
       {title ? (
-        <summary className="cursor-pointer px-3 py-2 text-sm font-semibold text-foreground">
+        <summary className="cursor-pointer px-3 py-2 text-sm font-semibold text-neutral-900">
           {title}
         </summary>
       ) : null}
-      <pre className="max-h-[520px] overflow-auto border-t border-border bg-slate-950 p-3 text-xs leading-relaxed text-muted-foreground">
+      <pre className="max-h-[520px] overflow-auto border-t border-neutral-200 bg-slate-950 p-3 text-xs leading-relaxed text-neutral-500">
         {JSON.stringify(value, null, 2)}
       </pre>
     </details>
@@ -40,7 +40,7 @@ function Badge({ tone, children }: { tone: "good" | "bad" | "warn" | "neutral"; 
     good: "border-emerald-200 bg-emerald-50 text-emerald-700",
     bad: "border-red-200 bg-red-50 text-red-700",
     warn: "border-amber-200 bg-amber-50 text-amber-700",
-    neutral: "border-slate-200 bg-slate-50 text-muted-foreground"
+    neutral: "border-slate-200 bg-slate-50 text-neutral-500"
   };
 
   return (
@@ -63,7 +63,7 @@ function highlightText(text: string) {
 
   return parts.map((part, index) =>
     pattern.test(part) ? (
-      <mark key={`${part}-${index}`} className="rounded bg-amber-200 px-0.5 text-foreground">
+      <mark key={`${part}-${index}`} className="rounded bg-amber-200 px-0.5 text-neutral-900">
         {part}
       </mark>
     ) : (
@@ -190,7 +190,7 @@ export function ManualEditalDebugConsole() {
 
   return (
     <div className="space-y-4">
-      <section className="rounded-lg border border-border bg-card p-4">
+      <section className="rounded-lg border border-neutral-200 bg-white p-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
           <label className="grid flex-1 gap-1 text-sm font-medium">
             PDF
@@ -204,7 +204,7 @@ export function ManualEditalDebugConsole() {
             Referência
             <Input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Pregão 90007/2026" />
           </label>
-          <label className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+          <label className="flex items-center gap-2 rounded-lg border border-neutral-200 px-3 py-2 text-sm">
             <input
               type="checkbox"
               checked={persist}
@@ -225,7 +225,7 @@ export function ManualEditalDebugConsole() {
         ) : null}
       </section>
 
-      <section className="rounded-lg border border-border bg-card p-4">
+      <section className="rounded-lg border border-neutral-200 bg-white p-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
           <label className="grid w-full gap-1 text-sm font-medium lg:w-44">
             Data DOU
@@ -235,7 +235,7 @@ export function ManualEditalDebugConsole() {
             Seções
             <Input value={douSections} onChange={(event) => setDouSections(event.target.value)} placeholder="DO3,DO1E" />
           </label>
-          <label className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+          <label className="flex items-center gap-2 rounded-lg border border-neutral-200 px-3 py-2 text-sm">
             <input
               type="checkbox"
               checked={douDryRun}
@@ -258,20 +258,20 @@ export function ManualEditalDebugConsole() {
       {result ? (
         <>
           <section className="grid gap-3 md:grid-cols-4">
-            <div className="rounded-lg border border-border bg-card p-3">
-              <p className="text-xs font-semibold uppercase text-muted-foreground">Documento</p>
+            <div className="rounded-lg border border-neutral-200 bg-white p-3">
+              <p className="text-xs font-semibold uppercase text-neutral-500">Documento</p>
               <p className="mt-1 truncate text-sm font-semibold">{result.document?.filename}</p>
             </div>
-            <div className="rounded-lg border border-border bg-card p-3">
-              <p className="text-xs font-semibold uppercase text-muted-foreground">Páginas</p>
+            <div className="rounded-lg border border-neutral-200 bg-white p-3">
+              <p className="text-xs font-semibold uppercase text-neutral-500">Páginas</p>
               <p className="mt-1 text-lg font-semibold">{result.document?.pageCount ?? 0}</p>
             </div>
-            <div className="rounded-lg border border-border bg-card p-3">
-              <p className="text-xs font-semibold uppercase text-muted-foreground">Decisão</p>
+            <div className="rounded-lg border border-neutral-200 bg-white p-3">
+              <p className="text-xs font-semibold uppercase text-neutral-500">Decisão</p>
               <p className="mt-1 text-lg font-semibold">{result.decisionTrace?.decision}</p>
             </div>
-            <div className="rounded-lg border border-border bg-card p-3">
-              <p className="text-xs font-semibold uppercase text-muted-foreground">Mismatches</p>
+            <div className="rounded-lg border border-neutral-200 bg-white p-3">
+              <p className="text-xs font-semibold uppercase text-neutral-500">Mismatches</p>
               <p className="mt-1 text-lg font-semibold">{result.mismatches?.length ?? 0}</p>
             </div>
           </section>
@@ -312,7 +312,7 @@ export function ManualEditalDebugConsole() {
             </Button>
           </section>
 
-          <nav className="flex flex-wrap gap-2 border-b border-border">
+          <nav className="flex flex-wrap gap-2 border-b border-neutral-200">
             {tabs.map((tab) => (
               <button
                 key={tab}
@@ -321,7 +321,7 @@ export function ManualEditalDebugConsole() {
                 className={
                   activeTab === tab
                     ? "border-b-2 border-primary px-3 py-2 text-sm font-semibold text-primary"
-                    : "px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground"
+                    : "px-3 py-2 text-sm font-medium text-neutral-500 hover:text-neutral-900"
                 }
               >
                 {tab}
@@ -332,12 +332,12 @@ export function ManualEditalDebugConsole() {
           {activeTab === "Fluxo técnico" ? (
             <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               {Object.entries(result.pipelineStages ?? {}).map(([name, stage]: [string, any]) => (
-                <div key={name} className="rounded-lg border border-border bg-card p-3">
+                <div key={name} className="rounded-lg border border-neutral-200 bg-white p-3">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-sm font-semibold">{name}</h2>
                     <Badge tone={stageTone(stage.status) as any}>{stage.status}</Badge>
                   </div>
-                  <p className="mt-2 text-xs text-muted-foreground">{stage.durationMs ?? 0} ms</p>
+                  <p className="mt-2 text-xs text-neutral-500">{stage.durationMs ?? 0} ms</p>
                   <JsonBlock value={stage.payload ?? stage.error ?? stage.summary ?? {}} />
                 </div>
               ))}
@@ -347,18 +347,18 @@ export function ManualEditalDebugConsole() {
           {activeTab === "Page text" ? (
             <section className="space-y-3">
               <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-neutral-500" />
                 <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar em texto bruto, OCR ou normalizado" className="pl-9" />
               </div>
               {filteredPages.map((page: any) => (
-                <details key={page.pageNumber} className="rounded-lg border border-border bg-card" open={page.pageNumber === 1}>
+                <details key={page.pageNumber} className="rounded-lg border border-neutral-200 bg-white" open={page.pageNumber === 1}>
                   <summary className="cursor-pointer px-3 py-2 text-sm font-semibold">
                     Página {page.pageNumber} · {page.charCount} chars
                   </summary>
-                  <div className="grid gap-3 border-t border-border p-3 lg:grid-cols-3">
-                    <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded bg-slate-950 p-3 text-xs text-muted-foreground">{highlightText(page.nativeText ?? "")}</pre>
-                    <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded bg-slate-950 p-3 text-xs text-muted-foreground">{page.ocrText ? highlightText(page.ocrText) : "OCR não usado nesta página."}</pre>
-                    <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded bg-slate-950 p-3 text-xs text-muted-foreground">{highlightText(page.finalText ?? "")}</pre>
+                  <div className="grid gap-3 border-t border-neutral-200 p-3 lg:grid-cols-3">
+                    <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded bg-slate-950 p-3 text-xs text-neutral-500">{highlightText(page.nativeText ?? "")}</pre>
+                    <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded bg-slate-950 p-3 text-xs text-neutral-500">{page.ocrText ? highlightText(page.ocrText) : "OCR não usado nesta página."}</pre>
+                    <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded bg-slate-950 p-3 text-xs text-neutral-500">{highlightText(page.finalText ?? "")}</pre>
                   </div>
                 </details>
               ))}
@@ -367,9 +367,9 @@ export function ManualEditalDebugConsole() {
           ) : null}
 
           {activeTab === "Fields" ? (
-            <section className="overflow-auto rounded-lg border border-border bg-card">
+            <section className="overflow-auto rounded-lg border border-neutral-200 bg-white">
               <table className="w-full min-w-[980px] text-left text-sm">
-                <thead className="bg-muted/70 text-xs uppercase text-muted-foreground">
+                <thead className="bg-neutral-100/70 text-xs uppercase text-neutral-500">
                   <tr>
                     <th className="px-3 py-2">Field</th>
                     <th className="px-3 py-2">Value</th>
@@ -382,7 +382,7 @@ export function ManualEditalDebugConsole() {
                 </thead>
                 <tbody>
                   {(result.fieldEvidence ?? []).map((field: any) => (
-                    <tr key={field.field} className="border-t border-border align-top">
+                    <tr key={field.field} className="border-t border-neutral-200 align-top">
                       <td className="px-3 py-2 font-semibold">{field.field}</td>
                       <td className="px-3 py-2">{String(field.value ?? "")}</td>
                       <td className="px-3 py-2">{field.sourcePage ?? "-"}</td>
@@ -393,7 +393,7 @@ export function ManualEditalDebugConsole() {
                       </td>
                       <td className="px-3 py-2"><Badge tone={field.persisted ? "good" : "bad"}>{field.persisted ? "yes" : "no"}</Badge></td>
                       <td className="px-3 py-2"><Badge tone={field.rendered ? "good" : "bad"}>{field.rendered ? "yes" : "no"}</Badge></td>
-                      <td className="px-3 py-2 text-xs text-muted-foreground">{field.snippet}</td>
+                      <td className="px-3 py-2 text-xs text-neutral-500">{field.snippet}</td>
                     </tr>
                   ))}
                 </tbody>

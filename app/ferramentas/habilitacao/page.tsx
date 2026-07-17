@@ -23,7 +23,7 @@ export default async function QualificationToolsPage() {
         title="Centro de certidões e documentos"
         description="Controle vencimentos, valide documentos e mantenha o pacote de habilitação pronto para os editais."
         actions={
-          <Button asChild variant="outline" className="border-border">
+          <Button asChild variant="outline" className="border-neutral-200">
             <Link href={"/ferramentas" as Route} className="gap-2">
               <ArrowLeft className="h-4 w-4" />
               Voltar para ferramentas

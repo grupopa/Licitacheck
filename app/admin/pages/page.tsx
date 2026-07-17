@@ -23,7 +23,7 @@ export default async function AdminPagesPage() {
           <div>
             <p className="panel-label">CMS Admin</p>
             <h1 className="mt-2 text-3xl font-semibold md:text-[38px]">Editor de páginas e telas</h1>
-            <p className="mt-3 text-sm leading-7 text-muted-foreground">
+            <p className="mt-3 text-sm leading-7 text-neutral-500">
               Edite páginas públicas e textos internos do Workspace sem deploy.
             </p>
           </div>

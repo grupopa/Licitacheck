@@ -22,9 +22,9 @@ export default function AnalysisErrorBoundary({
       </div>
       <p className="text-xs font-semibold uppercase tracking-[0.2em] text-red-500">Erro na análise</p>
       <h1 className="mt-3 text-2xl font-semibold">Não foi possível carregar esta análise.</h1>
-      <p className="mt-2 text-sm text-muted-foreground">
+      <p className="mt-2 text-sm text-neutral-500">
         {error.digest && (
-          <span className="block text-xs text-muted-foreground/70">
+          <span className="block text-xs text-neutral-500/70">
             ID: {error.digest}
           </span>
         )}
@@ -34,7 +34,7 @@ export default function AnalysisErrorBoundary({
         <Button onClick={reset} variant="outline">
           Tentar novamente
         </Button>
-        <a href="/analyses" className="rounded-lg border border-border px-4 py-2 text-sm font-medium">
+        <a href="/analyses" className="rounded-lg border border-neutral-200 px-4 py-2 text-sm font-medium">
           Ver todas as análises
         </a>
       </div>

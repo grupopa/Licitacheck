@@ -248,6 +248,9 @@ const detailImportSteps: Array<{
 
 const analysisPollingIntervalMs = 4_000;
 const analysisPollingTimeoutMs = 8 * 60 * 1000;
+// Tolerância: só exibe "Erro na verificação" após N falhas consecutivas
+// (evita ruído de blips transitórios 500/timeout rápido no início da análise).
+const analysisPollingMaxConsecutiveErrors = 6;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -601,6 +604,7 @@ export function RadarOpportunityDetailPage({
 
     let cancelled = false;
     let timeoutId: number | null = null;
+    let consecutiveErrors = 0;
     const startedAt = Date.now();
 
     async function pollAnalysisStatus() {
@@ -622,6 +626,11 @@ export function RadarOpportunityDetailPage({
           return;
         }
 
+        // Reset consecutive errors on success
+        consecutiveErrors = 0;
+        // Limpa qualquer erro transitório anterior assim que receber uma resposta OK
+        setAnalysisPollingError(null);
+
         const pipelineStatus = resolveRadarAnalysisPipelineStatus(payload);
         const lifecycleStatus = resolveRadarAnalysisLifecycleStatus(payload);
         setAnalysisStatusDetail({
@@ -629,7 +638,6 @@ export function RadarOpportunityDetailPage({
           status: lifecycleStatus,
           pipelineStatus
         });
-        setAnalysisPollingError(null);
 
         if (lifecycleStatus === "completed") {
           setAnalysisPollingTimedOut(false);
@@ -676,7 +684,7 @@ export function RadarOpportunityDetailPage({
 
         if (lifecycleStatus === "failed") {
           setAnalysisPollingTimedOut(false);
-          setAnalysisPollingError("Não foi possível concluir a análise agora. Tente novamente ou verifique a análise em alguns instantes.");
+          setAnalysisPollingError("A análise não pôde ser concluída. Você pode tentar reenviar o edital.");
           return;
         }
 
@@ -691,18 +699,33 @@ export function RadarOpportunityDetailPage({
           return;
         }
 
-        setAnalysisPollingError(
-          statusError instanceof Error
-            ? statusError.message
-            : "Não foi possível consultar o status da análise."
-        );
+        consecutiveErrors += 1;
 
-        if (analysisState.status === "PROCESSING" && Date.now() - startedAt < analysisPollingTimeoutMs) {
-          timeoutId = window.setTimeout(pollAnalysisStatus, analysisPollingIntervalMs);
+        // Limite atingido: agora sim exibimos a UI de erro.
+        if (consecutiveErrors >= analysisPollingMaxConsecutiveErrors) {
+          setAnalysisPollingError(
+            statusError instanceof Error
+              ? statusError.message
+              : "Não foi possível consultar o status da análise."
+          );
+
+          // Continuar mostrando processamento se ainda dentro do timeout.
+          if (Date.now() - startedAt < analysisPollingTimeoutMs) {
+            timeoutId = window.setTimeout(pollAnalysisStatus, analysisPollingIntervalMs);
+            return;
+          }
+
+          setAnalysisPollingTimedOut(true);
           return;
         }
 
-        setAnalysisPollingTimedOut(true);
+        // Ainda dentro da tolerância: não mexer na UI, mantém in-progress.
+        // Continua tentando silenciosamente até voltar a receber uma resposta OK.
+        if (Date.now() - startedAt < analysisPollingTimeoutMs) {
+          timeoutId = window.setTimeout(pollAnalysisStatus, analysisPollingIntervalMs);
+        } else {
+          setAnalysisPollingTimedOut(true);
+        }
       }
     }
 
@@ -975,18 +998,18 @@ export function RadarOpportunityDetailPage({
         className={
           embedded
             ? "border-0 bg-transparent shadow-none"
-            : "overflow-hidden rounded-none border-x-0 border-y border-border/30 shadow-none"
+            : "overflow-hidden rounded-none border-x-0 border-y border-neutral-200/30 shadow-none"
         }
       >
-        <div className={cn("border-b border-border flex flex-col gap-3 overflow-hidden", embedded ? "px-4 py-3 sm:px-5" : "px-4 py-3 sm:px-5")}>
+        <div className={cn("border-b border-neutral-200 flex flex-col gap-3 overflow-hidden", embedded ? "px-4 py-3 sm:px-5" : "px-4 py-3 sm:px-5")}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
-              <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5 rounded-lg px-2.5 border-border bg-card/8 text-foreground hover:bg-muted/50 shrink-0" onClick={handleBack}>
+              <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5 rounded-lg px-2.5 border-neutral-200 bg-white/8 text-neutral-900 hover:bg-neutral-50 shrink-0" onClick={handleBack}>
                 {embedded ? <X className="h-3.5 w-3.5" /> : <ArrowLeft className="h-3.5 w-3.5" />}
                 {embedded ? "Fechar" : "Voltar"}
               </Button>
               {controlNumber ? (
-                <span className="text-xs text-muted-foreground">ID: {controlNumber}</span>
+                <span className="text-xs text-neutral-500">ID: {controlNumber}</span>
               ) : null}
             </div>
             {item ? (
@@ -1003,7 +1026,7 @@ export function RadarOpportunityDetailPage({
           </div>
           
           <CardTitle className={cn(
-            "leading-snug tracking-tight text-foreground break-words w-full",
+            "leading-snug tracking-tight text-neutral-900 break-words w-full",
             embedded ? "text-base" : "text-sm sm:text-xl max-h-[4.5rem] line-clamp-2"
           )}>
             {item ? (getOpportunityObjectDisplay(item).clean || getOpportunityObjectDisplay(item).summary || item.caseName) : "Detalhe da licitação"}
@@ -1012,37 +1035,37 @@ export function RadarOpportunityDetailPage({
           {item ? (
             <div className={cn("grid grid-cols-2 gap-1.5 sm:grid-cols-4 overflow-hidden", embedded ? "gap-1" : "gap-2")}>
               {item.estimatedValue != null ? (
-                <div className="group relative flex items-center gap-1.5 rounded-lg border border-border bg-muted/50 px-2 py-1.5 sm:px-2.5 sm:py-2 overflow-hidden" title={`Valor estimado: ${formatCurrency(item.estimatedValue)}`}>
+                <div className="group relative flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-neutral-50 px-2 py-1.5 sm:px-2.5 sm:py-2 overflow-hidden" title={`Valor estimado: ${formatCurrency(item.estimatedValue)}`}>
                   <DollarSign className={cn("shrink-0 text-emerald-600", embedded ? "h-3 w-3" : "h-3.5 w-3.5")} />
                   <div className="min-w-0">
-                    <p className={cn("font-medium text-muted-foreground", embedded ? "text-xs" : "text-xs")}>Valor</p>
+                    <p className={cn("font-medium text-neutral-500", embedded ? "text-xs" : "text-xs")}>Valor</p>
                     <p className={cn("font-semibold text-emerald-600 truncate", embedded ? "text-xs" : "text-xs sm:text-sm")}>{formatCurrency(item.estimatedValue)}</p>
                   </div>
                 </div>
               ) : null}
               {(item.closingAt || item.openingAt) ? (
-                <div className="group relative flex items-center gap-1.5 rounded-lg border border-border bg-muted/50 px-2 py-1.5 sm:px-2.5 sm:py-2 overflow-hidden" title={item.closingAt ? `Encerramento: ${formatCompactDateTime(item.closingAt)}` : `Abertura: ${formatCompactDateTime(item.openingAt!)}`}>
-                  <CalendarClock className={cn("shrink-0 text-muted-foreground", embedded ? "h-3 w-3" : "h-3.5 w-3.5")} />
+                <div className="group relative flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-neutral-50 px-2 py-1.5 sm:px-2.5 sm:py-2 overflow-hidden" title={item.closingAt ? `Encerramento: ${formatCompactDateTime(item.closingAt)}` : `Abertura: ${formatCompactDateTime(item.openingAt!)}`}>
+                  <CalendarClock className={cn("shrink-0 text-neutral-500", embedded ? "h-3 w-3" : "h-3.5 w-3.5")} />
                   <div className="min-w-0">
-                    <p className={cn("font-medium text-muted-foreground", embedded ? "text-xs" : "text-xs")}>Prazo</p>
-                    <p className={cn("font-semibold text-foreground truncate", embedded ? "text-xs" : "text-xs sm:text-sm")}>{item.closingAt ? formatCompactDateTime(item.closingAt) : formatCompactDateTime(item.openingAt!)}</p>
+                    <p className={cn("font-medium text-neutral-500", embedded ? "text-xs" : "text-xs")}>Prazo</p>
+                    <p className={cn("font-semibold text-neutral-900 truncate", embedded ? "text-xs" : "text-xs sm:text-sm")}>{item.closingAt ? formatCompactDateTime(item.closingAt) : formatCompactDateTime(item.openingAt!)}</p>
                   </div>
                 </div>
               ) : null}
               {item.modality ? (
-                <div className="flex items-center gap-1.5 rounded-lg border border-border bg-muted/50 px-2 py-1.5 sm:px-2.5 sm:py-2 overflow-hidden" title={`Modalidade: ${item.modality}`}>
-                  <Gavel className={cn("shrink-0 text-muted-foreground", embedded ? "h-3 w-3" : "h-3.5 w-3.5")} />
+                <div className="flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-neutral-50 px-2 py-1.5 sm:px-2.5 sm:py-2 overflow-hidden" title={`Modalidade: ${item.modality}`}>
+                  <Gavel className={cn("shrink-0 text-neutral-500", embedded ? "h-3 w-3" : "h-3.5 w-3.5")} />
                   <div className="min-w-0">
-                    <p className={cn("font-medium text-muted-foreground", embedded ? "text-xs" : "text-xs")}>Modalidade</p>
-                    <p className={cn("font-semibold text-foreground truncate", embedded ? "text-xs" : "text-xs sm:text-sm")}>{item.modality}</p>
+                    <p className={cn("font-medium text-neutral-500", embedded ? "text-xs" : "text-xs")}>Modalidade</p>
+                    <p className={cn("font-semibold text-neutral-900 truncate", embedded ? "text-xs" : "text-xs sm:text-sm")}>{item.modality}</p>
                   </div>
                 </div>
               ) : null}
-              <div className="flex items-center gap-1.5 rounded-lg border border-border bg-muted/50 px-2 py-1.5 sm:px-2.5 sm:py-2 overflow-hidden" title={`${item.agency} — ${[item.city, item.uf].filter(Boolean).join(", ") || "Local não informado"}`}>
-                <Building2 className={cn("shrink-0 text-muted-foreground", embedded ? "h-3 w-3" : "h-3.5 w-3.5")} />
+              <div className="flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-neutral-50 px-2 py-1.5 sm:px-2.5 sm:py-2 overflow-hidden" title={`${item.agency} — ${[item.city, item.uf].filter(Boolean).join(", ") || "Local não informado"}`}>
+                <Building2 className={cn("shrink-0 text-neutral-500", embedded ? "h-3 w-3" : "h-3.5 w-3.5")} />
                 <div className="min-w-0">
-                  <p className={cn("font-medium text-muted-foreground truncate", embedded ? "text-xs" : "text-xs")}>{item.agency}</p>
-                  <p className={cn("font-semibold text-foreground truncate", embedded ? "text-xs" : "text-xs sm:text-sm")}>{[item.city, item.uf].filter(Boolean).join(", ") || "Local não informado"}</p>
+                  <p className={cn("font-medium text-neutral-500 truncate", embedded ? "text-xs" : "text-xs")}>{item.agency}</p>
+                  <p className={cn("font-semibold text-neutral-900 truncate", embedded ? "text-xs" : "text-xs sm:text-sm")}>{[item.city, item.uf].filter(Boolean).join(", ") || "Local não informado"}</p>
                 </div>
               </div>
             </div>
@@ -1233,7 +1256,7 @@ export function RadarOpportunityDetailPage({
         />
       ) : null}
       {toastMessage ? (
-        <div className="fixed bottom-5 right-5 z-[91] max-w-sm rounded-lg border border-emerald-200 bg-card px-3 py-2 text-xs font-medium text-foreground shadow-xl">
+        <div className="fixed bottom-5 right-5 z-[91] max-w-sm rounded-lg border border-emerald-200 bg-white px-3 py-2 text-xs font-medium text-neutral-900 shadow-xl">
           {toastMessage}
         </div>
       ) : null}
@@ -1275,7 +1298,7 @@ function OpportunityDecisionPanel({
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
           Analise em andamento
         </p>
-        <h3 className="mt-1 text-base font-semibold text-foreground">
+        <h3 className="mt-1 text-base font-semibold text-neutral-900">
           {pollingElapsedSeconds < 10
             ? "Aguardando inicio..."
             : pollingElapsedSeconds < 45
@@ -1311,7 +1334,7 @@ function OpportunityDecisionPanel({
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-amber-700">
           Analise preliminar
         </p>
-        <h3 className="mt-1 text-base font-semibold text-foreground">
+        <h3 className="mt-1 text-base font-semibold text-neutral-900">
           Analise inicial disponivel
         </h3>
         <p className="mt-1 text-xs text-amber-700/80">
@@ -1319,7 +1342,7 @@ function OpportunityDecisionPanel({
         </p>
         {analysisStatusDetail?.reportUrl ? (
           <div className="mt-2">
-            <Button asChild size="sm" className="gap-1.5 bg-amber-500 text-foreground hover:bg-amber-400 rounded-lg text-xs">
+            <Button asChild size="sm" className="gap-1.5 bg-amber-500 text-neutral-900 hover:bg-amber-400 rounded-lg text-xs">
               <a href={analysisStatusDetail.reportUrl}>Abrir análise atual</a>
             </Button>
           </div>
@@ -1336,7 +1359,7 @@ function OpportunityDecisionPanel({
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700">
               Edital analisado
             </p>
-            <h3 className="mt-1 text-base font-semibold text-foreground">
+            <h3 className="mt-1 text-base font-semibold text-neutral-900">
               {analysisStatusDetail?.decision ?? "Análise concluída"}
             </h3>
             {analysisStatusDetail?.summary ? (
@@ -1359,15 +1382,22 @@ function OpportunityDecisionPanel({
   }
 
   if (isTimedOutOrError) {
+    const isFailedPermanent = Boolean(analysisPollingError) && !analysisPollingTimedOut;
     return (
       <section className="rounded-xl border border-amber-200 bg-amber-50 p-4 flex-1">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-amber-700">
-          {analysisPollingTimedOut ? "Verificação demorada" : "Erro na verificação"}
-        </p>
-        <h3 className="mt-1 text-base font-semibold text-foreground">
           {analysisPollingTimedOut
-            ? "A análise ainda não foi concluída."
-            : "Não foi possível verificar o status."}
+            ? "Verificação demorada"
+            : isFailedPermanent
+              ? "Análise interrompida"
+              : "Erro na verificação"}
+        </p>
+        <h3 className="mt-1 text-base font-semibold text-neutral-900">
+          {analysisPollingTimedOut
+            ? "A análise ainda não foi concluída. Ela pode continuar processando em segundo plano."
+            : isFailedPermanent
+              ? "Não foi possível concluir a análise agora."
+              : "Não foi possível verificar o status."}
         </h3>
         <div className="mt-2 flex flex-wrap gap-1.5">
           <Button type="button" size="sm" variant="outline" className="gap-1 rounded-lg text-xs" onClick={onRetryPolling}>
@@ -1382,11 +1412,11 @@ function OpportunityDecisionPanel({
   }
 
   return (
-    <section className="rounded-xl border border-border bg-muted/40 p-4 flex-1">
-      <h3 className="text-base font-semibold text-foreground">
+    <section className="rounded-xl border border-neutral-200 bg-neutral-50 p-4 flex-1">
+      <h3 className="text-base font-semibold text-neutral-900">
         Posso participar?
       </h3>
-      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+      <p className="mt-1 text-xs leading-relaxed text-neutral-500">
         {item.editalAvailable !== false
           ? "Clique em Analisar edital para obter decisão, riscos e documentos exigidos."
           : "O edital não foi encontrado. Você pode fazer upload manual ao analisar."}
@@ -1463,7 +1493,7 @@ function OpportunityScoreCard({
         : daysUntil <= 7
           ? "border-amber-200 bg-amber-50 text-amber-700"
           : "border-emerald-200 bg-emerald-50 text-emerald-700"
-      : "border-border bg-muted/40 text-muted-foreground";
+      : "border-neutral-200 bg-neutral-50 text-neutral-500";
 
   const aderenciaLabel = inferFitLabel(item);
   const aderenciaColor =
@@ -1492,8 +1522,8 @@ function OpportunityScoreCard({
   const arcPath = describeArc(0, gaugeAngle);
 
   return (
-    <section className="rounded-xl border border-border bg-muted/40 p-4 shadow-sm">
-      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+    <section className="rounded-xl border border-neutral-200 bg-neutral-50 p-4 shadow-sm">
+      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500">
         Score de Oportunidade
       </p>
 
@@ -1546,11 +1576,11 @@ function OpportunityScoreCard({
         </span>
       </div>
 
-      <div className="mt-3 rounded-lg border border-border bg-muted/50 p-2.5">
-        <p className="text-xs font-medium text-foreground leading-snug">
+      <div className="mt-3 rounded-lg border border-neutral-200 bg-neutral-50 p-2.5">
+        <p className="text-xs font-medium text-neutral-900 leading-snug">
           {recommendation.status}
         </p>
-        <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground line-clamp-2">
+        <p className="mt-0.5 text-xs leading-relaxed text-neutral-500 line-clamp-2">
           {recommendation.justification}
         </p>
       </div>
@@ -1597,7 +1627,7 @@ function ActionBar({
   ].filter(Boolean) as { label: string; href: string }[];
 
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-border bg-muted/50 p-3">
+    <div className="flex flex-col gap-2 rounded-xl border border-neutral-200 bg-neutral-50 p-3">
       <Button
         type="button"
         size="sm"
@@ -1611,7 +1641,7 @@ function ActionBar({
 
       <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5">
         {analysisState.analysisId ? (
-          <Button asChild type="button" size="sm" variant="ghost" className="h-7 gap-1 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted/50 hover:text-foreground justify-start">
+          <Button asChild type="button" size="sm" variant="ghost" className="h-7 gap-1 rounded-lg px-2 text-xs text-neutral-500 hover:bg-neutral-50 hover:text-neutral-900 justify-start">
             <a href={`/opportunities/${analysisState.analysisId}`}>
               <PlusCircle className="h-3 w-3" />
               Minhas Licitacoes
@@ -1623,7 +1653,7 @@ function ActionBar({
           type="button"
           size="sm"
           variant="ghost"
-          className="h-7 gap-1 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted/50 hover:text-foreground justify-start"
+          className="h-7 gap-1 rounded-lg px-2 text-xs text-neutral-500 hover:bg-neutral-50 hover:text-neutral-900 justify-start"
           disabled={isAddingAgenda}
           onClick={onAddAgenda}
         >
@@ -1631,7 +1661,7 @@ function ActionBar({
           Agenda
         </Button>
 
-        <Button type="button" size="sm" variant="ghost" className="h-7 gap-1 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted/50 hover:text-foreground justify-start" onClick={onProposal}>
+        <Button type="button" size="sm" variant="ghost" className="h-7 gap-1 rounded-lg px-2 text-xs text-neutral-500 hover:bg-neutral-50 hover:text-neutral-900 justify-start" onClick={onProposal}>
           <ClipboardList className="h-3 w-3" />
           Proposta
         </Button>
@@ -1640,7 +1670,7 @@ function ActionBar({
           type="button"
           size="sm"
           variant="ghost"
-          className="h-7 gap-1 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted/50 hover:text-foreground justify-start"
+          className="h-7 gap-1 rounded-lg px-2 text-xs text-neutral-500 hover:bg-neutral-50 hover:text-neutral-900 justify-start"
           disabled={isMonitoring}
           onClick={onMonitor}
         >
@@ -1654,7 +1684,7 @@ function ActionBar({
               type="button"
               size="sm"
               variant="ghost"
-              className="h-7 gap-1 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted/50 hover:text-muted-foreground justify-start w-full"
+              className="h-7 gap-1 rounded-lg px-2 text-xs text-neutral-500 hover:bg-neutral-50 hover:text-neutral-500 justify-start w-full"
               onClick={() => setLinksOpen((v) => !v)}
             >
               <ExternalLink className="h-3 w-3" />
@@ -1664,18 +1694,18 @@ function ActionBar({
             {linksOpen ? (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setLinksOpen(false)} />
-                <div className="absolute right-0 top-full z-50 mt-1 min-w-[180px] overflow-hidden rounded-lg border border-border bg-card py-1 shadow-2xl">
+                <div className="absolute right-0 top-full z-50 mt-1 min-w-[180px] overflow-hidden rounded-lg border border-neutral-200 bg-white py-1 shadow-2xl">
                   {externalLinks.map((link) => (
                     <a
                       key={link.href}
                       href={link.href}
                       target="_blank"
                       rel="noreferrer"
-                      className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted/50"
+                      className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs text-neutral-500 hover:bg-neutral-50"
                       onClick={() => setLinksOpen(false)}
                     >
                       {link.label}
-                      <ExternalLink className="h-3 w-3 shrink-0 text-muted-foreground" />
+                      <ExternalLink className="h-3 w-3 shrink-0 text-neutral-500" />
                     </a>
                   ))}
                 </div>
@@ -1701,14 +1731,14 @@ function RecommendationBanner({
     <section className={`rounded-xl border p-3 ${recommendation.surface}`}>
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">
             Recomendação preliminar
           </p>
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
             <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${recommendation.badge}`}>
               {recommendation.status}
             </span>
-            <span className="text-xs text-muted-foreground">{recommendation.justification}</span>
+            <span className="text-xs text-neutral-500">{recommendation.justification}</span>
           </div>
         </div>
         <div className="grid gap-1.5 sm:grid-cols-2 lg:min-w-[420px] lg:grid-cols-4">
@@ -1760,9 +1790,9 @@ function ObjectSummaryCard({
   const hasAttentionPoints = businessSummary.attentionPoints.length > 0;
 
   return (
-    <section className="rounded-xl border border-border bg-muted/40 p-4 shadow-sm">
+    <section className="rounded-xl border border-neutral-200 bg-neutral-50 p-4 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500">
           Resumo do objeto
         </p>
         <SourceMetaBadge tone={analysisState.status === "ANALYZED" ? "success" : "warning"}>
@@ -1770,23 +1800,23 @@ function ObjectSummaryCard({
         </SourceMetaBadge>
       </div>
 
-      <p className="mt-2 text-sm leading-6 text-foreground">
+      <p className="mt-2 text-sm leading-6 text-neutral-900">
         {businessSummary.summary}
       </p>
 
       <div className="mt-3 flex flex-wrap gap-1.5">
         {businessSummary.category ? (
-          <span className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-xs font-medium text-muted-foreground">
+          <span className="rounded-full border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-xs font-medium text-neutral-500">
             {businessSummary.category}
           </span>
         ) : null}
         {businessSummary.subtype ? (
-          <span className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-xs font-medium text-muted-foreground">
+          <span className="rounded-full border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-xs font-medium text-neutral-500">
             {businessSummary.subtype}
           </span>
         ) : null}
         {item.modality ? (
-          <span className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-xs font-medium text-muted-foreground">
+          <span className="rounded-full border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-xs font-medium text-neutral-500">
             {item.modality}
           </span>
         ) : null}
@@ -1817,10 +1847,10 @@ function PrimaryInformation({
     <section className="space-y-2">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">
             Informações principais
           </p>
-          <h3 className="text-sm font-semibold text-foreground">
+          <h3 className="text-sm font-semibold text-neutral-900">
             Dados operacionais da licitação
           </h3>
         </div>
@@ -1878,7 +1908,7 @@ function DetailTabs({
   const allRiskAndHabilitation = [...habilitationItems, ...risks];
 
   return (
-    <section className={cn("rounded-xl border border-border bg-muted/40 p-4 shadow-sm", className)}>
+    <section className={cn("rounded-xl border border-neutral-200 bg-neutral-50 p-4 shadow-sm", className)}>
       <Tabs defaultValue="overview" className="space-y-3">
         <TabsList className="h-auto flex-wrap justify-start gap-1 p-1">
           <TabsTrigger value="overview">Resumo</TabsTrigger>
@@ -1899,11 +1929,11 @@ function DetailTabs({
             <OverviewField label="Controle PNCP" value={item.numeroControlePncp} />
             <OverviewField label="Fonte" value={formatOpportunitySource(item.source)} />
           </div>
-          <div className="rounded-xl border border-border bg-muted/50 p-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+          <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">
               Objeto
             </p>
-            <p className="mt-1.5 text-sm leading-6 text-foreground">
+            <p className="mt-1.5 text-sm leading-6 text-neutral-900">
               {getOpportunityObjectDisplay(item).clean || "Objeto não informado no retorno público."}
             </p>
           </div>
@@ -1978,10 +2008,10 @@ function ItemsTable({ items, numeroControlePncp, refreshKey, onRefresh }: { item
 
   if (items.length === 0) {
     return (
-      <div className="rounded-lg border border-border bg-muted/50 px-3 py-8 text-center">
-        <FileText className="mx-auto h-5 w-5 text-muted-foreground" />
-        <p className="mt-2 text-xs font-semibold text-foreground">Nenhum item estruturado</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">
+      <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-8 text-center">
+        <FileText className="mx-auto h-5 w-5 text-neutral-500" />
+        <p className="mt-2 text-xs font-semibold text-neutral-900">Nenhum item estruturado</p>
+        <p className="mt-0.5 text-xs text-neutral-500">
           O PNCP não retornou itens para este processo.
         </p>
       </div>
@@ -1989,9 +2019,9 @@ function ItemsTable({ items, numeroControlePncp, refreshKey, onRefresh }: { item
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
+    <div className="overflow-x-auto rounded-lg border border-neutral-200">
       <table className="min-w-[1000px] text-left text-xs">
-        <thead className="bg-muted/50 text-xs uppercase tracking-[0.06em] text-muted-foreground">
+        <thead className="bg-neutral-50 text-xs uppercase tracking-[0.06em] text-neutral-500">
           <tr>
             <th className="px-2.5 py-2">Item</th>
             <th className="px-2.5 py-2">Descrição</th>
@@ -2005,24 +2035,24 @@ function ItemsTable({ items, numeroControlePncp, refreshKey, onRefresh }: { item
         </thead>
         <tbody key={refreshKey}>
           {items.map((entry, index) => (
-            <tr key={`${entry.itemNumber ?? "na"}-${index}`} className="border-t border-border align-top">
-              <td className="px-2.5 py-2 font-medium text-foreground">
+            <tr key={`${entry.itemNumber ?? "na"}-${index}`} className="border-t border-neutral-200 align-top">
+              <td className="px-2.5 py-2 font-medium text-neutral-900">
                 {entry.itemNumber != null ? String(entry.itemNumber) : "-"}
               </td>
-              <td className="px-2.5 py-2 text-foreground">
+              <td className="px-2.5 py-2 text-neutral-900">
                 <p className="line-clamp-2 max-w-[320px]">
                   {stripHtmlToText(entry.description) || "-"}
                 </p>
                 {entry.additionalInfo ? (
-                  <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
+                  <p className="mt-0.5 line-clamp-2 text-xs text-neutral-500">
                     {stripHtmlToText(entry.additionalInfo)}
                   </p>
                 ) : null}
               </td>
-              <td className="px-2.5 py-2 text-foreground">{formatDecimal(entry.quantity)}</td>
-              <td className="px-2.5 py-2 text-foreground">{entry.unit ?? "-"}</td>
-              <td className="px-2.5 py-2 text-foreground">{formatCurrency(entry.estimatedUnitValue)}</td>
-              <td className="px-2.5 py-2 text-foreground">{formatCurrency(entry.estimatedTotalValue)}</td>
+              <td className="px-2.5 py-2 text-neutral-900">{formatDecimal(entry.quantity)}</td>
+              <td className="px-2.5 py-2 text-neutral-900">{entry.unit ?? "-"}</td>
+              <td className="px-2.5 py-2 text-neutral-900">{formatCurrency(entry.estimatedUnitValue)}</td>
+              <td className="px-2.5 py-2 text-neutral-900">{formatCurrency(entry.estimatedTotalValue)}</td>
               <td className="px-2.5 py-2">
                 {entry.id ? (
                   <ItemCatmatSelector
@@ -2036,7 +2066,7 @@ function ItemsTable({ items, numeroControlePncp, refreshKey, onRefresh }: { item
                     onRecalculate={() => onRefresh?.()}
                   />
                 ) : (
-                  <span className="rounded-full border border-border bg-muted/40 px-1.5 py-0.5 text-xs text-muted-foreground">
+                  <span className="rounded-full border border-neutral-200 bg-neutral-50 px-1.5 py-0.5 text-xs text-neutral-500">
                     {entry.catmatCode ? `CATMAT ${entry.catmatCode}` : entry.catserCode ? `CATSER ${entry.catserCode}` : "Sem código"}
                   </span>
                 )}
@@ -2091,7 +2121,7 @@ function FilesPanel({
         </div>
       ) : null}
       {analysisDocumentBundle?.warnings.length ? (
-        <div className="rounded-lg border border-border bg-muted/50 px-3 py-2 text-xs text-foreground">
+        <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs text-neutral-900">
           {analysisDocumentBundle.warnings[0]}
         </div>
       ) : null}
@@ -2129,14 +2159,14 @@ function FilesPanel({
               const bundleDocument = findBundleDocument(analysisDocumentBundle, document);
 
               return (
-            <div key={document.url} className="rounded-lg border border-border bg-muted/50 p-3">
+            <div key={document.url} className="rounded-lg border border-neutral-200 bg-neutral-50 p-3">
               <div className="flex items-start gap-2.5">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-blue-400/20 bg-primary/10 text-primary">
                   <FileArchive className="h-3.5 w-3.5" />
                 </span>
                 <div className="min-w-0">
-                  <p className="line-clamp-1 text-xs font-semibold text-foreground">{document.title}</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{document.type ?? "Documento oficial"} • PNCP</p>
+                  <p className="line-clamp-1 text-xs font-semibold text-neutral-900">{document.title}</p>
+                  <p className="mt-0.5 text-xs text-neutral-500">{document.type ?? "Documento oficial"} • PNCP</p>
                   <div className="mt-1.5 flex flex-wrap gap-1">
                     {bundleDocument?.usedInAnalysis ? (
                       <SourceMetaBadge tone="success">Analisado</SourceMetaBadge>
@@ -2158,7 +2188,7 @@ function FilesPanel({
                   href={document.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 px-2 py-1 text-xs font-medium text-foreground hover:bg-muted/60"
+                  className="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-neutral-50 px-2 py-1 text-xs font-medium text-neutral-900 hover:bg-neutral-100/60"
                 >
                   <Eye className="h-3 w-3" />
                   Abrir
@@ -2168,14 +2198,14 @@ function FilesPanel({
                   target="_blank"
                   rel="noreferrer"
                   download
-                  className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 px-2 py-1 text-xs font-medium text-foreground hover:bg-muted/60"
+                  className="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-neutral-50 px-2 py-1 text-xs font-medium text-neutral-900 hover:bg-neutral-100/60"
                 >
                   <Download className="h-3 w-3" />
                   Baixar
                 </a>
                 <button
                   type="button"
-                  className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 px-2 py-1 text-xs font-medium text-foreground hover:bg-muted/60 disabled:opacity-55"
+                  className="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-neutral-50 px-2 py-1 text-xs font-medium text-neutral-900 hover:bg-neutral-100/60 disabled:opacity-55"
                   disabled={isImporting}
                   onClick={() => onAnalyzeDocument(document)}
                 >
@@ -2191,16 +2221,16 @@ function FilesPanel({
             <button
               type="button"
               onClick={() => setShowAllDocs(!showAllDocs)}
-              className="w-full text-center text-xs text-primary hover:text-primary py-1.5 rounded-lg hover:bg-muted transition-colors"
+              className="w-full text-center text-xs text-primary hover:text-primary py-1.5 rounded-lg hover:bg-neutral-100 transition-colors"
             >
               {showAllDocs ? "Mostrar menos" : `Mostrar mais ${item.documents.length - 3} documentos`}
             </button>
           ) : null}
         </>
       ) : (
-        <div className="rounded-lg border border-border bg-muted/50 px-3 py-6 text-center">
-          <FileArchive className="mx-auto h-4 w-4 text-muted-foreground" />
-          <p className="mt-1.5 text-xs text-muted-foreground">
+        <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-6 text-center">
+          <FileArchive className="mx-auto h-4 w-4 text-neutral-500" />
+          <p className="mt-1.5 text-xs text-neutral-500">
             Nenhum arquivo público retornado pelo PNCP.
           </p>
         </div>
@@ -2222,18 +2252,18 @@ function ProposalPanel({
 }) {
   return (
     <div className="grid gap-3 xl:grid-cols-[1fr_260px]">
-      <div className="rounded-xl border border-border bg-muted/50 p-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+      <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3">
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">
           Dados que serão usados
         </p>
-        <div className="mt-2 grid gap-1.5 text-xs text-muted-foreground md:grid-cols-2">
-          <p><span className="font-semibold text-foreground">Licitação:</span> {formatRadarEditalTitle(item)}</p>
-          <p><span className="font-semibold text-foreground">Modalidade:</span> {item.modality ?? item.publicBiddingModality ?? "Não informada"}</p>
-          <p><span className="font-semibold text-foreground">Órgão:</span> {item.agency}</p>
-          <p><span className="font-semibold text-foreground">Valor:</span> {formatCurrency(item.estimatedValue)}</p>
-          <p className="md:col-span-2"><span className="font-semibold text-foreground">Objeto:</span> {getOpportunityObjectDisplay(item).clean || "Objeto não informado."}</p>
-          <p><span className="font-semibold text-foreground">Itens:</span> {formatInteger(items.length)}</p>
-          <p><span className="font-semibold text-foreground">Base:</span> PNCP e dados salvos</p>
+        <div className="mt-2 grid gap-1.5 text-xs text-neutral-500 md:grid-cols-2">
+          <p><span className="font-semibold text-neutral-900">Licitação:</span> {formatRadarEditalTitle(item)}</p>
+          <p><span className="font-semibold text-neutral-900">Modalidade:</span> {item.modality ?? item.publicBiddingModality ?? "Não informada"}</p>
+          <p><span className="font-semibold text-neutral-900">Órgão:</span> {item.agency}</p>
+          <p><span className="font-semibold text-neutral-900">Valor:</span> {formatCurrency(item.estimatedValue)}</p>
+          <p className="md:col-span-2"><span className="font-semibold text-neutral-900">Objeto:</span> {getOpportunityObjectDisplay(item).clean || "Objeto não informado."}</p>
+          <p><span className="font-semibold text-neutral-900">Itens:</span> {formatInteger(items.length)}</p>
+          <p><span className="font-semibold text-neutral-900">Base:</span> PNCP e dados salvos</p>
         </div>
       </div>
       <div className="rounded-xl border border-blue-400/20 bg-blue-400/[0.06] p-3">
@@ -2266,22 +2296,22 @@ function ProposalPanel({
 
 function CompactSignal({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-border bg-muted/50 px-2.5 py-2">
-      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+    <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 py-2">
+      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-neutral-500">
         {label}
       </p>
-      <p className="mt-0.5 line-clamp-1 text-xs font-semibold text-foreground">{value}</p>
+      <p className="mt-0.5 line-clamp-1 text-xs font-semibold text-neutral-900">{value}</p>
     </div>
   );
 }
 
 function ObjectAttribute({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-border bg-muted/50 p-3">
-      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+    <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-3">
+      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">
         {label}
       </p>
-      <p className="mt-1 text-xs font-semibold leading-5 text-foreground">{value}</p>
+      <p className="mt-1 text-xs font-semibold leading-5 text-neutral-900">{value}</p>
     </div>
   );
 }
@@ -2298,8 +2328,8 @@ function PanelMessage({
   return (
     <div className="flex min-h-[120px] flex-col items-center justify-center gap-1.5 text-center">
       {icon}
-      <p className="text-xs font-semibold text-foreground">{title}</p>
-      <p className="max-w-md text-xs leading-5 text-muted-foreground">{text}</p>
+      <p className="text-xs font-semibold text-neutral-900">{title}</p>
+      <p className="max-w-md text-xs leading-5 text-neutral-500">{text}</p>
     </div>
   );
 }
@@ -2308,11 +2338,11 @@ function SimpleMarkdown({ text }: { text: string }) {
   const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 
   return (
-    <div className="space-y-1.5 text-xs leading-5 text-muted-foreground">
+    <div className="space-y-1.5 text-xs leading-5 text-neutral-500">
       {lines.map((line, index) => {
         if (line.startsWith("### ")) {
           return (
-            <p key={`${line}-${index}`} className="pt-1 text-xs font-semibold text-foreground">
+            <p key={`${line}-${index}`} className="pt-1 text-xs font-semibold text-neutral-900">
               {line.replace(/^###\s+/, "")}
             </p>
           );
@@ -2320,7 +2350,7 @@ function SimpleMarkdown({ text }: { text: string }) {
 
         if (line.startsWith("- ") || line.startsWith("* ")) {
           return (
-            <p key={`${line}-${index}`} className="pl-2.5 text-muted-foreground">
+            <p key={`${line}-${index}`} className="pl-2.5 text-neutral-500">
               <span className="mr-1.5 text-primary">•</span>
               {line.replace(/^[-*]\s+/, "")}
             </p>
@@ -2335,11 +2365,11 @@ function SimpleMarkdown({ text }: { text: string }) {
 
 function OverviewField({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-border bg-muted/50 px-2.5 py-2">
-      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+    <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 py-2">
+      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">
         {label}
       </p>
-      <p className="mt-1 line-clamp-2 break-words text-sm font-medium text-foreground">{value}</p>
+      <p className="mt-1 line-clamp-2 break-words text-sm font-medium text-neutral-900">{value}</p>
     </div>
   );
 }
@@ -2347,8 +2377,8 @@ function OverviewField({ label, value }: { label: string; value: string }) {
 function SectionHeader({ title, description }: { title: string; description: string }) {
   return (
     <div>
-      <p className="text-sm font-semibold text-foreground">{title}</p>
-      <p className="mt-0.5 text-xs leading-5 text-muted-foreground">{description}</p>
+      <p className="text-sm font-semibold text-neutral-900">{title}</p>
+      <p className="mt-0.5 text-xs leading-5 text-neutral-500">{description}</p>
     </div>
   );
 }
@@ -2365,9 +2395,9 @@ function EmptyAnalysisPrompt({
   onAction: () => void;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-muted/50 p-4 text-center">
+    <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4 text-center">
       <Sparkles className="mx-auto h-4 w-4 text-primary" />
-      <p className="mt-1.5 text-xs font-semibold text-foreground">{title}</p>
+      <p className="mt-1.5 text-xs font-semibold text-neutral-900">{title}</p>
       <Button
         type="button"
         size="sm"
@@ -2391,14 +2421,14 @@ function RiskOrRequirementCard({ title, detail, level }: AdvisoryEntry) {
         : "border-emerald-200 bg-emerald-50 text-emerald-700";
 
   return (
-    <div className="rounded-lg border border-border bg-muted/50 p-3">
+    <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-3">
       <div className="flex items-start justify-between gap-2">
-        <p className="text-xs font-semibold text-foreground">{title}</p>
+        <p className="text-xs font-semibold text-neutral-900">{title}</p>
         <span className={`shrink-0 rounded-full border px-1.5 py-0.5 text-xs font-semibold uppercase ${tone}`}>
           {level}
         </span>
       </div>
-      <p className="mt-1 text-xs leading-5 text-muted-foreground">{detail}</p>
+      <p className="mt-1 text-xs leading-5 text-neutral-500">{detail}</p>
     </div>
   );
 }
@@ -2415,14 +2445,14 @@ function MiniMeta({
   highlight?: boolean;
 }) {
   return (
-    <div className="rounded-lg border border-border bg-muted/50 px-2.5 py-2">
+    <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 py-2">
       <div className="flex items-center gap-1.5">
-        <Icon className={highlight ? "h-3 w-3 text-emerald-600" : "h-3 w-3 text-muted-foreground"} />
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        <Icon className={highlight ? "h-3 w-3 text-emerald-600" : "h-3 w-3 text-neutral-500"} />
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">
         {label}
         </p>
       </div>
-      <p className={highlight ? "mt-1 line-clamp-1 break-all text-sm font-semibold text-emerald-600" : "mt-1 line-clamp-1 break-all text-sm text-foreground"}>
+      <p className={highlight ? "mt-1 line-clamp-1 break-all text-sm font-semibold text-emerald-600" : "mt-1 line-clamp-1 break-all text-sm text-neutral-900"}>
         {value}
       </p>
     </div>
@@ -2443,7 +2473,7 @@ function SourceMetaBadge({
         ? "border-amber-200 bg-amber-50 text-amber-700"
         : tone === "danger"
           ? "border-rose-300/40 bg-rose-300/10 text-destructive"
-          : "border-border bg-muted/40 text-muted-foreground";
+          : "border-neutral-200 bg-neutral-50 text-neutral-500";
 
   return (
     <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${toneClass}`}>

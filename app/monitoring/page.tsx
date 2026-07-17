@@ -19,15 +19,15 @@ const MonitoringCommandCenter = dynamicImport(
     loading: () => (
       <WorkspacePage>
         <div className="space-y-4">
-          <div className="h-20 animate-pulse rounded-2xl border border-border bg-card" />
+          <div className="h-20 animate-pulse rounded-2xl border border-neutral-200 bg-white" />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="h-24 animate-pulse rounded-xl border border-border bg-card" />
+              <div key={i} className="h-24 animate-pulse rounded-xl border border-neutral-200 bg-white" />
             ))}
           </div>
           <div className="grid gap-4 lg:grid-cols-3">
             {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="h-48 animate-pulse rounded-xl border border-border bg-card" />
+              <div key={i} className="h-48 animate-pulse rounded-xl border border-neutral-200 bg-white" />
             ))}
           </div>
         </div>
@@ -71,14 +71,14 @@ export default async function MonitoringPage() {
         >
           <div className="subtle-card border-dashed px-5 py-5">
             <div className="flex items-start gap-3">
-              <span className="icon-tile border-border/80 bg-card text-muted-foreground">
+              <span className="icon-tile border-neutral-200/80 bg-white text-neutral-500">
                 <Lock className="h-4 w-4" />
               </span>
               <div>
-                <p className="text-sm font-semibold text-foreground">
+                <p className="text-sm font-semibold text-neutral-900">
                   Central de monitoramento indisponivel no plano atual
                 </p>
-                <p className="mt-1 text-sm text-muted-foreground">
+                <p className="mt-1 text-sm text-neutral-500">
                   Faca upgrade para liberar o monitoramento de mensagens, alertas operacionais e entrega por canais externos.
                 </p>
                 <Button asChild size="sm" className="mt-3">

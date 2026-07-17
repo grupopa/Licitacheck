@@ -162,21 +162,21 @@ export function CopilotoChat() {
   }
 
   return (
-    <div className="fixed bottom-6 right-6 z-[1000] flex h-[32rem] max-h-[80vh] w-[24rem] max-w-[calc(100vw-3rem)] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
+    <div className="fixed bottom-6 right-6 z-[1000] flex h-[32rem] max-h-[80vh] w-[24rem] max-w-[calc(100vw-3rem)] flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xl">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-border bg-primary/5 px-4 py-3">
+      <div className="flex items-center justify-between border-b border-neutral-200 bg-primary/5 px-4 py-3">
         <div className="flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
             <Bot className="h-5 w-5 text-primary" />
           </div>
           <div>
-            <p className="text-sm font-semibold text-foreground">AI Lab</p>
-            <p className="text-xs text-muted-foreground">Assistente de licitações</p>
+            <p className="text-sm font-semibold text-neutral-900">AI Lab</p>
+            <p className="text-xs text-neutral-500">Assistente de licitações</p>
           </div>
         </div>
         <button
           onClick={() => setOpen(false)}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-neutral-500 hover:bg-neutral-50 hover:text-neutral-900"
           aria-label="Fechar AI Lab"
         >
           <X className="h-4 w-4" />
@@ -188,7 +188,7 @@ export function CopilotoChat() {
         {messages.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
             <Sparkles className="h-8 w-8 text-primary/40" />
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-neutral-500">
               Olá! Sou seu assistente AI Lab.
               <br />
               Pergunte qualquer coisa sobre suas oportunidades.
@@ -198,7 +198,7 @@ export function CopilotoChat() {
                 <button
                   key={q}
                   onClick={() => void sendMessage(q)}
-                  className="rounded-full border border-border bg-muted/30 px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                  className="rounded-full border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs text-neutral-500 hover:bg-neutral-100/60 hover:text-neutral-900"
                 >
                   {q}
                 </button>
@@ -225,7 +225,7 @@ export function CopilotoChat() {
                     "max-w-[80%] rounded-2xl px-3 py-2",
                     msg.role === "user"
                       ? "bg-primary text-primary-foreground"
-                      : "bg-muted"
+                      : "bg-neutral-100"
                   )}
                 >
                   {msg.role === "assistant" ? (
@@ -237,7 +237,7 @@ export function CopilotoChat() {
               </div>
             ))}
             {loading && (
-              <div className="flex items-center gap-2 text-muted-foreground">
+              <div className="flex items-center gap-2 text-neutral-500">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 <span className="text-xs">Processando...</span>
               </div>
@@ -252,7 +252,7 @@ export function CopilotoChat() {
       </div>
 
       {/* Input */}
-      <div className="border-t border-border p-3">
+      <div className="border-t border-neutral-200 p-3">
         <div className="flex items-end gap-2">
           <Textarea
             value={draft}

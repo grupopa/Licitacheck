@@ -42,11 +42,11 @@ export function WorkspaceHeader({
               {eyebrow}
             </p>
           ) : null}
-          <h1 className="mt-2 font-semibold tracking-tight text-foreground">
+          <h1 className="mt-2 font-semibold tracking-tight text-neutral-900">
             {title}
           </h1>
           {description ? (
-            <p className="mt-2 max-w-3xl text-sm leading-7 text-muted-foreground">
+            <p className="mt-2 max-w-3xl text-sm leading-7 text-neutral-500">
               {description}
             </p>
           ) : null}
@@ -69,7 +69,7 @@ export function MetricCard({
   tone?: "neutral" | "success" | "warning" | "danger" | "info";
 }) {
   const toneClasses: Record<string, string> = {
-    neutral: "text-foreground",
+    neutral: "text-neutral-900",
     success: "text-success",
     warning: "text-warning-foreground",
     danger: "text-destructive",
@@ -77,12 +77,12 @@ export function MetricCard({
   };
 
   return (
-    <div className="rounded-xl border border-border bg-card px-5 py-4 shadow-sm">
+    <div className="rounded-xl border border-neutral-200 bg-white px-5 py-4 shadow-sm">
       <p className="panel-label">
         {label}
       </p>
       <p className={cn("mt-2 text-3xl font-semibold tracking-tight", toneClasses[tone])}>{value}</p>
-      {hint ? <p className="mt-2 text-sm leading-6 text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="mt-2 text-sm leading-6 text-neutral-500">{hint}</p> : null}
     </div>
   );
 }
@@ -104,8 +104,8 @@ export function SectionCard({
     <section className={cn("content-card", className)}>
       <header className="content-card-header">
         <div>
-          <h2 className="text-lg font-semibold text-foreground">{title}</h2>
-          {subtitle ? <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p> : null}
+          <h2 className="text-lg font-semibold text-neutral-900">{title}</h2>
+          {subtitle ? <p className="mt-1 text-sm text-neutral-500">{subtitle}</p> : null}
         </div>
         {actions ? <div className="flex shrink-0 flex-wrap gap-2">{actions}</div> : null}
       </header>
@@ -139,7 +139,7 @@ export function RiskIndicator({
     },
     NEUTRAL: {
       text: label ?? "Sem classificação",
-      className: "border-border bg-muted/40 text-muted-foreground",
+      className: "border-neutral-200 bg-neutral-50 text-neutral-500",
       icon: MinusCircle
     }
   } as const;
@@ -161,9 +161,9 @@ export function RiskIndicator({
 
 export function AdminMetricCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-border bg-card px-4 py-4 shadow-sm">
-      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</p>
-      <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground">{value}</p>
+    <div className="rounded-xl border border-neutral-200 bg-white px-4 py-4 shadow-sm">
+      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">{label}</p>
+      <p className="mt-2 text-2xl font-semibold tracking-tight text-neutral-900">{value}</p>
     </div>
   );
 }

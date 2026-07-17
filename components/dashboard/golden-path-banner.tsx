@@ -196,10 +196,10 @@ export function GoldenPathBanner({
                   {cfg.label}
                 </span>
               </div>
-              <p className="mt-1.5 text-sm font-semibold text-foreground">
+              <p className="mt-1.5 text-sm font-semibold text-neutral-900">
                 {nextAction.label}
               </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
+              <p className="mt-0.5 text-xs text-neutral-500">
                 {nextAction.description}
               </p>
             </div>
@@ -221,11 +221,11 @@ export function GoldenPathBanner({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-border/50 bg-gradient-to-r from-slate-950 to-slate-900 px-5 py-4",
+        "rounded-2xl border border-neutral-200/50 bg-gradient-to-r from-slate-950 to-slate-900 px-5 py-4",
         className
       )}
     >
-      <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">
+      <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-neutral-500">
         Seu fluxo de trabalho
       </p>
 
@@ -261,7 +261,7 @@ export function GoldenPathBanner({
                     "h-4 w-4",
                     isActive && "text-blue-400",
                     isPast && "text-emerald-400/60",
-                    isFuture && "text-muted-foreground/40"
+                    isFuture && "text-neutral-500/40"
                   )}
                 />
                 <span
@@ -269,7 +269,7 @@ export function GoldenPathBanner({
                     "text-xs font-semibold leading-tight",
                     isActive && "text-blue-300",
                     isPast && "text-emerald-300/60",
-                    isFuture && "text-muted-foreground/40"
+                    isFuture && "text-neutral-500/40"
                   )}
                 >
                   {s.shortLabel}
@@ -280,7 +280,7 @@ export function GoldenPathBanner({
                       "rounded-full px-1.5 py-0.5 text-xs font-bold",
                       isActive
                         ? "bg-blue-500/20 text-blue-300"
-                        : "bg-white/10 text-muted-foreground"
+                        : "bg-white/10 text-neutral-500"
                     )}
                   >
                     {count}
@@ -329,7 +329,7 @@ export function GoldenPathBanner({
                 "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-all",
                 isActive
                   ? "border-blue-500/40 bg-blue-500/10 text-blue-300"
-                  : "border-white/10 bg-white/5 text-muted-foreground hover:border-white/20"
+                  : "border-white/10 bg-white/5 text-neutral-500 hover:border-white/20"
               )}
             >
               <Icon className="h-3 w-3" />

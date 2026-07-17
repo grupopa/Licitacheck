@@ -55,14 +55,14 @@ export function UserAccountMenu({
 
         <DropdownMenuItem asChild>
           <Link href={"/account" as Route}>
-            <UserRound className="h-4 w-4 text-muted-foreground" />
+            <UserRound className="h-4 w-4 text-neutral-500" />
             Meu perfil
           </Link>
         </DropdownMenuItem>
 
         <DropdownMenuItem asChild>
           <Link href={"/notifications" as Route}>
-            <Bell className="h-4 w-4 text-muted-foreground" />
+            <Bell className="h-4 w-4 text-neutral-500" />
             Notificações
           </Link>
         </DropdownMenuItem>
@@ -70,7 +70,7 @@ export function UserAccountMenu({
         {isAdmin && (
           <DropdownMenuItem asChild>
             <Link href={"/admin" as Route}>
-              <ShieldCheck className="h-4 w-4 text-muted-foreground" />
+              <ShieldCheck className="h-4 w-4 text-neutral-500" />
               Painel admin
             </Link>
           </DropdownMenuItem>

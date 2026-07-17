@@ -14,8 +14,8 @@ export default async function AdminUsersPage() {
     <section className="admin-page">
       <div className="admin-header-panel">
         <p className="panel-label">Gestão de ciclo de vida</p>
-        <h1 className="mt-2 text-2xl font-semibold text-foreground">Usuários</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <h1 className="mt-2 text-2xl font-semibold text-neutral-900">Usuários</h1>
+        <p className="mt-2 text-sm text-neutral-500">
           Controle completo de acesso, segurança e monetização por usuário.
         </p>
       </div>

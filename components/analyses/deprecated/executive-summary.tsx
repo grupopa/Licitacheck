@@ -120,7 +120,7 @@ function ScoreDisplay({ score }: { score: number }) {
 
   return (
     <div className="flex items-center gap-3">
-      <div className="flex-1 overflow-hidden rounded-full bg-muted/50">
+      <div className="flex-1 overflow-hidden rounded-full bg-neutral-50">
         <div
           className={cn("h-2 rounded-full transition-all duration-700", scoreBarClass)}
           style={{ width: `${pct}%` }}
@@ -164,7 +164,7 @@ function PointsList({
           >
             {type === "positive" ? "✓" : "!"}
           </span>
-          <span className="text-sm leading-relaxed text-foreground">{point}</span>
+          <span className="text-sm leading-relaxed text-neutral-900">{point}</span>
         </div>
       ))}
     </div>
@@ -199,7 +199,7 @@ function NextSteps({ decision }: { decision: ExecutiveSummaryDecision }) {
           <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
             {i + 1}
           </span>
-          <span className="text-sm leading-relaxed text-foreground">{step}</span>
+          <span className="text-sm leading-relaxed text-neutral-900">{step}</span>
         </div>
       ))}
     </div>
@@ -264,14 +264,14 @@ export function ExecutiveSummary({
 
       <div
         className={cn(
-          "exec-summary-root relative overflow-hidden rounded-3xl border border-border bg-card shadow-[0_8px_30px_-10px_rgba(15,23,42,0.5)]",
+          "exec-summary-root relative overflow-hidden rounded-3xl border border-neutral-200 bg-white shadow-[0_8px_30px_-10px_rgba(15,23,42,0.5)]",
           className
         )}
       >
         {/* ── Header ── */}
         <div
           className={cn(
-            "flex flex-col gap-4 border-b border-border px-6 py-5 sm:flex-row sm:items-start sm:justify-between",
+            "flex flex-col gap-4 border-b border-neutral-200 px-6 py-5 sm:flex-row sm:items-start sm:justify-between",
             config.headerClass
           )}
         >
@@ -285,10 +285,10 @@ export function ExecutiveSummary({
               <Icon className={cn("h-5 w-5", config.iconClass)} />
             </div>
             <div>
-              <h2 className="text-base font-bold leading-tight text-foreground">
+              <h2 className="text-base font-bold leading-tight text-neutral-900">
                 {decisionLabel ?? config.label}
               </h2>
-              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-500">
                 {opportunityNumber && <span>Processo: {opportunityNumber}</span>}
                 {agency && <span>Orgão: {agency}</span>}
                 {estimatedValue && <span>Valor: {estimatedValue}</span>}
@@ -299,7 +299,7 @@ export function ExecutiveSummary({
           {/* Score */}
           <div className="w-full sm:max-w-xs">
             <div className="mb-1.5 flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+              <span className="text-xs font-semibold uppercase tracking-[0.1em] text-neutral-500">
                 Score LicitaCheck
               </span>
               <ScoreDisplay score={score} />
@@ -338,7 +338,7 @@ export function ExecutiveSummary({
               )}
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-neutral-500">
               Analise a oportunidade para ver os detalhes do relatório executivo.
             </p>
           )}
@@ -358,7 +358,7 @@ export function ExecutiveSummary({
           <div className="mt-6 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3">
             <div className="flex items-start gap-2">
               <AlertOctagon className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-              <p className="text-xs leading-relaxed text-muted-foreground">
+              <p className="text-xs leading-relaxed text-neutral-500">
                 <strong className="text-amber-600">Isenção de responsabilidade:</strong> Este
                 relatório é informativo e não substitui a leitura completa do edital. Todas as
                 informações devem ser validadas no documento oficial antes de qualquer decisão.
@@ -368,12 +368,12 @@ export function ExecutiveSummary({
         </div>
 
         {/* ── Footer Actions ── */}
-        <div className="exec-summary-no-print flex flex-col gap-2 border-t border-border px-6 py-4 sm:flex-row">
+        <div className="exec-summary-no-print flex flex-col gap-2 border-t border-neutral-200 px-6 py-4 sm:flex-row">
           {onViewFullAnalysis && (
             <button
               type="button"
               onClick={onViewFullAnalysis}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-muted/50 px-4 py-2.5 text-sm font-semibold text-foreground transition hover:bg-white/10"
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-2.5 text-sm font-semibold text-neutral-900 transition hover:bg-white/10"
             >
               <FileText className="h-4 w-4" />
               Ver análise completa
@@ -382,7 +382,7 @@ export function ExecutiveSummary({
           <button
             type="button"
             onClick={handleExportPdf}
-            className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-muted/50 px-4 py-2.5 text-sm font-semibold text-foreground transition hover:bg-white/10"
+            className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-2.5 text-sm font-semibold text-neutral-900 transition hover:bg-white/10"
           >
             <Download className="h-4 w-4" />
             Exportar PDF
@@ -391,7 +391,7 @@ export function ExecutiveSummary({
             <button
               type="button"
               onClick={onBack}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-muted/50 px-4 py-2.5 text-sm font-semibold text-foreground transition hover:bg-white/10 sm:flex-none"
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-2.5 text-sm font-semibold text-neutral-900 transition hover:bg-white/10 sm:flex-none"
             >
               <ArrowLeft className="h-4 w-4" />
               Voltar
@@ -401,17 +401,17 @@ export function ExecutiveSummary({
 
         {/* ── Print-only branding ── */}
         <div
-          className="exec-summary-print-only hidden border-t border-border px-6 py-3"
+          className="exec-summary-print-only hidden border-t border-neutral-200 px-6 py-3"
           style={{ display: "none" }}
         >
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
+          <div className="flex items-center justify-between text-xs text-neutral-500">
             <span className="font-bold uppercase tracking-widest text-primary">
               LicitaCheck — Relatório Executivo
             </span>
             <span>{today}</span>
           </div>
           {opportunityTitle && (
-            <p className="mt-1 text-sm font-semibold text-foreground">{opportunityTitle}</p>
+            <p className="mt-1 text-sm font-semibold text-neutral-900">{opportunityTitle}</p>
           )}
         </div>
       </div>

@@ -33,7 +33,7 @@ export function RadarOpportunityModal({ controlNumber, onClose }: RadarOpportuni
         />
         <DialogPrimitive.Content
           className={cn(
-            "fixed left-[50%] top-[50%] z-[81] flex max-h-[92vh] w-full max-w-4xl translate-x-[-50%] translate-y-[-50%] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl",
+            "fixed left-[50%] top-[50%] z-[81] flex max-h-[92vh] w-full max-w-4xl translate-x-[-50%] translate-y-[-50%] flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xl",
             "data-[state=open]:animate-fade-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0"
           )}
           onOpenAutoFocus={(event) => {

@@ -150,33 +150,33 @@ export function NotificationPopupHost() {
 
   return (
     <div className="fixed bottom-4 right-4 z-[95] w-[calc(100vw-2rem)] max-w-sm print:hidden">
-      <div className="overflow-hidden rounded-2xl border border-primary/20 bg-card shadow-2xl">
+      <div className="overflow-hidden rounded-2xl border border-primary/20 bg-white shadow-2xl">
         <div className="flex items-start gap-3 p-4">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10">
             <BellRing className="h-4 w-4 text-primary" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500">
               Análise concluída
             </p>
-            <p className="mt-0.5 text-sm font-semibold text-foreground">
+            <p className="mt-0.5 text-sm font-semibold text-neutral-900">
               Análise pronta
             </p>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">
+            <p className="mt-1 text-xs leading-5 text-neutral-500">
               A análise completa do edital está disponível para consulta.
             </p>
           </div>
           <button
             type="button"
             aria-label="Fechar"
-            className="shrink-0 rounded-lg p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="shrink-0 rounded-lg p-1 text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900"
             onClick={() => dismissReadyPopupBatch(activePopup.id)}
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex gap-2 border-t border-border px-4 py-3">
+        <div className="flex gap-2 border-t border-neutral-200 px-4 py-3">
           <Button type="button" variant="outline" size="sm" className="flex-1" onClick={() => dismissReadyPopupBatch(activePopup.id)}>
             Agora não
           </Button>

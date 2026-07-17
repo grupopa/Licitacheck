@@ -21,11 +21,11 @@ export const dynamic = "force-dynamic";
 // TODO: Recriar OpportunityBidAutomationStatus e OpportunityBiddingModule
 
 function BidAutomationPlaceholder() {
-  return <div className="h-28 animate-pulse rounded-2xl border border-border bg-card" />;
+  return <div className="h-28 animate-pulse rounded-2xl border border-neutral-200 bg-white" />;
 }
 
 function BiddingModulePlaceholder() {
-  return <div className="h-64 animate-pulse rounded-2xl border border-border bg-card" />;
+  return <div className="h-64 animate-pulse rounded-2xl border border-neutral-200 bg-white" />;
 }
 
 export default async function OpportunityBiddingPage() {
@@ -50,16 +50,16 @@ export default async function OpportunityBiddingPage() {
           title="Módulo bloqueado no plano atual"
           subtitle={`Disponível a partir do plano ${bidRequirement.requiredPlanLabel}.`}
         >
-          <div className="rounded-xl border border-dashed border-border bg-background px-5 py-5">
+          <div className="rounded-xl border border-dashed border-neutral-200 bg-neutral-50 px-5 py-5">
             <div className="flex items-start gap-3">
-              <span className="rounded-lg border border-border bg-card p-2 text-muted-foreground">
+              <span className="rounded-lg border border-neutral-200 bg-white p-2 text-neutral-500">
                 <Lock className="h-4 w-4" />
               </span>
               <div>
-                <p className="text-sm font-semibold text-foreground">
+                <p className="text-sm font-semibold text-neutral-900">
                   Automação de lances indisponível no plano atual
                 </p>
-                <p className="mt-1 text-sm text-muted-foreground">
+                <p className="mt-1 text-sm text-neutral-500">
                   Faça upgrade para liberar simulação automática, configuração de estratégia e modo live
                   com guardrails.
                 </p>

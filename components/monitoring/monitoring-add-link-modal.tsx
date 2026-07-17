@@ -98,11 +98,11 @@ export function AddMonitoredLinkModal({ open, onClose, onSuccess }: Props) {
       <div className="absolute inset-0 bg-black/50" onClick={handleClose} />
 
       {/* Modal */}
-      <div className="relative w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-xl">
+      <div className="relative w-full max-w-md rounded-xl border border-neutral-200 bg-white p-6 shadow-xl">
         {/* Close button */}
         <button
           onClick={handleClose}
-          className="absolute right-4 top-4 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="absolute right-4 top-4 rounded-md p-1 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
         >
           <X className="h-4 w-4" />
         </button>
@@ -113,8 +113,8 @@ export function AddMonitoredLinkModal({ open, onClose, onSuccess }: Props) {
             <Link2 className="h-5 w-5 text-primary" />
           </div>
           <div>
-            <h2 className="text-lg font-semibold text-foreground">Adicionar link</h2>
-            <p className="text-xs text-muted-foreground">
+            <h2 className="text-lg font-semibold text-neutral-900">Adicionar link</h2>
+            <p className="text-xs text-neutral-500">
               Cadastre um link de sessao BLL ou BNC para monitoramento.
             </p>
           </div>
@@ -132,7 +132,7 @@ export function AddMonitoredLinkModal({ open, onClose, onSuccess }: Props) {
                 className={`flex-1 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
                   portal === "bll"
                     ? "border-primary bg-primary/5 text-primary"
-                    : "border-border text-muted-foreground hover:bg-muted"
+                    : "border-neutral-200 text-neutral-500 hover:bg-neutral-100"
                 }`}
               >
                 BLL Compras
@@ -143,7 +143,7 @@ export function AddMonitoredLinkModal({ open, onClose, onSuccess }: Props) {
                 className={`flex-1 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
                   portal === "bnc"
                     ? "border-primary bg-primary/5 text-primary"
-                    : "border-border text-muted-foreground hover:bg-muted"
+                    : "border-neutral-200 text-neutral-500 hover:bg-neutral-100"
                 }`}
               >
                 BNC Compras
@@ -165,7 +165,7 @@ export function AddMonitoredLinkModal({ open, onClose, onSuccess }: Props) {
               className="mt-1.5"
               required
             />
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-xs text-neutral-500">
               Cole a URL completa da pagina de mensagens da licitacao.
             </p>
           </div>
@@ -209,8 +209,8 @@ export function AddMonitoredLinkModal({ open, onClose, onSuccess }: Props) {
           )}
 
           {/* Info */}
-          <div className="rounded-lg border border-border bg-muted/30 px-3 py-2">
-            <p className="text-xs text-muted-foreground">
+          <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2">
+            <p className="text-xs text-neutral-500">
               Apos salvar, o link sera enviado ao monitor local na proxima sincronizacao.
               O status mudara para &ldquo;Monitorando&rdquo; quando o monitor confirmar o recebimento.
             </p>

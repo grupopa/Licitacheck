@@ -389,12 +389,12 @@ export function OpportunityPipelineBoard({
   // ─── Render ────────────────────────────────────────────────────────────────────
 
   return (
-    <div className="min-h-full bg-background px-4 pb-6 pt-6 text-foreground sm:px-6">
+    <div className="min-h-full bg-neutral-50/50 px-4 pb-6 pt-6 text-neutral-900 sm:px-6">
       {/* Toast */}
       {toast && (
         <div
           className={cn(
-            "fixed bottom-4 right-4 z-[100] rounded-lg border px-4 py-3 shadow-lg",
+            "fixed bottom-4 right-4 z-[100] rounded-2xl border px-4 py-3 shadow-xl",
             toast.type === "success" && "border-emerald-200 bg-emerald-50 text-emerald-700",
             toast.type === "error" && "border-rose-200 bg-rose-50 text-rose-700",
             toast.type === "info" && "border-blue-200 bg-blue-50 text-blue-700"
@@ -408,40 +408,40 @@ export function OpportunityPipelineBoard({
       <div className="mx-auto w-full">
         <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-xl font-semibold tracking-tight text-foreground">
+            <h1 className="text-xl font-bold tracking-tight text-neutral-900">
               Minhas Licitações
             </h1>
           </div>
 
           <div className="flex items-center gap-2">
             <label className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Buscar licitações..."
-                className="h-9 w-[240px] rounded-lg border border-border bg-background pl-9 pr-3 text-sm outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-primary/20"
+                className="h-9 w-[240px] rounded-xl border border-neutral-200 bg-white pl-9 pr-3 text-sm outline-none placeholder:text-neutral-400 transition-all focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => setQuery("")}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
               )}
             </label>
 
-            <div className="flex items-center rounded-lg border border-border">
+            <div className="flex items-center rounded-xl border border-neutral-200 bg-white">
               <button
                 type="button"
                 onClick={() => setViewMode("board")}
                 className={cn(
-                  "flex h-9 w-9 items-center justify-center rounded-l-lg transition-colors",
+                  "flex h-9 w-9 items-center justify-center rounded-l-xl transition-all duration-200",
                   viewMode === "board"
-                    ? "bg-muted text-foreground"
-                    : "text-muted-foreground hover:text-foreground"
+                    ? "bg-blue-50 text-blue-600"
+                    : "text-neutral-400 hover:text-neutral-700"
                 )}
                 aria-label="Visualização em board"
               >
@@ -451,10 +451,10 @@ export function OpportunityPipelineBoard({
                 type="button"
                 onClick={() => setViewMode("list")}
                 className={cn(
-                  "flex h-9 w-9 items-center justify-center rounded-r-lg transition-colors",
+                  "flex h-9 w-9 items-center justify-center rounded-r-xl transition-all duration-200",
                   viewMode === "list"
-                    ? "bg-muted text-foreground"
-                    : "text-muted-foreground hover:text-foreground"
+                    ? "bg-blue-50 text-blue-600"
+                    : "text-neutral-400 hover:text-neutral-700"
                 )}
                 aria-label="Visualização em lista"
               >
@@ -489,10 +489,10 @@ export function OpportunityPipelineBoard({
               return (
                 <div key={stage.id} className="mb-5">
                   <div className={cn("mb-2 flex items-center gap-2 border-t-2 pt-2", stage.accent)}>
-                    <span className="text-sm font-medium text-foreground">
+                    <span className="text-sm font-medium text-neutral-900">
                       {stage.title}
                     </span>
-                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                    <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-500">
                       {stageItems.length}
                     </span>
                   </div>
@@ -578,8 +578,8 @@ function BoardColumn({
   return (
     <div
       className={cn(
-        "flex min-w-0 flex-col rounded-lg border border-border bg-muted/30 transition-colors",
-        dragOver && "border-primary/40 bg-primary/5"
+        "flex min-w-0 flex-col rounded-2xl border border-neutral-200 bg-white/60 transition-all duration-200",
+        dragOver && "border-blue-300 bg-blue-50/50 shadow-md"
       )}
       onDragOver={(e) => {
         e.preventDefault();
@@ -596,8 +596,8 @@ function BoardColumn({
       {/* Column Header */}
       <div className={cn("border-t-2 px-3 pb-2 pt-3", stage.accent)}>
         <div className="flex items-center justify-between">
-          <span className="text-sm font-medium text-foreground">{stage.title}</span>
-          <span className="rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums text-muted-foreground">
+          <span className="text-sm font-semibold text-neutral-800">{stage.title}</span>
+          <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-neutral-500">
             {items.length}
           </span>
         </div>
@@ -606,7 +606,7 @@ function BoardColumn({
       {/* Cards */}
       <div className="flex flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2" style={{ maxHeight: "calc(100vh - 200px)" }}>
         {items.length === 0 ? (
-          <p className="py-8 text-center text-xs text-muted-foreground">
+          <p className="py-8 text-center text-xs text-neutral-400">
             Nenhuma licitação
           </p>
         ) : (
@@ -653,36 +653,36 @@ function BoardCard({
       }}
       onClick={onClick}
       className={cn(
-        "group cursor-pointer rounded-lg border border-border bg-background p-3 shadow-sm transition-all hover:border-primary/30 hover:shadow-md",
+        "group cursor-pointer rounded-xl border border-neutral-200 bg-white p-3 shadow-sm transition-all duration-200 hover:shadow-md hover:border-neutral-300 hover:-translate-y-0.5",
         isDragging && "opacity-50",
         isUpdating && "pointer-events-none opacity-60"
       )}
     >
       {isUpdating && (
-        <div className="mb-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+        <div className="mb-2 flex items-center gap-1.5 text-xs text-neutral-500">
           <Loader2 className="h-3 w-3 animate-spin" />
           Movendo...
         </div>
       )}
 
-      <p className="line-clamp-2 text-sm font-medium leading-snug text-foreground">
+      <p className="line-clamp-2 text-sm font-medium leading-snug text-neutral-900">
         {title}
       </p>
 
-      <div className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+      <div className="mt-2 flex items-center gap-1.5 text-xs text-neutral-500">
         <Building2 className="h-3 w-3 shrink-0" />
         <span className="truncate">{item.agency}</span>
       </div>
 
       <div className="mt-1.5 flex items-center justify-between">
         {value ? (
-          <span className="text-xs font-medium text-foreground">
+          <span className="text-xs font-semibold text-blue-600">
             {formatCurrencyBRL(value)}
           </span>
         ) : (
-          <span className="text-xs text-muted-foreground">Valor não informado</span>
+          <span className="text-xs text-neutral-400">Valor não informado</span>
         )}
-        <span className="flex items-center gap-1 text-xs text-muted-foreground">
+        <span className="flex items-center gap-1 text-xs text-neutral-400">
           <Calendar className="h-3 w-3" />
           {item.displaySessionDate}
         </span>
@@ -710,20 +710,20 @@ function ListRow({
       type="button"
       onClick={onClick}
       className={cn(
-        "flex w-full items-center gap-4 rounded-lg border border-transparent bg-background px-4 py-3 text-left transition-colors hover:border-border hover:bg-muted/50",
+        "flex w-full items-center gap-4 rounded-xl border border-transparent bg-white px-4 py-3 text-left transition-all duration-200 hover:border-neutral-200 hover:shadow-sm",
         isUpdating && "pointer-events-none opacity-60"
       )}
     >
-      <GripVertical className="h-4 w-4 shrink-0 text-muted-foreground/50" />
+      <GripVertical className="h-4 w-4 shrink-0 text-neutral-300" />
 
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-foreground">{title}</p>
-        <p className="mt-0.5 truncate text-xs text-muted-foreground">{item.agency}</p>
+        <p className="truncate text-sm font-medium text-neutral-900">{title}</p>
+        <p className="mt-0.5 truncate text-xs text-neutral-500">{item.agency}</p>
       </div>
 
-      <div className="flex shrink-0 items-center gap-4 text-xs text-muted-foreground">
+      <div className="flex shrink-0 items-center gap-4 text-xs text-neutral-500">
         {value ? (
-          <span className="font-medium text-foreground">
+          <span className="font-semibold text-blue-600">
             {formatCurrencyBRL(value)}
           </span>
         ) : null}
@@ -733,7 +733,7 @@ function ListRow({
         </span>
       </div>
 
-      {isUpdating && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />}
+      {isUpdating && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-neutral-400" />}
     </button>
   );
 }
@@ -776,22 +776,22 @@ function DetailDrawer({
         role="dialog"
         aria-modal="true"
         aria-label="Detalhe da licitação"
-        className="fixed right-0 top-0 z-50 flex h-full w-full max-w-[420px] flex-col border-l border-border bg-background shadow-xl"
+        className="fixed right-0 top-0 z-50 flex h-full w-full max-w-[420px] flex-col border-l border-neutral-200 bg-white shadow-2xl"
       >
         {/* Header */}
-        <div className="flex items-start justify-between border-b border-border px-5 py-4">
+        <div className="flex items-start justify-between border-b border-neutral-200 px-5 py-4">
           <div className="min-w-0 flex-1 pr-3">
-            <h2 className="text-sm font-semibold leading-snug text-foreground">
+            <h2 className="text-sm font-bold leading-snug text-neutral-900">
               {title}
             </h2>
-            <p className="mt-1 truncate text-xs text-muted-foreground">
+            <p className="mt-1 truncate text-xs text-neutral-500">
               {item.agency}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 transition-colors"
             aria-label="Fechar"
           >
             <X className="h-4 w-4" />
@@ -802,25 +802,25 @@ function DetailDrawer({
         <div className="flex-1 overflow-y-auto px-5 py-5">
           <dl className="space-y-4">
             <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <dt className="text-xs font-medium uppercase tracking-wide text-neutral-400">
                 Valor estimado
               </dt>
-              <dd className="mt-1 text-sm font-medium text-foreground">
+              <dd className="mt-1 text-sm font-semibold text-neutral-900">
                 {value ? formatCurrencyBRL(value) : "Não informado"}
               </dd>
             </div>
 
             <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <dt className="text-xs font-medium uppercase tracking-wide text-neutral-400">
                 Data da sessão
               </dt>
-              <dd className="mt-1 text-sm text-foreground">
+              <dd className="mt-1 text-sm text-neutral-900">
                 {item.displaySessionDate}
               </dd>
             </div>
 
             <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <dt className="text-xs font-medium uppercase tracking-wide text-neutral-400">
                 Nível de risco
               </dt>
               <dd
@@ -836,7 +836,7 @@ function DetailDrawer({
             </div>
 
             <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <dt className="text-xs font-medium uppercase tracking-wide text-neutral-400">
                 Decisão
               </dt>
               <dd
@@ -845,7 +845,7 @@ function DetailDrawer({
                   decision.tone === "success" && "text-emerald-600",
                   decision.tone === "warning" && "text-amber-600",
                   decision.tone === "danger" && "text-rose-600",
-                  decision.tone === "neutral" && "text-muted-foreground"
+                  decision.tone === "neutral" && "text-neutral-500"
                 )}
               >
                 {decision.label}
@@ -854,8 +854,8 @@ function DetailDrawer({
           </dl>
 
           {/* Move to stage */}
-          <div className="mt-6 border-t border-border pt-5">
-            <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <div className="mt-6 border-t border-neutral-200 pt-5">
+            <label className="text-xs font-medium uppercase tracking-wide text-neutral-400">
               Mover para
             </label>
             <select
@@ -867,7 +867,7 @@ function DetailDrawer({
                 );
                 if (option) onMoveStage(option.targetStage);
               }}
-              className="mt-2 h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-primary disabled:opacity-50"
+              className="mt-2 h-9 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-neutral-900 outline-none transition-all focus:border-blue-400 focus:ring-2 focus:ring-blue-100 disabled:opacity-50"
             >
               {MANUAL_STAGE_OPTIONS.map((o) => (
                 <option key={o.id} value={o.id}>
@@ -876,7 +876,7 @@ function DetailDrawer({
               ))}
             </select>
             {isUpdating && (
-              <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+              <p className="mt-2 flex items-center gap-1.5 text-xs text-neutral-500">
                 <Loader2 className="h-3 w-3 animate-spin" />
                 Atualizando...
               </p>
@@ -885,13 +885,13 @@ function DetailDrawer({
         </div>
 
         {/* Footer actions */}
-        <div className="flex flex-col gap-2 border-t border-border px-5 py-4">
-          <Button variant="default" size="sm" className="w-full" asChild>
+        <div className="flex flex-col gap-2 border-t border-neutral-200 px-5 py-4">
+          <Button variant="default" size="sm" className="w-full rounded-full" asChild>
             <Link href={`/opportunities/${item.id}` as Route}>
               Ver análise completa
             </Link>
           </Button>
-          <Button variant="outline" size="sm" className="w-full" asChild>
+          <Button variant="outline" size="sm" className="w-full rounded-full" asChild>
             <Link href={`/opportunities/${item.id}/proposal` as Route}>
               Criar proposta
             </Link>
@@ -899,7 +899,7 @@ function DetailDrawer({
           <Button
             variant="ghost"
             size="sm"
-            className="w-full text-muted-foreground hover:text-rose-600"
+            className="w-full rounded-full text-neutral-500 hover:text-rose-600"
             onClick={onIgnore}
           >
             Ignorar

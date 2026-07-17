@@ -311,7 +311,7 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
           <div className="grid gap-4 md:grid-cols-3">
             <Field label="Modo">
               <select
-                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                className="h-10 w-full rounded-md border border-input bg-neutral-50 px-3 text-sm"
                 value={mode}
                 onChange={(event) => {
                   const nextMode = event.target.value as BidMode;
@@ -397,7 +397,7 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
                 placeholder="Ex: frete crítico | validar prazo"
               />
             </Field>
-            <label className="mt-7 flex items-center gap-2 text-sm text-muted-foreground">
+            <label className="mt-7 flex items-center gap-2 text-sm text-neutral-500">
               <input
                 type="checkbox"
                 className="h-4 w-4 accent-slate-900"
@@ -409,8 +409,8 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
           </div>
 
           {suggestion ? (
-            <div className="rounded-xl border border-border bg-background p-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+            <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500">
                 Sugestão do sistema
               </p>
               <div className="mt-2 grid gap-2 md:grid-cols-4">
@@ -444,7 +444,7 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
                 />
               </div>
               {suggestion.notes.length > 0 ? (
-                <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
+                <ul className="mt-2 space-y-1 text-xs text-neutral-500">
                   {suggestion.notes.map((note) => (
                     <li key={note}>{note}</li>
                   ))}
@@ -461,7 +461,7 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
                   : "rounded-xl border border-amber-300/70 bg-amber-50 px-3 py-2"
               }
             >
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500">
                 Guardrails live
               </p>
               {liveGuardrails ? (
@@ -478,11 +478,11 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
                       : "Execução live bloqueada até corrigir os itens abaixo."}
                   </p>
                   {liveGuardrails.stopLossCents != null ? (
-                    <p className="mt-1 text-xs text-muted-foreground">
+                    <p className="mt-1 text-xs text-neutral-500">
                       Stop-loss atual: {formatCurrencyBRL(liveGuardrails.stopLossCents)}
                     </p>
                   ) : null}
-                  <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
+                  <ul className="mt-2 space-y-1 text-xs text-neutral-500">
                     {liveGuardrails.checks.map((check) => (
                       <li key={check.key}>
                         [{check.status === "PASS" ? "OK" : "BLOQUEIO"}] {check.label}: {check.detail}
@@ -491,7 +491,7 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
                   </ul>
                 </>
               ) : (
-                <p className="mt-1 text-sm text-muted-foreground">
+                <p className="mt-1 text-sm text-neutral-500">
                   Salve a estratégia para validar guardrails do modo live.
                 </p>
               )}
@@ -499,7 +499,7 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
           ) : null}
 
           {!allowedModes.includes("AUTO_LIVE") ? (
-            <div className="rounded-xl border border-border bg-background px-3 py-2 text-xs text-muted-foreground">
+            <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs text-neutral-500">
               Modo live indisponivel neste ambiente/plano. Use AUTO_DRY_RUN para automacao com
               simulacao.
             </div>
@@ -525,7 +525,7 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
               {isSimulating ? "Simulando..." : "Simular rodada de lances"}
             </Button>
             {lastSimulatedAt ? (
-              <span className="inline-flex items-center rounded-full border border-border bg-card px-3 py-1 text-xs text-muted-foreground">
+              <span className="inline-flex items-center rounded-full border border-neutral-200 bg-white px-3 py-1 text-xs text-neutral-500">
                 Última simulação: {formatDateTime(lastSimulatedAt)}
               </span>
             ) : null}
@@ -540,9 +540,9 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
             <CardTitle className="mt-2">Resultado por rodada</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="overflow-hidden rounded-2xl border border-border bg-card">
+            <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white">
               <table className="w-full text-sm">
-                <thead className="bg-slate-50 text-xs uppercase tracking-[0.14em] text-muted-foreground">
+                <thead className="bg-slate-50 text-xs uppercase tracking-[0.14em] text-neutral-500">
                   <tr>
                     <th className="px-3 py-2 text-left">Rodada</th>
                     <th className="px-3 py-2 text-left">Seu lance</th>
@@ -553,20 +553,20 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
                 </thead>
                 <tbody>
                   {simulationRounds.map((round) => (
-                    <tr key={round.round} className="border-t border-border">
+                    <tr key={round.round} className="border-t border-neutral-200">
                       <td className="px-3 py-2 font-medium text-card-foreground">
                         {round.round}
                       </td>
-                      <td className="px-3 py-2 text-muted-foreground">
+                      <td className="px-3 py-2 text-neutral-500">
                         {formatCurrencyBRL(round.yourBidCents)}
                       </td>
-                      <td className="px-3 py-2 text-muted-foreground">
+                      <td className="px-3 py-2 text-neutral-500">
                         {formatCurrencyBRL(round.simulatedBestCompetitorBidCents)}
                       </td>
-                      <td className="px-3 py-2 text-muted-foreground">
+                      <td className="px-3 py-2 text-neutral-500">
                         {formatCurrencyBRL(round.marginToFloorCents)}
                       </td>
-                      <td className="px-3 py-2 text-muted-foreground">
+                      <td className="px-3 py-2 text-neutral-500">
                         {round.estimatedWinRate}%
                       </td>
                     </tr>
@@ -598,8 +598,8 @@ function Field({
 
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-border bg-card px-3 py-2">
-      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+    <div className="rounded-lg border border-neutral-200 bg-white px-3 py-2">
+      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500">
         {label}
       </p>
       <p className="mt-1 text-sm font-semibold text-card-foreground">{value}</p>

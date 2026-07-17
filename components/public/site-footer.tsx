@@ -12,7 +12,7 @@ import {
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-border/10 bg-slate-950">
+    <footer className="border-t border-neutral-200/10 bg-slate-950">
       <div className="grid w-full gap-8 px-4 py-12 text-sm sm:px-6 lg:grid-cols-[1.2fr_0.8fr] lg:px-8">
         <div>
           <LicitacheckLogo
@@ -43,14 +43,14 @@ export function SiteFooter() {
           <Link
             key={item.href}
             href={item.href as Route}
-            className="rounded-lg px-2 py-1.5 text-sm font-medium text-slate-400 transition-colors hover:bg-card/5 hover:text-white"
+            className="rounded-lg px-2 py-1.5 text-sm font-medium text-slate-400 transition-colors hover:bg-white/5 hover:text-white"
           >
             {item.label}
           </Link>
           ))}
           <a
             href={`mailto:${publicContactEmail}`}
-            className="rounded-lg px-2 py-1.5 text-slate-400 transition-colors hover:bg-card/5 hover:text-white"
+            className="rounded-lg px-2 py-1.5 text-slate-400 transition-colors hover:bg-white/5 hover:text-white"
           >
             {publicContactEmail}
           </a>
@@ -58,7 +58,7 @@ export function SiteFooter() {
             href={publicWhatsappUrl}
             target="_blank"
             rel="noreferrer"
-            className="rounded-lg px-2 py-1.5 text-slate-400 transition-colors hover:bg-card/5 hover:text-white"
+            className="rounded-lg px-2 py-1.5 text-slate-400 transition-colors hover:bg-white/5 hover:text-white"
           >
             WhatsApp {publicWhatsappDisplay}
           </a>

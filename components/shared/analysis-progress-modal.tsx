@@ -41,18 +41,18 @@ export function AnalysisProgressModal({
   }
 
   return (
-    <div className={cn("fixed inset-0 flex items-center justify-center bg-card/45 p-4", zIndexClassName)}>
-      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-primary/40/40 bg-card shadow-2xl">
-        <div className="bg-gradient-to-r from-primary/90 via-primary to-sky-500 px-5 py-4 text-foreground">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-foreground/80">
+    <div className={cn("fixed inset-0 flex items-center justify-center bg-white/45 p-4", zIndexClassName)}>
+      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-primary/40/40 bg-white shadow-2xl">
+        <div className="bg-gradient-to-r from-primary/90 via-primary to-sky-500 px-5 py-4 text-neutral-900">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-900/80">
             {eyebrow}
           </p>
           <h3 className="mt-1 text-lg font-semibold">{title}</h3>
-          {subtitle ? <p className="mt-1 line-clamp-2 text-sm text-foreground/90">{subtitle}</p> : null}
+          {subtitle ? <p className="mt-1 line-clamp-2 text-sm text-neutral-900/90">{subtitle}</p> : null}
         </div>
 
         <div className="space-y-3 p-5">
-          <div className="h-2 overflow-hidden rounded-full bg-muted">
+          <div className="h-2 overflow-hidden rounded-full bg-neutral-100">
             <div
               className={cn(
                 "h-full rounded-full transition-all duration-500",
@@ -78,7 +78,7 @@ export function AnalysisProgressModal({
                   key={`${step}-${index}`}
                   className={cn(
                     "flex items-center gap-2 text-sm",
-                    isDone ? "text-emerald-700" : isCurrent ? "text-primary" : "text-muted-foreground"
+                    isDone ? "text-emerald-700" : isCurrent ? "text-primary" : "text-neutral-500"
                   )}
                 >
                   {isDone ? (
@@ -86,7 +86,7 @@ export function AnalysisProgressModal({
                   ) : isCurrent ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
-                    <span className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-border text-xs">
+                    <span className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-neutral-200 text-xs">
                       {index + 1}
                     </span>
                   )}

@@ -28,13 +28,13 @@ export default async function AdminMfaPage({
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center p-4 bg-muted/30">
-      <div className="w-full max-w-md space-y-8 rounded-xl border bg-card p-6 shadow-sm sm:p-10">
+    <main className="flex min-h-screen items-center justify-center p-4 bg-neutral-50">
+      <div className="w-full max-w-md space-y-8 rounded-xl border bg-white p-6 shadow-sm sm:p-10">
         <div className="flex flex-col items-center justify-center space-y-4 text-center">
           <LicitacheckLogo className="h-8" />
           <div className="space-y-2">
             <h1 className="text-2xl font-bold tracking-tight">Verificação de Segurança</h1>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-neutral-500">
               Para proteger o painel administrativo, enviamos um código de 6 dígitos para o seu e-mail.
             </p>
           </div>

@@ -6,11 +6,11 @@ import { DEFAULT_DASHBOARD_PATH } from "@/lib/constants";
 export default function NotFound() {
   return (
     <div className="surface mx-auto max-w-2xl space-y-4 p-8 text-center">
-      <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+      <p className="text-xs font-semibold uppercase tracking-[0.22em] text-neutral-500">
         Conteúdo não localizado
       </p>
       <h1 className="text-3xl font-semibold">Não encontramos esta página.</h1>
-      <p className="text-sm text-muted-foreground">
+      <p className="text-sm text-neutral-500">
         Verifique o endereço acessado ou volte para o Início.
       </p>
       <Button asChild>

@@ -60,120 +60,120 @@ export default async function CookiePolicyPage() {
           consentimento:
         </p>
 
-        <h3 className="mt-4 font-semibold text-foreground">2.1 Cookies essenciais</h3>
+        <h3 className="mt-4 font-semibold text-neutral-900">2.1 Cookies essenciais</h3>
         <p>
           São indispensáveis para o funcionamento da plataforma. Não podem ser desativados porque
           sem eles o serviço simplesmente não funciona. Não exigem seu consentimento, pois a base
           legal é a execução do contrato (art. 7º, V, LGPD).
         </p>
-        <div className="mt-3 overflow-x-auto rounded-lg border border-border">
+        <div className="mt-3 overflow-x-auto rounded-lg border border-neutral-200">
           <table className="min-w-full text-sm">
-            <thead className="bg-background">
+            <thead className="bg-neutral-50">
               <tr>
-                <th className="px-4 py-2 text-left font-semibold text-foreground">Nome / Chave</th>
-                <th className="px-4 py-2 text-left font-semibold text-foreground">Finalidade</th>
-                <th className="px-4 py-2 text-left font-semibold text-foreground">Duração</th>
-                <th className="px-4 py-2 text-left font-semibold text-foreground">Tipo</th>
+                <th className="px-4 py-2 text-left font-semibold text-neutral-900">Nome / Chave</th>
+                <th className="px-4 py-2 text-left font-semibold text-neutral-900">Finalidade</th>
+                <th className="px-4 py-2 text-left font-semibold text-neutral-900">Duração</th>
+                <th className="px-4 py-2 text-left font-semibold text-neutral-900">Tipo</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               <tr>
-                <td className="px-4 py-2 font-mono text-xs text-muted-foreground">lck_session</td>
-                <td className="px-4 py-2 text-muted-foreground">Autenticação e manutenção de sessão do usuário</td>
-                <td className="px-4 py-2 text-muted-foreground">30 dias</td>
-                <td className="px-4 py-2 text-muted-foreground">HTTP (HttpOnly, Secure, SameSite=Strict)</td>
+                <td className="px-4 py-2 font-mono text-xs text-neutral-500">lck_session</td>
+                <td className="px-4 py-2 text-neutral-500">Autenticação e manutenção de sessão do usuário</td>
+                <td className="px-4 py-2 text-neutral-500">30 dias</td>
+                <td className="px-4 py-2 text-neutral-500">HTTP (HttpOnly, Secure, SameSite=Strict)</td>
               </tr>
               <tr>
-                <td className="px-4 py-2 font-mono text-xs text-muted-foreground">licitacheck_oauth_state</td>
-                <td className="px-4 py-2 text-muted-foreground">Proteção CSRF no fluxo OAuth (Google, Microsoft, Apple)</td>
-                <td className="px-4 py-2 text-muted-foreground">Sessão</td>
-                <td className="px-4 py-2 text-muted-foreground">HTTP (HttpOnly, Secure)</td>
+                <td className="px-4 py-2 font-mono text-xs text-neutral-500">licitacheck_oauth_state</td>
+                <td className="px-4 py-2 text-neutral-500">Proteção CSRF no fluxo OAuth (Google, Microsoft, Apple)</td>
+                <td className="px-4 py-2 text-neutral-500">Sessão</td>
+                <td className="px-4 py-2 text-neutral-500">HTTP (HttpOnly, Secure)</td>
               </tr>
               <tr>
-                <td className="px-4 py-2 font-mono text-xs text-muted-foreground">licitacheck_oauth_code_verifier</td>
-                <td className="px-4 py-2 text-muted-foreground">Verificação PKCE no fluxo OAuth</td>
-                <td className="px-4 py-2 text-muted-foreground">Sessão</td>
-                <td className="px-4 py-2 text-muted-foreground">HTTP (HttpOnly, Secure)</td>
+                <td className="px-4 py-2 font-mono text-xs text-neutral-500">licitacheck_oauth_code_verifier</td>
+                <td className="px-4 py-2 text-neutral-500">Verificação PKCE no fluxo OAuth</td>
+                <td className="px-4 py-2 text-neutral-500">Sessão</td>
+                <td className="px-4 py-2 text-neutral-500">HTTP (HttpOnly, Secure)</td>
               </tr>
               <tr>
-                <td className="px-4 py-2 font-mono text-xs text-muted-foreground">licitacheck_oauth_provider</td>
-                <td className="px-4 py-2 text-muted-foreground">Identifica o provedor OAuth selecionado</td>
-                <td className="px-4 py-2 text-muted-foreground">Sessão</td>
-                <td className="px-4 py-2 text-muted-foreground">HTTP (HttpOnly, Secure)</td>
+                <td className="px-4 py-2 font-mono text-xs text-neutral-500">licitacheck_oauth_provider</td>
+                <td className="px-4 py-2 text-neutral-500">Identifica o provedor OAuth selecionado</td>
+                <td className="px-4 py-2 text-neutral-500">Sessão</td>
+                <td className="px-4 py-2 text-neutral-500">HTTP (HttpOnly, Secure)</td>
               </tr>
               <tr>
-                <td className="px-4 py-2 font-mono text-xs text-muted-foreground">licitacheck:cookie-consent:v2</td>
-                <td className="px-4 py-2 text-muted-foreground">Armazena suas preferências de cookies para não exibir o banner repetidamente</td>
-                <td className="px-4 py-2 text-muted-foreground">Indefinido (localStorage)</td>
-                <td className="px-4 py-2 text-muted-foreground">localStorage</td>
+                <td className="px-4 py-2 font-mono text-xs text-neutral-500">licitacheck:cookie-consent:v2</td>
+                <td className="px-4 py-2 text-neutral-500">Armazena suas preferências de cookies para não exibir o banner repetidamente</td>
+                <td className="px-4 py-2 text-neutral-500">Indefinido (localStorage)</td>
+                <td className="px-4 py-2 text-neutral-500">localStorage</td>
               </tr>
             </tbody>
           </table>
         </div>
 
-        <h3 className="mt-6 font-semibold text-foreground">2.2 Cookies funcionais</h3>
+        <h3 className="mt-6 font-semibold text-neutral-900">2.2 Cookies funcionais</h3>
         <p>
           Permitem salvar preferências do usuário entre sessões, como tema visual, configuração de
           sidebar e estado de painéis. Não são estritamente necessários, mas melhoram conforto e
           produtividade. Utilizados apenas com seu consentimento.
         </p>
-        <div className="mt-3 overflow-x-auto rounded-lg border border-border">
+        <div className="mt-3 overflow-x-auto rounded-lg border border-neutral-200">
           <table className="min-w-full text-sm">
-            <thead className="bg-background">
+            <thead className="bg-neutral-50">
               <tr>
-                <th className="px-4 py-2 text-left font-semibold text-foreground">Chave (localStorage)</th>
-                <th className="px-4 py-2 text-left font-semibold text-foreground">Finalidade</th>
-                <th className="px-4 py-2 text-left font-semibold text-foreground">Duração</th>
+                <th className="px-4 py-2 text-left font-semibold text-neutral-900">Chave (localStorage)</th>
+                <th className="px-4 py-2 text-left font-semibold text-neutral-900">Finalidade</th>
+                <th className="px-4 py-2 text-left font-semibold text-neutral-900">Duração</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               <tr>
-                <td className="px-4 py-2 font-mono text-xs text-muted-foreground">lck:workspace-theme</td>
-                <td className="px-4 py-2 text-muted-foreground">Tema visual do workspace (claro/escuro)</td>
-                <td className="px-4 py-2 text-muted-foreground">Persistente</td>
+                <td className="px-4 py-2 font-mono text-xs text-neutral-500">lck:workspace-theme</td>
+                <td className="px-4 py-2 text-neutral-500">Tema visual do workspace (claro/escuro)</td>
+                <td className="px-4 py-2 text-neutral-500">Persistente</td>
               </tr>
               <tr>
-                <td className="px-4 py-2 font-mono text-xs text-muted-foreground">lck:workspace-sidebar</td>
-                <td className="px-4 py-2 text-muted-foreground">Estado da barra lateral (aberta/recolhida)</td>
-                <td className="px-4 py-2 text-muted-foreground">Persistente</td>
+                <td className="px-4 py-2 font-mono text-xs text-neutral-500">lck:workspace-sidebar</td>
+                <td className="px-4 py-2 text-neutral-500">Estado da barra lateral (aberta/recolhida)</td>
+                <td className="px-4 py-2 text-neutral-500">Persistente</td>
               </tr>
               <tr>
-                <td className="px-4 py-2 font-mono text-xs text-muted-foreground">lck:admin-theme</td>
-                <td className="px-4 py-2 text-muted-foreground">Tema visual do painel administrativo</td>
-                <td className="px-4 py-2 text-muted-foreground">Persistente</td>
+                <td className="px-4 py-2 font-mono text-xs text-neutral-500">lck:admin-theme</td>
+                <td className="px-4 py-2 text-neutral-500">Tema visual do painel administrativo</td>
+                <td className="px-4 py-2 text-neutral-500">Persistente</td>
               </tr>
               <tr>
-                <td className="px-4 py-2 font-mono text-xs text-muted-foreground">lck:radar-prefs</td>
-                <td className="px-4 py-2 text-muted-foreground">Preferências de filtros do radar de oportunidades</td>
-                <td className="px-4 py-2 text-muted-foreground">Persistente</td>
+                <td className="px-4 py-2 font-mono text-xs text-neutral-500">lck:radar-prefs</td>
+                <td className="px-4 py-2 text-neutral-500">Preferências de filtros do radar de oportunidades</td>
+                <td className="px-4 py-2 text-neutral-500">Persistente</td>
               </tr>
             </tbody>
           </table>
         </div>
 
-        <h3 className="mt-6 font-semibold text-foreground">2.3 Cookies de desempenho e análise</h3>
+        <h3 className="mt-6 font-semibold text-neutral-900">2.3 Cookies de desempenho e análise</h3>
         <p>
           Coletamos dados de uso da plataforma através do PostHog para entender como os usuários
           interagem com o sistema e melhorar a experiência. O PostHog é configurado para capturar
           apenas dados de uso (páginas acessadas, ações executadas), sem rastreamento
           identificado de usuários anônimos. Utilizados apenas com seu consentimento.
         </p>
-        <div className="mt-3 overflow-x-auto rounded-lg border border-border">
+        <div className="mt-3 overflow-x-auto rounded-lg border border-neutral-200">
           <table className="min-w-full text-sm">
-            <thead className="bg-background">
+            <thead className="bg-neutral-50">
               <tr>
-                <th className="px-4 py-2 text-left font-semibold text-foreground">Ferramenta</th>
-                <th className="px-4 py-2 text-left font-semibold text-foreground">Dados coletados</th>
-                <th className="px-4 py-2 text-left font-semibold text-foreground">País de processamento</th>
-                <th className="px-4 py-2 text-left font-semibold text-foreground">Política do terceiro</th>
+                <th className="px-4 py-2 text-left font-semibold text-neutral-900">Ferramenta</th>
+                <th className="px-4 py-2 text-left font-semibold text-neutral-900">Dados coletados</th>
+                <th className="px-4 py-2 text-left font-semibold text-neutral-900">País de processamento</th>
+                <th className="px-4 py-2 text-left font-semibold text-neutral-900">Política do terceiro</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               <tr>
-                <td className="px-4 py-2 text-muted-foreground">PostHog</td>
-                <td className="px-4 py-2 text-muted-foreground">Páginas visitadas, interações, tempo de sessão (sem dados pessoais identificáveis para usuários anônimos)</td>
-                <td className="px-4 py-2 text-muted-foreground">EUA / EU (configurável)</td>
-                <td className="px-4 py-2 text-muted-foreground">
+                <td className="px-4 py-2 text-neutral-500">PostHog</td>
+                <td className="px-4 py-2 text-neutral-500">Páginas visitadas, interações, tempo de sessão (sem dados pessoais identificáveis para usuários anônimos)</td>
+                <td className="px-4 py-2 text-neutral-500">EUA / EU (configurável)</td>
+                <td className="px-4 py-2 text-neutral-500">
                   <a
                     href="https://posthog.com/privacy"
                     target="_blank"
@@ -188,7 +188,7 @@ export default async function CookiePolicyPage() {
           </table>
         </div>
 
-        <h3 className="mt-6 font-semibold text-foreground">2.4 Cookies de marketing e comunicação</h3>
+        <h3 className="mt-6 font-semibold text-neutral-900">2.4 Cookies de marketing e comunicação</h3>
         <p>
           Atualmente <strong>não utilizamos</strong> cookies de publicidade, remarketing, Meta
           Pixel, Google Ads ou rastreamento entre sites para fins de marketing. Se isso mudar no

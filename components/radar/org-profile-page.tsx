@@ -135,7 +135,7 @@ function OrgaoPageInner({ cnpj }: { cnpj: string }) {
       <div className="flex items-center gap-3">
         <button
           onClick={() => router.back()}
-          className="p-2 rounded-lg border border-border hover:bg-muted transition-colors"
+          className="p-2 rounded-lg border border-neutral-200 hover:bg-neutral-100 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
         </button>
@@ -144,12 +144,12 @@ function OrgaoPageInner({ cnpj }: { cnpj: string }) {
             <Building className="w-5 h-5" />
             Perfil do Órgão Comprador
           </h1>
-          <p className="text-sm text-muted-foreground font-mono">{formatCnpj(cnpj)}</p>
+          <p className="text-sm text-neutral-500 font-mono">{formatCnpj(cnpj)}</p>
         </div>
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 border-b border-border">
+      <div className="flex gap-1 border-b border-neutral-200">
         {tabs.map((tab) => (
           <button
             key={tab.id}
@@ -157,7 +157,7 @@ function OrgaoPageInner({ cnpj }: { cnpj: string }) {
             className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
               activeTab === tab.id
                 ? "border-blue-500 text-primary"
-                : "border-transparent text-muted-foreground hover:text-foreground"
+                : "border-transparent text-neutral-500 hover:text-neutral-900"
             }`}
           >
             {tab.icon}
@@ -230,7 +230,7 @@ function ContratosTab({
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+        <Loader2 className="w-6 h-6 animate-spin text-neutral-500" />
       </div>
     );
   }
@@ -255,25 +255,25 @@ function ContratosTab({
 
   if (contratos.length === 0) {
     return (
-      <div className="rounded-lg border border-border bg-muted/40 p-8 text-center">
-        <FileText className="w-8 h-8 mx-auto text-muted-foreground mb-3" />
-        <p className="text-muted-foreground">Nenhum contrato encontrado.</p>
+      <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-8 text-center">
+        <FileText className="w-8 h-8 mx-auto text-neutral-500 mb-3" />
+        <p className="text-neutral-500">Nenhum contrato encontrado.</p>
       </div>
     );
   }
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border border-border bg-muted/40 overflow-hidden">
+      <div className="rounded-lg border border-neutral-200 bg-neutral-50 overflow-hidden">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-border text-left">
-              <th className="px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Contrato</th>
-              <th className="px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Fornecedor</th>
-              <th className="px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Objeto</th>
-              <th className="px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide text-right">Valor</th>
-              <th className="px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Vigência</th>
-              <th className="px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Situação</th>
+            <tr className="border-b border-neutral-200 text-left">
+              <th className="px-4 py-3 text-xs font-semibold text-neutral-500 uppercase tracking-wide">Contrato</th>
+              <th className="px-4 py-3 text-xs font-semibold text-neutral-500 uppercase tracking-wide">Fornecedor</th>
+              <th className="px-4 py-3 text-xs font-semibold text-neutral-500 uppercase tracking-wide">Objeto</th>
+              <th className="px-4 py-3 text-xs font-semibold text-neutral-500 uppercase tracking-wide text-right">Valor</th>
+              <th className="px-4 py-3 text-xs font-semibold text-neutral-500 uppercase tracking-wide">Vigência</th>
+              <th className="px-4 py-3 text-xs font-semibold text-neutral-500 uppercase tracking-wide">Situação</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-white/5">
@@ -285,7 +285,7 @@ function ContratosTab({
                 <td className="px-4 py-3 text-right font-medium">
                   {(c as { valorInicial?: number }).valorInicial ? formatCurrency((c as { valorInicial: number }).valorInicial) : "—"}
                 </td>
-                <td className="px-4 py-3 text-xs text-muted-foreground">
+                <td className="px-4 py-3 text-xs text-neutral-500">
                   {(c as { dataAssinatura?: string }).dataAssinatura ? formatDate((c as { dataAssinatura: string }).dataAssinatura) : "—"}
                 </td>
                 <td className="px-4 py-3">
@@ -299,20 +299,20 @@ function ContratosTab({
 
       {/* Paginação */}
       <div className="flex items-center justify-between">
-        <p className="text-xs text-muted-foreground">{total} contratos encontrados</p>
+        <p className="text-xs text-neutral-500">{total} contratos encontrados</p>
         <div className="flex gap-2">
           <button
             onClick={() => onPageChange(Math.max(1, page - 1))}
             disabled={page <= 1}
-            className="px-3 py-1 text-xs rounded border border-border disabled:opacity-30 hover:bg-muted"
+            className="px-3 py-1 text-xs rounded border border-neutral-200 disabled:opacity-30 hover:bg-neutral-100"
           >
             Anterior
           </button>
-          <span className="px-3 py-1 text-xs text-muted-foreground">Página {page}</span>
+          <span className="px-3 py-1 text-xs text-neutral-500">Página {page}</span>
           <button
             onClick={() => onPageChange(page + 1)}
             disabled={contratos.length < 20}
-            className="px-3 py-1 text-xs rounded border border-border disabled:opacity-30 hover:bg-muted"
+            className="px-3 py-1 text-xs rounded border border-neutral-200 disabled:opacity-30 hover:bg-neutral-100"
           >
             Próxima
           </button>
@@ -353,7 +353,7 @@ function GastosTab({
           className={`px-3 py-1.5 text-xs rounded border ${
             selectedAno === null
               ? "border-blue-500 bg-primary/10 text-primary"
-              : "border-border text-muted-foreground hover:bg-muted"
+              : "border-neutral-200 text-neutral-500 hover:bg-neutral-100"
           }`}
         >
           Último disponível
@@ -365,7 +365,7 @@ function GastosTab({
             className={`px-3 py-1.5 text-xs rounded border ${
               selectedAno === ano
                 ? "border-blue-500 bg-primary/10 text-primary"
-                : "border-border text-muted-foreground hover:bg-muted"
+                : "border-neutral-200 text-neutral-500 hover:bg-neutral-100"
             }`}
           >
             {ano}
@@ -375,7 +375,7 @@ function GastosTab({
 
       {loading && (
         <div className="flex items-center justify-center py-12">
-          <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+          <Loader2 className="w-6 h-6 animate-spin text-neutral-500" />
         </div>
       )}
 
@@ -426,8 +426,8 @@ function GastosDataView({
           { label: "Liquidado", valor: typed.totalLiquidado },
           { label: "Pago", valor: typed.totalPago },
         ].map(({ label, valor }) => (
-          <div key={label} className="rounded-lg border border-border bg-muted/40 p-3">
-            <p className="text-xs text-muted-foreground mb-1">{label}</p>
+          <div key={label} className="rounded-lg border border-neutral-200 bg-neutral-50 p-3">
+            <p className="text-xs text-neutral-500 mb-1">{label}</p>
             <p className="text-base font-semibold">{valor != null ? formatCurrency(valor) : "—"}</p>
           </div>
         ))}
@@ -435,15 +435,15 @@ function GastosDataView({
 
       {/* Tabela de despesas */}
       {typed.despesas && typed.despesas.length > 0 && (
-        <div className="rounded-lg border border-border bg-muted/40 overflow-hidden">
+        <div className="rounded-lg border border-neutral-200 bg-neutral-50 overflow-hidden">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-border text-left">
-                <th className="px-4 py-3 text-xs font-semibold text-muted-foreground uppercase">Função</th>
-                <th className="px-4 py-3 text-xs font-semibold text-muted-foreground uppercase">Elemento</th>
-                <th className="px-4 py-3 text-xs font-semibold text-muted-foreground uppercase text-right">Empenhado</th>
-                <th className="px-4 py-3 text-xs font-semibold text-muted-foreground uppercase text-right">Liquidado</th>
-                <th className="px-4 py-3 text-xs font-semibold text-muted-foreground uppercase text-right">Pago</th>
+              <tr className="border-b border-neutral-200 text-left">
+                <th className="px-4 py-3 text-xs font-semibold text-neutral-500 uppercase">Função</th>
+                <th className="px-4 py-3 text-xs font-semibold text-neutral-500 uppercase">Elemento</th>
+                <th className="px-4 py-3 text-xs font-semibold text-neutral-500 uppercase text-right">Empenhado</th>
+                <th className="px-4 py-3 text-xs font-semibold text-neutral-500 uppercase text-right">Liquidado</th>
+                <th className="px-4 py-3 text-xs font-semibold text-neutral-500 uppercase text-right">Pago</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
@@ -451,9 +451,9 @@ function GastosDataView({
                 <tr key={i} className="hover:bg-white/[0.02]">
                   <td className="px-4 py-2.5 text-xs">
                     <span className="font-medium">{d.funcao ?? "—"}</span>
-                    {d.subfuncao && <span className="text-muted-foreground ml-1"> / {d.subfuncao}</span>}
+                    {d.subfuncao && <span className="text-neutral-500 ml-1"> / {d.subfuncao}</span>}
                   </td>
-                  <td className="px-4 py-2.5 text-xs text-muted-foreground">{d.elemento ?? "—"}</td>
+                  <td className="px-4 py-2.5 text-xs text-neutral-500">{d.elemento ?? "—"}</td>
                   <td className="px-4 py-2.5 text-xs text-right">{d.valorEmpenhado != null ? formatCurrency(d.valorEmpenhado) : "—"}</td>
                   <td className="px-4 py-2.5 text-xs text-right">{d.valorLiquidado != null ? formatCurrency(d.valorLiquidado) : "—"}</td>
                   <td className="px-4 py-2.5 text-xs text-right">{d.valorPago != null ? formatCurrency(d.valorPago) : "—"}</td>
@@ -462,7 +462,7 @@ function GastosDataView({
             </tbody>
           </table>
           {typed.despesas.length > 50 && (
-            <p className="px-4 py-2 text-xs text-muted-foreground border-t border-border/30">
+            <p className="px-4 py-2 text-xs text-neutral-500 border-t border-neutral-200/30">
               Exibindo 50 de {typed.despesas.length} itens.
             </p>
           )}
@@ -488,7 +488,7 @@ function SituacaoBadge({ situacao }: { situacao?: string | null }) {
 
   const entry = Object.entries(map).find(([k]) => s.includes(k)) as [string, { label: string; cls: string }] | undefined;
   const label: string = entry?.[1]?.label ?? situacao ?? "—";
-  const cls: string = entry?.[1]?.cls ?? "bg-muted/50 text-muted-foreground border-border";
+  const cls: string = entry?.[1]?.cls ?? "bg-neutral-50 text-neutral-500 border-neutral-200";
 
   return (
     <span className={`inline-flex px-2 py-0.5 rounded text-xs border ${cls}`}>
@@ -504,8 +504,8 @@ export function OrgProfilePage({ cnpj }: { cnpj: string }) {
     <Suspense fallback={
       <div className="container mx-auto px-4 py-8 max-w-5xl">
         <div className="animate-pulse space-y-4">
-          <div className="h-8 w-64 bg-muted/50 rounded" />
-          <div className="h-64 bg-muted/50 rounded-lg" />
+          <div className="h-8 w-64 bg-neutral-50 rounded" />
+          <div className="h-64 bg-neutral-50 rounded-lg" />
         </div>
       </div>
     }>

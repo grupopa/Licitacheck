@@ -51,7 +51,7 @@ const config: Record<
   },
   MANUAL_REVIEW: {
     label: "Revisão manual",
-    className: "bg-secondary text-muted-foreground border-border",
+    className: "bg-neutral-100 text-neutral-500 border-neutral-200",
     icon: AlertTriangle
   },
   LOW: {
@@ -86,7 +86,7 @@ const config: Record<
   },
   NOT_FOUND: {
     label: "Sem dados",
-    className: "bg-secondary text-muted-foreground border-border",
+    className: "bg-neutral-100 text-neutral-500 border-neutral-200",
     icon: MinusCircle
   }
 };

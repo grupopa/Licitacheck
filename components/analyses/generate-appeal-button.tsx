@@ -89,7 +89,7 @@ export function GenerateAppealButton({
       </Button>
 
       {disabled && (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-neutral-500">
           {!hasEdital
             ? "Faça upload do edital para habilitar a análise de recurso."
             : "Faça upload dos documentos de habilitação do concorrente para habilitar."}

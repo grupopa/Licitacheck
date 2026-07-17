@@ -2,19 +2,17 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
-import { FactualAnalysisScreen } from "@/components/analyses/factual-analysis-screen";
-import { OpportunityAssistantSection } from "@/components/opportunities/opportunity-assistant-section";
+import { OpportunityDetailTabs } from "@/components/opportunities/opportunity-detail-tabs";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
-import { WorkspaceHeader, WorkspacePage } from "@/components/workspace/ops-components";
+import { WorkspacePage } from "@/components/workspace/ops-components";
 import { Button } from "@/components/ui/button";
 import { serializeAnalysisDetail } from "@/lib/analysis-view";
-import { buildOpportunityHeaderTitle } from "@/lib/opportunity-display";
-import { resolveOpportunityDisplaySessionDate } from "@/lib/opportunity-date-display";
 import { requireCurrentUser } from "@/server/auth/session";
 import {
   getAnalysisDetail,
   getAnalysisDocumentDiagnostic
 } from "@/server/services/analysis-service";
+import { prisma } from "@/server/db";
 
 export const dynamic = "force-dynamic";
 
@@ -59,8 +57,26 @@ export default async function OpportunityDetailPage({ params }: Params) {
 
   const analysis = serializeAnalysisDetail(detail);
   const opportunity = analysis.opportunityAssessment;
-  const displaySessionDate = resolveOpportunityDisplaySessionDate(analysis);
   const diagnostic = await getAnalysisDocumentDiagnostic(user.id, id).catch(() => null);
+
+  // Verifica se há relatório profissional do AI Lab salvo em algum snapshot
+  const reportSnapshots = await prisma.analysisSnapshot.findMany({
+    where: { analysisId: analysis.id },
+    orderBy: { createdAt: "desc" },
+    take: 5,
+    select: { contentSnapshot: true },
+  }).catch(() => []);
+  let professionalReport: Record<string, any> | null = null;
+  for (const snap of reportSnapshots) {
+    const cs = snap.contentSnapshot as Record<string, any> | null;
+    const aiInsight = cs?.aiInsight as Record<string, any> | null;
+    const pr = aiInsight?.professionalReport as Record<string, any> | null;
+    if (pr && typeof pr === "object" && Object.keys(pr).length > 0) {
+      professionalReport = pr;
+      break;
+    }
+  }
+  const hasAiLabReport = Boolean(professionalReport);
   const documentPreparationState = diagnostic?.documentPreparationState ?? null;
   const documentUnavailableMessage =
     opportunity
@@ -75,45 +91,26 @@ export default async function OpportunityDetailPage({ params }: Params) {
 
   return (
     <WorkspacePage>
-      <WorkspaceHeader
-        eyebrow="Decisão"
-        title={buildOpportunityHeaderTitle({
-          caseName: analysis.caseName,
-          editalNumber: analysis.editalNumber,
-          procurementObject: opportunity?.procurementObject,
-          agency: analysis.agency
-        })}
-        description={[
-          analysis.agency,
-          analysis.publicBiddingLabel ?? analysis.editalNumber
-            ? `Licitação: ${analysis.publicBiddingLabel ?? analysis.editalNumber}`
-            : null,
-          displaySessionDate ? `Sessão ${displaySessionDate}` : null
-        ].filter(Boolean).join(" | ")}
-        actions={
-          <Button asChild variant="outline" className="border-border">
-            <Link href="/opportunities" className="gap-2">
-              <ArrowLeft className="h-4 w-4" />
-              Voltar
-            </Link>
-          </Button>
-        }
-      />
+      <div className="mb-4 flex items-center justify-between">
+        <Button asChild variant="ghost" size="sm" className="text-neutral-500">
+          <Link href="/opportunities" className="gap-1.5">
+            <ArrowLeft className="w-4 h-4" />
+            Voltar para oportunidades
+          </Link>
+        </Button>
+      </div>
 
-      {/* Seção isolada: análise preliminar + chat interativo */}
-      <OpportunityAssistantSection
-        analysisId={analysis.id}
+      <OpportunityDetailTabs
+        analysis={analysis}
+        professionalReport={professionalReport}
+        documentUnavailableMessage={documentUnavailableMessage}
+        documentPreparationState={documentPreparationState}
         agency={analysis.agency}
         object={opportunity?.procurementObject ?? analysis.caseName}
         modality={analysis.publicBiddingModality}
         estimatedValue={opportunity?.estimatedTotalValueCents ? String(opportunity.estimatedTotalValueCents / 100) : null}
         sessionDate={analysis.sessionDate}
-      />
-
-      <FactualAnalysisScreen
-        analysis={analysis}
-        documentUnavailableMessage={documentUnavailableMessage}
-        documentPreparationState={documentPreparationState}
+        defaultTab={hasAiLabReport ? "relatorio" : "relatorio"}
       />
     </WorkspacePage>
   );

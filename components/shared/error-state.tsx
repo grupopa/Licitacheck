@@ -25,9 +25,9 @@ export function ErrorState({
         Erro na aplicação
       </p>
       <h1 className="mt-3 text-3xl font-semibold">{title}</h1>
-      <p className="mt-3 text-sm leading-6 text-muted-foreground">{description}</p>
+      <p className="mt-3 text-sm leading-6 text-neutral-500">{description}</p>
       {details ? (
-        <pre className="mt-4 overflow-x-auto rounded-[24px] border border-border/70 bg-secondary/45 px-4 py-3 text-left text-xs text-muted-foreground">
+        <pre className="mt-4 overflow-x-auto rounded-[24px] border border-neutral-200/70 bg-neutral-100/45 px-4 py-3 text-left text-xs text-neutral-500">
           {details}
         </pre>
       ) : null}

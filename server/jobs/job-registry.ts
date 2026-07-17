@@ -137,3 +137,127 @@ export function enableJob(jobId: string): void {
     registryLogger.info("Job enabled", { jobId });
   }
 }
+
+// ---------------------------------------------------------------------------
+// Scheduler — dispara jobs por cron (5 campos: min hour dom month dow)
+// Suporta: * / N  /  */N  /  A  /  A,B  /  A-B
+// ---------------------------------------------------------------------------
+
+function matchCronField(field: string, value: number): boolean {
+  if (field === "*") return true;
+
+  for (const part of field.split(",")) {
+    if (part === "*") return true;
+
+    let step = 1;
+    const slashIdx = part.indexOf("/");
+    if (slashIdx >= 0) {
+      step = parseInt(part.slice(slashIdx + 1), 10);
+      if (isNaN(step) || step < 1) return false;
+    }
+
+    const rangePart = slashIdx >= 0 ? part.slice(0, slashIdx) : part;
+    let from = 0;
+    let to = 59;
+
+    if (rangePart === "*") {
+      from = 0;
+      // to definido pelo contexto (chamador)
+    } else if (rangePart.includes("-")) {
+      const [a, b] = rangePart.split("-");
+      from = parseInt(a, 10);
+      to = parseInt(b, 10);
+    } else {
+      from = parseInt(rangePart, 10);
+      to = from;
+    }
+
+    if (isNaN(from) || isNaN(to)) return false;
+    if (value >= from && value <= to && (value - from) % step === 0) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function cronMatches(expr: string, date: Date): boolean {
+  const fields = expr.trim().split(/\s+/);
+  if (fields.length !== 5) return false;
+
+  const min = date.getMinutes();
+  const hour = date.getHours();
+  const dom = date.getDate();
+  const month = date.getMonth() + 1;
+  const dow = date.getDay();
+
+  // Mínimo e máximo por campo
+  const ranges = [
+    [0, 59], // min
+    [0, 23], // hour
+    [1, 31], // dom
+    [1, 12], // month
+    [0, 6], // dow
+  ];
+
+  const values = [min, hour, dom, month, dow];
+  for (let i = 0; i < 5; i++) {
+    // ajustar to=* para o range do campo
+    const field = fields[i];
+    if (field.includes("/")) {
+      const [rangePart, stepPart] = field.split("/");
+      const step = parseInt(stepPart, 10);
+      const lo = ranges[i][0];
+      const hi = ranges[i][1];
+      if (rangePart === "*") {
+        if ((values[i] - lo) % step !== 0) return false;
+        continue;
+      } else if (rangePart.includes("-")) {
+        const [a, b] = rangePart.split("-").map((x) => parseInt(x, 10));
+        if (values[i] < a || values[i] > b || (values[i] - a) % step !== 0)
+          return false;
+        continue;
+      } else {
+        const a = parseInt(rangePart, 10);
+        if (values[i] < a || (values[i] - a) % step !== 0) return false;
+        continue;
+      }
+    }
+
+    if (!matchCronField(field, values[i])) return false;
+  }
+
+  return true;
+}
+
+let schedulerStarted = false;
+const lastFired = new Map<string, number>();
+
+export function startScheduler(intervalMs = 60_000): void {
+  if (schedulerStarted) return;
+  schedulerStarted = true;
+
+  registryLogger.info("Job scheduler started", { intervalMs, jobsCount: jobs.size });
+
+  setInterval(() => {
+    const now = new Date();
+    for (const [jobId, def] of jobs) {
+      if (!def.enabled) continue;
+      if (!cronMatches(def.schedule, now)) continue;
+
+      // Evitar disparar duas vezes no mesmo minuto
+      const minuteKey = now.getTime() - (now.getTime() % 60_000);
+      const last = lastFired.get(jobId);
+      if (last === minuteKey) continue;
+      lastFired.set(jobId, minuteKey);
+
+      // Fire-and-forget
+      runJob(jobId).catch((err) => {
+        registryLogger.error("Scheduler runJob threw", {
+          jobId,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+    }
+  }, intervalMs);
+}

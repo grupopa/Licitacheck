@@ -457,7 +457,7 @@ export function AnalysisAssistantPanel({
             </Button>
           </div>
 
-          <p className="text-sm leading-7 text-muted-foreground">
+          <p className="text-sm leading-7 text-neutral-500">
             {mode === "proposal"
               ? 'Exemplo: "Monte uma proposta executiva para este edital com riscos, premissas e checklist de envio."'
               : 'Exemplo: "Faça uma análise desse edital e me retorne os documentos necessários para enviar e as principais pendências."'}
@@ -512,14 +512,14 @@ export function AnalysisAssistantPanel({
             </div>
           ) : null}
 
-          <section className="space-y-2 border-t border-border/70 pt-3">
+          <section className="space-y-2 border-t border-neutral-200/70 pt-3">
             <div className="flex items-center justify-between gap-3">
               <p className="panel-label flex items-center gap-2">
                 <History className="h-4 w-4" />
                 Historico desta analise
               </p>
               {isLoadingHistory ? (
-                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-1 text-xs text-neutral-500">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   Carregando...
                 </span>
@@ -530,7 +530,7 @@ export function AnalysisAssistantPanel({
                 {history.map((entry) => (
                   <div
                     key={entry.id}
-                    className="rounded-[16px] border border-border/70 bg-card/85 px-3 py-2"
+                    className="rounded-[16px] border border-neutral-200/70 bg-white/85 px-3 py-2"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <button
@@ -559,7 +559,7 @@ export function AnalysisAssistantPanel({
                         {exportingEntryId === entry.id ? "Exportando..." : "Exportar PDF"}
                       </Button>
                     </div>
-                    <p className="mt-1 text-xs text-muted-foreground">
+                    <p className="mt-1 text-xs text-neutral-500">
                       {formatDateTime(entry.generatedAt)} - {modeLabel(entry.mode)} -{" "}
                       {providerLabel(entry.provider)}
                     </p>
@@ -581,7 +581,7 @@ export function AnalysisAssistantPanel({
                 <p className="panel-label">Resposta assistida</p>
                 <CardTitle className="mt-2">{selectedEntry.response.headline}</CardTitle>
               </div>
-              <div className="text-right text-xs text-muted-foreground">
+              <div className="text-right text-xs text-neutral-500">
                 <p>Modo: {modeLabel(selectedEntry.mode)}</p>
                 <p>Origem: {providerLabel(selectedEntry.provider)}</p>
                 <p>
@@ -675,7 +675,7 @@ function ResponseBlock({
           {items.map((item) => (
             <div
               key={`${title}-${item}`}
-              className="rounded-[18px] border border-border/70 bg-card/85 px-3 py-2 text-sm leading-6 text-muted-foreground"
+              className="rounded-[18px] border border-neutral-200/70 bg-white/85 px-3 py-2 text-sm leading-6 text-neutral-500"
             >
               {item}
             </div>

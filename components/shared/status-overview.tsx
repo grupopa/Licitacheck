@@ -28,8 +28,8 @@ export function StatusOverview({
 
   if (computedTotal === 0) {
     return (
-      <div className={cn("rounded-xl border border-dashed border-border bg-muted/20 px-5 py-8 text-center", className)}>
-        <p className="text-sm font-medium text-muted-foreground">Sem dados para exibir</p>
+      <div className={cn("rounded-xl border border-dashed border-neutral-200 bg-neutral-100/20 px-5 py-8 text-center", className)}>
+        <p className="text-sm font-medium text-neutral-500">Sem dados para exibir</p>
       </div>
     );
   }
@@ -40,13 +40,13 @@ export function StatusOverview({
         <div>
           {title && <p className="panel-label">{title}</p>}
           {description && (
-            <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+            <p className="mt-1 text-sm text-neutral-500">{description}</p>
           )}
         </div>
       )}
 
       {/* Barra horizontal empilhada */}
-      <div className="flex h-3 w-full overflow-hidden rounded-full bg-muted">
+      <div className="flex h-3 w-full overflow-hidden rounded-full bg-neutral-100">
         {segments.map((segment, i) => {
           const pct = computedTotal > 0 ? (segment.count / computedTotal) * 100 : 0;
           if (pct <= 0) return null;
@@ -75,16 +75,16 @@ export function StatusOverview({
             computedTotal > 0 ? Math.round((segment.count / computedTotal) * 100) : 0;
 
           const inner = (
-            <div className="flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2.5">
+            <div className="flex items-center gap-3 rounded-lg border border-neutral-200 bg-white px-3 py-2.5">
               <div
                 className="h-3 w-3 shrink-0 rounded-full"
                 style={{ backgroundColor: segment.color }}
               />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-medium text-foreground">
+                <p className="truncate text-xs font-medium text-neutral-900">
                   {segment.label}
                 </p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-neutral-500">
                   {segment.count} {segment.count === 1 ? "item" : "itens"}
                   <span className="ml-1">· {pct}%</span>
                 </p>

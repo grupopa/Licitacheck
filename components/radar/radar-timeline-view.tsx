@@ -86,14 +86,14 @@ export function RadarTimelineView({
 
   if (groups.length === 0) {
     return (
-      <div className="rounded-3xl border border-border bg-muted/50 p-10 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-muted/50">
-          <CalendarClock className="h-5 w-5 text-muted-foreground" />
+      <div className="rounded-3xl border border-neutral-200 bg-neutral-50 p-10 text-center">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-neutral-50">
+          <CalendarClock className="h-5 w-5 text-neutral-500" />
         </div>
-        <h2 className="mt-4 text-lg font-semibold text-foreground">
+        <h2 className="mt-4 text-lg font-semibold text-neutral-900">
           Nenhuma data disponível
         </h2>
-        <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
+        <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-neutral-500">
           As licitações encontradas não possuem datas de abertura, encerramento
           ou publicação definidas.
         </p>
@@ -109,13 +109,13 @@ export function RadarTimelineView({
         {groups.map((group) => (
           <div key={group.dateValue} className="relative">
             <div className="mb-3 flex items-center gap-3">
-              <span className="relative z-10 flex h-[15px] w-[15px] shrink-0 items-center justify-center rounded-full border-2 border-border bg-card">
-                <span className="h-[5px] w-[5px] rounded-full bg-card/30" />
+              <span className="relative z-10 flex h-[15px] w-[15px] shrink-0 items-center justify-center rounded-full border-2 border-neutral-200 bg-white">
+                <span className="h-[5px] w-[5px] rounded-full bg-white/30" />
               </span>
-              <span className="text-sm font-semibold text-foreground">
+              <span className="text-sm font-semibold text-neutral-900">
                 {group.dateLabel}
               </span>
-              <span className="text-xs text-muted-foreground">
+              <span className="text-xs text-neutral-500">
                 {group.items.length} {group.items.length === 1 ? "licitação" : "licitações"}
               </span>
             </div>
@@ -138,7 +138,7 @@ export function RadarTimelineView({
                         ? "border-rose-200 bg-rose-500/5"
                         : isPriority
                           ? "border-emerald-400/20 bg-emerald-500/5 hover:border-emerald-400/40"
-                          : "border-border/30 bg-muted/30"
+                          : "border-neutral-200/30 bg-neutral-50"
                     )}
                   >
                     <div className="flex items-start justify-between gap-3">
@@ -150,7 +150,7 @@ export function RadarTimelineView({
                             </span>
                           )}
                           {item.modality && (
-                            <span className="shrink-0 rounded-full border border-border bg-muted/50 px-2 py-0.5 text-xs font-semibold text-muted-foreground">
+                            <span className="shrink-0 rounded-full border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-xs font-semibold text-neutral-500">
                               {item.modality}
                             </span>
                           )}
@@ -158,13 +158,13 @@ export function RadarTimelineView({
                         <p
                           className={cn(
                             "mt-1.5 line-clamp-4 text-sm font-semibold leading-5",
-                            urgent ? "text-rose-700" : "text-foreground"
+                            urgent ? "text-rose-700" : "text-neutral-900"
                           )}
                           title={item.objectSummary || item.caseName}
                         >
                           {item.objectSummary || item.caseName}
                         </p>
-                        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-neutral-500">
                           {item.city || item.uf ? (
                             <span className="inline-flex items-center gap-1">
                               <MapPin className="h-3 w-3" />
@@ -180,7 +180,7 @@ export function RadarTimelineView({
                                 "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold",
                                 urgent
                                   ? "border-rose-400/40 bg-rose-500/10 text-rose-700"
-                                  : "border-border bg-muted/50 text-muted-foreground"
+                                  : "border-neutral-200 bg-neutral-50 text-neutral-500"
                               )}
                             >
                               <Clock className="h-2.5 w-2.5" />
@@ -197,7 +197,7 @@ export function RadarTimelineView({
                               "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-bold",
                               score >= 70 ? "border-emerald-200 bg-emerald-50 text-emerald-700"
                                 : score >= 40 ? "border-amber-200 bg-amber-50 text-amber-700"
-                                : "border-border bg-muted/50 text-muted-foreground"
+                                : "border-neutral-200 bg-neutral-50 text-neutral-500"
                             )}>
                               Score {score}
                             </span>
@@ -206,7 +206,7 @@ export function RadarTimelineView({
                       </div>
 
                       {item.modality && (
-                        <span className="shrink-0 rounded-full border border-border bg-muted/50 px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                        <span className="shrink-0 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-xs font-medium text-neutral-500">
                           {item.modality}
                         </span>
                       )}

@@ -109,7 +109,7 @@ function resolveDecisionIcon(text: string) {
   if (upper.includes("NÃO") || upper.includes("NAO")) {
     return <XCircle className="h-4 w-4 text-red-500" />;
   }
-  return <AlertTriangle className="h-4 w-4 text-muted-foreground" />;
+  return <AlertTriangle className="h-4 w-4 text-neutral-500" />;
 }
 
 export function AiSmartSummary({ analysisId }: Props) {
@@ -155,15 +155,15 @@ export function AiSmartSummary({ analysisId }: Props) {
       <div className="space-y-3">
         {/* Chip skeletons */}
         <div className="flex flex-wrap gap-2">
-          <div className="h-6 w-16 animate-pulse rounded-full bg-muted" />
-          <div className="h-6 w-20 animate-pulse rounded-full bg-muted" />
-          <div className="h-6 w-24 animate-pulse rounded-full bg-muted" />
+          <div className="h-6 w-16 animate-pulse rounded-full bg-neutral-100" />
+          <div className="h-6 w-20 animate-pulse rounded-full bg-neutral-100" />
+          <div className="h-6 w-24 animate-pulse rounded-full bg-neutral-100" />
         </div>
         {/* Text skeletons */}
         <div className="space-y-2">
-          <div className="h-4 w-full animate-pulse rounded bg-muted/80" />
-          <div className="h-4 w-4/5 animate-pulse rounded bg-muted/80" />
-          <div className="h-4 w-3/5 animate-pulse rounded bg-muted/80" />
+          <div className="h-4 w-full animate-pulse rounded bg-neutral-100/80" />
+          <div className="h-4 w-4/5 animate-pulse rounded bg-neutral-100/80" />
+          <div className="h-4 w-3/5 animate-pulse rounded bg-neutral-100/80" />
         </div>
       </div>
     );
@@ -189,7 +189,7 @@ export function AiSmartSummary({ analysisId }: Props) {
     success: "border-emerald-200 bg-emerald-50 text-emerald-600",
     warning: "border-amber-200 bg-amber-50 text-amber-600",
     danger: "border-red-200 bg-red-50 text-red-600",
-    neutral: "border-border/30 bg-muted/60 text-muted-foreground"
+    neutral: "border-neutral-200/30 bg-neutral-100/60 text-neutral-500"
   };
 
   return (
@@ -216,7 +216,7 @@ export function AiSmartSummary({ analysisId }: Props) {
       {/* Summary text with decision icon */}
       <div className="flex items-start gap-2.5">
         {resolveDecisionIcon(firstLine)}
-        <div className="whitespace-pre-wrap text-sm leading-6 text-foreground">
+        <div className="whitespace-pre-wrap text-sm leading-6 text-neutral-900">
           {summary.reply}
         </div>
       </div>
@@ -228,7 +228,7 @@ export function AiSmartSummary({ analysisId }: Props) {
           size="sm"
           onClick={() => setRefreshKey((k) => k + 1)}
           disabled={isLoading}
-          className="h-7 text-xs text-muted-foreground hover:text-foreground"
+          className="h-7 text-xs text-neutral-500 hover:text-neutral-900"
         >
           {isLoading ? (
             <Loader2 className="mr-1 h-3 w-3 animate-spin" />

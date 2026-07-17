@@ -78,12 +78,12 @@ export default async function AccountPage() {
       />
 
       <Tabs defaultValue="profile" className="space-y-6">
-        <TabsList className="w-full justify-start border-b border-border rounded-none bg-transparent p-0 h-auto gap-0">
+        <TabsList className="w-full justify-start border-b border-neutral-200 rounded-none bg-transparent p-0 h-auto gap-0">
           {["profile", "privacy", "security"].map((tab) => (
             <TabsTrigger
               key={tab}
               value={tab}
-              className="rounded-none border-b-2 border-transparent px-4 py-3 text-sm font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:text-foreground data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+              className="rounded-none border-b-2 border-transparent px-4 py-3 text-sm font-medium text-neutral-500 data-[state=active]:border-primary data-[state=active]:text-neutral-900 data-[state=active]:bg-transparent data-[state=active]:shadow-none"
             >
               {tab === "profile" && "Perfil"}
               {tab === "privacy" && "Privacidade"}
@@ -97,8 +97,8 @@ export default async function AccountPage() {
             <section className="content-card">
               <header className="content-card-header">
                 <div>
-                  <h2 className="text-lg font-semibold text-foreground">Editar conta</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">
+                  <h2 className="text-lg font-semibold text-neutral-900">Editar conta</h2>
+                  <p className="mt-1 text-sm text-neutral-500">
                     Atualize nome, e-mail, empresa e dados de faturamento.
                   </p>
                 </div>
@@ -139,7 +139,7 @@ export default async function AccountPage() {
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="panel-label">Plano atual</p>
-                      <h3 className="mt-2 text-lg font-semibold text-foreground">
+                      <h3 className="mt-2 text-lg font-semibold text-neutral-900">
                         {subscription.plan.name}
                       </h3>
                     </div>
@@ -151,13 +151,13 @@ export default async function AccountPage() {
                       {SUBSCRIPTION_STATUS_LABELS[subscription.status] ?? subscription.status}
                     </Badge>
                   </div>
-                  <p className="mt-2 text-sm text-muted-foreground">{billingSummary}</p>
+                  <p className="mt-2 text-sm text-neutral-500">{billingSummary}</p>
                 </header>
                 <div className="content-card-body space-y-4">
-                  <div className="rounded-lg border border-border bg-muted/40 p-4">
+                  <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4">
                     <div className="flex items-center justify-between gap-3 text-sm">
-                      <span className="font-semibold text-foreground">Uso do ciclo atual</span>
-                      <span className="text-muted-foreground">
+                      <span className="font-semibold text-neutral-900">Uso do ciclo atual</span>
+                      <span className="text-neutral-500">
                         {usage.count} / {subscription.plan.analysesPerMonth} análises
                       </span>
                     </div>
@@ -171,7 +171,7 @@ export default async function AccountPage() {
                   <header className="content-card-header">
                     <div>
                       <p className="panel-label">Faturamento</p>
-                      <h3 className="mt-2 text-lg font-semibold text-foreground">Resumo</h3>
+                      <h3 className="mt-2 text-lg font-semibold text-neutral-900">Resumo</h3>
                     </div>
                   </header>
                   <div className="content-card-body space-y-3">
@@ -220,13 +220,13 @@ export default async function AccountPage() {
 
 function InfoBlock({ icon: Icon, label, value }: { icon: typeof ShieldCheck; label: string; value: string }) {
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-border bg-card p-3">
+    <div className="flex items-center gap-3 rounded-lg border border-neutral-200 bg-white p-3">
       <span className="icon-tile">
         <Icon className="h-4 w-4" />
       </span>
       <div className="min-w-0">
-        <p className="text-sm font-semibold text-foreground">{label}</p>
-        <p className="truncate text-sm leading-relaxed text-muted-foreground">{value}</p>
+        <p className="text-sm font-semibold text-neutral-900">{label}</p>
+        <p className="truncate text-sm leading-relaxed text-neutral-500">{value}</p>
       </div>
     </div>
   );

@@ -146,7 +146,7 @@ export function KitPanel({ opportunityId, className }: KitPanelProps) {
   return (
     <div
       className={cn(
-        "rounded-xl border border-border bg-card p-4",
+        "rounded-xl border border-neutral-200 bg-white p-4",
         className
       )}
     >
@@ -155,10 +155,10 @@ export function KitPanel({ opportunityId, className }: KitPanelProps) {
           <FileArchive className="h-5 w-5 text-purple-400" />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-foreground">
+          <p className="text-sm font-semibold text-neutral-900">
             Kit de Participação
           </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
+          <p className="mt-0.5 text-xs text-neutral-500">
             Documentos + Proposta em um ZIP assinado
           </p>
         </div>
@@ -173,7 +173,7 @@ export function KitPanel({ opportunityId, className }: KitPanelProps) {
 
       {checklist.length > 0 && (
         <div className="mt-3 space-y-1.5">
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
+          <div className="flex items-center justify-between text-xs text-neutral-500">
             <span>Documentos obrigatórios</span>
             <span>
               {readyCount}/{totalCount} prontos
@@ -199,7 +199,7 @@ export function KitPanel({ opportunityId, className }: KitPanelProps) {
                 className="flex items-center gap-2 text-xs"
               >
                 <StatusIcon status={item.status} />
-                <span className="flex-1 truncate text-muted-foreground">
+                <span className="flex-1 truncate text-neutral-500">
                   {DOC_LABELS[item.tipo] ?? item.tipo}
                 </span>
                 {item.documento && (
@@ -210,7 +210,7 @@ export function KitPanel({ opportunityId, className }: KitPanelProps) {
                         ? "text-red-400"
                         : item.documento.diasParaVencer <= 30
                           ? "text-amber-400"
-                          : "text-muted-foreground"
+                          : "text-neutral-500"
                     )}
                   >
                     {item.status === "vencido"

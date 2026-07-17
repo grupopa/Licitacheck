@@ -25,7 +25,7 @@ export default async function HomologatedProcessesToolPage() {
           <Button
             asChild
             variant="outline"
-            className="border-border"
+            className="border-neutral-200"
           >
             <Link href={"/ferramentas" as Route} className="gap-2">
               <ArrowLeft className="h-4 w-4" />
@@ -46,16 +46,16 @@ export default async function HomologatedProcessesToolPage() {
 
 function LockedToolState({ requiredPlanLabel }: { requiredPlanLabel: string }) {
   return (
-    <div className="rounded-xl border border-dashed border-border bg-background px-5 py-5">
+    <div className="rounded-xl border border-dashed border-neutral-200 bg-neutral-50 px-5 py-5">
       <div className="flex items-start gap-3">
-        <span className="rounded-lg border border-border bg-card p-2 text-muted-foreground">
+        <span className="rounded-lg border border-neutral-200 bg-white p-2 text-neutral-500">
           <Lock className="h-4 w-4" />
         </span>
         <div>
-          <p className="text-sm font-semibold text-foreground">
+          <p className="text-sm font-semibold text-neutral-900">
             Recurso bloqueado no plano atual
           </p>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 text-sm text-neutral-500">
             Esta ferramenta fica disponivel a partir do plano {requiredPlanLabel}.
           </p>
           <Button asChild size="sm" className="mt-3 bg-primary text-primary-foreground hover:bg-primary/95">

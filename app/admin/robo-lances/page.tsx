@@ -34,8 +34,8 @@ export default async function AdminBiddingBotPage() {
     <section className="admin-page">
       <div className="admin-header-panel">
         <p className="panel-label">Automação de disputa</p>
-        <h1 className="mt-2 text-2xl font-semibold text-foreground">Robô de lances</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <h1 className="mt-2 text-2xl font-semibold text-neutral-900">Robô de lances</h1>
+        <p className="mt-2 text-sm text-neutral-500">
           Governanca de modos, limites e operacao ativa por licitacao.
         </p>
       </div>

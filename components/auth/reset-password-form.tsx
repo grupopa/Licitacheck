@@ -89,20 +89,20 @@ export function ResetPasswordForm({
   });
 
   return (
-    <div className="w-full rounded-lg border border-border/80 bg-card/95 p-6 shadow-[0_24px_80px_-48px_rgba(15,23,42,0.55)] backdrop-blur sm:p-8">
+    <div className="w-full rounded-lg border border-neutral-200/80 bg-white/95 p-6 shadow-[0_24px_80px_-48px_rgba(15,23,42,0.55)] backdrop-blur sm:p-8">
       <div className="space-y-2 text-center">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
           Nova senha
         </p>
-        <h2 className="text-2xl font-semibold tracking-tight text-foreground">Redefinir senha</h2>
-        <p className="text-sm leading-6 text-muted-foreground">
+        <h2 className="text-2xl font-semibold tracking-tight text-neutral-900">Redefinir senha</h2>
+        <p className="text-sm leading-6 text-neutral-500">
           Após salvar, você poderá entrar com e-mail e senha.
         </p>
       </div>
       <div className="mt-6">
         <form className="space-y-5" onSubmit={onSubmit}>
           <div className="space-y-2">
-            <Label className="text-sm font-medium text-foreground">Nova senha</Label>
+            <Label className="text-sm font-medium text-neutral-900">Nova senha</Label>
             <Input
               type="password"
               placeholder="Digite sua nova senha"
@@ -117,7 +117,7 @@ export function ResetPasswordForm({
           </div>
 
           <div className="space-y-2">
-            <Label className="text-sm font-medium text-foreground">Confirmar nova senha</Label>
+            <Label className="text-sm font-medium text-neutral-900">Confirmar nova senha</Label>
             <Input
               type="password"
               placeholder="Repita a nova senha"
@@ -147,7 +147,7 @@ export function ResetPasswordForm({
             {isPending ? "Salvando..." : "Salvar nova senha"}
           </Button>
 
-          <p className="text-center text-sm text-muted-foreground">
+          <p className="text-center text-sm text-neutral-500">
             Quer solicitar outro link?{" "}
             <Link href={"/forgot-password" as Route} className="font-semibold text-primary">
               Esqueci minha senha

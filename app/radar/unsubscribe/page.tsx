@@ -34,7 +34,7 @@ export default function UnsubscribePage({
   const modeLabel = MODE_LABELS[mode] ?? "notificações de oportunidades";
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-16">
+    <div className="flex min-h-screen items-center justify-center bg-neutral-50 px-4 py-16">
       <div className="w-full max-w-md space-y-6 text-center">
         {isSuccess ? (
           <>
@@ -42,13 +42,13 @@ export default function UnsubscribePage({
               <CheckCircle2 className="h-14 w-14 text-success" />
             </div>
             <div className="space-y-2">
-              <h1 className="text-2xl font-semibold text-foreground">
+              <h1 className="text-2xl font-semibold text-neutral-900">
                 Cancelamento confirmado
               </h1>
-              <p className="text-sm leading-6 text-muted-foreground">
+              <p className="text-sm leading-6 text-neutral-500">
                 Você foi removido do {modeLabel}. Não receberá mais esses e-mails.
               </p>
-              <p className="text-sm leading-6 text-muted-foreground">
+              <p className="text-sm leading-6 text-neutral-500">
                 Para reativar ou ajustar suas preferências, acesse as configurações da conta.
               </p>
             </div>
@@ -71,10 +71,10 @@ export default function UnsubscribePage({
               )}
             </div>
             <div className="space-y-2">
-              <h1 className="text-2xl font-semibold text-foreground">
+              <h1 className="text-2xl font-semibold text-neutral-900">
                 {error === "expired" ? "Link expirado" : "Link inválido"}
               </h1>
-              <p className="text-sm leading-6 text-muted-foreground">
+              <p className="text-sm leading-6 text-neutral-500">
                 {ERROR_MESSAGES[error] ?? ERROR_MESSAGES.invalid}
               </p>
             </div>
@@ -90,13 +90,13 @@ export default function UnsubscribePage({
         ) : (
           <>
             <div className="flex justify-center">
-              <AlertTriangle className="h-14 w-14 text-muted-foreground" />
+              <AlertTriangle className="h-14 w-14 text-neutral-500" />
             </div>
             <div className="space-y-2">
-              <h1 className="text-2xl font-semibold text-foreground">
+              <h1 className="text-2xl font-semibold text-neutral-900">
                 Cancelamento de notificações
               </h1>
-              <p className="text-sm leading-6 text-muted-foreground">
+              <p className="text-sm leading-6 text-neutral-500">
                 Use o link enviado no e-mail para cancelar o recebimento de notificações.
               </p>
             </div>

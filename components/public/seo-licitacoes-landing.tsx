@@ -129,7 +129,7 @@ export function SeoLicitacoesLanding({
               <div className="mt-4 flex flex-wrap gap-3">
                 <Link
                   href={"/register" as Route}
-                  className="rounded-lg bg-amber-400 px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-amber-300"
+                  className="rounded-lg bg-amber-400 px-4 py-2 text-sm font-semibold text-neutral-900 transition-colors hover:bg-amber-300"
                 >
                   Começar grátis
                 </Link>

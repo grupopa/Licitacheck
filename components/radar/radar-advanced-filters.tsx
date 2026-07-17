@@ -21,7 +21,7 @@ export function RadarAdvancedFilters({
   onClosingSoonFilterChange,
 }: RadarAdvancedFiltersProps) {
   return (
-    <div className="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-2 md:grid-cols-4">
+    <div className="mt-4 grid gap-3 border-t border-neutral-200 pt-4 sm:grid-cols-2 md:grid-cols-4">
       <FilterSelect
         label="Distância"
         value={sortBy === "nearest" ? "nearest" : ""}
@@ -31,15 +31,15 @@ export function RadarAdvancedFilters({
           { value: "nearest", label: "Mais próximas" },
         ]}
       />
-      <label className="min-w-36 flex-1 text-xs font-medium text-muted-foreground">
+      <label className="min-w-36 flex-1 text-xs font-medium text-neutral-500">
         Prazo
         <div className="mt-1 flex items-center gap-2">
           <button
             type="button"
-            className={`h-10 flex-1 rounded-2xl border px-3 text-sm transition ${
+            className={`h-10 flex-1 rounded-2xl border px-3 text-sm transition-all duration-200 ${
               closingSoonFilter
-                ? "border-amber-200 bg-amber-50 text-amber-700"
-                : "border-border bg-card/40 text-foreground"
+                ? "border-amber-200 bg-amber-50 text-amber-700 shadow-sm"
+                : "border-neutral-200 bg-white text-neutral-700 hover:border-neutral-300"
             }`}
             onClick={() => onClosingSoonFilterChange(!closingSoonFilter)}
           >

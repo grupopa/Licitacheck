@@ -157,7 +157,7 @@ export function AgentMessagesPage() {
             <Inbox className="h-5 w-5 text-primary" />
             Mensagens
             {pagination && (
-              <span className="text-sm font-normal text-muted-foreground">
+              <span className="text-sm font-normal text-neutral-500">
                 ({pagination.total} total)
               </span>
             )}
@@ -169,19 +169,19 @@ export function AgentMessagesPage() {
               {[1, 2, 3, 4, 5].map((i) => (
                 <div
                   key={i}
-                  className="h-20 animate-pulse rounded-lg border border-border bg-muted/30"
+                  className="h-20 animate-pulse rounded-lg border border-neutral-200 bg-neutral-50"
                 />
               ))}
             </div>
           ) : messages.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-border px-6 py-12 text-center">
-              <Inbox className="mx-auto h-10 w-10 text-muted-foreground/40" />
-              <p className="mt-3 text-sm text-muted-foreground">
+            <div className="rounded-lg border border-dashed border-neutral-200 px-6 py-12 text-center">
+              <Inbox className="mx-auto h-10 w-10 text-neutral-500/40" />
+              <p className="mt-3 text-sm text-neutral-500">
                 {unreadOnly
                   ? "Nenhuma mensagem não lida."
                   : "Nenhuma mensagem recebida ainda."}
               </p>
-              <p className="text-xs text-muted-foreground/70">
+              <p className="text-xs text-neutral-500/70">
                 As mensagens aparecerao aqui quando o monitor local enviar dados.
               </p>
             </div>
@@ -202,7 +202,7 @@ export function AgentMessagesPage() {
           {/* Pagination */}
           {pagination && pagination.totalPages > 1 && (
             <div className="mt-4 flex items-center justify-between">
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-neutral-500">
                 Pagina {pagination.page} de {pagination.totalPages}
               </p>
               <div className="flex gap-2">
@@ -254,7 +254,7 @@ function MessageRow({
       className={`flex items-start gap-3 rounded-lg border px-4 py-3 transition-colors ${
         isUnread
           ? "border-primary/20 bg-primary/[0.02]"
-          : "border-border bg-card"
+          : "border-neutral-200 bg-white"
       }`}
     >
       {/* Unread indicator */}
@@ -262,7 +262,7 @@ function MessageRow({
         {isUnread ? (
           <Circle className="h-3 w-3 fill-primary text-primary" />
         ) : (
-          <CheckCircle2 className="h-3 w-3 text-muted-foreground/40" />
+          <CheckCircle2 className="h-3 w-3 text-neutral-500/40" />
         )}
       </div>
 
@@ -272,7 +272,7 @@ function MessageRow({
           <Badge variant="outline" className="text-xs">
             {message.portal}
           </Badge>
-          <span className="text-xs font-medium text-foreground">
+          <span className="text-xs font-medium text-neutral-900">
             {message.sender}
           </span>
           {message.isHighPriority && (
@@ -281,14 +281,14 @@ function MessageRow({
               Prioridade
             </Badge>
           )}
-          <span className="text-xs text-muted-foreground">{dateStr}</span>
+          <span className="text-xs text-neutral-500">{dateStr}</span>
         </div>
 
-        <p className="mt-1 line-clamp-2 text-sm text-foreground/90">
+        <p className="mt-1 line-clamp-2 text-sm text-neutral-900/90">
           {message.text}
         </p>
 
-        <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+        <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-neutral-500">
           <span>CNPJ: {message.cnpj}</span>
           <span>Compra: {message.compraId}</span>
           {message.matchedClientName && (

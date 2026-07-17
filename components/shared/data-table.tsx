@@ -92,7 +92,7 @@ export function DataTable<T>({
   };
 
   return (
-    <div className={cn("rounded-xl border border-border overflow-hidden", className)}>
+    <div className={cn("rounded-xl border border-neutral-200 overflow-hidden", className)}>
       <div className="table-scroll">
         <Table>
           <TableHeader>
@@ -105,7 +105,7 @@ export function DataTable<T>({
                     column.hideOnMobile && "hidden md:table-cell",
                     column.sortable &&
                       column.sortValue &&
-                      "cursor-pointer select-none hover:text-foreground transition-colors"
+                      "cursor-pointer select-none hover:text-neutral-900 transition-colors"
                   )}
                   onClick={() => handleSort(column)}
                 >
@@ -132,7 +132,7 @@ export function DataTable<T>({
               <TableRow>
                 <TableCell
                   colSpan={columns.length}
-                  className="h-32 text-center text-muted-foreground"
+                  className="h-32 text-center text-neutral-500"
                 >
                   {emptyMessage}
                 </TableCell>

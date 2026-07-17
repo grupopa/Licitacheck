@@ -54,20 +54,20 @@ export default async function AdminSettingsPage() {
     <section className="admin-page">
       <div className="admin-header-panel">
         <p className="panel-label">Configuração global</p>
-        <h1 className="mt-2 text-2xl font-semibold text-foreground">Configurações</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <h1 className="mt-2 text-2xl font-semibold text-neutral-900">Configurações</h1>
+        <p className="mt-2 text-sm text-neutral-500">
           Chaves operacionais e parâmetros globais de negócio.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <Link
             href="/admin/pages"
-            className="inline-flex rounded-full border border-border bg-card px-4 py-2 text-sm font-medium text-card-foreground"
+            className="inline-flex rounded-full border border-neutral-200 bg-white px-4 py-2 text-sm font-medium text-card-foreground"
           >
             Editor de páginas
           </Link>
           <Link
             href="/admin/privacy"
-            className="inline-flex rounded-full border border-border bg-card px-4 py-2 text-sm font-medium text-card-foreground"
+            className="inline-flex rounded-full border border-neutral-200 bg-white px-4 py-2 text-sm font-medium text-card-foreground"
           >
             Governança LGPD
           </Link>

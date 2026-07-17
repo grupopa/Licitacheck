@@ -86,9 +86,9 @@ const STATUS_CONFIG = {
   CONCLUIDO: {
     icon: CheckCircle2,
     label: "Concluído",
-    color: "text-muted-foreground",
-    bg: "bg-muted",
-    border: "border-border"
+    color: "text-neutral-500",
+    bg: "bg-neutral-100",
+    border: "border-neutral-200"
   }
 } as const;
 
@@ -179,7 +179,7 @@ export function RecebimentoPanel() {
   return (
     <div className="space-y-6">
       {/* Formulário */}
-      <div className="rounded-lg border border-border p-4 space-y-3">
+      <div className="rounded-lg border border-neutral-200 p-4 space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Número do contrato">
             <input
@@ -268,7 +268,7 @@ export function RecebimentoPanel() {
           <button
             onClick={runMonitor}
             disabled={loading}
-            className="ml-auto flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md bg-indigo-600 text-foreground hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+            className="ml-auto flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md bg-indigo-600 text-neutral-900 hover:bg-indigo-700 disabled:opacity-50 transition-colors"
           >
             {loading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -283,11 +283,11 @@ export function RecebimentoPanel() {
       {/* Resultados */}
       {result && (
         <div className="space-y-4">
-          <div className="rounded-lg border border-border p-4">
-            <h3 className="text-sm font-semibold text-foreground">
+          <div className="rounded-lg border border-neutral-200 p-4">
+            <h3 className="text-sm font-semibold text-neutral-900">
               Contrato {result.contrato.numero}
             </h3>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-xs text-neutral-500">
               {result.contrato.objeto} • {result.contrato.orgao}
             </p>
           </div>
@@ -313,11 +313,11 @@ function RecebimentoCard({ recebimento }: { recebimento: ResultadoRecebimento })
         <div className="flex items-center gap-2">
           <StatusIcon className={`h-5 w-5 ${status.color}`} />
           <div>
-            <p className="text-sm font-semibold text-foreground">{tipoLabel}</p>
+            <p className="text-sm font-semibold text-neutral-900">{tipoLabel}</p>
             <p className={`text-xs font-medium ${status.color}`}>{status.label}</p>
           </div>
         </div>
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <div className="flex items-center gap-2 text-xs text-neutral-500">
           <CalendarClock className="h-4 w-4" />
           <span>
             Limite: {formatDate(recebimento.data_limite)} •{" "}
@@ -331,7 +331,7 @@ function RecebimentoCard({ recebimento }: { recebimento: ResultadoRecebimento })
       {recebimento.alertas.length > 0 && (
         <ul className="space-y-1">
           {recebimento.alertas.map((alerta, i) => (
-            <li key={i} className="text-xs font-medium text-foreground">
+            <li key={i} className="text-xs font-medium text-neutral-900">
               {alerta}
             </li>
           ))}
@@ -339,8 +339,8 @@ function RecebimentoCard({ recebimento }: { recebimento: ResultadoRecebimento })
       )}
 
       {/* Checklist */}
-      <div className="rounded-md border border-border bg-card/60">
-        <p className="border-b border-border px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+      <div className="rounded-md border border-neutral-200 bg-white/60">
+        <p className="border-b border-neutral-200 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-neutral-500">
           Checklist de verificação
         </p>
         <ul className="divide-y divide-gray-100">
@@ -351,12 +351,12 @@ function RecebimentoCard({ recebimento }: { recebimento: ResultadoRecebimento })
                 {item.conforme ? (
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
                 ) : (
-                  <div className="mt-0.5 h-4 w-4 shrink-0 rounded border border-border" />
+                  <div className="mt-0.5 h-4 w-4 shrink-0 rounded border border-neutral-200" />
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs text-foreground">{item.item}</p>
+                  <p className="text-xs text-neutral-900">{item.item}</p>
                   {item.observacao && (
-                    <p className="text-xs text-muted-foreground">{item.observacao}</p>
+                    <p className="text-xs text-neutral-500">{item.observacao}</p>
                   )}
                 </div>
                 <span className={`text-xs font-medium ${urgencia.color}`}>{urgencia.label}</span>
@@ -369,12 +369,12 @@ function RecebimentoCard({ recebimento }: { recebimento: ResultadoRecebimento })
       {/* Recomendações */}
       {recebimento.recomendacoes.length > 0 && (
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
             Recomendações
           </p>
           <ul className="mt-1 space-y-1">
             {recebimento.recomendacoes.map((rec, i) => (
-              <li key={i} className="text-xs text-foreground">
+              <li key={i} className="text-xs text-neutral-900">
                 • {rec}
               </li>
             ))}
@@ -384,11 +384,11 @@ function RecebimentoCard({ recebimento }: { recebimento: ResultadoRecebimento })
 
       {/* Base legal */}
       {recebimento.base_legal.length > 0 && (
-        <div className="flex items-start gap-2 border-t border-border pt-3">
-          <Scale className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+        <div className="flex items-start gap-2 border-t border-neutral-200 pt-3">
+          <Scale className="mt-0.5 h-3.5 w-3.5 shrink-0 text-neutral-500" />
           <ul className="space-y-0.5">
             {recebimento.base_legal.map((base, i) => (
-              <li key={i} className="text-xs text-muted-foreground">
+              <li key={i} className="text-xs text-neutral-500">
                 {base}
               </li>
             ))}
@@ -410,11 +410,11 @@ function Field({
 }) {
   return (
     <label className={`block space-y-1 ${className ?? ""}`}>
-      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+      <span className="text-xs font-medium text-neutral-500">{label}</span>
       {children}
     </label>
   );
 }
 
 const inputClass =
-  "w-full px-3 py-1.5 text-sm rounded-md border border-border bg-white text-foreground placeholder:text-muted-foreground";
+  "w-full px-3 py-1.5 text-sm rounded-md border border-neutral-200 bg-white text-neutral-900 placeholder:text-neutral-500";
