@@ -884,7 +884,10 @@ async function searchRadarOpportunitiesFromIndex(
     whereClauses.push({
       OR: queryGroupsWithBigrams.map((group) => ({
         AND: group.tokens.map((token) => ({
-          queryTextNormalized: { contains: token }
+          OR: [
+            { queryTextNormalized: { contains: token } },
+            { objetoCompra: { contains: token, mode: "insensitive" as const } }
+          ]
         }))
       }))
     });
@@ -892,11 +895,13 @@ async function searchRadarOpportunitiesFromIndex(
     // LLM-expanded terms: each term must match (AND logic), same as query groups.
     // This adds literal matches for semantically-related terms that the vector
     // search already found — keyword match is a stronger relevance signal.
+    // Fallback to objetoCompra for records where queryTextNormalized is null.
     if (expandedTerms.length > 0) {
       whereClauses.push({
-        OR: expandedTerms.slice(0, 10).map((term) => ({
-          queryTextNormalized: { contains: term }
-        }))
+        OR: expandedTerms.slice(0, 10).flatMap((term) => [
+          { queryTextNormalized: { contains: term } },
+          { objetoCompra: { contains: term, mode: "insensitive" as const } }
+        ])
       });
     }
 
