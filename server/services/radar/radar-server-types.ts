@@ -316,6 +316,11 @@ export type RadarSearchResult = {
   page: number;
   pageSize: number;
   stats?: RadarSearchStats | null;
+  queryExpansion?: {
+    originalQuery: string | null;
+    expandedTerms: string[];
+    usedLLM: boolean;
+  } | null;
 };
 
 export type RadarImportResult = {
