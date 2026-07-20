@@ -1,4 +1,5 @@
 import { logger } from "@/server/logging/logger";
+import { normalizeSearchText } from "@/server/services/radar/opportunity-normalization";
 import type { JobRunResult } from "./job-registry";
 
 const jobLogger = logger.child({ scope: "radar-sync-job" });
@@ -122,11 +123,13 @@ export async function radarSyncJobHandler(): Promise<JobRunResult> {
                   ? new Date(item.closingAt)
                   : null,
                 objetoCompra: item.objectRaw?.slice(0, 1000) || null,
+                queryTextNormalized: normalizeSearchText(item.objectRaw?.slice(0, 2600)) || null,
                 linkSistemaOrigem: item.sourceUrl || null,
                 sourceCapturedAt: new Date(),
               },
               update: {
                 objetoCompra: item.objectRaw?.slice(0, 1000) || undefined,
+                queryTextNormalized: normalizeSearchText(item.objectRaw?.slice(0, 2600)) || undefined,
                 valorTotalEstimado: item.estimatedValue || undefined,
                 linkSistemaOrigem: item.sourceUrl || undefined,
                 sourceCapturedAt: new Date(),
