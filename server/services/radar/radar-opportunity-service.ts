@@ -414,11 +414,11 @@ export async function searchRadarOpportunities(
 
   const hasUnsupportedAdvancedFiltersForSearch =
     advancedFilters.idUsuario != null || advancedFilters.codigoModoDisputa != null;
-  const bypassIndexForKeywordSearch =
-    hasKeywordQuery &&
-    somenteAbertas &&
-    !hasUnsupportedAdvancedFiltersForSearch &&
-    pncpSearchSupplementEnabled;
+  // NOTE: We no longer bypass the index when keyword+open-only is active.
+  // This ensures LLM query expansion and semantic search always run before
+  // falling back to PNCP live. The PNCP supplement still fires as fallback
+  // when index returns < 5 results.
+  const bypassIndexForKeywordSearch = false;
 
   const indexStatus = await getRadarIndexStatusCached();
   if (!hasIdUsuarioFilter && indexStatus.totalRows > 0 && !bypassIndexForKeywordSearch) {
