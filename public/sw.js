@@ -1,23 +1,36 @@
 /**
- * Service Worker para PWA do LicitaCheck
- * 
- * Estratégia: Cache First para assets, Network First para API
+ * Service Worker do LicitaCheck (v4).
+ *
+ * Mudanças vs v2:
+ * - Guard de scheme em todas as estratégias (Cache API rejeita non-http(s)).
+ * - Cache.put envolto em try/catch pra absorver erros sem derrubar o handler.
+ * - Cache name novo força substituição do cache bugado.
+ *
+ * O número de versão fica no nome do cache E também neste comentário
+ * pra facilitar inspeção em produção.
  */
 
-const CACHE_NAME = "licitacheck-v2";
+const SW_VERSION = "v4";
+const CACHE_NAME = `licitacheck-${SW_VERSION}`;
 const STATIC_ASSETS = [
   "/",
   "/manifest.json",
   "/icons/icon-192x192.png",
-  "/icons/icon-512x512.png",
+  "/icons/icon-512x512.png"
 ];
+
+function isCacheableScheme(request) {
+  try {
+    return /^https?:$/.test(new URL(request.url).protocol);
+  } catch {
+    return false;
+  }
+}
 
 // Install event - cache static assets
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(STATIC_ASSETS);
-    })
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)).catch(() => {})
   );
   self.skipWaiting();
 });
@@ -25,28 +38,44 @@ self.addEventListener("install", (event) => {
 // Activate event - cleanup old caches
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames
-          .filter((name) => name !== CACHE_NAME)
-          .map((name) => caches.delete(name))
-      );
-    })
+    caches
+      .keys()
+      .then((cacheNames) =>
+        Promise.all(
+          cacheNames
+            .filter((name) => name !== CACHE_NAME && name.startsWith("licitacheck-"))
+            .map((name) => caches.delete(name))
+        )
+      )
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
-// Fetch event - implement caching strategies
+// Allow page to trigger skipWaiting for instant activation.
+self.addEventListener("message", (event) => {
+  if (event?.data?.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
+});
+
+// Fetch event - caching strategies
 self.addEventListener("fetch", (event) => {
   const { request } = event;
-  const url = new URL(request.url);
+  if (request.method !== "GET") return;
 
-  // Skip non-GET requests
-  if (request.method !== "GET") {
+  // Schemes não-http(s) (chrome-extension://, data:, blob:) passam direto.
+  if (!isCacheableScheme(request)) {
+    event.respondWith(
+      fetch(request).catch(
+        () => new Response(JSON.stringify({ error: "Offline" }), { status: 503 })
+      )
+    );
     return;
   }
 
-  // API requests: Network First
+  const url = new URL(request.url);
+
+  // API: Network First
   if (url.pathname.startsWith("/api/")) {
     event.respondWith(networkFirst(request));
     return;
@@ -61,7 +90,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Navigation requests: Network First with fallback
+  // Navigation: Network First com fallback
   if (request.mode === "navigate") {
     event.respondWith(networkFirstWithFallback(request));
     return;
@@ -71,166 +100,101 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(networkFirst(request));
 });
 
-// Cache First strategy
+async function safeCachePut(request, response) {
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.put(request, response);
+  } catch {
+    // Cache.put throws em scheme inválido e em resposta opaca cross-origin.
+    // Falha de cache nunca deve derrubar a resposta.
+  }
+}
+
 async function cacheFirst(request) {
   const cached = await caches.match(request);
-  if (cached) {
-    return cached;
-  }
+  if (cached) return cached;
 
+  let response;
   try {
-    const response = await fetch(request);
-    if (response.ok) {
-      const cache = await caches.open(CACHE_NAME);
-      cache.put(request, response.clone());
-    }
-    return response;
+    response = await fetch(request);
   } catch {
     return new Response("Offline", { status: 503 });
   }
+
+  if (response?.ok) {
+    await safeCachePut(request, response.clone());
+  }
+  return response;
 }
 
-// Network First strategy
 async function networkFirst(request) {
+  let response;
   try {
-    const response = await fetch(request);
-    if (response.ok) {
-      const cache = await caches.open(CACHE_NAME);
-      cache.put(request, response.clone());
-    }
-    return response;
+    response = await fetch(request);
   } catch {
     const cached = await caches.match(request);
-    if (cached) {
-      return cached;
-    }
+    if (cached) return cached;
     return new Response(JSON.stringify({ error: "Offline" }), {
       status: 503,
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json" }
     });
   }
+
+  if (response?.ok) {
+    await safeCachePut(request, response.clone());
+  }
+  return response;
 }
 
-// Network First with fallback to cache, then to offline page
 async function networkFirstWithFallback(request) {
+  let response;
   try {
-    const response = await fetch(request);
-    if (response.ok) {
-      const cache = await caches.open(CACHE_NAME);
-      cache.put(request, response.clone());
-    }
-    return response;
+    response = await fetch(request);
   } catch {
-    // Try cache
     const cached = await caches.match(request);
-    if (cached) {
-      return cached;
-    }
-
-    // Try offline page
-    const offlinePage = await caches.match("/");
-    if (offlinePage) {
-      return offlinePage;
-    }
-
+    if (cached) return cached;
+    const offline = await caches.match("/");
+    if (offline) return offline;
     return new Response("Offline", { status: 503 });
   }
+
+  if (response?.ok) {
+    await safeCachePut(request, response.clone());
+  }
+  return response;
 }
 
-// Push notification handler
+// Push notifications
 self.addEventListener("push", (event) => {
   if (!event.data) return;
-
   const data = event.data.json();
-
   const options = {
     body: data.body || "Nova notificação do LicitaCheck",
     icon: "/icons/icon-192x192.png",
     badge: "/icons/badge-72x72.png",
     vibrate: [100, 50, 100],
-    data: {
-      url: data.url || "/",
-      dateOfArrival: Date.now(),
-    },
+    data: { url: data.url || "/", dateOfArrival: Date.now() },
     actions: [
-      {
-        action: "open",
-        title: "Abrir",
-      },
-      {
-        action: "dismiss",
-        title: "Dispensar",
-      },
-    ],
+      { action: "open", title: "Abrir" },
+      { action: "dismiss", title: "Dispensar" }
+    ]
   };
-
-  event.waitUntil(
-    self.registration.showNotification(data.title || "LicitaCheck", options)
-  );
+  event.waitUntil(self.registration.showNotification(data.title || "LicitaCheck", options));
 });
 
-// Notification click handler
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-
-  if (event.action === "dismiss") {
-    return;
-  }
-
+  if (event.action === "dismiss") return;
   const urlToOpen = event.notification.data?.url || "/";
-
   event.waitUntil(
-    clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
-      // Focus existing window if available
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
         if (client.url.includes(self.location.origin) && "focus" in client) {
           client.navigate(urlToOpen);
           return client.focus();
         }
       }
-      // Open new window
-      if (clients.openWindow) {
-        return clients.openWindow(urlToOpen);
-      }
+      if (self.clients.openWindow) return self.clients.openWindow(urlToOpen);
     })
   );
 });
-
-// Background sync for offline actions
-self.addEventListener("sync", (event) => {
-  if (event.tag === "sync-opportunities") {
-    event.waitUntil(syncOpportunities());
-  }
-});
-
-async function syncOpportunities() {
-  // Implement background sync logic
-  console.log("Background sync: opportunities");
-}
-
-// Periodic background sync (if supported)
-self.addEventListener("periodicsync", (event) => {
-  if (event.tag === "check-opportunities") {
-    event.waitUntil(checkNewOpportunities());
-  }
-});
-
-async function checkNewOpportunities() {
-  try {
-    const response = await fetch("/api/radar/check-new");
-    if (response.ok) {
-      const data = await response.json();
-      if (data.count > 0) {
-        await self.registration.showNotification("Novas Oportunidades!", {
-          body: `Encontramos ${data.count} novas licitações para você.`,
-          icon: "/icons/icon-192x192.png",
-          badge: "/icons/badge-72x72.png",
-          tag: "new-opportunities",
-          data: { url: "/radar" },
-        });
-      }
-    }
-  } catch {
-    console.log("Periodic sync failed");
-  }
-}
