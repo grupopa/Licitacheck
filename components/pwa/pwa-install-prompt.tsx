@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+const PWA_DISMISSED_KEY = "licitacheck_pwa_dismissed";
+
 interface PWAInstallPromptProps {
   onInstalled?: () => void;
 }
@@ -12,13 +14,15 @@ export function PWAInstallPrompt({ onInstalled }: PWAInstallPromptProps) {
   const [isInstalled, setIsInstalled] = useState(false);
 
   useEffect(() => {
-    // Check if already installed
     if (window.matchMedia("(display-mode: standalone)").matches) {
       setIsInstalled(true);
       return;
     }
 
-    // Listen for install prompt
+    if (localStorage.getItem(PWA_DISMISSED_KEY) === "true") {
+      return;
+    }
+
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
       setDeferredPrompt(e);
@@ -27,11 +31,11 @@ export function PWAInstallPrompt({ onInstalled }: PWAInstallPromptProps) {
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
 
-    // Listen for app installed
     const handleAppInstalled = () => {
       setIsInstalled(true);
       setIsInstallable(false);
       setDeferredPrompt(null);
+      localStorage.removeItem(PWA_DISMISSED_KEY);
       onInstalled?.();
     };
 
@@ -52,9 +56,16 @@ export function PWAInstallPrompt({ onInstalled }: PWAInstallPromptProps) {
 
     if (outcome === "accepted") {
       setIsInstallable(false);
+      localStorage.removeItem(PWA_DISMISSED_KEY);
     }
 
     setDeferredPrompt(null);
+  };
+
+  const handleDismiss = () => {
+    setIsInstallable(false);
+    setDeferredPrompt(null);
+    localStorage.setItem(PWA_DISMISSED_KEY, "true");
   };
 
   if (isInstalled || !isInstallable) {
@@ -85,7 +96,7 @@ export function PWAInstallPrompt({ onInstalled }: PWAInstallPromptProps) {
                 Instalar
               </button>
               <button
-                onClick={() => setIsInstallable(false)}
+                onClick={handleDismiss}
                 className="px-4 py-2 text-gray-600 text-sm font-medium hover:text-gray-800 transition-colors"
               >
                 Agora não

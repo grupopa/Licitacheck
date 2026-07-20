@@ -19,8 +19,7 @@ export async function searchRadarItemsByCatalogCode(params: {
 }): Promise<string[]> {
   const codeField = params.catalogType === "CATMAT" ? "catmatCode" : "catserCode";
   const now = new Date();
-  const daysBackStart = new Date(now);
-  daysBackStart.setDate(daysBackStart.getDate() - params.daysBack);
+  const daysBackStart = params.daysBack > 0 ? (() => { const d = new Date(now); d.setDate(d.getDate() - params.daysBack); return d; })() : null;
 
   const opportunityScope = buildOpportunityScopeFilter({
     somenteAbertas: params.somenteAbertas,
@@ -237,7 +236,7 @@ export type RadarItemKeywordMatch = {
 function buildOpportunityDateFilter(
   somenteAbertas: boolean,
   now: Date,
-  daysBackStart: Date
+  daysBackStart: Date | null
 ) {
   return {
     ...(somenteAbertas
@@ -275,7 +274,7 @@ function buildOpportunityScopeFilter(params: {
   somenteAbertas: boolean;
   selectedUfs: string[];
   selectedModalityIds: number[];
-  daysBackStart: Date;
+  daysBackStart: Date | null;
   now: Date;
 }) {
   return {
@@ -301,8 +300,7 @@ export async function searchRadarItemsByKeywords(params: {
   }
 
   const now = new Date();
-  const daysBackStart = new Date(now);
-  daysBackStart.setDate(daysBackStart.getDate() - params.daysBack);
+  const daysBackStart = params.daysBack > 0 ? (() => { const d = new Date(now); d.setDate(d.getDate() - params.daysBack); return d; })() : null;
 
   // Phrase priority: bigram matches (adjacent tokens) rank above loose token AND.
   // "outorga de poco" → bigram "outorga poco" must match, not just any "outorga".

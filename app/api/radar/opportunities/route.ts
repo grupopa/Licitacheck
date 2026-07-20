@@ -69,7 +69,7 @@ function parseBooleanQuery(value: string | null) {
   return undefined;
 }
 
-const RADAR_DEFAULT_DAYS_BACK = 7;
+const RADAR_DEFAULT_DAYS_BACK = 0;
 const RADAR_OPTIONAL_LIST_STEP_TIMEOUT_MS = 800;
 const radarOpportunitiesRouteCacheTtlMs = 1000 * 60 * 5;
 const radarOpportunitiesPersistentCacheTtlMs = 1000 * 60 * 15;

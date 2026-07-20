@@ -1875,13 +1875,17 @@ export function RadarOpportunitiesPanel() {
 
   return (
     <>
-      <div className="min-h-screen rounded-none bg-neutral-50 p-4 text-neutral-900 shadow-[0_24px_80px_-48px_rgba(2,6,23,0.9)] sm:rounded-[28px] sm:p-6">
+      <div className="min-h-screen rounded-none bg-neutral-50 p-3 text-neutral-900 shadow-[0_24px_80px_-48px_rgba(2,6,23,0.9)] sm:rounded-[28px] sm:p-6 overflow-hidden">
         <header className="flex flex-col gap-4 border-b border-neutral-200 pb-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] text-lg font-black text-white shadow-[0_8px_25px_-5px_rgba(37,99,235,0.5)]">
-                L
-              </div>
+              <img
+                src="/brand/licitacheck-mark.png"
+                alt="LicitaCheck"
+                width={48}
+                height={48}
+                className="h-12 w-12 shrink-0 rounded-2xl object-cover"
+              />
               <div className="min-w-0">
                 <p className="text-sm font-semibold tracking-tight text-neutral-900 sm:text-base">
                   Encontre licitações compatíveis com seu segmento, produto ou serviço.
@@ -2264,7 +2268,7 @@ export function RadarOpportunitiesPanel() {
           <div className="min-w-0">
             <div
               id="radar-results-start"
-              className="mb-4 flex flex-col gap-3 rounded-3xl border border-neutral-200 bg-gradient-to-r from-white/[0.04] to-white/[0.02] p-3 lg:flex-row lg:items-center lg:justify-between"
+              className="mb-4 flex flex-col gap-3 rounded-3xl border border-neutral-200 bg-gradient-to-r from-white/[0.04] to-white/[0.02] p-3 overflow-hidden lg:flex-row lg:items-center lg:justify-between"
             >
               <div className="min-w-0">
                 <p className="px-1 text-sm font-semibold text-neutral-900">
@@ -2285,7 +2289,7 @@ export function RadarOpportunitiesPanel() {
                     />
                   </div>
                 )}
-                <div className="mt-2 flex flex-wrap gap-1.5" role="tablist" aria-label="Filtrar por status">
+                <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1 scroll-x sm:flex-wrap sm:overflow-visible sm:pb-0" role="tablist" aria-label="Filtrar por status">
                 {dashboardTabs.map((tab) => (
                   <button
                     key={tab.label}
@@ -2311,7 +2315,7 @@ export function RadarOpportunitiesPanel() {
                 ))}
                 </div>
               </div>
-              <div className="flex flex-wrap items-center justify-end gap-2">
+              <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                 {/* Sort — always visible */}
                 <select
                   aria-label="Ordenar resultados"

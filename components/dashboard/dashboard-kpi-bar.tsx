@@ -104,7 +104,7 @@ function KpiCard({ metric }: { metric: ExecutiveDashboardMetric }) {
 
 export function DashboardKpiBar({ snapshot }: { snapshot: ExecutiveDashboardSnapshot }) {
   return (
-    <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
+    <section className="grid gap-4 grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
       {snapshot.metrics.map((metric) => (
         <KpiCard key={metric.key} metric={metric} />
       ))}

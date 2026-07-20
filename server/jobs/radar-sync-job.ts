@@ -83,7 +83,7 @@ export async function radarSyncJobHandler(): Promise<JobRunResult> {
           "PNCP", "DOU", "DOE_SP", "DOE_MG", "QUERIDO_DIARIO",
           "LICITANET", "PORTAL", "SC", "AL", "DF", "MA", "PI", "SE",
           "TO", "MT", "RO", "MG", "BA", "PA", "PE", "PB", "AM", "RS",
-          "AC", "AP",
+          "AC", "AP", "CE", "ES", "GO", "MS", "RJ", "RN", "SP", "PR", "RR",
         ] as const;
         type SourceEnum = (typeof VALID_SOURCES)[number];
 

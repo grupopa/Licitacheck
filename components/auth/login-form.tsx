@@ -143,9 +143,6 @@ export function LoginForm({
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
           LicitaCheck
         </p>
-        <h2 className="text-2xl font-semibold tracking-tight text-neutral-900">
-          Entrar no LicitaCheck
-        </h2>
         <p className="text-sm leading-6 text-neutral-500">
           Acesse sua central de oportunidades, análises e propostas em poucos segundos.
         </p>

@@ -544,7 +544,7 @@
   }
 
   .page-shell {
-    @apply mx-auto w-full max-w-[1480px] space-y-3 py-3 px-4 sm:px-6 lg:px-8;
+    @apply mx-auto w-full max-w-[1480px] space-y-3 py-3 px-4 sm:px-6 lg:px-8 overflow-x-hidden;
   }
 
   /* Compact mode — global, opt-out via removing data-density on <html> */

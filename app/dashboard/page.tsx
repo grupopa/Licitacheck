@@ -37,12 +37,12 @@ function DashboardSkeleton() {
           <Skeleton className="mt-4 h-9 w-full max-w-2xl" />
           <Skeleton className="mt-3 h-5 w-full max-w-xl" />
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
+        <div className="grid gap-3 grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           {Array.from({ length: 6 }).map((_, index) => (
             <Skeleton key={index} className="h-40 rounded-2xl" />
           ))}
         </div>
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(360px,0.65fr)]">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.65fr)]">
           <div className="space-y-3">
             <Skeleton className="h-6 w-52" />
             <Skeleton className="h-32 rounded-2xl" />
