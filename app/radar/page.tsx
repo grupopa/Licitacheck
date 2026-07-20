@@ -8,7 +8,6 @@ export const dynamic = "force-dynamic";
 const RadarOpportunitiesPanel = dynamicImport(
   () => import("@/components/radar/radar-opportunities-panel").then((mod) => mod.RadarOpportunitiesPanel),
   {
-    ssr: false,
     loading: () => <RadarPanelSkeleton />
   }
 );
