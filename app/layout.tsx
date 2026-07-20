@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import "@/app/globals.css";
 import { AppShell } from "@/components/layout/app-shell";
 import { ServiceWorkerRegister } from "@/components/layout/service-worker-register";
+import { PWAInstallPrompt, ServiceWorkerUpdatePrompt } from "@/components/pwa/pwa-install-prompt";
 import { PostHogProvider } from "@/components/providers/posthog-provider";
 import { CookieConsentBanner } from "@/components/public/cookie-consent-banner";
 import { WhatsAppFloatingButton } from "@/components/public/whatsapp-floating-button";
@@ -58,8 +59,10 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/icon.png", sizes: "512x512", type: "image/png" },
-      { url: "/icon.png", sizes: "192x192", type: "image/png" }
+      { url: "/favicon.ico", sizes: "32x32", type: "image/x-icon" },
+      { url: "/icons/icon-32x32.png", sizes: "32x32", type: "image/png" },
+      { url: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512x512.png", sizes: "512x512", type: "image/png" }
     ],
     apple: { url: "/apple-icon.png", sizes: "180x180", type: "image/png" }
   },
@@ -113,6 +116,8 @@ export default async function RootLayout({
           <PostHogProvider nonce={nonce}>
             <AppShell>{children}</AppShell>
             <ServiceWorkerRegister />
+            <PWAInstallPrompt />
+            <ServiceWorkerUpdatePrompt />
             <CookieConsentBanner />
             <WhatsAppFloatingButton />
             <Toaster richColors position="bottom-right" />
