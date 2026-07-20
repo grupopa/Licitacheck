@@ -112,6 +112,9 @@ import {
   pickSessionDate,
   extractPncpReference
 } from "@/server/services/radar/radar-search-helpers";
+import { semanticSearchRadarOpportunities } from "@/server/services/embeddings/radar-embedding-pipeline";
+import { expandSearchQuery } from "@/server/services/radar/radar-query-expansion-service";
+import { fetchRadarIndexByControlNumbers } from "@/server/services/radar/radar-item-search";
 import {
   sanitizeShortText,
   sanitizeLongText,
@@ -833,6 +836,43 @@ async function searchRadarOpportunitiesFromIndex(
   const now = new Date();
   const whereClauses: Prisma.RadarOpportunityIndexWhereInput[] = [];
 
+  // Semantic search: run in parallel with keyword search for better recall.
+  // "hidrogeologia" returns 0 keyword matches but has semantically similar
+  // opportunities (poço artesiano, aquífero, água subterrânea) — vector search
+  // catches these. Falls back gracefully if pgvector is unavailable.
+  let semanticPositionByControl: Map<string, number> = new Map();
+  const hasKeywordQuery = queryGroups.length > 0;
+
+  if (hasKeywordQuery && input.query) {
+    try {
+      const semanticIds = await semanticSearchRadarOpportunities({
+        query: input.query,
+        uf: selectedUfs.length === 1 ? selectedUfs[0] : undefined,
+        modalidadeNormalized: selectedModalities[0] ?? undefined,
+        limit: 400
+      });
+      semanticIds.forEach((id, index) => semanticPositionByControl.set(id, index));
+    } catch {
+      // pgvector unavailable — continue with keyword-only search.
+    }
+  }
+
+  const hasSemanticResults = semanticPositionByControl.size > 0;
+
+  // LLM query expansion: when semantic search finds results, also expand the
+  // keyword query so "hidrogeologia" also matches literal terms like
+  // "poco artesiano", "recursos hidricos" that appear in edital objects.
+  // Cache prevents redundant LLM calls for repeated queries.
+  let expandedTerms: string[] = [];
+  let usedLLMExpansion = false;
+  if (hasKeywordQuery && input.query) {
+    const expansion = await expandSearchQuery(input.query);
+    if (expansion.expanded.length > 0) {
+      expandedTerms = expansion.expanded;
+      usedLLMExpansion = expansion.usedLLM;
+    }
+  }
+
   if (queryGroups.length > 0) {
     // Get bigrams for enhanced search
     const queryGroupsWithBigrams = extractRadarQueryGroupsWithBigrams(input.query);
@@ -847,6 +887,33 @@ async function searchRadarOpportunitiesFromIndex(
           queryTextNormalized: { contains: token }
         }))
       }))
+    });
+
+    // LLM-expanded terms: each term must match (AND logic), same as query groups.
+    // This adds literal matches for semantically-related terms that the vector
+    // search already found — keyword match is a stronger relevance signal.
+    if (expandedTerms.length > 0) {
+      whereClauses.push({
+        OR: expandedTerms.slice(0, 10).map((term) => ({
+          queryTextNormalized: { contains: term }
+        }))
+      });
+    }
+
+    // When semantic results exist, include them in the result set even if they
+    // don't match any keyword token (broader recall for semantic queries).
+    if (hasSemanticResults) {
+      const semanticControls = [...semanticPositionByControl.keys()];
+      whereClauses.push({
+        numeroControlePncp: { in: semanticControls }
+      });
+    }
+  }
+
+  if (usedLLMExpansion) {
+    radarLogger.debug("LLM query expansion applied", {
+      query: input.query,
+      expandedTerms
     });
   }
 
@@ -921,25 +988,27 @@ async function searchRadarOpportunitiesFromIndex(
     });
   }
 
-  whereClauses.push({
-    OR: [
-      {
-        dataPublicacaoPncp: {
-          gte: daysBackStart
+  if (input.daysBack > 0) {
+    whereClauses.push({
+      OR: [
+        {
+          dataPublicacaoPncp: {
+            gte: daysBackStart
+          }
+        },
+        {
+          dataAberturaProposta: {
+            gte: daysBackStart
+          }
+        },
+        {
+          dataEncerramentoProposta: {
+            gte: daysBackStart
+          }
         }
-      },
-      {
-        dataAberturaProposta: {
-          gte: daysBackStart
-        }
-      },
-      {
-        dataEncerramentoProposta: {
-          gte: daysBackStart
-        }
-      }
-    ]
-  });
+      ]
+    });
+  }
 
   // Always exclude opportunities whose deadline has passed.
   // Records without a closing date are still shown.
@@ -1008,21 +1077,29 @@ async function searchRadarOpportunitiesFromIndex(
         }
       : {};
 
-  const skip = Math.max(0, (input.page - 1) * input.pageSize);
-  const take = Math.max(1, input.pageSize);
+  const takeOriginal = Math.max(1, input.pageSize);
+  const skip = Math.max(0, (input.page - 1) * takeOriginal);
   const statsNow = new Date();
   const closingSoonUpper = new Date(statsNow.getTime() + 48 * 60 * 60 * 1000);
+
+  // When semantic results exist, fetch more candidates to allow reranking to surface
+  // the most relevant results across the full semantic ordering before pagination.
+  const take = hasSemanticResults
+    ? Math.min(takeOriginal * 4, 400)
+    : takeOriginal;
 
   const [total, rows, openCount, closingSoonCount, highValueAgg] = await prisma.$transaction([
     prisma.radarOpportunityIndex.count({ where }),
     prisma.radarOpportunityIndex.findMany({
       where,
-      orderBy: [
-        { dataPublicacaoPncp: "desc" },
-        { dataAberturaProposta: "asc" },
-        { createdAt: "desc" }
-      ],
-      skip,
+      orderBy: hasSemanticResults
+        ? { dataPublicacaoPncp: "desc" } // temporary; reranked below after fetch
+        : [
+            { dataPublicacaoPncp: "desc" },
+            { dataAberturaProposta: "asc" },
+            { createdAt: "desc" }
+          ],
+      skip: hasSemanticResults ? 0 : skip,
       take
     }),
     prisma.radarOpportunityIndex.count({
@@ -1053,8 +1130,24 @@ async function searchRadarOpportunitiesFromIndex(
     })
   ]);
 
+  // Rerank: semantic results first (ordered by cosine similarity), then by date.
+  // This ensures "hidrogeologia" returns opportunities about poço artesiano,
+  // aquífero, água subterrânea ranked above purely chronological results.
+  const finalRows = hasSemanticResults
+    ? [...rows]
+        .sort((a, b) => {
+          const posA = semanticPositionByControl.get(a.numeroControlePncp) ?? Infinity;
+          const posB = semanticPositionByControl.get(b.numeroControlePncp) ?? Infinity;
+          if (posA !== posB) return posA - posB;
+          const dateA = a.dataPublicacaoPncp?.getTime() ?? 0;
+          const dateB = b.dataPublicacaoPncp?.getTime() ?? 0;
+          return dateB - dateA;
+        })
+        .slice(skip, skip + takeOriginal)
+    : rows;
+
   return {
-    items: rows.map((item) => mapIndexedOpportunityToRadarCard(item)),
+    items: finalRows.map((item) => mapIndexedOpportunityToRadarCard(item)),
     total,
     page: input.page,
     pageSize: input.pageSize,
@@ -1067,7 +1160,11 @@ async function searchRadarOpportunitiesFromIndex(
       avgDecisionConfidence: 0,
       highConfidenceCount: 0,
       actionDistribution: { PRIORIZAR: 0, ANALISAR: 0, MONITORAR: 0 }
-    }
+    },
+    queryExpansion:
+      expandedTerms.length > 0
+        ? { originalQuery: input.query ?? null, expandedTerms, usedLLM: usedLLMExpansion }
+        : null
   };
 }
 
