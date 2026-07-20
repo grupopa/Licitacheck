@@ -12,6 +12,13 @@
 .DS_Store
 *.pem
 
+# SSH keys locais (nunca versionar chaves privadas)
+licitacheck-v2
+licitacheck-v2.pub
+
+# Build artifacts locais
+.tmp-build/
+
 # logs
 npm-debug.log*
 yarn-debug.log*
