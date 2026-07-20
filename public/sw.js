@@ -4,7 +4,7 @@
  * Estratégia: Cache First para assets, Network First para API
  */
 
-const CACHE_NAME = "licitacheck-v1";
+const CACHE_NAME = "licitacheck-v2";
 const STATIC_ASSETS = [
   "/",
   "/manifest.json",
