@@ -53,6 +53,18 @@ services:
       redis:
         condition: service_healthy
 
+  supercronic:
+    image: ghcr.io/aptible/supercronic:latest
+    container_name: supercronic
+    restart: unless-stopped
+    command: /crontab
+    volumes:
+      - ./supercronic/crontab:/crontab:ro
+    depends_on:
+      - licitacheck
+    environment:
+      CRON_SECRET: ${CRON_SECRET}
+
   licitacheck:
     image: licitacheck:vps
     container_name: licitacheck
