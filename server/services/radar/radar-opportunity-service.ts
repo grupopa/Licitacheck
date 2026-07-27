@@ -940,11 +940,11 @@ async function searchRadarOpportunitiesFromIndex(
       }))
     });
 
-    // LLM-expanded terms: each term must match (AND logic), same as query groups.
-    // This adds literal matches for semantically-related terms that the vector
-    // search already found — keyword match is a stronger relevance signal.
-    // Fallback to objetoCompra for records where queryTextNormalized is null.
-    if (expandedTerms.length > 0) {
+    // LLM-expanded terms (optional): when semantic search is available, require
+    // expanded terms to match alongside bigrams for tighter relevance.
+    // When semantic is unavailable, skip them — they would AND-restrict the
+    // keyword-only path and reduce already-limited results.
+    if (expandedTerms.length > 0 && hasSemanticResults) {
       whereClauses.push({
         OR: expandedTerms.slice(0, 10).flatMap((term) => [
           { queryTextNormalized: { contains: term } },
@@ -1077,18 +1077,18 @@ async function searchRadarOpportunitiesFromIndex(
     });
   }
 
-  // Only exclude past-deadline items when showing only open opportunities.
-  // When somenteAbertas=false (default), show all items including those whose
-  // proposal deadline has passed — the deadline is just for proposals, not the
-  // contract itself.
-  if (onlyOpen) {
-    whereClauses.push({
-      NOT: {
-        dataEncerramentoProposta: {
-          lt: now
-        }
+  // Always filter out items with a definitively past deadline.
+  // An existing dataEncerramentoProposta no passado é fato objetivo.
+  // Items without a date (null) pass through — they'll be handled below.
+  whereClauses.push({
+    NOT: {
+      dataEncerramentoProposta: {
+        lt: now
       }
-    });
+    }
+  });
+
+  if (onlyOpen) {
     for (const token of terminalRadarOpportunityStatusTokens) {
       whereClauses.push({
         NOT: {
