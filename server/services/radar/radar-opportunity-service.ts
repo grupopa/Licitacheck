@@ -115,6 +115,7 @@ import {
 import { semanticSearchRadarOpportunities } from "@/server/services/embeddings/radar-embedding-pipeline";
 import { expandSearchQuery } from "@/server/services/radar/radar-query-expansion-service";
 import { fetchRadarIndexByControlNumbers } from "@/server/services/radar/radar-item-search";
+import { searchAlertaLicitacao, mapAlertaLicitacaoToRadarItem } from "@/server/services/radar/alerta-licitacao-service";
 import {
   sanitizeShortText,
   sanitizeLongText,
@@ -208,6 +209,8 @@ const radarPrefetchCache = new Map<string, { expiresAt: number; value: RadarPref
 const radarPrefetchInflight = new Map<string, Promise<RadarPrefetchEntry | null>>();
 const radarCityCodeCache = new Map<string, { code: number | null; expiresAt: number }>();
 const radarCityCodeCacheTtlMs = 1000 * 60 * 60 * 24;
+const radarStatsCache = new Map<string, { expiresAt: number; openCount: number; closingSoonCount: number; highValueAgg: { _sum: { valorTotalEstimado: number | null }; _count: { _all: number } } }>();
+const radarStatsCacheTtlMs = 60_000; // 60 seconds
 let lastRadarPersistentCachePruneAt = 0;
 
 
@@ -426,15 +429,15 @@ export async function searchRadarOpportunities(
       selectedModalityIds
     });
 
-    if (hasKeywordQuery && indexedResult.items.length < 5 && pncpSearchSupplementEnabled) {
+    if (hasKeywordQuery && indexedResult.items.length < 10 && pncpSearchSupplementEnabled) {
       try {
         const liveSearch = await fetchRadarSearchSupplement({
           query: input.query,
           somenteAbertas,
           selectedUfs: selectedUfScopes,
           selectedModalityIds: hasExplicitModalityFilter ? selectedModalityIds : [],
-          maxPages: 1,
-          pageSize: 20
+          maxPages: 3,
+          pageSize: 50
         });
 
         if (liveSearch.items.length > 0) {
@@ -467,6 +470,51 @@ export async function searchRadarOpportunities(
         }
       } catch (error) {
         radarLogger.warn("Failed to fetch live search supplement as fallback.", { query: input.query, error });
+      }
+    }
+
+    // AlertaLicitacao supplement: when PNCP returns few results, also search AlertaLicitacao
+    if (hasKeywordQuery && indexedResult.items.length < 10) {
+      try {
+        const alertaItems = await searchAlertaLicitacao({
+          query: input.query,
+          uf: selectedUfScopes.length === 1 ? selectedUfScopes[0] : undefined,
+          pageSize: 50
+        });
+
+        if (alertaItems.length > 0) {
+          const radarItems = alertaItems
+            .map(mapAlertaLicitacaoToRadarItem)
+            .filter((item) => matchesRadarScopeFilter(item, input));
+
+          if (radarItems.length > 0) {
+            try {
+              await upsertRadarOpportunityIndexBatch(radarItems, {
+                sourceKind: "alerta-licitacao",
+                capturedAt: new Date()
+              });
+            } catch (indexError) {
+              radarLogger.warn("Failed to index AlertaLicitacao items.", { indexError });
+            }
+
+            const updatedResult = await searchRadarOpportunitiesFromIndex(input, {
+              selectedModalityIds
+            });
+
+            radarSearchCache.set(cacheKey, {
+              expiresAt: Date.now() + radarSearchCacheTtlMs,
+              result: updatedResult
+            });
+
+            options?.onDiagnostics?.({
+              source: "alerta-licitacao-hybrid"
+            });
+
+            return updatedResult;
+          }
+        }
+      } catch (error) {
+        radarLogger.warn("AlertaLicitacao supplement failed.", { query: input.query, error });
       }
     }
 
@@ -905,13 +953,27 @@ async function searchRadarOpportunitiesFromIndex(
       });
     }
 
-    // When semantic results exist, include them in the result set even if they
-    // don't match any keyword token (broader recall for semantic queries).
+    // When semantic results exist, wrap keyword clauses with an OR semantic:
+    // (keyword_matches OR semantic_controls) AND other_filters.
+    // This preserves keyword precision while adding semantic recall for
+    // queries like "hidrogeologia" where keywords miss related items.
     if (hasSemanticResults) {
       const semanticControls = [...semanticPositionByControl.keys()];
-      whereClauses.push({
-        numeroControlePncp: { in: semanticControls }
-      });
+      // Find the keyword clauses that were added above (query groups + expanded terms)
+      // and wrap them with an OR semantic. Other filters (UF, daysBack, onlyOpen)
+      // remain as AND constraints.
+      const keywordStartIdx = whereClauses.findIndex(c => 
+        c !== null && typeof c === 'object' && 'OR' in c && Array.isArray((c as any).OR)
+      );
+      if (keywordStartIdx >= 0) {
+        const keywordClauses = whereClauses.splice(keywordStartIdx);
+        whereClauses.push({
+          OR: [
+            { AND: keywordClauses },
+            { numeroControlePncp: { in: semanticControls } }
+          ]
+        });
+      }
     }
   }
 
@@ -1015,17 +1077,18 @@ async function searchRadarOpportunitiesFromIndex(
     });
   }
 
-  // Always exclude opportunities whose deadline has passed.
-  // Records without a closing date are still shown.
-  whereClauses.push({
-    NOT: {
-      dataEncerramentoProposta: {
-        lt: now
-      }
-    }
-  });
-
+  // Only exclude past-deadline items when showing only open opportunities.
+  // When somenteAbertas=false (default), show all items including those whose
+  // proposal deadline has passed — the deadline is just for proposals, not the
+  // contract itself.
   if (onlyOpen) {
+    whereClauses.push({
+      NOT: {
+        dataEncerramentoProposta: {
+          lt: now
+        }
+      }
+    });
     for (const token of terminalRadarOpportunityStatusTokens) {
       whereClauses.push({
         NOT: {
@@ -1056,7 +1119,7 @@ async function searchRadarOpportunitiesFromIndex(
           ]
         },
         {
-          // Registros sem datas: aceitar apenas se publicado nos últimos 30 dias
+          // Registros sem datas: aceitar apenas se publicado há ≤ 3 dias
           AND: [
             {
               dataEncerramentoProposta: null
@@ -1066,7 +1129,7 @@ async function searchRadarOpportunitiesFromIndex(
             },
             {
               dataPublicacaoPncp: {
-                gte: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
+                gte: new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000)
               }
             }
           ]
@@ -1093,12 +1156,17 @@ async function searchRadarOpportunitiesFromIndex(
     ? Math.min(takeOriginal * 4, 400)
     : takeOriginal;
 
-  const [total, rows, openCount, closingSoonCount, highValueAgg] = await prisma.$transaction([
+  // Stats cache: reuse openCount/closingSoonCount/highValueAgg across requests with same WHERE
+  const statsCacheKey = `stats:${JSON.stringify(where).slice(0, 500)}`;
+  const cachedStats = radarStatsCache.get(statsCacheKey);
+  const useCachedStats = cachedStats && cachedStats.expiresAt > Date.now();
+
+  const [total, rows, openCount, closingSoonCount, highValueAgg] = await Promise.all([
     prisma.radarOpportunityIndex.count({ where }),
     prisma.radarOpportunityIndex.findMany({
       where,
       orderBy: hasSemanticResults
-        ? { dataPublicacaoPncp: "desc" } // temporary; reranked below after fetch
+        ? { dataPublicacaoPncp: "desc" }
         : [
             { dataPublicacaoPncp: "desc" },
             { dataAberturaProposta: "asc" },
@@ -1107,33 +1175,49 @@ async function searchRadarOpportunitiesFromIndex(
       skip: hasSemanticResults ? 0 : skip,
       take
     }),
-    prisma.radarOpportunityIndex.count({
-      where: {
-        AND: [
-          where,
-          {
-            OR: [
-              { dataEncerramentoProposta: { gt: statsNow } },
-              { dataEncerramentoProposta: null }
+    useCachedStats
+      ? Promise.resolve(cachedStats!.openCount)
+      : prisma.radarOpportunityIndex.count({
+          where: {
+            AND: [
+              where,
+              {
+                OR: [
+                  { dataEncerramentoProposta: { gt: statsNow } },
+                  { dataEncerramentoProposta: null }
+                ]
+              }
             ]
           }
-        ]
-      }
-    }),
-    prisma.radarOpportunityIndex.count({
-      where: {
-        AND: [
-          where,
-          { dataEncerramentoProposta: { gt: statsNow, lt: closingSoonUpper } }
-        ]
-      }
-    }),
-    prisma.radarOpportunityIndex.aggregate({
-      where: { AND: [where, { valorTotalEstimado: { not: null } }] },
-      _sum: { valorTotalEstimado: true },
-      _count: { _all: true }
-    })
+        }),
+    useCachedStats
+      ? Promise.resolve(cachedStats!.closingSoonCount)
+      : prisma.radarOpportunityIndex.count({
+          where: {
+            AND: [
+              where,
+              { dataEncerramentoProposta: { gt: statsNow, lt: closingSoonUpper } }
+            ]
+          }
+        }),
+    useCachedStats
+      ? Promise.resolve(cachedStats!.highValueAgg)
+      : prisma.radarOpportunityIndex.aggregate({
+          where: { AND: [where, { valorTotalEstimado: { not: null } }] },
+          _sum: { valorTotalEstimado: true },
+          _count: { _all: true }
+        })
   ]);
+
+  // Update stats cache
+  if (!useCachedStats) {
+    radarStatsCache.set(statsCacheKey, {
+      expiresAt: Date.now() + radarStatsCacheTtlMs,
+      openCount,
+      closingSoonCount,
+      highValueAgg
+    });
+  }
 
   // Rerank: semantic results first (ordered by cosine similarity), then by date.
   // This ensures "hidrogeologia" returns opportunities about poço artesiano,
