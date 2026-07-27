@@ -824,7 +824,7 @@ export function RadarOpportunitiesPanel() {
 
     hookCatalog.selectCatalogSuggestion(suggestion);
     setFiltersCollapsed(false);
-    setQuickPreset("all");
+    setQuickPreset("open");
     setResultScope("all");
     if (nextMode !== filterMode) {
       setFilterMode(nextMode);
@@ -1340,7 +1340,7 @@ export function RadarOpportunitiesPanel() {
     if (trimmedQuery) saveRecentSearch(trimmedQuery);
     setFiltersCollapsed(false);
     syncToUrl();
-    setQuickPreset("all");
+    setQuickPreset("open");
 
     if (filterMode === "favoritos") {
       const nextMode: FilterMode = "estado";
@@ -1397,7 +1397,7 @@ export function RadarOpportunitiesPanel() {
     setMaxValue("");
     setClosingSoonFilter(false);
     clearSelectedCatalog();
-    setQuickPreset("all");
+    setQuickPreset("open");
     setResultScope("all");
     setSortBy("relevance");
     setFilterMode(nextMode);
@@ -1438,7 +1438,7 @@ export function RadarOpportunitiesPanel() {
     const nextMode: FilterMode = p.c ? "cidade" : "estado";
     setFilterMode(nextMode);
     setClosingSoonFilter(false);
-    setQuickPreset("all");
+    setQuickPreset("open");
     setPage(1);
     syncToUrl({ query: p.q, uf: p.u, city: p.c, modality: p.m, daysBack: p.d, minValue: p.min, maxValue: p.max });
     fetchRadarData(1, {
@@ -1461,7 +1461,7 @@ export function RadarOpportunitiesPanel() {
     setAiSearchSummary(null);
     setAiSearchSignals([]);
     setFilterMode(mode);
-    setQuickPreset("all");
+    setQuickPreset("open");
     setPage(1);
 
     if (mode === "favoritos") {
@@ -1510,7 +1510,7 @@ export function RadarOpportunitiesPanel() {
     }
 
     setResultScope("all");
-    setQuickPreset("all");
+    setQuickPreset("open");
     setPage(1);
     fetchRadarData(1, { filterMode: "preferencias" });
   }

@@ -907,13 +907,12 @@ async function searchRadarOpportunitiesFromIndex(
 
   const hasSemanticResults = semanticPositionByControl.size > 0;
 
-  // LLM query expansion: when semantic search finds results, also expand the
-  // keyword query so "hidrogeologia" also matches literal terms like
-  // "poco artesiano", "recursos hidricos" that appear in edital objects.
-  // Cache prevents redundant LLM calls for repeated queries.
+  // LLM query expansion: only useful when semantic search is available to
+  // compensate for the extra AND constraint. Skip otherwise — avoids wasting
+  // an LLM call when the result can't use the expanded terms.
   let expandedTerms: string[] = [];
   let usedLLMExpansion = false;
-  if (hasKeywordQuery && input.query) {
+  if (hasKeywordQuery && input.query && hasSemanticResults) {
     const expansion = await expandSearchQuery(input.query);
     if (expansion.expanded.length > 0) {
       expandedTerms = expansion.expanded;
@@ -929,16 +928,40 @@ async function searchRadarOpportunitiesFromIndex(
     // Bigrams are NOT required here (only tokens are mandatory, matching the
     // filter behavior in radar-search-helpers.ts). Bigrams are used for
     // scoring/reranking after the query returns results.
-    whereClauses.push({
-      OR: queryGroupsWithBigrams.map((group) => ({
+    if (!hasSemanticResults) {
+      // Keyword-only mode: broad recall — items matching ANY token pass.
+      // The strict group-AND is included as an OR option alongside individual
+      // tokens, so "engenharia consultoria projetos" finds items with just
+      // "engenharia" instead of requiring all 3 tokens.
+      const allTokens = [...new Set(queryGroupsWithBigrams.flatMap((g) => g.tokens))];
+      const groupMatches = queryGroupsWithBigrams.map((group) => ({
         AND: group.tokens.map((token) => ({
           OR: [
             { queryTextNormalized: { contains: token } },
             { objetoCompra: { contains: token, mode: "insensitive" as const } }
           ]
         }))
-      }))
-    });
+      }));
+      const singleTokenMatches = allTokens.map((token) => ({
+        queryTextNormalized: { contains: token }
+      }));
+      whereClauses.push({
+        OR: [...groupMatches, ...singleTokenMatches]
+      });
+    } else {
+      // Semantic available: strict keyword groups. Semantic OR wrapper
+      // (below) broadens recall via vector search.
+      whereClauses.push({
+        OR: queryGroupsWithBigrams.map((group) => ({
+          AND: group.tokens.map((token) => ({
+            OR: [
+              { queryTextNormalized: { contains: token } },
+              { objetoCompra: { contains: token, mode: "insensitive" as const } }
+            ]
+          }))
+        }))
+      });
+    }
 
     // LLM-expanded terms (optional): when semantic search is available, require
     // expanded terms to match alongside bigrams for tighter relevance.
