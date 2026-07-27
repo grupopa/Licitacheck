@@ -1,0 +1,21 @@
+# Supercronic config for LicitaCheck scheduled jobs
+# Schedule: UTC times
+
+# Radar incremental sync - every 30 minutes
+0,30 * * * * curl -s -X POST -H "X-Cron-Secret: ${CRON_SECRET}" http://localhost:3000/api/cron/radar-sync
+
+# Radar AI Lab sync - every 30 minutes (after incremental)
+5,35 * * * * curl -s -X POST -H "Content-Type: application/json" -H "X-Cron-Secret: ${CRON_SECRET}" -d '{"reason":"ai-lab-incremental"}' http://localhost:3000/api/cron/radar-sync
+
+# Radar full sync - twice daily (06:00 and 18:00 BRT = 09:00 and 21:00 UTC)
+0 9 * * * curl -s -X POST -H "Content-Type: application/json" -H "X-Cron-Secret: ${CRON_SECRET}" -d '{"reason":"scheduled-full"}' http://localhost:3000/api/cron/radar-sync
+0 21 * * * curl -s -X POST -H "Content-Type: application/json" -H "X-Cron-Secret: ${CRON_SECRET}" -d '{"reason":"scheduled-full"}' http://localhost:3000/api/cron/radar-sync
+
+# Daily digest - 07:00 BRT (10:00 UTC)
+0 10 * * * curl -s -X POST -H "X-Cron-Secret: ${CRON_SECRET}" http://localhost:3000/api/cron/daily-digest
+
+# Cleanup - 03:00 BRT (06:00 UTC)
+0 6 * * * curl -s -X POST -H "X-Cron-Secret: ${CRON_SECRET}" http://localhost:3000/api/cron/cleanup
+
+# Radar sync health check - every 15 minutes
+0,15,30,45 * * * * curl -s -H "X-Cron-Secret: ${CRON_SECRET}" http://localhost:3000/api/cron/radar-sync-health
