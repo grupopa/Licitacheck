@@ -1091,6 +1091,11 @@ export function RadarOpportunitiesPanel() {
       params.set("somenteAbertas", "true");
     }
 
+    // Personalização por perfil: enviar quando há preferências salvas
+    if (hasSavedPreferenceSignal) {
+      params.set("personalization", "true");
+    }
+
     if (snapshot.query) {
       params.set("query", snapshot.query);
     }

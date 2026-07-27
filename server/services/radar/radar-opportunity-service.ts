@@ -943,7 +943,10 @@ async function searchRadarOpportunitiesFromIndex(
         }))
       }));
       const singleTokenMatches = allTokens.map((token) => ({
-        queryTextNormalized: { contains: token }
+        OR: [
+          { queryTextNormalized: { contains: token } },
+          { objetoCompra: { contains: token, mode: "insensitive" as const } }
+        ]
       }));
       whereClauses.push({
         OR: [...groupMatches, ...singleTokenMatches]
@@ -1100,18 +1103,16 @@ async function searchRadarOpportunitiesFromIndex(
     });
   }
 
-  // Always filter out items with a definitively past deadline.
-  // An existing dataEncerramentoProposta no passado é fato objetivo.
-  // Items without a date (null) pass through — they'll be handled below.
-  whereClauses.push({
-    NOT: {
-      dataEncerramentoProposta: {
-        lt: now
-      }
-    }
-  });
-
   if (onlyOpen) {
+    // Exclui apenas registros com data de encerramento DEFINITIVAMENTE passada.
+    // NOT lt now exclui NULLs no PostgreSQL (NULL < now → NULL, NOT NULL → NULL).
+    // OR explícito com null preserva registros sem data de encerramento.
+    whereClauses.push({
+      OR: [
+        { dataEncerramentoProposta: { gte: now } },
+        { dataEncerramentoProposta: null }
+      ]
+    });
     for (const token of terminalRadarOpportunityStatusTokens) {
       whereClauses.push({
         NOT: {
