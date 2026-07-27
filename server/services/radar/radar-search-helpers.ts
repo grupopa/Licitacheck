@@ -189,7 +189,14 @@ export function isActiveRadarOpportunity(
       return openingAt >= referenceDate;
     }
 
-    return true;
+    // Ambas as datas nulas: usar dataPublicacaoPncp como fallback
+    if (item.dataPublicacaoPncp) {
+      const publishedAt = parsePncpDateTime(item.dataPublicacaoPncp);
+      if (publishedAt) {
+        return publishedAt >= referenceDate;
+      }
+    }
+    return false;
   }
 
   return true;
