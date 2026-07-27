@@ -196,7 +196,9 @@ const CRON_PROTECTED_API_PATHS = new Set([
   "/api/radar/digest",
   "/api/radar/document-validity-alerts",
   "/api/radar/opportunity-email",
-  "/api/radar/sync"
+  "/api/radar/sync",
+  "/api/cron/radar-sync",
+  "/api/cron/radar-sync-health"
 ]);
 
 function isCronProtectedApiPath(pathname: string) {
