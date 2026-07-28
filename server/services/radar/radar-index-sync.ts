@@ -158,7 +158,7 @@ async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages
   }
 
   const maxPagesPerUf = options.maxPages
-    ? Math.min(Math.max(options.maxPages, 1), 200)
+    ? Math.min(Math.max(options.maxPages, 1), 500)
     : resolveRadarSyncMaxPagesPerUf();
   const endDateReference = new Date(startedAt);
   endDateReference.setDate(endDateReference.getDate() + resolveRadarOpenLookaheadDays());
