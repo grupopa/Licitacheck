@@ -52,7 +52,7 @@ export const radarDetailItemResultsTimeoutMs = 10_000;
 
 // Index sync settings
 export const radarIndexSyncStateKey = "pncp-opportunities-open";
-export const radarIndexSyncPageSize = 100;
+export const radarIndexSyncPageSize = 50;
 export const radarIndexSyncMaxPagesDefault = 50;
 export const radarIndexSyncBatchSizeDefault = 3;
 export const radarIndexFreshnessMsDefault = 1000 * 60 * 45;
