@@ -133,6 +133,7 @@ export function buildRadarPncpIntegratedSearchUrl(input: {
 }
 
 export async function fetchRadarListingPageWithRetry(input: {
+  mode?: "proposta" | "publicacao";
   somenteAbertas: boolean;
   uf: string | null;
   modalityId: number | null;
