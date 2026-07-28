@@ -15,8 +15,8 @@ const CACHE_PATH = process.env.PRECARGA_CACHE_PATH || "/tmp/pncp-cache.json";
 
 function getScriptPath(): string {
   if (process.env.PRECARGA_SCRIPT_PATH) return process.env.PRECARGA_SCRIPT_PATH;
-  // Turbopack: avoid path.join(process.cwd(), ...) — it tries to resolve at build time
-  return process.cwd() + "/scripts/precarga-pncp.js";
+  // spawn resolve relative to cwd — app roda de /opt/licitacheck
+  return "scripts/precarga-pncp.js";
 }
 
 export async function POST(request: NextRequest) {
