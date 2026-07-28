@@ -6,9 +6,9 @@
 export const radarPageFetchSize = 50;
 export const radarRetryPageSize = 20;
 export const radarRequestTimeoutMs = 20_000;
-export const radarRateLimitRetryAttempts = 2;
-export const radarRateLimitBackoffMs = 1_500;
-export const radarRateLimitBackoffMaxMs = 6_000;
+export const radarRateLimitRetryAttempts = 3;
+export const radarRateLimitBackoffMs = 1_000;
+export const radarRateLimitBackoffMaxMs = 10_000;
 // OTIMIZAÇÃO: Aumentar batch size de 3 para 5 para reduzir overhead de batches sequenciais
 // Cada batch é um await Promise.all, então menos batches = menos latência
 export const radarRequestBatchSize = 5;
@@ -53,8 +53,8 @@ export const radarDetailItemResultsTimeoutMs = 10_000;
 // Index sync settings
 export const radarIndexSyncStateKey = "pncp-opportunities-open";
 export const radarIndexSyncPageSize = 50;
-export const radarIndexSyncMaxPagesDefault = 400;
-export const radarIndexSyncBatchSizeDefault = 4;
+export const radarIndexSyncMaxPagesDefault = 50;
+export const radarIndexSyncBatchSizeDefault = 3;
 export const radarIndexFreshnessMsDefault = 1000 * 60 * 45;
 export const radarOpenLookaheadDaysDefault = 365;
 
@@ -78,3 +78,13 @@ export const radarAnalysisProcessingFreshWindowMs = 30 * 60 * 1000;
 
 // Default modality IDs
 export const defaultModalityIds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
+
+// 28 UFs do Brasil (27 estados + DF) para sync por estado
+export const allBrazilianUfs = [
+  "AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS",
+  "MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC",
+  "SP","SE","TO"
+] as const;
+
+// Máximo de páginas por UF no sync (cada UF retorna ~50 itens/página)
+export const radarSyncMaxPagesPerUf = 100;

@@ -1,15 +1,12 @@
 # Supercronic config for LicitaCheck scheduled jobs
 # Schedule: UTC times
 
-# Radar incremental sync - every hour
-0 * * * * curl -s -X POST -H "X-Cron-Secret: ${CRON_SECRET}" http://localhost:3000/api/cron/radar-sync
+# Radar full sync por UF (3x/semana: seg/qua/sex 06h BRT = 09:00 UTC)
+# Janela: ultimos 7 dias, paralelizado em batches de 6 UFs
+0 9 * * 1,3,5 curl -s -X POST -H "Content-Type: application/json" -H "X-Cron-Secret: ${CRON_SECRET}" -d '{"reason":"weekly-uf-sync","maxPages":100}' http://localhost:3000/api/cron/radar-sync
 
-# Radar AI Lab sync - every 30 minutes (after incremental)
-5,35 * * * * curl -s -X POST -H "Content-Type: application/json" -H "X-Cron-Secret: ${CRON_SECRET}" -d '{"reason":"ai-lab-incremental"}' http://localhost:3000/api/cron/radar-sync
-
-# Radar full sync - twice daily (06:00 and 18:00 BRT = 09:00 and 21:00 UTC)
-0 9 * * * curl -s -X POST -H "Content-Type: application/json" -H "X-Cron-Secret: ${CRON_SECRET}" -d '{"reason":"scheduled-full"}' http://localhost:3000/api/cron/radar-sync
-0 21 * * * curl -s -X POST -H "Content-Type: application/json" -H "X-Cron-Secret: ${CRON_SECRET}" -d '{"reason":"scheduled-full"}' http://localhost:3000/api/cron/radar-sync
+# Radar incremental sync (todo dia 18h BRT = 21:00 UTC) - atualiza publicacoes recentes
+0 21 * * * curl -s -X POST -H "Content-Type: application/json" -H "X-Cron-Secret: ${CRON_SECRET}" -d '{"reason":"daily-incremental","maxPages":50}' http://localhost:3000/api/cron/radar-sync
 
 # Daily digest - 07:00 BRT (10:00 UTC)
 0 10 * * * curl -s -X POST -H "X-Cron-Secret: ${CRON_SECRET}" http://localhost:3000/api/cron/daily-digest

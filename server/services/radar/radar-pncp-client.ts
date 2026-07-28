@@ -34,6 +34,7 @@ export function isRadarRateLimitError(error: unknown): error is HttpProviderErro
 }
 
 export function buildRadarPncpSearchUrl(input: {
+  mode?: "proposta" | "publicacao";
   somenteAbertas: boolean;
   uf: string | null;
   modalityId: number | null;
@@ -47,6 +48,7 @@ export function buildRadarPncpSearchUrl(input: {
   codigoUnidadeAdministrativa?: string | null;
   idUsuario?: number | null;
 }) {
+  const mode = input.mode ?? (input.somenteAbertas ? "proposta" : "publicacao");
   // A API do PNCP agora exige codigoModalidadeContratacao em ambos os endpoints
   if (typeof input.modalityId !== "number") {
     throw new Error("A modalidade é obrigatória para consulta no PNCP (codigoModalidadeContratacao).");
@@ -58,12 +60,15 @@ export function buildRadarPncpSearchUrl(input: {
   params.set("tamanhoPagina", String(input.pageSize));
   params.set("codigoModalidadeContratacao", String(input.modalityId));
 
-  if (!input.somenteAbertas) {
+  // Endpoint publicacao aceita dataInicial para filtrar por data de publicação.
+  // Endpoint proposta NÃO aceita dataInicial — usa dataEncerramentoProposta > now.
+  if (mode === "publicacao") {
     params.set("dataInicial", input.startDate);
-  }
-
-  if (!input.somenteAbertas && typeof input.codigoModoDisputa === "number") {
-    params.set("codigoModoDisputa", String(input.codigoModoDisputa));
+    if (typeof input.codigoModoDisputa === "number") {
+      params.set("codigoModoDisputa", String(input.codigoModoDisputa));
+    }
+  } else if (!input.somenteAbertas) {
+    params.set("dataInicial", input.startDate);
   }
 
   if (input.uf) {
@@ -86,7 +91,7 @@ export function buildRadarPncpSearchUrl(input: {
     params.set("idUsuario", String(input.idUsuario));
   }
 
-  const endpoint = input.somenteAbertas ? "proposta" : "publicacao";
+  const endpoint = mode === "publicacao" ? "publicacao" : "proposta";
   return `https://pncp.gov.br/api/consulta/v1/contratacoes/${endpoint}?${params.toString()}`;
 }
 
@@ -154,7 +159,11 @@ export async function fetchRadarListingPageWithRetry(input: {
           }),
           {
             provider: "pncp-radar",
-            timeoutMs: radarRequestTimeoutMs
+            timeoutMs: radarRequestTimeoutMs,
+            headers: {
+              "User-Agent": "LicitaCheck/2.0 (radar-sync)",
+              "Accept": "application/json"
+            }
           }
         );
       } catch (error) {
@@ -199,7 +208,11 @@ export async function fetchRadarIntegratedSearchPage(input: {
         buildRadarPncpIntegratedSearchUrl(input),
         {
           provider: "pncp-radar",
-          timeoutMs: radarRequestTimeoutMs
+          timeoutMs: radarRequestTimeoutMs,
+          headers: {
+            "User-Agent": "LicitaCheck/2.0 (radar-search)",
+            "Accept": "application/json"
+          }
         }
       );
     } catch (error) {
