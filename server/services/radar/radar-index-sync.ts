@@ -19,11 +19,9 @@ import {
   buildPncpOpportunityUrl
 } from "@/server/services/radar/radar-utils";
 import {
-  fetchRadarListingPageWithRetry
+  fetchRadarListingPageWithRetry,
+  isRadarRateLimitError
 } from "@/server/services/radar/radar-pncp-client";
-import {
-  syncOpportunitiesFromAiLab
-} from "@/server/services/radar/radar-ai-lab-sync";
 import {
   radarIndexSyncStateKey,
   radarIndexSyncPageSize,
@@ -34,11 +32,11 @@ import {
   radarPncpSearchSupplementEnabledDefault,
   radarPncpSearchSupplementMaxPagesDefault,
   radarPncpSearchSupplementPageSizeDefault,
-  defaultModalityIds
+  allBrazilianUfs,
+  radarSyncMaxPagesPerUf
 } from "@/server/services/radar/radar-constants";
 import type {
-  PncpSearchItem,
-  PncpSearchResponse
+  PncpSearchItem
 } from "@/server/services/radar/radar-server-types";
 
 const radarLogger = logger.child({
@@ -48,6 +46,7 @@ const radarLogger = logger.child({
 let radarIndexSyncPromise: Promise<void> | null = null;
 let lastRadarIndexStatusCacheAt = 0;
 let lastRadarIndexSyncTriggerAt = 0;
+let pncpRateLimitCooldownUntil = 0;
 let lastRadarIndexStatusCache:
   | {
       totalRows: number;
@@ -80,8 +79,8 @@ export async function syncRadarOpportunityIndex(options?: {
     }
   }
 
-  // Timeout de segurança: 15 minutos (incremental) ou 30 minutos (full)
-  const timeoutMs = isIncremental ? 15 * 60 * 1000 : 30 * 60 * 1000;
+  // Timeout de segurança: 15 minutos (incremental) ou 240 minutos (full com 28 UFs)
+  const timeoutMs = isIncremental ? 15 * 60 * 1000 : 240 * 60 * 1000;
   
   const syncPromise = Promise.race([
     runRadarOpportunityIndexSync(options ?? {}),
@@ -138,197 +137,159 @@ export function triggerRadarIndexSyncInBackground(reason: string) {
   });
 }
 
+function resolveRadarSyncMaxPagesPerUf() {
+  const envMax = Number(process.env.RADAR_SYNC_MAX_PAGES_PER_UF ?? "");
+  if (!Number.isFinite(envMax) || envMax < 1 || envMax > 200) {
+    return radarSyncMaxPagesPerUf;
+  }
+  return Math.trunc(envMax);
+}
+
 async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages?: number; incremental?: boolean }) {
   const isIncremental = options.incremental === true;
   const startedAt = new Date();
   const startedAtIso = startedAt.toISOString();
 
-  // ── AI Lab sync first (primary source) ─────────────────────────────
-  try {
-    const aiLabResult = await syncOpportunitiesFromAiLab({
-      limit: isIncremental ? 500 : 5000,
+  if (Date.now() < pncpRateLimitCooldownUntil) {
+    radarLogger.info("PNCP rate limit cooldown active, skipping sync.", {
+      retryAfter: new Date(pncpRateLimitCooldownUntil).toISOString()
     });
-    radarLogger.info("AI Lab sync completed.", {
-      fetched: aiLabResult.fetched,
-      saved: aiLabResult.saved,
-    });
-  } catch (err) {
-    radarLogger.warn("AI Lab sync failed, falling back to PNCP.", {
-      error: (err as Error).message,
-    });
+    return;
   }
 
-  const syncMaxPages = resolveRadarIndexSyncMaxPages(options.maxPages ?? (isIncremental ? 5 : undefined));
-  const syncBatchSize = resolveRadarIndexSyncBatchSize();
+  const maxPagesPerUf = options.maxPages
+    ? Math.min(Math.max(options.maxPages, 1), 200)
+    : resolveRadarSyncMaxPagesPerUf();
   const endDateReference = new Date(startedAt);
   endDateReference.setDate(endDateReference.getDate() + resolveRadarOpenLookaheadDays());
   const endDate = formatPncpDate(endDateReference);
+  // Janela de publicação: últimos 7 dias (formato yyyyMMdd exigido pelo PNCP).
+  const startDateReference = new Date(startedAt);
+  startDateReference.setDate(startDateReference.getDate() - resolveRadarSyncRecentDays());
+  const startDate = formatPncpDate(startDateReference);
   const sourceKind = "proposta-open";
   let successfulPages = 0;
   let failedPages = 0;
   let totalItems = 0;
-  let totalPages = 1;
-  let startPage = 1;
+  const ufsProcessed: string[] = [];
 
   await prisma.radarSyncState.upsert({
-    where: {
-      key: radarIndexSyncStateKey
-    },
+    where: { key: radarIndexSyncStateKey },
     update: {
       status: "RUNNING",
-      message: `Sincronizacao iniciada (${options.reason ?? "manual"}).`,
+      message: `Sincronizacao por UF iniciada (${options.reason ?? "manual"}). Max ${maxPagesPerUf} paginas/UF.`,
       lastAttemptAt: startedAt
     },
     create: {
       key: radarIndexSyncStateKey,
       status: "RUNNING",
-      message: `Sincronizacao iniciada (${options.reason ?? "manual"}).`,
+      message: `Sincronizacao por UF iniciada (${options.reason ?? "manual"}). Max ${maxPagesPerUf} paginas/UF.`,
       lastAttemptAt: startedAt
     }
   });
 
-  const fetchPage = async (page: number) => {
-    // A API do PNCP exige codigoModalidadeContratacao — iterar por modalidades principais
-    const modalidades = [6, 8, 4, 5, 1, 2, 3]; // pregão, dispensa, concorrência, leilão, etc.
-    const allItems: PncpSearchItem[] = [];
-    let totalPaginas = 1;
-
-    for (const modalityId of modalidades) {
-      try {
-        const response = await fetchRadarListingPageWithRetry({
-          somenteAbertas: true,
-          uf: null,
-          modalityId,
-          cityIbgeCode: null,
-          startDate: endDate,
-          endDate,
-          page,
-          pageSize: radarIndexSyncPageSize,
-          codigoModoDisputa: null,
-          cnpj: null,
-          codigoUnidadeAdministrativa: null,
-          idUsuario: null
-        });
-
-        const items = response.data ?? [];
-        allItems.push(...items);
-        const responseTotalPages = Number(response.totalPaginas);
-        if (Number.isFinite(responseTotalPages) && responseTotalPages > totalPaginas) {
-          totalPaginas = responseTotalPages;
-        }
-      } catch (error) {
-        radarLogger.warn("Sync fetch failed for modality.", { modalityId, page, error });
-      }
-    }
-
-    return {
-      data: allItems,
-      totalPaginas,
-      totalRegistros: allItems.length
-    } as PncpSearchResponse;
+  // Fetch one page for a specific UF and modality using publicacao endpoint
+  // (permite dataInicial/dataFinal para pegar últimos 7 dias com publicação recente).
+  const fetchPage = async (uf: string, page: number, modalityId: number) => {
+    return fetchRadarListingPageWithRetry({
+      mode: "publicacao",
+      somenteAbertas: false,
+      uf,
+      modalityId,
+      cityIbgeCode: null,
+      startDate: startDate,
+      endDate,
+      page,
+      pageSize: radarIndexSyncPageSize,
+      codigoModoDisputa: null,
+      cnpj: null,
+      codigoUnidadeAdministrativa: null,
+      idUsuario: null
+    });
   };
 
-  try {
-    const firstPage = await fetchPage(1);
-    const firstData = firstPage.data ?? [];
-    const firstTotalPages = Number(firstPage.totalPaginas);
-    totalPages =
-      Number.isFinite(firstTotalPages) && firstTotalPages > 0
-        ? Math.trunc(firstTotalPages)
-        : 1;
-    startPage = Math.max(1, totalPages - syncMaxPages + 1);
+  const modalidades = [6, 8, 4, 5, 1, 2, 3]; // pregão, dispensa, concorrência, leilão, etc.
 
-    if (startPage === 1) {
-      await upsertRadarOpportunityIndexBatch(firstData, {
-        sourceKind,
-        capturedAt: startedAt
-      });
+  // Sincronização PARALELA por UF em batches para popular muito mais rápido.
+  // Cada UF executa seu loop de páginas e modalidades independente; resultados
+  // são upsertados imediatamente.
+  const UF_BATCH_SIZE = 6;
 
-      successfulPages += 1;
-      totalItems += firstData.length;
-    }
-  } catch (error) {
-    failedPages += 1;
-    await prisma.radarSyncState.upsert({
-      where: {
-        key: radarIndexSyncStateKey
-      },
-      update: {
-        status: "ERROR",
-        message: "Falha ao sincronizar pagina inicial do indice.",
-        lastErrorAt: new Date(),
-        lastAttemptAt: startedAt
-      },
-      create: {
-        key: radarIndexSyncStateKey,
-        status: "ERROR",
-        message: "Falha ao sincronizar pagina inicial do indice.",
-        lastErrorAt: new Date(),
-        lastAttemptAt: startedAt
-      }
-    });
+  const syncOneUf = async (uf: string) => {
+    let ufItems = 0;
+    let ufFailedPages = 0;
 
-    throw error;
-  }
+    for (let page = 1; page <= maxPagesPerUf; page++) {
+      if (Date.now() < pncpRateLimitCooldownUntil) break;
 
-  const firstPageInLoop = startPage === 1 ? 2 : startPage;
-  for (let page = firstPageInLoop; page <= totalPages; page += syncBatchSize) {
-    const batch = Array.from(
-      { length: Math.min(syncBatchSize, totalPages - page + 1) },
-      (_, index) => page + index
-    );
+      // Buscar todas as modalidades desta UF/página em paralelo
+      const modalityResults = await Promise.allSettled(
+        modalidades.map(async (modalityId) => {
+          try {
+            const response = await fetchPage(uf, page, modalityId);
+            return response.data ?? [];
+          } catch (error) {
+            if (isRadarRateLimitError(error)) {
+              pncpRateLimitCooldownUntil = Date.now() + 30 * 60 * 1000;
+              radarLogger.warn("PNCP rate limit hit during per-UF sync.", {
+                uf, modalityId, page,
+                cooldownUntil: new Date(pncpRateLimitCooldownUntil).toISOString()
+              });
+            }
+            return [];
+          }
+        })
+      );
 
-    const responses = await Promise.all(
-      batch.map((currentPage) =>
-        fetchPage(currentPage)
-          .then((response) => ({
-            page: currentPage,
-            response
-          }))
-          .catch((error) => {
-            radarLogger.warn("Radar index sync page failed.", {
-              page: currentPage,
-              error
-            });
-
-            return {
-              page: currentPage,
-              response: null as PncpSearchResponse | null
-            };
-          })
-      )
-    );
-
-    for (const { page: currentPage, response } of responses) {
-      if (!response) {
-        failedPages += 1;
-        continue;
+      const allItems: PncpSearchItem[] = [];
+      for (const r of modalityResults) {
+        if (r.status === "fulfilled" && r.value.length > 0) {
+          allItems.push(...r.value);
+        }
       }
 
-      const data = response.data ?? [];
+      if (allItems.length === 0) {
+        // UF sem mais dados nesta página — pula pra próxima UF
+        break;
+      }
+
       try {
-        await upsertRadarOpportunityIndexBatch(data, {
-          sourceKind,
-          capturedAt: startedAt
-        });
-        successfulPages += 1;
-        totalItems += data.length;
+        await upsertRadarOpportunityIndexBatch(allItems, { sourceKind, capturedAt: startedAt });
+        ufItems += allItems.length;
       } catch (error) {
-        failedPages += 1;
-        radarLogger.warn("Radar index sync upsert failed.", {
-          page: currentPage,
-          error
-        });
+        ufFailedPages += 1;
+        radarLogger.warn("Radar index sync upsert failed.", { uf, page, error: String(error) });
       }
+    }
+
+    return { uf, items: ufItems, failedPages: ufFailedPages };
+  };
+
+  // Processar UFs em batches paralelos
+  for (let i = 0; i < allBrazilianUfs.length; i += UF_BATCH_SIZE) {
+    if (Date.now() < pncpRateLimitCooldownUntil) {
+      radarLogger.info("Rate limit cooldown active, stopping per-UF sync.", { remainingUfs: allBrazilianUfs.length - i, successfulPages, totalItems });
+      break;
+    }
+
+    const batch = allBrazilianUfs.slice(i, i + UF_BATCH_SIZE);
+    const results = await Promise.all(batch.map(syncOneUf));
+
+    for (const r of results) {
+      ufsProcessed.push(r.uf);
+      totalItems += r.items;
+      successfulPages += 1;
+      failedPages += r.failedPages;
+      radarLogger.info("UF sync done.", { uf: r.uf, items: r.items, totalSoFar: totalItems });
     }
   }
 
   const completedAt = new Date();
-  const fullyCompleted = !isIncremental && failedPages === 0 && successfulPages > 0 && totalPages <= syncMaxPages;
   const hasSuccessfulSync = successfulPages > 0;
   const syncStatus = failedPages === 0 ? "READY" : "PARTIAL";
 
-  if (fullyCompleted) {
+  // Limpa registros antigos de PNCP que não foram atualizados nesta sincronização
+  if (hasSuccessfulSync && ufsProcessed.length === allBrazilianUfs.length) {
     await prisma.radarOpportunityIndex.deleteMany({
       where: {
         sourceKind,
@@ -339,9 +300,9 @@ async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages
 
   const finalCount = await prisma.radarOpportunityIndex.count();
   const syncMessage =
-    `${isIncremental ? "Incremental" : "Sincronizacao"} concluida.` +
+    `Sync por UF concluida. UFs=${ufsProcessed.length}/${allBrazilianUfs.length}` +
     ` paginasOK=${successfulPages} paginasErro=${failedPages}` +
-    ` totalItens=${totalItems} inicio=${startedAtIso} faixa=${startPage}-${totalPages}`;
+    ` totalItens=${totalItems} inicio=${startedAtIso} maxPaginasPorUf=${maxPagesPerUf}`;
 
   await prisma.$transaction([
     prisma.radarSyncState.upsert({
@@ -350,7 +311,7 @@ async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages
         status: syncStatus,
         message: syncMessage,
         lastIncrementalSyncAt: completedAt,
-        lastFullSyncAt: fullyCompleted ? completedAt : undefined,
+        lastFullSyncAt: hasSuccessfulSync ? completedAt : undefined,
         lastSuccessAt: hasSuccessfulSync ? completedAt : undefined,
         lastAttemptAt: startedAt
       },
@@ -359,7 +320,7 @@ async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages
         status: syncStatus,
         message: syncMessage,
         lastIncrementalSyncAt: completedAt,
-        lastFullSyncAt: fullyCompleted ? completedAt : null,
+        lastFullSyncAt: hasSuccessfulSync ? completedAt : null,
         lastSuccessAt: hasSuccessfulSync ? completedAt : null,
         lastAttemptAt: startedAt
       }
@@ -606,6 +567,15 @@ export function resolveRadarOpenLookaheadDays() {
   const rawDays = Number(process.env.RADAR_OPEN_LOOKAHEAD_DAYS ?? String(radarOpenLookaheadDaysDefault));
   if (!Number.isFinite(rawDays) || rawDays < 7 || rawDays > 1_460) {
     return radarOpenLookaheadDaysDefault;
+  }
+
+  return Math.trunc(rawDays);
+}
+
+export function resolveRadarSyncRecentDays() {
+  const rawDays = Number(process.env.RADAR_SYNC_RECENT_DAYS ?? "7");
+  if (!Number.isFinite(rawDays) || rawDays < 1 || rawDays > 30) {
+    return 7;
   }
 
   return Math.trunc(rawDays);
