@@ -163,7 +163,10 @@ async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages
   const endDateReference = new Date(startedAt);
   endDateReference.setDate(endDateReference.getDate() + resolveRadarOpenLookaheadDays());
   const endDate = formatPncpDate(endDateReference);
-  // Janela de publicação: últimos 7 dias (formato yyyyMMdd exigido pelo PNCP).
+  // Janela de publicação para endpoint publicacao: últimos 7 dias até HOJE.
+  // publicacao usa dataPublicacaoPncp, então dataFinal não pode ser futuro.
+  const publicacaoEndDateReference = new Date(startedAt);
+  const publicacaoEndDate = formatPncpDate(publicacaoEndDateReference);
   const startDateReference = new Date(startedAt);
   startDateReference.setDate(startDateReference.getDate() - resolveRadarSyncRecentDays());
   const startDate = formatPncpDate(startDateReference);
@@ -198,7 +201,7 @@ async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages
       modalityId,
       cityIbgeCode: null,
       startDate: startDate,
-      endDate,
+      endDate: publicacaoEndDate,
       page,
       pageSize: radarIndexSyncPageSize,
       codigoModoDisputa: null,
