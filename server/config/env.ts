@@ -247,7 +247,7 @@ const serverEnvSchema = z.object({
   OPENAI_DOCUMENT_READER_MAX_FILE_SIZE_BYTES: z.coerce.number().int().min(1024 * 256).max(1024 * 1024 * 64).default(20 * 1024 * 1024),
   OPENAI_DOCUMENT_READER_MIN_CHARACTERS: z.coerce.number().int().min(0).max(2000).default(220),
   // AI Lab — serviço externo de análise de edital e recurso
-  AI_LAB_BASE_URL: z.string().trim().url().default("https://licitacheck-ai-lab.fly.dev"),
+  AI_LAB_BASE_URL: z.string().trim().default(""),
   AI_LAB_API_KEY: z.string().trim().optional(),
   AI_LAB_ADMIN_KEY: z.string().trim().optional(),
   AI_LAB_ENABLED: parseBooleanEnv(false),

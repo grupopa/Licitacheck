@@ -2,7 +2,7 @@
 set -e
 
 VPS_HOST="${VPS_HOST:-root@77.37.68.189}"
-VPS_DIR="/opt/Licitacheck"
+VPS_DIR="/opt/licitacheck"
 LOCAL_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 
 echo "=== Deploy LicitaCheck to VPS ==="
