@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { spawn } from "node:child_process";
 import { readFileSync, existsSync } from "node:fs";
-import path from "node:path";
 
 import { handleApiRouteError } from "@/server/http/api-response";
 import { logger } from "@/server/logging/logger";
@@ -16,8 +15,8 @@ const CACHE_PATH = process.env.PRECARGA_CACHE_PATH || "/tmp/pncp-cache.json";
 
 function getScriptPath(): string {
   if (process.env.PRECARGA_SCRIPT_PATH) return process.env.PRECARGA_SCRIPT_PATH;
-  // Default: scripts/precarga-pncp.js in Docker WORKDIR (/app/)
-  return path.join(process.cwd(), "scripts", "precarga-pncp.js");
+  // Turbopack: avoid path.join(process.cwd(), ...) — it tries to resolve at build time
+  return process.cwd() + "/scripts/precarga-pncp.js";
 }
 
 export async function POST(request: NextRequest) {
