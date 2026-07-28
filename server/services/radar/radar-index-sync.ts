@@ -291,15 +291,9 @@ async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages
   const hasSuccessfulSync = successfulPages > 0;
   const syncStatus = failedPages === 0 ? "READY" : "PARTIAL";
 
-  // Limpa registros antigos de PNCP que não foram atualizados nesta sincronização
-  if (hasSuccessfulSync && ufsProcessed.length === allBrazilianUfs.length) {
-    await prisma.radarOpportunityIndex.deleteMany({
-      where: {
-        sourceKind,
-        sourceCapturedAt: { lt: startedAt }
-      }
-    });
-  }
+  // NÃO deleta registros antigos — oportunidades com dataPublicacaoPncp antiga
+  // mas dataEncerramento futura continuam relevantes pro radar.
+  // Cleanup é feito pelo OpportunityCleanupWorkflow agendado.
 
   const finalCount = await prisma.radarOpportunityIndex.count();
   const syncMessage =
@@ -576,9 +570,9 @@ export function resolveRadarOpenLookaheadDays() {
 }
 
 export function resolveRadarSyncRecentDays() {
-  const rawDays = Number(process.env.RADAR_SYNC_RECENT_DAYS ?? "7");
-  if (!Number.isFinite(rawDays) || rawDays < 1 || rawDays > 30) {
-    return 7;
+  const rawDays = Number(process.env.RADAR_SYNC_RECENT_DAYS ?? "30");
+  if (!Number.isFinite(rawDays) || rawDays < 1 || rawDays > 365) {
+    return 30;
   }
 
   return Math.trunc(rawDays);
