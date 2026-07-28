@@ -11,7 +11,7 @@ export const aiLabConfig = {
   /**
    * URL base do serviço AI Lab
    */
-  baseUrl: (): string => serverEnv.AI_LAB_BASE_URL ?? "https://licitacheck-ai-lab.fly.dev",
+  baseUrl: (): string => serverEnv.AI_LAB_BASE_URL,
 
   /**
    * API key server-to-server

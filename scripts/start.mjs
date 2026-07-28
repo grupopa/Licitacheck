@@ -408,7 +408,7 @@ async function main() {
 
   // Use the standalone server when available (NODE_ENV=production sets output:standalone in next.config.ts).
   // The standalone server reads PORT and HOSTNAME from env; it does not accept CLI flags.
-  // HOSTNAME=:: binds to both IPv4 and IPv6 (dual-stack), required for Fly.io internal health checks.
+  // HOSTNAME=:: binds to both IPv4 and IPv6 (dual-stack), required for IPv6 readiness.
   const standaloneServer = ".next/standalone/server.js";
   const { existsSync } = await import("node:fs");
   if (existsSync(standaloneServer)) {

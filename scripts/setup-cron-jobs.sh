@@ -36,12 +36,13 @@ cat <<TABLE
 │ Agenda Imediata (30min antes)       │ */5 * * * *         │ $APP_URL/api/agenda/immediate-reminders?restate=true              │
 │ Digest Diario de Oportunidades      │ 0 7 * * *           │ $APP_URL/api/radar/opportunity-email?mode=daily&restate=true      │
 │ Limpeza de Oportunidades            │ 0 3 * * *           │ $APP_URL/api/opportunities/cleanup                                │
-│ Radar Sync Incremental              │ */30 * * * *        │ $APP_URL/api/radar/sync?incremental=true&reason=fly-incremental   │
-│ Radar Sync Total                   │ 0 6,18 * * *        │ $APP_URL/api/radar/sync?reason=fly-2x-dia                         │
+│ Radar Sync Incremental              │ */30 * * * *        │ $APP_URL/api/radar/sync?incremental=true&reason=vps-incremental   │
+│ Radar Sync Total                   │ 0 6,18 * * *        │ $APP_URL/api/radar/sync?reason=vps-2x-dia                         │
 │ Radar Sync Health Check             │ */15 * * * *        │ $APP_URL/api/cron/radar-sync-health                             │
 │ WhatsApp Notifications             │ */10 * * * *        │ $APP_URL/api/cron/whatsapp-notifications                         │
 │ Catalogo Sync CATMAT               │ 0 2 * * *           │ $APP_URL/api/catalogo/sync?type=CATMAt&maxPages=10               │
 │ Catalogo Sync CATSER              │ 0 3 * * *           │ $APP_URL/api/catalogo/sync?type=CATSER&maxPages=5                │
+t│ Pre-carga PNCP                    │ 0 5 */3 * * *         │ $APP_URL/api/cron/precarga-pncp                                 │
 │ Digest Semanal                    │ 0 18 * * 0          │ $APP_URL/api/radar/digest?restate=true                            │
 └─────────────────────────────────────┴─────────────────────┴──────────────────────────────────────────────────────────────────────────────────┘
 TABLE

@@ -27,7 +27,7 @@ Quando houver duas implementações para a mesma função, consolide em uma úni
 - **IA**: AI Lab (API própria) + DeepSeek
 - **E-mail**: Brevo
 - **Pagamentos**: Asaas
-- **Deploy**: Fly.io (região gru / São Paulo)
+- **Deploy**: VPS
 - **Banco**: Neon (PostgreSQL, sa-east-1)
 - **Cache/Filas**: Upstash (Redis, sa-east-1)
 - **Crons**: cron-job.org (externo)
@@ -254,38 +254,30 @@ Sempre usar timing-safe comparison para secrets.
 
 ---
 
-## Deploy (Fly.io)
+## Deploy (VPS)
 
 ```bash
-# Deploy completo
-./scripts/deploy-fly.sh
-
-# Apenas build
+# Build
 npm run build
 
 # Health check
 curl https://app.licitacheck.com.br/api/health
 
 # Logs
-flyctl logs --app licitacheck
-
-# Status
-flyctl status --app licitacheck
+journalctl -u licitacheck -f
 ```
 
 ### Infraestrutura:
-- **App principal**: `licitacheck` (2 vCPUs, 2GB RAM, região gru)
-- **Landing**: `licitacheck-landing` (1 vCPU, 512MB RAM, região gru)
-- **Volume**: 5GB para Baileys/WhatsApp + uploads (`/data`)
 - **Background jobs**: rodam no mesmo processo web (`RUN_BACKGROUND_JOBS_IN_WEB=true`)
-- **Crons externos**: configurados em `scripts/setup-fly-crons.sh` via cron-job.org
+- **Crons externos**: configurados em `scripts/setup-cron-jobs.sh` via cron-job.org
+- **Uploads**: `/data` para Baileys/WhatsApp + uploads
 
 ### Variáveis obrigatórias (secrets):
 - `DATABASE_URL` (Neon PostgreSQL)
 - `REDIS_URL` (Upstash)
 - `NEXT_PUBLIC_APP_URL`
 - `AI_LAB_API_KEY` / `AI_LAB_ADMIN_KEY`
-- `AI_LAB_BASE_URL` (Fly.io: `https://licitacheck-ai-lab.fly.dev`)
+- `AI_LAB_BASE_URL`
 - `BREVO_API_KEY`
 - `ASAAS_API_KEY`
 - `AUTH_SECRET` / `NEXTAUTH_SECRET`
