@@ -14,9 +14,9 @@ const routeLogger = logger.child({ scope: "api", route: "POST /api/cron/precarga
 const CACHE_PATH = process.env.PRECARGA_CACHE_PATH || "/tmp/pncp-cache.json";
 
 function getScriptPath(): string {
-  if (process.env.PRECARGA_SCRIPT_PATH) return process.env.PRECARGA_SCRIPT_PATH;
-  // spawn resolve relative to cwd — app roda de /opt/licitacheck
-  return "scripts/precarga-pncp.js";
+  // Configurar PRECARGA_SCRIPT_PATH no ambiente (systemd/.env)
+  // VPS: scripts/precarga-pncp.js (relativo a cwd=/opt/licitacheck)
+  return process.env.PRECARGA_SCRIPT_PATH!;
 }
 
 export async function POST(request: NextRequest) {
