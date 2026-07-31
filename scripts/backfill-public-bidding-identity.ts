@@ -3,7 +3,7 @@ import { PrismaClient } from "@prisma/client";
 import {
   resolvePublicBiddingIdentity,
   resolvePublicBiddingIdentityFromAnalysis
-} from "@/src/lib/bidding/resolve-public-bidding-identity";
+} from "@/server/domain/bidding/resolve-bidding-identity";
 
 const prisma = new PrismaClient();
 const batchSize = Number(process.env.PUBLIC_BIDDING_BACKFILL_BATCH_SIZE ?? "100");

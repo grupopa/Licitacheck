@@ -317,7 +317,7 @@ export class BiddingIdentityVO {
       }
     }
 
-    // 4. Object text
+    // 4. Object text — only promote match when year exists or modality confirms the kind
     for (const text of [input.objectText, input.objeto, readApiValue(input, "objetoCompra"), ...hints.objects].map(compact).filter(Boolean)) {
       const match = findPattern(text, "object_text", fallbackYear, type);
       if (!match) continue;
@@ -327,6 +327,8 @@ export class BiddingIdentityVO {
         confidence: match.confidence,
         reason: match.reason,
       });
+      // Only promote when year exists (confident match) or modality confirms the kind
+      if (!match.year && !(type && match.inferredType === type)) continue;
       return new BiddingIdentityVO({
         source: "object_text",
         confidence: match.confidence,

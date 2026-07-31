@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { BiddingIdentityVO } from "@/server/domain/bidding";
 import type { BiddingIdentityInput } from "@/server/domain/bidding";
 
-import { resolvePublicBiddingIdentity } from "@/src/lib/bidding/resolve-public-bidding-identity";
+import { resolvePublicBiddingIdentity } from "@/server/domain/bidding/resolve-bidding-identity";
 
 // ─── Resolution Parity ──────────────────────────────────────────────────────
 

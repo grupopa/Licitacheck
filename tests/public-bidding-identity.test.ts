@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { resolvePublicBiddingIdentity } from "@/src/lib/bidding/resolve-public-bidding-identity";
+import { resolvePublicBiddingIdentity } from "@/server/domain/bidding/resolve-bidding-identity";
 
 describe("resolvePublicBiddingIdentity", () => {
   it("uses PNCP title and never falls back to modalidadeId as the public number", () => {
