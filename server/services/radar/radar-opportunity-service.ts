@@ -115,7 +115,6 @@ import {
 import { semanticSearchRadarOpportunities } from "@/server/services/embeddings/radar-embedding-pipeline";
 import { expandSearchQuery } from "@/server/services/radar/radar-query-expansion-service";
 import { fetchRadarIndexByControlNumbers } from "@/server/services/radar/radar-item-search";
-import { searchAlertaLicitacao, mapAlertaLicitacaoToRadarItem } from "@/server/services/radar/alerta-licitacao-service";
 import {
   sanitizeShortText,
   sanitizeLongText,
@@ -470,51 +469,6 @@ export async function searchRadarOpportunities(
         }
       } catch (error) {
         radarLogger.warn("Failed to fetch live search supplement as fallback.", { query: input.query, error });
-      }
-    }
-
-    // AlertaLicitacao supplement: when PNCP returns few results, also search AlertaLicitacao
-    if (hasKeywordQuery && indexedResult.items.length < 10) {
-      try {
-        const alertaItems = await searchAlertaLicitacao({
-          query: input.query,
-          uf: selectedUfScopes.length === 1 ? selectedUfScopes[0] : undefined,
-          pageSize: 50
-        });
-
-        if (alertaItems.length > 0) {
-          const radarItems = alertaItems
-            .map(mapAlertaLicitacaoToRadarItem)
-            .filter((item) => matchesRadarScopeFilter(item, input));
-
-          if (radarItems.length > 0) {
-            try {
-              await upsertRadarOpportunityIndexBatch(radarItems, {
-                sourceKind: "alerta-licitacao",
-                capturedAt: new Date()
-              });
-            } catch (indexError) {
-              radarLogger.warn("Failed to index AlertaLicitacao items.", { indexError });
-            }
-
-            const updatedResult = await searchRadarOpportunitiesFromIndex(input, {
-              selectedModalityIds
-            });
-
-            radarSearchCache.set(cacheKey, {
-              expiresAt: Date.now() + radarSearchCacheTtlMs,
-              result: updatedResult
-            });
-
-            options?.onDiagnostics?.({
-              source: "alerta-licitacao-hybrid"
-            });
-
-            return updatedResult;
-          }
-        }
-      } catch (error) {
-        radarLogger.warn("AlertaLicitacao supplement failed.", { query: input.query, error });
       }
     }
 
