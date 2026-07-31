@@ -311,3 +311,44 @@ Feature flag: `SCORING_ENGINE_V2=true|false`. Se behavioral issue → revert fla
 | Módulo 2 | Remover Engine A (server/domain/scoring/ + server/services/scoring/) após cobertura equivalente |
 | Módulo 3 | Nenhuma pendência |
 | Módulo 4 | Domain model aprovado, implementação pendente |
+
+## Módulo 4 — Bidding Identity
+
+### Status: COMPLETO
+
+### Arquivos criados
+
+| Arquivo | Linhas | Descrição |
+|---|---|---|
+| `server/domain/bidding/bidding-identity.types.ts` | ~180 | Canonical model, sources, confidence, input/output |
+| `server/domain/bidding/bidding-identity.patterns.ts` | ~90 | Regex patterns for identity extraction |
+| `server/domain/bidding/bidding-identity.ts` | ~400 | Value Object with equality, presentation, resolution |
+| `server/domain/bidding/resolve-bidding-identity.ts` | ~180 | TEMP-COMPAT shim for legacy consumers |
+| `server/domain/bidding/index.ts` | ~15 | Barrel exports |
+
+### Arquivos removidos
+
+| Arquivo | Linhas |
+|---|---|
+| `src/lib/bidding/resolve-public-bidding-identity.ts` | 571 |
+
+### Consumers migrados
+
+| Consumer | Tipo |
+|---|---|
+| 11 server services | server-side |
+| 4 frontend pages | frontend |
+| 2 tests | tests |
+| 1 script | scripts |
+| 1 lib helper | shared |
+
+### Testes
+
+| Suite | Testes | Status |
+|---|---|---|
+| `bidding-identity-regression.test.ts` | 23 | PASS |
+| `public-bidding-identity.test.ts` | 7 | PASS |
+
+### Pendências para Módulo 11
+
+- Remover `resolve-bidding-identity.ts` (shim) quando todos os consumidores usarem `BiddingIdentityVO` diretamente
