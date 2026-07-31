@@ -1,4 +1,4 @@
-import { sendEmail } from "@/server/notifications/email/email-service";
+import { sendEmail } from "@/server/infra/notifications/email/email-service";
 import { publicCompanyCnpj, publicCompanyName, publicContactEmail } from "@/lib/public-contact";
 import { SITE_URL } from "@/lib/site-metadata";
 import { logger } from "@/server/logging/logger";
