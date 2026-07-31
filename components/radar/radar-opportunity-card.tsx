@@ -25,7 +25,7 @@ import { cn } from "@/lib/utils";
 import { extractHighlightTokens } from "@/lib/text";
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
 import { writeRadarDetailSnapshot } from "@/lib/radar-detail-cache";
-import type { OpportunityScoreUserProfile } from "@/src/lib/opportunities/scoring";
+import type { OpportunityScoreUserProfile } from "@/server/core/scoring";
 import { useOrganScoreMini } from "./organ-score-mini";
 
 import type { AnalysisPipelineState, RadarOpportunity } from "./radar-types";

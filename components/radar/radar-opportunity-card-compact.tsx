@@ -30,7 +30,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
 import { writeRadarDetailSnapshot } from "@/lib/radar-detail-cache";
-import type { OpportunityScoreUserProfile } from "@/src/lib/opportunities/scoring";
+import type { OpportunityScoreUserProfile } from "@/server/core/scoring";
 
 import type { AnalysisPipelineState, RadarOpportunity } from "./radar-types";
 import {

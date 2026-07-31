@@ -40,10 +40,10 @@ import { formatCnpj, isValidCnpj, normalizeCnpj } from "@/lib/cnpj";
 import { cn } from "@/lib/utils";
 import type {
   OpportunityScoreUserProfile
-} from "@/src/lib/opportunities/scoring";
+} from "@/server/core/scoring";
 import {
   buildOpportunityScoreUserProfile
-} from "@/src/lib/opportunities/scoring";
+} from "@/server/core/scoring";
 
 import type {
   AnalysisPipelineState,
@@ -181,6 +181,7 @@ export function RadarOpportunitiesPanel() {
   const [minValue, setMinValue] = useState("");
   const [maxValue, setMaxValue] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSizeState, setPageSize] = useState(RADAR_SEARCH_PAGE_SIZE);
   const [filterMode, setFilterMode] = useState<FilterMode>("estado");
   const [sortBy, setSortBy] = useState<RadarSortOption>("relevance");
   const [viewMode, setViewMode] = useState<RadarViewMode>("grid");
@@ -373,7 +374,7 @@ export function RadarOpportunitiesPanel() {
       : resultScope === "saved"
         ? savedItems.length
         : rejectedItems.length;
-  const pageSize = isTop50Mode ? 50 : response.pageSize;
+  const pageSize = isTop50Mode ? 50 : pageSizeState;
   const keepApiOrderForRelevance =
     resultScope === "all" &&
     filterMode !== "favoritos" &&
@@ -651,7 +652,7 @@ export function RadarOpportunitiesPanel() {
       if (filterDebounceRef.current) clearTimeout(filterDebounceRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, filterMode, preferencesLoaded]);
+  }, [page, filterMode, preferencesLoaded, pageSizeState]);
 
   useEffect(() => {
     if (!preferencesLoaded || bootstrapSearchCompleted) {
@@ -1549,14 +1550,15 @@ export function RadarOpportunitiesPanel() {
     label: string;
     count: number;
     countLabel: string;
+   countLabelFormatted?: string;
   }> = [
-    { key: "all", label: "Todas", count: allItemsTotal, countLabel: String(allItemsTotal) },
-    { key: "saved", label: "Salvas", count: savedItems.length, countLabel: String(savedItems.length) },
+    { key: "all", label: "Todas", count: allItemsTotal, countLabel: allItemsTotal.toLocaleString("pt-BR") },
+    { key: "saved", label: "Salvas", count: savedItems.length, countLabel: savedItems.length.toLocaleString("pt-BR") },
     {
       key: "rejected",
       label: "Rejeitadas",
       count: rejectedItems.length,
-      countLabel: String(rejectedItems.length)
+      countLabel: rejectedItems.length.toLocaleString("pt-BR")
     }
   ];
   const quickPresetTabs: Array<{ key: RadarQuickPreset; label: string; count: number }> = [
@@ -1638,7 +1640,7 @@ export function RadarOpportunitiesPanel() {
     {
       label: "Todos",
       count: visibleItems.length,
-      countLabel: String(visibleItems.length),
+      countLabel: (visibleItems.length).toLocaleString("pt-BR"),
       active: resultScope === "all" && quickPreset === "all",
       onClick: () => {
         setResultScope("all");
@@ -1648,7 +1650,7 @@ export function RadarOpportunitiesPanel() {
     {
       label: "Alta prioridade",
       count: statusCounts.good,
-      countLabel: String(statusCounts.good),
+      countLabel: (statusCounts.good).toLocaleString("pt-BR"),
       active: resultScope === "all" && quickPreset === "prioritize_ai",
       onClick: () => {
         setResultScope("all");
@@ -1658,7 +1660,7 @@ export function RadarOpportunitiesPanel() {
     {
       label: "Restrições",
       count: statusCounts.analyze,
-      countLabel: String(statusCounts.analyze),
+      countLabel: (statusCounts.analyze).toLocaleString("pt-BR"),
       active: resultScope === "all" && quickPreset === "analyze_ai",
       onClick: () => {
         setResultScope("all");
@@ -1668,7 +1670,7 @@ export function RadarOpportunitiesPanel() {
     {
       label: "Fora perfil",
       count: statusCounts.risk,
-      countLabel: String(statusCounts.risk),
+      countLabel: (statusCounts.risk).toLocaleString("pt-BR"),
       active: resultScope === "all" && quickPreset === "risk_ai",
       onClick: () => {
         setResultScope("all");
@@ -1678,7 +1680,7 @@ export function RadarOpportunitiesPanel() {
     {
       label: "Monitorar",
       count: statusCounts.monitor,
-      countLabel: String(statusCounts.monitor),
+      countLabel: (statusCounts.monitor).toLocaleString("pt-BR"),
       active: resultScope === "all" && quickPreset === "monitor_ai",
       onClick: () => {
         setResultScope("all");
@@ -1688,8 +1690,7 @@ export function RadarOpportunitiesPanel() {
     {
       label: "Favoritos",
       count: savedItems.length,
-      countLabel: String(savedItems.length),
-      active: resultScope === "saved",
+      countLabel: (savedItems.length).toLocaleString("pt-BR"),
       onClick: () => setResultScope("saved")
     }
   ];
