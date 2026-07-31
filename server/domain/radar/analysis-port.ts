@@ -6,65 +6,95 @@
  * The concrete implementation is injected at composition root.
  *
  * Domain rule: Radar orchestration should not know about Analysis internals.
- * It only needs to:
- * 1. Create an analysis
- * 2. Ingest documents
- * 3. Refresh snapshots
- * 4. Rerun analysis
  */
+
+// ─── Input Types ────────────────────────────────────────────────────────────
 
 export type CreateAnalysisInput = {
   userId: string;
-  kind: string;
-  caseName?: string;
-  agency?: string;
-  editalNumber?: string;
-  sessionDate?: string;
-  sourceReferences?: unknown;
-  objectSummary?: string;
-  publicBiddingIdentity?: Record<string, unknown>;
+  kind?: "COMPETITOR_REVIEW" | "OPPORTUNITY_SCOUT";
+  caseName: string;
+  agency: string;
+  editalNumber: string;
+  publicBiddingLabel?: string | null;
+  publicBiddingNumber?: string | null;
+  publicBiddingYear?: string | null;
+  publicBiddingModality?: string | null;
+  publicBiddingType?: string | null;
+  publicBiddingIdentitySource?: string | null;
+  publicBiddingIdentityConfidence?: string | null;
+  pncpControlNumber?: string | null;
+  pncpVisibleTitle?: string | null;
+  pncpEstimatedValue?: number | string | null;
+  pncpProposalStartAt?: string | Date | null;
+  pncpProposalEndAt?: string | Date | null;
+  pncpDisputeMode?: string | null;
+  pncpPriceRegistration?: boolean | null;
+  pncpBuyerName?: string | null;
+  pncpBuyerUnit?: string | null;
+  pncpLocation?: string | null;
+  pncpRawData?: unknown;
+  sessionDate: string;
+  competitorCnpj?: string;
+  notes?: string;
+  skipInitialReport?: boolean;
+  sourceReferences?: Array<Record<string, unknown>>;
 };
 
 export type IngestDocumentInput = {
+  userId: string;
   analysisId: string;
-  fileName: string;
+  bucket: string;
+  originalName: string;
+  mimeType?: string;
   buffer: Buffer;
-  mimeType: string;
-  bucket?: string;
 };
 
 export type RefreshSnapshotInput = {
-  analysisId: string;
   userId: string;
+  analysisId: string;
+  aiMode?: string;
+  requireAiInsight?: boolean;
+  skipAiLab?: boolean;
 };
 
 export type RerunAnalysisInput = {
-  analysisId: string;
   userId: string;
+  analysisId: string;
 };
 
-/**
- * Port interface — Radar calls these methods to interact with Analysis.
- * Implementations are injected at composition root (not directly imported).
- */
+// ─── Output Types ───────────────────────────────────────────────────────────
+
+export type CreateAnalysisResult = {
+  id: string;
+};
+
+export type IngestDocumentResult = {
+  id: string;
+  storagePath: string;
+  mimeType: string;
+};
+
+// ─── Port Interface ─────────────────────────────────────────────────────────
+
 export interface AnalysisPort {
   /**
    * Creates a new analysis for an opportunity.
    */
-  createAnalysis(input: CreateAnalysisInput): Promise<{ id: string }>;
+  createAnalysis(input: CreateAnalysisInput): Promise<CreateAnalysisResult>;
 
   /**
    * Ingests a document into an existing analysis.
    */
-  ingestDocument(input: IngestDocumentInput): Promise<{ documentId: string }>;
+  ingestDocument(input: IngestDocumentInput): Promise<IngestDocumentResult>;
 
   /**
    * Refreshes the analysis snapshot (report).
    */
-  refreshSnapshot(input: RefreshSnapshotInput): Promise<void>;
+  refreshSnapshot(input: RefreshSnapshotInput): Promise<unknown>;
 
   /**
    * Reruns the analysis from scratch.
    */
-  rerunAnalysis(input: RerunAnalysisInput): Promise<void>;
+  rerunAnalysis(input: RerunAnalysisInput): Promise<unknown>;
 }
