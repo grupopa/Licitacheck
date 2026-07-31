@@ -4,7 +4,7 @@ import { prisma } from "@/server/db";
 import { createUserNotification } from "@/server/services/notifications/user-notification-service";
 import { sendEmail } from "@/server/infra/notifications/email/email-service";
 import { serverEnv } from "@/server/config/env";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import type { UnifiedEvent } from "@/src/modules/monitoring-v2/models/unified-event.model";
 
 const alertLogger = logger.child({
