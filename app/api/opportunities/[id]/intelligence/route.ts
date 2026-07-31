@@ -6,7 +6,7 @@ import { readAiInsightFromAnalysisSnapshot } from "@/lib/analysis-snapshot";
 import {
   formatPublicBiddingDisplay,
   resolvePublicBiddingIdentityFromAnalysis
-} from "@/src/lib/bidding/resolve-public-bidding-identity";
+} from "@/server/domain/bidding/resolve-bidding-identity";
 import { requireFastCurrentUserForApi } from "@/server/auth/session";
 import { prisma } from "@/server/db";
 import { handleApiRouteError } from "@/server/http/api-response";

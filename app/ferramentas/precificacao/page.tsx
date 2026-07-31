@@ -13,7 +13,7 @@ import { getToolSuiteFeatureRequirement, normalizeAppPlanKey } from "@/lib/tool-
 import {
   formatPublicBiddingDisplay,
   resolvePublicBiddingIdentityFromAnalysis
-} from "@/src/lib/bidding/resolve-public-bidding-identity";
+} from "@/server/domain/bidding/resolve-bidding-identity";
 import { requireCurrentUser } from "@/server/auth/session";
 import { listOpportunityAnalyses } from "@/server/services/analysis-service";
 
