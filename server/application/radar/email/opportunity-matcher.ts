@@ -19,6 +19,7 @@ import {
 } from "@/server/services/radar/radar-opportunity-fit-service";
 import { isTerminalRadarOpportunityStatus } from "@/server/services/radar/radar-opportunity-status-service";
 import { serverEnv } from "@/server/config/env";
+import { stableStringify, buildContentHash, normalizeHashText } from "@/server/shared/hash-utils";
 import {
   type CandidateRow,
   type ScoredOpportunity,
@@ -48,29 +49,6 @@ const defaultWeeklyDigestMaxItemsPerDay = 6;
 
 // ─── Hash Helpers ───────────────────────────────────────────────────────────
 
-function createHash(value: string): string {
-  // Simple hash for dedup — not cryptographic
-  let hash = 0;
-  for (let i = 0; i < value.length; i++) {
-    const char = value.charCodeAt(i);
-    hash = ((hash << 5) - hash + char) | 0;
-  }
-  return Math.abs(hash).toString(16).padStart(8, "0");
-}
-
-function stableStringify(value: unknown): string {
-  if (value == null || typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map((item) => stableStringify(item)).join(",")}]`;
-  return `{${Object.entries(value as Record<string, unknown>)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([key, item]) => `${JSON.stringify(key)}:${stableStringify(item)}`)
-    .join(",")}}`;
-}
-
-function buildContentHash(value: unknown) {
-  return createHash(stableStringify(value));
-}
-
 function buildMeaningfulOpportunityHash(candidate: CandidateRow) {
   return buildContentHash({
     opportunityId: candidate.numeroControlePncp,
@@ -84,10 +62,6 @@ function buildMeaningfulOpportunityHash(candidate: CandidateRow) {
     linkProcessoEletronico: candidate.linkProcessoEletronico ?? null,
     linkSistemaOrigem: candidate.linkSistemaOrigem ?? null,
   });
-}
-
-function normalizeHashText(value: string) {
-  return value.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
 function truncateText(value: string, maxLength: number) {
@@ -174,7 +148,7 @@ function selectWeeklyAgendaRows(
 
 // ─── Fallback Selection ─────────────────────────────────────────────────────
 
-function selectFallbackDispatchRows(input: {
+export function selectFallbackDispatchRows(input: {
   scoredRows: RankedOpportunityCandidate[];
   maxItems: number;
   allowFallbackSelection: boolean;
