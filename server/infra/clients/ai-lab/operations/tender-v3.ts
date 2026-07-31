@@ -1,7 +1,7 @@
 import { serverEnv } from "@/server/config/env";
 import { logger } from "@/server/logging/logger";
-import type { AnalyzeEditalOutput } from "@/server/integrations/ai-lab/contracts";
-import { aiLabConfig } from "@/server/integrations/ai-lab/config";
+import type { AnalyzeEditalOutput } from "@/server/infra/clients/ai-lab/contracts";
+import { aiLabConfig } from "@/server/infra/clients/ai-lab/config";
 import { z } from "zod";
 
 const operationLogger = logger.child({ scope: "ai-lab:tender-v3" });
