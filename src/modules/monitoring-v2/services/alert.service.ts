@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/server/db";
 import { createUserNotification } from "@/server/services/notifications/user-notification-service";
-import { sendEmail } from "@/server/notifications/email/email-service";
+import { sendEmail } from "@/server/infra/notifications/email/email-service";
 import { serverEnv } from "@/server/config/env";
 import { logger } from "@/server/logging/logger";
 import type { UnifiedEvent } from "@/src/modules/monitoring-v2/models/unified-event.model";
