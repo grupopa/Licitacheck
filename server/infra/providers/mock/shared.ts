@@ -1,5 +1,5 @@
 import { providerRecords } from "@/server/data/mock-data";
-import { createGeneratedMockProviderRecord } from "@/server/providers/mock/generated-provider-record";
+import { createGeneratedMockProviderRecord } from "@/server/infra/providers/mock/generated-provider-record";
 
 export function getMockProviderRecord(cnpj: string) {
   const normalized = cnpj.replace(/\D/g, "");

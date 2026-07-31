@@ -1,8 +1,8 @@
 import type {
   CeisCnepProvider,
   PublicSourceResult
-} from "@/server/providers/interfaces/procurement-providers";
-import { getMockProviderRecord } from "@/server/providers/mock/shared";
+} from "@/server/infra/providers/interfaces/procurement-providers";
+import { getMockProviderRecord } from "@/server/infra/providers/mock/shared";
 
 export class MockCeisCnepProvider implements CeisCnepProvider {
   async getSanctions(cnpj: string): Promise<PublicSourceResult> {

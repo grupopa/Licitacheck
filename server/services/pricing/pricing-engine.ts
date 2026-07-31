@@ -376,7 +376,7 @@ async function fetchPncpItemsForAnalysis(analysis: AnalysisIngestionSnapshot) {
   const url = `https://pncp.gov.br/api/pncp/v1/orgaos/${parsed.cnpj}/compras/${parsed.anoCompra}/${parsed.sequencialCompra}/itens`;
 
   try {
-    const { fetchJson } = await import("@/server/providers/shared/http-client");
+    const { fetchJson } = await import("@/server/infra/providers/shared/http-client");
     return await fetchJson<PncpApiItem[]>(url, {
       provider: "pncp-pricing-items",
       timeoutMs: 20_000

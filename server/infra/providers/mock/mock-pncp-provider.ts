@@ -2,8 +2,8 @@ import type {
   CompanyProfileResult,
   PncpProvider,
   PublicSourceResult
-} from "@/server/providers/interfaces/procurement-providers";
-import { getMockProviderRecord } from "@/server/providers/mock/shared";
+} from "@/server/infra/providers/interfaces/procurement-providers";
+import { getMockProviderRecord } from "@/server/infra/providers/mock/shared";
 
 export class MockPncpProvider implements PncpProvider {
   async getCompanyProfile(cnpj: string): Promise<CompanyProfileResult | null> {

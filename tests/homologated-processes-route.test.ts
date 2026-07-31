@@ -32,7 +32,7 @@ vi.mock("@/lib/tool-suite-access", () => ({
   canAccessToolSuiteFeature: mocks.canAccessToolSuiteFeature
 }));
 
-vi.mock("@/server/providers/shared/http-client", () => ({
+vi.mock("@/server/infra/providers/shared/http-client", () => ({
   fetchJson: mocks.fetchJson
 }));
 

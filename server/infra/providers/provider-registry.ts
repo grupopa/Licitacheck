@@ -1,12 +1,12 @@
 import { serverEnv } from "@/server/config/env";
-import type { ProcurementProviderRegistry } from "@/server/providers/interfaces/procurement-providers";
-import { MockCeisCnepProvider } from "@/server/providers/mock/mock-ceis-cnep-provider";
-import { MockPncpProvider } from "@/server/providers/mock/mock-pncp-provider";
-import { MockSicafProvider } from "@/server/providers/mock/mock-sicaf-provider";
-import { MockTcuProvider } from "@/server/providers/mock/mock-tcu-provider";
-import { RealCeisCnepProvider } from "@/server/providers/real/real-ceis-cnep-provider";
-import { RealPncpProvider } from "@/server/providers/real/real-pncp-provider";
-import { RealTcuProvider } from "@/server/providers/real/real-tcu-provider";
+import type { ProcurementProviderRegistry } from "@/server/infra/providers/interfaces/procurement-providers";
+import { MockCeisCnepProvider } from "@/server/infra/providers/mock/mock-ceis-cnep-provider";
+import { MockPncpProvider } from "@/server/infra/providers/mock/mock-pncp-provider";
+import { MockSicafProvider } from "@/server/infra/providers/mock/mock-sicaf-provider";
+import { MockTcuProvider } from "@/server/infra/providers/mock/mock-tcu-provider";
+import { RealCeisCnepProvider } from "@/server/infra/providers/real/real-ceis-cnep-provider";
+import { RealPncpProvider } from "@/server/infra/providers/real/real-pncp-provider";
+import { RealTcuProvider } from "@/server/infra/providers/real/real-tcu-provider";
 
 type ProviderRegistryOverrides = Partial<ProcurementProviderRegistry>;
 

@@ -1,7 +1,7 @@
 import type {
   OpportunityStructuredItem,
   OpportunityStructuredItemsProvider
-} from "@/server/providers/interfaces/opportunity-providers";
+} from "@/server/infra/providers/interfaces/opportunity-providers";
 
 export class MockOpportunityStructuredItemsProvider
   implements OpportunityStructuredItemsProvider
