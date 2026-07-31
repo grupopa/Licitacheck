@@ -119,10 +119,23 @@ describe("BiddingIdentityVO equality", () => {
       pncpControlNumber: "83021808000182-1-000180/2026",
     });
     const plain = {
+      source: "pncp_title" as const,
+      confidence: "high" as const,
       pncpControlNumber: "83021808000182-1-000180/2026",
       publicBiddingNumber: null,
       publicBiddingYear: null,
       publicBiddingModality: null,
+      publicBiddingType: null,
+      disputeMode: null,
+      priceRegistration: null,
+      pncpVisibleTitle: null,
+      buyerName: null,
+      buyerUnit: null,
+      location: null,
+      proposalStartAt: null,
+      proposalEndAt: null,
+      estimatedValue: null,
+      rawCandidates: [],
     };
     expect(a.equals(plain)).toBe(true);
   });

@@ -11,7 +11,7 @@ import { stripHtmlToText } from "@/lib/text";
 import { normalizeOpportunityObject } from "@/lib/opportunity-object";
 import {
   resolvePublicBiddingIdentity
-} from "@/src/lib/bidding/resolve-public-bidding-identity";
+} from "@/server/domain/bidding/resolve-bidding-identity";
 import { AppError } from "@/server/errors/app-error";
 import {
   fetchJson

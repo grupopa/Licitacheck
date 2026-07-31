@@ -11,7 +11,7 @@ import { AppError, isAppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
 import { sendEmail } from "@/server/notifications/email/email-service";
 import { sendOpportunityWhatsAppAlert } from "@/server/services/radar/radar-opportunity-whatsapp-service";
-import { resolvePublicBiddingIdentity } from "@/src/lib/bidding/resolve-public-bidding-identity";
+import { resolvePublicBiddingIdentity } from "@/server/domain/bidding/resolve-bidding-identity";
 import {
   applyRadarPersonalizationToOpportunities,
   resolveRadarPersonalizationContext

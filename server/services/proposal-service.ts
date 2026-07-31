@@ -5,7 +5,7 @@ import { formatCurrencyBRL, formatDate } from "@/lib/format";
 import {
   formatPublicBiddingDisplay,
   resolvePublicBiddingIdentityFromAnalysis
-} from "@/src/lib/bidding/resolve-public-bidding-identity";
+} from "@/server/domain/bidding/resolve-bidding-identity";
 import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
