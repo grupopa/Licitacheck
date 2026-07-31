@@ -10,7 +10,7 @@ import {
   type MonitoringUserContext,
   type UnifiedEvent
 } from "@/src/modules/monitoring-v2/models/unified-event.model";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 type WebhookEventInput = {
   message: string;

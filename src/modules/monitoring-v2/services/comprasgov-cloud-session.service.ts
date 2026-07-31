@@ -7,7 +7,7 @@ puppeteerExtra.use(StealthPlugin());
 
 import { serverEnv } from "@/server/config/env";
 import { AppError } from "@/server/errors/app-error";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import {
   runMonitoringOrchestrator,
   saveComprasGovSessionCapture
