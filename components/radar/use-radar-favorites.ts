@@ -5,11 +5,11 @@ import { useMemo, useRef, useState } from "react";
 import type {
   OpportunityScoreFeedbackAction,
   OpportunityScoreUserProfile
-} from "@/src/lib/opportunities/scoring";
+} from "@/server/core/scoring";
 import {
   OPPORTUNITY_SCORE_FEEDBACK_STORAGE_KEY,
   createOpportunityScoreFeedbackEvent
-} from "@/src/lib/opportunities/scoring";
+} from "@/server/core/scoring";
 
 import type { RadarOpportunity } from "./radar-types";
 import { FAVORITES_STORAGE_KEY, REJECTED_STORAGE_KEY } from "./radar-types";

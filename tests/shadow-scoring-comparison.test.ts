@@ -29,7 +29,7 @@ import {
   buildOpportunityScoreUserProfile,
   type OpportunityScoreInput,
   type OpportunityScoreUserProfile,
-} from "@/src/lib/opportunities/scoring";
+} from "@/server/core/scoring";
 
 // ─── Cenários Sintéticos ────────────────────────────────────────────────────
 

@@ -4,11 +4,11 @@ import { normalizeOpportunityObject } from "@/components/radar/radar-utils";
 import {
   buildOpportunityQuickScore,
   buildOpportunityScoreUserProfile
-} from "@/src/lib/opportunities/scoring";
+} from "@/server/core/scoring";
 import type {
   OpportunityScoreInput,
   OpportunityScoreUserProfile
-} from "@/src/lib/opportunities/scoring";
+} from "@/server/core/scoring";
 
 const now = new Date("2026-05-07T12:00:00.000Z");
 

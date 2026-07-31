@@ -29,11 +29,11 @@ import type {
   OpportunityQuickScore,
   OpportunityRecommendationLabel,
   OpportunityScoreUserProfile
-} from "@/src/lib/opportunities/scoring";
+} from "@/server/core/scoring";
 import {
   buildOpportunityCardScorePresentation,
   buildOpportunityQuickScore
-} from "@/src/lib/opportunities/scoring";
+} from "@/server/core/scoring";
 import { normalizeOpportunityObject as normalizeOpportunityObjectData } from "@/lib/opportunity-object";
 
 // ── Validação / normalização ──
@@ -1371,11 +1371,15 @@ export function matchQuickPreset(
   if (preset === "without_value") return item.estimatedValue == null || item.estimatedValue <= 0;
 
   const now = Date.now();
-  const activeWindowTimestamp = getOptionalTimestamp(item.closingAt) ?? getOptionalTimestamp(item.openingAt);
-  if (activeWindowTimestamp == null) return false;
-  const diffMs = activeWindowTimestamp - now;
-  if (preset === "open") return diffMs >= 0;
-  if (preset === "critical") return diffMs >= 0 && diffMs <= 1000 * 60 * 60 * 48;
+  const closingTimestamp = getOptionalTimestamp(item.closingAt);
+  if (preset === "open") {
+    if (closingTimestamp == null) return true;
+    return closingTimestamp >= now;
+  }
+  if (preset === "critical") {
+    if (closingTimestamp == null) return false;
+    return closingTimestamp >= now && closingTimestamp - now <= 1000 * 60 * 60 * 48;
+  }
   return true;
 }
 

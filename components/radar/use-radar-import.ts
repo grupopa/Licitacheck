@@ -8,7 +8,7 @@ import {
   type RadarAnalysisPipelineStatus
 } from "@/lib/radar-analysis";
 
-import type { OpportunityScoreFeedbackAction } from "@/src/lib/opportunities/scoring";
+import type { OpportunityScoreFeedbackAction } from "@/server/core/scoring";
 
 import type { AnalysisPipelineState, ImportExperienceStage, RadarOpportunity } from "./radar-types";
 import { formatRadarEditalReference, formatStartAnalysisError, pause } from "./radar-utils";

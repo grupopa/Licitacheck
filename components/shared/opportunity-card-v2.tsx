@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 import { DeadlineCounter, getDeadlineUrgency } from "./deadline-counter";
 import { buildRadarOpportunityCardPresentation, formatCurrency } from "@/components/radar/radar-utils";
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
-import type { OpportunityScoreUserProfile } from "@/src/lib/opportunities/scoring";
+import type { OpportunityScoreUserProfile } from "@/server/core/scoring";
 import type { RadarOpportunity, AnalysisPipelineState } from "@/components/radar/radar-types";
 
 // ── Types ──
