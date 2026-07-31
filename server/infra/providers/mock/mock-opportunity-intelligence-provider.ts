@@ -5,7 +5,7 @@ import type {
   OpportunityIntelligenceProvider,
   OpportunityItemInput,
   PricingInsightResult
-} from "@/server/providers/interfaces/opportunity-providers";
+} from "@/server/infra/providers/interfaces/opportunity-providers";
 import {
   buildOpportunityCoreTokens,
   resolveOpportunityMarketFamily,

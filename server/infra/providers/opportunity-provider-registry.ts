@@ -1,9 +1,9 @@
 import { serverEnv } from "@/server/config/env";
-import type { OpportunityProviderRegistry } from "@/server/providers/interfaces/opportunity-providers";
-import { MockOpportunityIntelligenceProvider } from "@/server/providers/mock/mock-opportunity-intelligence-provider";
-import { MockOpportunityStructuredItemsProvider } from "@/server/providers/mock/mock-opportunity-structured-items-provider";
-import { RealOpportunityIntelligenceProvider } from "@/server/providers/real/real-opportunity-intelligence-provider";
-import { RealOpportunityStructuredItemsProvider } from "@/server/providers/real/real-opportunity-structured-items-provider";
+import type { OpportunityProviderRegistry } from "@/server/infra/providers/interfaces/opportunity-providers";
+import { MockOpportunityIntelligenceProvider } from "@/server/infra/providers/mock/mock-opportunity-intelligence-provider";
+import { MockOpportunityStructuredItemsProvider } from "@/server/infra/providers/mock/mock-opportunity-structured-items-provider";
+import { RealOpportunityIntelligenceProvider } from "@/server/infra/providers/real/real-opportunity-intelligence-provider";
+import { RealOpportunityStructuredItemsProvider } from "@/server/infra/providers/real/real-opportunity-structured-items-provider";
 
 type OpportunityRegistryOverrides = Partial<OpportunityProviderRegistry>;
 

@@ -1,9 +1,9 @@
 import type {
   CeisCnepProvider,
   PublicSourceResult
-} from "@/server/providers/interfaces/procurement-providers";
+} from "@/server/infra/providers/interfaces/procurement-providers";
 import { logger } from "@/server/logging/logger";
-import { fetchJson } from "@/server/providers/shared/http-client";
+import { fetchJson } from "@/server/infra/providers/shared/http-client";
 
 type SanctionRecord = {
   dataInicioSancao?: string;

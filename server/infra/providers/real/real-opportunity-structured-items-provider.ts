@@ -2,9 +2,9 @@ import { normalizeSearchText } from "@/lib/text";
 import type {
   OpportunityStructuredItem,
   OpportunityStructuredItemsProvider
-} from "@/server/providers/interfaces/opportunity-providers";
+} from "@/server/infra/providers/interfaces/opportunity-providers";
 import { logger } from "@/server/logging/logger";
-import { fetchJson } from "@/server/providers/shared/http-client";
+import { fetchJson } from "@/server/infra/providers/shared/http-client";
 import { deriveOpportunityIntakeMetadata } from "@/server/services/opportunity/opportunity-intake-metadata";
 import {
   buildOpportunityCoreTokens,

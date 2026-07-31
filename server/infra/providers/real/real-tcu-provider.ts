@@ -3,7 +3,7 @@ import { logger } from "@/server/logging/logger";
 import type {
   PublicSourceResult,
   TcuProvider
-} from "@/server/providers/interfaces/procurement-providers";
+} from "@/server/infra/providers/interfaces/procurement-providers";
 
 type TcuCertificateRecord = {
   emissor?: string | null;
