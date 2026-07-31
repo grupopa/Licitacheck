@@ -74,3 +74,12 @@ export {
   formatPncpDate,
   escapeSqlLikePattern,
 } from "./utils";
+
+// AnalysisPort — Contract for Radar ↔ Analysis dependency
+export type {
+  AnalysisPort,
+  CreateAnalysisInput,
+  IngestDocumentInput,
+  RefreshSnapshotInput,
+  RerunAnalysisInput,
+} from "./analysis-port";
