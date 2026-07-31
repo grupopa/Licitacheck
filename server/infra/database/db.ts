@@ -1,7 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 
 import { serverEnv } from "@/server/config/env";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 declare global {
   var prisma: PrismaClient | undefined;
