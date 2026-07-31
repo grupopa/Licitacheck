@@ -292,3 +292,22 @@ Feature flag: `SCORING_ENGINE_V2=true|false`. Se behavioral issue → revert fla
 ---
 
 **Fim do Migration Board.**
+
+## Módulo 11 — Cleanup Final (atualização)
+
+### Arquivos a remover
+
+| Arquivo | Razão |
+|---|---|
+| `lib/text.ts` (re-export) | Remover re-export temporário |
+| `lib/tool-suite-access.ts` (re-export) | Remover re-export temporário |
+| `lib/ai-lab/` (pasta vazia) | Já removida |
+
+### Pendências de módulos anteriores
+
+| Módulo | Pendência |
+|---|---|
+| Módulo 1 | Remover re-exports de lib/text.ts e lib/tool-suite-access.ts |
+| Módulo 2 | Remover Engine A (server/domain/scoring/ + server/services/scoring/) após cobertura equivalente |
+| Módulo 3 | Nenhuma pendência |
+| Módulo 4 | Domain model aprovado, implementação pendente |
