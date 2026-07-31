@@ -98,9 +98,16 @@ export type BiddingIdentityCandidate = {
 export type BiddingIdentityInput = {
   // ── Structured PNCP data (highest priority) ─────────────────────────────
   pncpControlNumber?: string | null;
+  numeroControlePNCP?: string | null;
+  numeroControlePncp?: string | null;
   numeroCompra?: string | number | null;
   anoCompra?: string | number | null;
   sequencialCompra?: string | number | null;
+  numeroEdital?: string | number | null;
+  numeroInstrumento?: string | number | null;
+  numeroContratacao?: string | number | null;
+  numeroProcesso?: string | number | null;
+  title?: string | null;
 
   // ── Title/HTML ──────────────────────────────────────────────────────────
   pncpVisibleTitle?: string | null;

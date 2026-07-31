@@ -3,7 +3,7 @@ import { type OpportunityAgendaStatus } from "@prisma/client";
 import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
 import { serverEnv } from "@/server/config/env";
-import { resolvePublicBiddingIdentity } from "@/src/lib/bidding/resolve-public-bidding-identity";
+import { resolvePublicBiddingIdentity } from "@/server/domain/bidding/resolve-bidding-identity";
 
 const SAO_PAULO_TIME_ZONE = "America/Sao_Paulo";
 

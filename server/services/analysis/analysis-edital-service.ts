@@ -2,7 +2,7 @@ import { createHash } from "crypto";
 import type { Prisma, UploadedDocument } from "@prisma/client";
 
 import { toPrismaJsonValue } from "@/lib/prisma-json";
-import { resolvePublicBiddingIdentity } from "@/src/lib/bidding/resolve-public-bidding-identity";
+import { resolvePublicBiddingIdentity } from "@/server/domain/bidding/resolve-bidding-identity";
 import { prisma } from "@/server/db";
 import { logger } from "@/server/logging/logger";
 import { extractTextFromPDF } from "@/server/services/pdf/extract-text";
