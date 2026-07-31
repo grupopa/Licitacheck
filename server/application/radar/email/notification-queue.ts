@@ -6,7 +6,8 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { createHash } from "node:crypto";
+import { stableStringify, buildContentHash, hasRecordValue } from "@/server/shared/hash-utils";
+
 import { Prisma, type OpportunityEmailDeliveryType } from "@prisma/client";
 
 import { serverEnv } from "@/server/config/env";
@@ -71,27 +72,10 @@ function buildErrorDetails(error: unknown) {
   return { code: "OPPORTUNITY_EMAIL_FAILED", message: "Falha não identificada durante envio de e-mail." };
 }
 
-function stableStringify(value: unknown): string {
-  if (value == null || typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map((item) => stableStringify(item)).join(",")}]`;
-  return `{${Object.entries(value as Record<string, unknown>)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([key, item]) => `${JSON.stringify(key)}:${stableStringify(item)}`)
-    .join(",")}}`;
-}
-
-function buildContentHash(value: unknown) {
-  return createHash("sha256").update(stableStringify(value)).digest("hex");
-}
-
 function clampInt(value: number | undefined | null, min: number, max: number, fallback: number) {
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return fallback;
   return Math.max(min, Math.min(max, Math.trunc(numeric)));
-}
-
-function hasRecordValue(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 // ─── Types ──────────────────────────────────────────────────────────────────
