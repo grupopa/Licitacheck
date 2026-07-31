@@ -151,6 +151,9 @@ export type BiddingIdentityInput = {
 
   // ── Source references ───────────────────────────────────────────────────
   sourceReferences?: unknown;
+  pncpApiData?: Record<string, unknown> | null;
+  rawPncpData?: Record<string, unknown> | null;
+  normalizedContract?: Record<string, unknown> | null;
 };
 
 // ─── Result ──────────────────────────────────────────────────────────────────
