@@ -1,6 +1,7 @@
-// TEMP-COMPAT: re-export temporário durante migração do Módulo 2.
-// Engine B consolidada em server/core/scoring/.
-// REMOVER este arquivo no Módulo 11 (Cleanup Final) e atualizar consumers.
+// Server Core Scoring Module — Consolidated Engine B
+// Module 2: Scoring Engine Consolidation
+
+// ─── Core Engine ─────────────────────────────────────────────────────────────
 
 // Types
 export type {
@@ -73,3 +74,28 @@ export {
 export type {
   OpportunityCardScorePresentation,
 } from "./scoring-presenter";
+
+// ─── Infrastructure ──────────────────────────────────────────────────────────
+
+// Cache
+export {
+  getCachedScore,
+  cacheScore,
+  invalidateScore,
+  clearScoreCache,
+} from "./score-cache";
+
+// History
+export {
+  saveScoreHistory,
+} from "./score-history";
+
+// Facade
+export {
+  scoringFacade,
+} from "./scoring-facade";
+
+export type {
+  ScoreResult,
+  ScoringFacade,
+} from "./scoring-facade";
