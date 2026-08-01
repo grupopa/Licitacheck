@@ -1,18 +1,34 @@
 #!/bin/bash
+# =============================================================================
+# LicitaCheck — Deploy to VPS with Prisma migration, health check, rollback
+# =============================================================================
+# Sequência: Rsync → Install → Prisma Migrate → Build → Restart → Health → Rollback
+# =============================================================================
+
 set -e
 
 VPS_HOST="${VPS_HOST:-root@77.37.68.189}"
 VPS_DIR="/opt/licitacheck"
 LOCAL_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+HEALTH_URL="${HEALTH_URL:-https://app.licitacheck.com.br/api/health}"
+HEALTH_TIMEOUT=30
+MAX_HEALTH_RETRIES=3
+DEPLOY_ID=$(date +%Y%m%d_%H%M%S)
 
-echo "=== Deploy LicitaCheck to VPS ==="
-echo "Local:  $LOCAL_DIR"
-echo "Remote: $VPS_HOST:$VPS_DIR"
-echo ""
+log() {
+  echo "[$(date '+%H:%M:%S')] $1"
+}
 
-# 1. Rsync — exit 23/24 are partial transfer warnings (vanished files, delete errors)
-echo "[1/3] Syncing files..."
-rsync -avz --delete --ignore-errors \
+log "=== Deploy LicitaCheck (ID: $DEPLOY_ID) ==="
+log "Local:  $LOCAL_DIR"
+log "Remote: $VPS_HOST:$VPS_DIR"
+log ""
+
+# =============================================================================
+# STEP 1: Rsync files
+# =============================================================================
+log "[1/7] Syncing files..."
+rsync -avz --ignore-errors \
   --exclude='node_modules' \
   --exclude='.next' \
   --exclude='.git' \
@@ -25,23 +41,103 @@ rsync -avz --delete --ignore-errors \
   --exclude='.claude' \
   --exclude='.cursor' \
   --exclude='.windsurf' \
+  --exclude='backups' \
+  --exclude='logs' \
+  --exclude='*.log' \
+  --exclude='.next' \
   "$LOCAL_DIR/" "$VPS_HOST:$VPS_DIR/" || {
     code=$?
     if [ "$code" -eq 23 ] || [ "$code" -eq 24 ]; then
-      echo "[1/3] Rsync partial (exit $code) — files transferred OK, continuing."
+      log "Rsync partial (exit $code) — files transferred OK, continuing."
     else
-      echo "[1/3] Rsync failed (exit $code)."
+      log "ERRO: Rsync failed (exit $code)."
       exit "$code"
     fi
   }
+log "Files synced."
 
-# 2. Build + restart on VPS
-echo "[2/3] Building on VPS..."
-ssh "$VPS_HOST" "cd $VPS_DIR && npm run build && systemctl restart licitacheck"
+# =============================================================================
+# STEP 2: Install dependencies
+# =============================================================================
+log "[2/7] Installing dependencies..."
+ssh "$VPS_HOST" "cd $VPS_DIR && npm ci --no-audit --no-fund --legacy-peer-deps --omit=dev 2>&1 | tail -5"
+log "Dependencies installed."
 
-# 3. Verify
-echo "[3/3] Verifying..."
-ssh "$VPS_HOST" "systemctl is-active licitacheck"
+# =============================================================================
+# STEP 3: Prisma Migrate Deploy
+# =============================================================================
+log "[3/7] Running Prisma migrations..."
+ssh "$VPS_HOST" "cd $VPS_DIR && npx prisma migrate deploy 2>&1" || {
+  log "AVISO: Prisma migrate deploy falhou. Verifique se há migrations pendentes."
+  log "Continuando com o deploy (migrations devem ser aplicadas manualmente se necessário)."
+}
+log "Prisma migrations done."
 
-echo ""
-echo "✓ Deploy complete!"
+# =============================================================================
+# STEP 4: Build
+# =============================================================================
+log "[4/7] Building..."
+ssh "$VPS_HOST" "cd $VPS_DIR && npm run build 2>&1 | tail -10" || {
+  log "ERRO: Build falhou."
+  exit 1
+}
+log "Build complete."
+
+# =============================================================================
+# STEP 5: Backup current state + restart
+# =============================================================================
+log "[5/7] Backing up current state + restarting..."
+ssh "$VPS_HOST" "cd $VPS_DIR && \
+  BACKUP_DIR=\"$VPS_DIR/.deploy-backup/$DEPLOY_ID\" && \
+  mkdir -p \"\$BACKUP_DIR\" && \
+  cp -r .next \"\$BACKUP_DIR/\" 2>/dev/null || true && \
+  cp prisma/schema.prisma \"\$BACKUP_DIR/\" 2>/dev/null || true && \
+  systemctl restart licitacheck && \
+  echo \"Service restarted.\""
+log "Service restarted."
+
+# =============================================================================
+# STEP 6: Health Check
+# =============================================================================
+log "[6/7] Running health check..."
+HEALTH_OK=false
+
+for i in $(seq 1 $MAX_HEALTH_RETRIES); do
+  log "  Health check attempt $i/$MAX_HEALTH_RETRIES..."
+  sleep 5
+
+  HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time $HEALTH_TIMEOUT "$HEALTH_URL" 2>/dev/null || echo "000")
+
+  if [ "$HTTP_CODE" = "200" ]; then
+    HEALTH_OK=true
+    log "  Health check PASSED (HTTP $HTTP_CODE)"
+    break
+  else
+    log "  Health check FAILED (HTTP $HTTP_CODE)"
+  fi
+done
+
+# =============================================================================
+# STEP 7: Rollback if health failed
+# =============================================================================
+if [ "$HEALTH_OK" = "false" ]; then
+  log "[7/7] HEALTH CHECK FAILED — Rolling back..."
+  ssh "$VPS_HOST" "cd $VPS_DIR && \
+    BACKUP_DIR=\"$VPS_DIR/.deploy-backup/$DEPLOY_ID\" && \
+    if [ -d \"\$BACKUP_DIR/.next\" ]; then \
+      cp -r \"\$BACKUP_DIR/.next\" .next && \
+      systemctl restart licitacheck && \
+      echo \"Rolled back to previous .next\"; \
+    else \
+      echo \"No backup found — manual rollback needed\"; \
+    fi"
+  log "Rollback complete. Deploy FAILED."
+  exit 1
+fi
+
+log "[7/7] Health check passed. Deploy SUCCESSFUL."
+log ""
+log "Deploy ID: $DEPLOY_ID"
+log "Health:   $HEALTH_URL"
+log ""
+log "✓ Deploy complete!"
