@@ -43,7 +43,7 @@ import type {
 } from "@/server/core/scoring";
 import {
   buildOpportunityScoreUserProfile
-} from "@/server/core/scoring";
+} from "@/server/core/scoring/scoring-engine";
 
 import type {
   AnalysisPipelineState,

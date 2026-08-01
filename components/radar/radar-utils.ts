@@ -32,8 +32,10 @@ import type {
 } from "@/server/core/scoring";
 import {
   buildOpportunityCardScorePresentation,
-  buildOpportunityQuickScore
-} from "@/server/core/scoring";
+} from "@/server/core/scoring/scoring-presenter";
+import {
+  buildOpportunityQuickScore,
+} from "@/server/core/scoring/scoring-engine";
 import { normalizeOpportunityObject as normalizeOpportunityObjectData } from "@/lib/opportunity-object";
 
 // ── Validação / normalização ──
