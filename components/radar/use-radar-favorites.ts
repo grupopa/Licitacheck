@@ -9,7 +9,7 @@ import type {
 import {
   OPPORTUNITY_SCORE_FEEDBACK_STORAGE_KEY,
   createOpportunityScoreFeedbackEvent
-} from "@/server/core/scoring";
+} from "@/server/core/scoring/scoring-presenter";
 
 import type { RadarOpportunity } from "./radar-types";
 import { FAVORITES_STORAGE_KEY, REJECTED_STORAGE_KEY } from "./radar-types";
