@@ -64,7 +64,7 @@ export const metadata: Metadata = {
     ],
     apple: { url: "/apple-icon.png", sizes: "180x180", type: "image/png" }
   },
-  manifest: "/manifest.json",
+
   appleWebApp: {
     capable: true,
     title: APP_NAME,
