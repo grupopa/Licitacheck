@@ -1,5 +1,7 @@
 import { randomBytes } from "node:crypto";
 
+const REQUEST_ID_HEADER = "X-Request-Id";
+
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
@@ -267,6 +269,8 @@ function collectAllowedOrigins(request: NextRequest) {
 }
 
 export function proxy(request: NextRequest) {
+  // Generate or reuse a request ID for distributed tracing.
+  const requestId = request.headers.get(REQUEST_ID_HEADER) || randomBytes(16).toString("hex");
   const host = request.headers.get("host") || "";
   const isLocalhost = host.includes("localhost") || host.includes("127.0.0.1");
   
@@ -404,10 +408,12 @@ export function proxy(request: NextRequest) {
 
   const nonce = randomBytes(16).toString("base64");
   const requestHeaders = new Headers(request.headers);
+  requestHeaders.set(REQUEST_ID_HEADER, requestId);
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", buildContentSecurityPolicy(isProduction, nonce));
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
+  response.headers.set(REQUEST_ID_HEADER, requestId);
   return applySecurityHeaders(response, nonce);
 }
 
