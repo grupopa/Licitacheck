@@ -6,8 +6,8 @@
  */
 
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/server/db";
-import { logger } from "@/server/logging/logger";
+import { prisma } from "@/server/infra/database/db";
+import { logger } from "@/server/infra/logging/logger";
 import {
   radarSearchCacheTtlMs,
   radarSearchCacheMaxEntries,
@@ -32,11 +32,13 @@ const radarSearchCache = new Map<string, { expiresAt: number; result: RadarSearc
 
 export function readSearchCache(key: string): RadarSearchResult | null {
   const entry = radarSearchCache.get(key);
-  if (!entry) return null;
+  if (!entry) { radarLogger.info("search cache miss", { key }); return null; }
   if (entry.expiresAt <= Date.now()) {
     radarSearchCache.delete(key);
+    radarLogger.info("search cache expired", { key });
     return null;
   }
+  radarLogger.debug("search cache hit", { key, items: entry.result.items.length });
   return entry.result;
 }
 
@@ -70,10 +72,13 @@ export function readPrefetchCache(numeroControlePncp: string): RadarPrefetchEntr
   prunePrefetchCache();
   const control = numeroControlePncp.trim();
   const cached = radarPrefetchCache.get(control);
-  if (!cached || cached.expiresAt <= Date.now()) {
-    if (cached) radarPrefetchCache.delete(control);
+  if (!cached) { radarLogger.info("prefetch cache miss", { numeroControlePncp: control }); return null; }
+  if (cached.expiresAt <= Date.now()) {
+    radarPrefetchCache.delete(control);
+    radarLogger.info("prefetch cache expired", { numeroControlePncp: control });
     return null;
   }
+  radarLogger.debug("prefetch cache hit", { numeroControlePncp: control });
   return cached.value;
 }
 
