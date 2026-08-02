@@ -1,5 +1,5 @@
 import { normalizeSearchText } from "@/lib/text";
-import { resolvePublicBiddingIdentity } from "@/src/lib/bidding/resolve-public-bidding-identity";
+import { resolvePublicBiddingIdentity } from "@/server/domain/bidding/resolve-bidding-identity";
 
 type OpportunityIntakeMetadataInput = {
   caseName?: string;

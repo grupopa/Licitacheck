@@ -8,7 +8,7 @@ import { handleApiRouteError } from "@/server/http/api-response";
 import {
   assertPasswordResetRequestAllowed,
   recordFailedPasswordResetRequestAttempt
-} from "@/server/security/auth-throttle";
+} from "@/server/infra/security/auth-throttle";
 
 export async function POST(request: Request) {
   let normalizedEmail: string | undefined;

@@ -224,7 +224,7 @@ export function NewAnalysisWizard() {
   });
 
   return (
-    <Card className="rounded-3xl border border-neutral-200 bg-neutral-50 shadow-xl">
+    <Card className="rounded-xl border border-neutral-200 bg-neutral-50 shadow-sm">
       <CardHeader>
         <div className="flex items-center justify-between gap-4">
           <div>

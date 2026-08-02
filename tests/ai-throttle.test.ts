@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { calculateAiThrottleUpdate } from "@/server/security/ai-throttle";
+import { calculateAiThrottleUpdate } from "@/server/infra/security/ai-throttle";
 
 describe("ai throttle policy", () => {
   it("increments attempts inside the active rate window", () => {

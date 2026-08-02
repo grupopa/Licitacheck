@@ -1,4 +1,4 @@
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { cleanupExpiredRejectedOpportunities } from "@/server/services/analysis-service";
 import { cleanupExpiredPrivacyRecords } from "@/server/services/privacy/privacy-service";
 

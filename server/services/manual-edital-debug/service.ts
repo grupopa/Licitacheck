@@ -3,9 +3,9 @@ import { createHash, randomUUID } from "crypto";
 import type { Prisma } from "@prisma/client";
 
 import { toPrismaJsonValue } from "@/lib/prisma-json";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { AppError, isAppError } from "@/server/errors/app-error";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { runDecisionLlm } from "@/server/services/analysis/run-decision-llm";
 import { parseDocumentStructure } from "@/server/services/parser/parse-document";
 import type { ParsedDocument, ParsedRequirement } from "@/server/services/parser/types";

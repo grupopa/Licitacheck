@@ -23,7 +23,7 @@ const {
   loggerErrorMock: vi.fn(),
 }));
 
-vi.mock("@/server/db", () => ({
+vi.mock("@/server/infra/database/db", () => ({
   prisma: {
     user: {
       findUnique: userFindUniqueMock,
@@ -51,7 +51,7 @@ vi.mock("@/server/services/storage/file-storage", () => ({
   },
 }));
 
-vi.mock("@/server/logging/logger", () => ({
+vi.mock("@/server/infra/logging/logger", () => ({
   logger: {
     info: loggerInfoMock,
     error: loggerErrorMock,

@@ -1,8 +1,8 @@
 import { Prisma } from "@prisma/client";
 
 import { serverEnv } from "@/server/config/env";
-import { prisma } from "@/server/db";
-import { logger } from "@/server/logging/logger";
+import { prisma } from "@/server/infra/database/db";
+import { logger } from "@/server/infra/logging/logger";
 
 export type RuntimeAiProvider = "ollama" | "gemini" | "groq" | "deepseek" | "openai";
 

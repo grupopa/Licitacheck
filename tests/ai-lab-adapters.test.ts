@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { adaptEditalResponse } from "@/server/integrations/ai-lab/adapters/edital-adapter";
-import { adaptChatResponse } from "@/server/integrations/ai-lab/adapters/chat-adapter";
-import { adaptSearchResponse } from "@/server/integrations/ai-lab/adapters/search-adapter";
-import { adaptRecursoResponse } from "@/server/integrations/ai-lab/adapters/recurso-adapter";
+import { adaptEditalResponse } from "@/server/infra/clients/ai-lab/adapters/edital-adapter";
+import { adaptChatResponse } from "@/server/infra/clients/ai-lab/adapters/chat-adapter";
+import { adaptSearchResponse } from "@/server/infra/clients/ai-lab/adapters/search-adapter";
+import { adaptRecursoResponse } from "@/server/infra/clients/ai-lab/adapters/recurso-adapter";
 
 describe("adaptEditalResponse", () => {
   it("transforms completed response with result wrapper", () => {

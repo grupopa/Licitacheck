@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { requireAdminPermissionForApi } from "@/server/admin/admin-permission-service";
 import { handleApiRouteError } from "@/server/http/api-response";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 
 const statusSchema = z.object({
   status: z.enum(["NEW", "SEEN", "DISMISSED"])

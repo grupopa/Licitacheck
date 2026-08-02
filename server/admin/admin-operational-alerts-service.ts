@@ -1,4 +1,4 @@
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 
 export type AdminOperationalAlertSeverity = "critical" | "warning" | "info";
 

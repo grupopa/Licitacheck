@@ -1,7 +1,7 @@
 import { jsonrepair } from "jsonrepair";
 
 import { serverEnv } from "@/server/config/env";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { buildAiInputHash } from "@/server/services/ai/ai-hash";
 import {
   recordAiOrchestrationEvent,

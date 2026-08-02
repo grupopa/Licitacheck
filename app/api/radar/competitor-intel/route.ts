@@ -18,8 +18,8 @@ import { consultarSancoes } from '@/server/services/radar/sancoes-service';
 import {
   getCompetitorIntelligence,
   isCapabilityEnabled
-} from '@/server/integrations/ai-lab';
-import { logger } from '@/server/logging/logger';
+} from '@/server/infra/clients/ai-lab';
+import { logger } from '@/server/infra/logging/logger';
 import { requireCurrentUserForApi } from '@/server/auth/session';
 
 const routeLogger = logger.child({ scope: 'competitor-intel' });

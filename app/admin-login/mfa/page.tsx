@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { AdminMfaForm } from "@/components/auth/admin-mfa-form";
 import { LicitacheckLogo } from "@/components/public/brand-logo";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 
 export const metadata = {
   title: "Verificação de Segurança - LicitaCheck",

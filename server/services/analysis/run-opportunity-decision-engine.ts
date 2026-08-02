@@ -1,10 +1,10 @@
 import type { ExtractedRequirement } from "@prisma/client";
 
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { opportunityAssessmentService } from "@/server/services/opportunity/opportunity-assessment-service";
 import { serverEnv } from "@/server/config/env";
 import type { ParsedDocument } from "@/server/services/parser/parse-document";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { AnalysisOrchestrator } from "@/server/services/analysis/agents/analysis-orchestrator";
 
 import { runDecisionLlm } from "@/server/services/analysis/run-decision-llm";

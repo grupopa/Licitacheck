@@ -1,4 +1,4 @@
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { buildNormalizedItemInput } from "@/server/services/pricing/normalization";
 import type {
   PricingProvider,

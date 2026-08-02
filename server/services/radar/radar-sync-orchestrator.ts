@@ -1,5 +1,5 @@
-import { prisma } from "@/server/db";
-import { logger } from "@/server/logging/logger";
+import { prisma } from "@/server/infra/database/db";
+import { logger } from "@/server/infra/logging/logger";
 import {
   getRadarIndexStatusCached,
   syncRadarOpportunityIndex
@@ -7,13 +7,9 @@ import {
 import { ingestStatePortalOpportunities } from "@/server/services/radar/state-portal-ingestion-service";
 import { ingestLicitanetOpportunities } from "@/server/services/radar/licitanet-discovery-service";
 import { ingestDouInlabsOpportunities } from "@/server/services/radar/dou-inlabs-ingestion-service";
-import { syncOpportunitiesFromAiLab } from "@/server/services/radar/radar-ai-lab-sync";
-import { isCapabilityEnabled as isAiLabCapabilityEnabled } from "@/server/integrations/ai-lab";
 
 const radarSyncLogger = logger.child({ scope: "radar-sync-orchestrator" });
-const allSourcesSyncStateKey = "radar-all-sources";
-const DEFAULT_AI_LAB_INCREMENTAL_MAX_PAGES = 20;
-const DEFAULT_AI_LAB_FULL_MAX_PAGES = 250;
+const allSourcesSyncStateKey = "radar-sync";
 
 export type RadarSourceSyncOptions = {
   reason?: string;
@@ -27,7 +23,7 @@ export type RadarSourceSyncOptions = {
 };
 
 export type RadarSourceSyncStep = {
-  source: "AI_LAB" | "PNCP" | "PORTAIS_ESTADUAIS" | "LICITANET" | "DOU_INLABS";
+  source: "PNCP" | "PORTAIS_ESTADUAIS" | "LICITANET" | "DOU_INLABS";
   ok: boolean;
   skipped?: boolean;
   message?: string;
@@ -52,36 +48,13 @@ export async function syncRadarSources(options: RadarSourceSyncOptions = {}): Pr
   const reason = options.reason?.trim() || "radar-sync";
   const steps: RadarSourceSyncStep[] = [];
   const runPortals = options.portals !== false;
-  let aiLabFetched = 0;
 
   await writeAllSourcesState("RUNNING", `Sincronizacao iniciada: ${reason}`, {
     lastAttemptAt: startedAt
   });
 
-  if (isAiLabCapabilityEnabled("radar")) {
-    // Use higher limit for initial/full sync (500) vs incremental (200)
-    const syncLimit = options.incremental ? 200 : 500;
-    steps.push(
-      await runStep("AI_LAB", async () => {
-        const result = await syncOpportunitiesFromAiLab({
-          limit: syncLimit
-        });
-        aiLabFetched = result.fetched;
-        return {
-          found: result.fetched,
-          inserted: result.saved,
-          errors: 0,
-          message: `Indice continuo AI Lab consultado (${result.fetched} recebidas).`
-        };
-      })
-    );
-  }
-
-  const shouldRunLocalFallback = aiLabFetched === 0;
-
-  if (shouldRunLocalFallback) {
-    steps.push(
-      await runStep("PNCP", async () => {
+  steps.push(
+    await runStep("PNCP", async () => {
         await syncRadarOpportunityIndex({
           force: options.force,
           incremental: options.incremental,
@@ -97,7 +70,6 @@ export async function syncRadarSources(options: RadarSourceSyncOptions = {}): Pr
         };
       })
     );
-  }
 
   if (runPortals) {
     steps.push(
@@ -168,25 +140,7 @@ export async function syncRadarSources(options: RadarSourceSyncOptions = {}): Pr
   };
 }
 
-function resolveAiLabSyncMaxPages(options: RadarSourceSyncOptions) {
-  if (options.maxPages && Number.isFinite(options.maxPages)) {
-    return Math.max(Math.trunc(options.maxPages), 1);
-  }
 
-  const envValue = Number(
-    options.incremental
-      ? process.env.RADAR_AI_LAB_INCREMENTAL_SYNC_MAX_PAGES
-      : process.env.RADAR_AI_LAB_FULL_SYNC_MAX_PAGES
-  );
-  const fallbackValue = Number(process.env.RADAR_AI_LAB_SYNC_MAX_PAGES);
-  const configuredValue = Number.isFinite(envValue) && envValue > 0 ? envValue : fallbackValue;
-
-  if (Number.isFinite(configuredValue) && configuredValue > 0) {
-    return Math.trunc(configuredValue);
-  }
-
-  return options.incremental ? DEFAULT_AI_LAB_INCREMENTAL_MAX_PAGES : DEFAULT_AI_LAB_FULL_MAX_PAGES;
-}
 
 async function refreshRadarIndexMeta() {
   const totalRows = await prisma.radarOpportunityIndex.count();

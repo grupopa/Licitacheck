@@ -1,5 +1,5 @@
 import { dispatchWeeklyOpportunityDigests } from "@/server/services/radar/radar-opportunity-digest-service";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 
 async function main() {
   const force = process.argv.includes("--force");

@@ -1,4 +1,4 @@
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 
 const FEATURE_FLAGS_SETTING_KEY = "admin.featureFlags.v1";
 

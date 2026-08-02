@@ -1,7 +1,7 @@
 import { BRAZIL_STATE_CENTERS, haversineDistanceKm } from "@/lib/brazil-state-centers";
-import { resolvePublicBiddingIdentity } from "@/src/lib/bidding/resolve-public-bidding-identity";
+import { resolvePublicBiddingIdentity } from "@/server/domain/bidding/resolve-bidding-identity";
 import { resolveMunicipalityCoordinates } from "@/lib/municipality-coordinates";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { resolveBusinessProfileSnapshotByCnpj } from "@/server/services/account/user-business-profile-service";
 import {
   buildRadarOpportunityDecision,

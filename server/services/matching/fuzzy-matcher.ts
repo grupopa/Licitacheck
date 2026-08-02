@@ -5,7 +5,7 @@
  * correspondências aproximadas em textos.
  */
 
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 const fuzzyLogger = logger.child({ scope: "fuzzy-matcher" });
 

@@ -27,7 +27,7 @@ import {
 } from "@/lib/tool-suite-access";
 import { requireCurrentUser } from "@/server/auth/session";
 import { countAnalysesInCurrentPeriod } from "@/server/billing/plan-service";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { getUserPrivacyOverview } from "@/server/services/privacy/privacy-service";
 
 export const dynamic = "force-dynamic";

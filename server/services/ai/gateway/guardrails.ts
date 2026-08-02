@@ -1,4 +1,4 @@
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import type { AiGuardrailResult, AiUseCase } from "./types";
 
 const guardrailLogger = logger.child({ scope: "ai-guardrails" });

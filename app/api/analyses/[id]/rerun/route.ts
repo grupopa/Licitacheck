@@ -2,9 +2,9 @@ import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 
 import { requireCurrentUserForApi } from "@/server/auth/session";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { handleApiRouteError } from "@/server/http/api-response";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { rerunAnalysis } from "@/server/services/analysis-service";
 import { createUserNotification } from "@/server/services/notifications/user-notification-service";
 

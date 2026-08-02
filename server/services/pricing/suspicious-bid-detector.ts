@@ -10,7 +10,7 @@
  * Inspirado no LicitaPilot (Espanha).
  */
 
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 const suspiciousLogger = logger.child({ scope: "suspicious-bid" });
 

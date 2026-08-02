@@ -6,7 +6,7 @@ import { DatabaseUnavailableState } from "@/components/shared/database-unavailab
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireCurrentUser } from "@/server/auth/session";
 import { getExecutiveDashboardSnapshot } from "@/server/services/executive-dashboard-service";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 
 export const dynamic = "force-dynamic";
 

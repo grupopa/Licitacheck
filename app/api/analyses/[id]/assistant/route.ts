@@ -14,7 +14,7 @@ import {
   askAnalysisAssistant,
   getAnalysisAssistantHistory
 } from "@/server/services/ai/analysis-assistant-service";
-import { assertAiWriteAllowed, resolveRequestIpAddress } from "@/server/security/ai-throttle";
+import { assertAiWriteAllowed, resolveRequestIpAddress } from "@/server/infra/security/ai-throttle";
 
 type Params = {
   params: Promise<{

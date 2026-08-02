@@ -1,6 +1,6 @@
 import { AppError } from "@/server/errors/app-error";
 import { serverEnv } from "@/server/config/env";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import {
   type OfficialGazetteConnector,
   type OfficialGazetteOpportunityMetadata

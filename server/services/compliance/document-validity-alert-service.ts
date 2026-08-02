@@ -1,9 +1,9 @@
 import type { PlanKey } from "@prisma/client";
 
 import { serverEnv } from "@/server/config/env";
-import { prisma } from "@/server/db";
-import { logger } from "@/server/logging/logger";
-import { sendEmail } from "@/server/notifications/email/email-service";
+import { prisma } from "@/server/infra/database/db";
+import { logger } from "@/server/infra/logging/logger";
+import { sendEmail } from "@/server/infra/notifications/email/email-service";
 import {
   DOCUMENT_VALIDITY_ALERT_DEFAULT_ISSUE_PREVIEW_LIMIT,
   DOCUMENT_VALIDITY_ALERT_NOTIFICATION_TITLE

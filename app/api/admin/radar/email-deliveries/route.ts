@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { requireAdminPermissionForApi } from "@/server/admin/admin-permission-service";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { handleApiRouteError } from "@/server/http/api-response";
 
 export async function GET(request: Request) {

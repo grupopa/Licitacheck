@@ -1,6 +1,6 @@
 import { type PlanKey } from "@prisma/client";
 
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { dispatchDailyDocumentValidityAlerts } from "@/server/services/compliance/document-validity-alert-service";
 
 const supportedPlanKeys: PlanKey[] = ["FREE_TRIAL", "STARTER", "PRO", "ENTERPRISE"];

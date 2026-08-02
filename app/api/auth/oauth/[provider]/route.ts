@@ -14,11 +14,11 @@ import {
 } from "@/server/auth/oauth-service";
 import { buildPublicSiteUrl } from "@/server/auth/auth-url";
 import { AppError } from "@/server/errors/app-error";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import {
   assertRegistrationAttemptAllowed,
   recordFailedRegistrationAttempt
-} from "@/server/security/auth-throttle";
+} from "@/server/infra/security/auth-throttle";
 
 type Params = {
   params: Promise<{

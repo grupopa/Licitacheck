@@ -1,7 +1,7 @@
 import net from "node:net";
 import tls from "node:tls";
 
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 type CacheEntry<T> = {
   expiresAt: number;

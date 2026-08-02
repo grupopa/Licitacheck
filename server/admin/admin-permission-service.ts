@@ -2,7 +2,7 @@ import {
   ADMIN_PERMISSION_VALUES,
   type AdminPermissionKey
 } from "@/lib/admin-permissions";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { AppError } from "@/server/errors/app-error";
 import { requireCurrentAdminForApi } from "@/server/auth/session";
 

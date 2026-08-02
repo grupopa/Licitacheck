@@ -9,7 +9,7 @@ import type {
 } from "@prisma/client";
 
 import { getPlanAdditionalCnpjLimit } from "@/lib/constants";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import {
   PLAN_CATALOG,
   type BillingCycle,

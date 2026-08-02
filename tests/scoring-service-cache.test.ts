@@ -10,7 +10,7 @@ vi.mock("@/server/services/scoring/feature-engine", () => ({
   calculateFeatures: calculateFeaturesMock,
 }));
 
-vi.mock("@/server/db", () => ({
+vi.mock("@/server/infra/database/db", () => ({
   prisma: {
     scoreHistory: {
       create: scoreHistoryCreateMock,
@@ -18,7 +18,7 @@ vi.mock("@/server/db", () => ({
   },
 }));
 
-vi.mock("@/server/logging/logger", () => ({
+vi.mock("@/server/infra/logging/logger", () => ({
   logger: {
     info: loggerInfoMock,
     error: vi.fn(),

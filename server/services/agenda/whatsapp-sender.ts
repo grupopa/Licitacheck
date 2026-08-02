@@ -1,5 +1,5 @@
 import { sendMonitoringAlert } from "@/baileys-service";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 const whatsappLogger = logger.child({ scope: "agenda-whatsapp-sender" });
 

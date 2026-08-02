@@ -5,7 +5,7 @@ import {
   AiLabErrorType,
   createAiLabErrorFromHttp,
   createAiLabErrorFromException,
-} from "@/server/integrations/ai-lab/errors";
+} from "@/server/infra/clients/ai-lab/errors";
 
 describe("AiLabError", () => {
   it("creates error with correct properties", () => {

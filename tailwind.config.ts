@@ -22,6 +22,21 @@ const config: Config = {
         ring: "hsl(var(--ring))",
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
+        warm: '#f5f0eb',
+        teal: '#14b8a6',
+
+        brand: {
+          50: "hsl(221 83% 97%)",
+          100: "hsl(221 83% 93%)",
+          200: "hsl(221 83% 88%)",
+          300: "hsl(221 83% 74%)",
+          400: "hsl(221 83% 60%)",
+          500: "hsl(221 83% 53%)",
+          600: "hsl(221 83% 46%)",
+          700: "hsl(221 83% 36%)",
+          800: "hsl(221 83% 28%)",
+          900: "hsl(221 83% 21%)",
+        },
 
         primary: {
           DEFAULT: "hsl(var(--primary))",
@@ -191,13 +206,18 @@ const config: Config = {
 
       animation: {
         "fade-in": "fade-in 0.4s ease-out",
-        "slide-up": "slide-up 0.5s ease-out"
+        "slide-up": "slide-up 0.5s ease-out",
+        "scroll": "animate-scroll 30s linear infinite"
       },
 
       keyframes: {
         "fade-in": {
           "0%": { opacity: "0" },
           "100%": { opacity: "1" }
+        },
+        "animate-scroll": {
+          "0%": { transform: "translateX(0)" },
+          "100%": { transform: "translateX(-50%)" }
         },
         "slide-up": {
           "0%": { opacity: "0", transform: "translateY(10px)" },

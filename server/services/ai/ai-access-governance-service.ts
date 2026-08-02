@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 
 import { recordAdminAuditLog } from "@/server/admin/admin-audit-service";
 import { AppError, isAppError } from "@/server/errors/app-error";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 type AiCapability = "REPORT" | "ASSISTANT" | "CHAT";
 type AiAuditStatus = "blocked" | "throttled" | "success" | "degraded" | "failed";

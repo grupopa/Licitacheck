@@ -1,6 +1,6 @@
 import type { MonitoringProvider } from "@/src/modules/monitoring-v2/providers/base.provider";
 import type { UnifiedEvent } from "@/src/modules/monitoring-v2/models/unified-event.model";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 const sessionProviderLogger = logger.child({
   scope: "monitoring-v2-session-provider"

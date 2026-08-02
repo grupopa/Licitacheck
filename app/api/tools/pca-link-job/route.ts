@@ -5,7 +5,7 @@ import { canAccessToolSuiteFeature, normalizeAppPlanKey } from "@/lib/tool-suite
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { AppError } from "@/server/errors/app-error";
 import { handleApiRouteError } from "@/server/http/api-response";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { linkPcaItemsToOpportunities } from "@/server/services/catalog/pca-service";
 
 const bodySchema = z.object({

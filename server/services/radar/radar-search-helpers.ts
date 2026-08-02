@@ -4,7 +4,7 @@ import { normalizeSearchText } from "@/server/services/radar/opportunity-normali
 import {
   isTerminalRadarOpportunityStatus
 } from "@/server/services/radar/radar-opportunity-status-service";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { parsePncpDateTime } from "@/server/services/radar/radar-utils";
 import type {
   PncpSearchItem,

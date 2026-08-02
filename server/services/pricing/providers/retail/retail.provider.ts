@@ -1,4 +1,4 @@
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { searchBuscapePrices } from "@/server/services/pricing/providers/retail/buscape.provider";
 import { searchGoogleShoppingPrices } from "@/server/services/pricing/providers/retail/google-shopping.provider";
 import type {

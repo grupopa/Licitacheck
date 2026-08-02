@@ -10,8 +10,8 @@
  * 3. Usa IA local (se disponível) para analisar e resumir dados
  */
 
-import { fetchJson } from "@/server/providers/shared/http-client";
-import { logger } from "@/server/logging/logger";
+import { fetchJson } from "@/server/infra/providers/shared/http-client";
+import { logger } from "@/server/infra/logging/logger";
 
 const svcLogger = logger.child({ scope: "org-intelligence" });
 

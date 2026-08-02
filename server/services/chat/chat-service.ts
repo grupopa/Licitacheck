@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import { AppError } from "@/server/errors/app-error";
 import { serverEnv } from "@/server/config/env";
-import { prisma } from "@/server/db";
-import { logger } from "@/server/logging/logger";
+import { prisma } from "@/server/infra/database/db";
+import { logger } from "@/server/infra/logging/logger";
 import { type OpenAiChatMessage } from "@/server/services/ai/openai-client";
 import {
   runProcurementChatAnalysis,

@@ -16,7 +16,7 @@ import type {
 import {
   formatPublicBiddingDisplay,
   resolvePublicBiddingIdentityFromAnalysis
-} from "@/src/lib/bidding/resolve-public-bidding-identity";
+} from "@/server/domain/bidding/resolve-bidding-identity";
 
 function readGoNoGoScore(value: unknown): GoNoGoScoreView | null {
   if (!value || typeof value !== "object") {

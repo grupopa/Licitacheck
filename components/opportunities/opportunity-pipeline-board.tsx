@@ -653,7 +653,7 @@ function BoardCard({
       }}
       onClick={onClick}
       className={cn(
-        "group cursor-pointer rounded-xl border border-neutral-200 bg-white p-3 shadow-sm transition-all duration-200 hover:shadow-md hover:border-neutral-300 hover:-translate-y-0.5",
+        "group cursor-pointer rounded-xl border border-neutral-200 bg-white p-3 shadow-sm transition-all duration-200 hover:shadow-md hover:border-neutral-300 ",
         isDragging && "opacity-50",
         isUpdating && "pointer-events-none opacity-60"
       )}
@@ -886,12 +886,12 @@ function DetailDrawer({
 
         {/* Footer actions */}
         <div className="flex flex-col gap-2 border-t border-neutral-200 px-5 py-4">
-          <Button variant="default" size="sm" className="w-full rounded-full" asChild>
+          <Button variant="default" size="sm" className="w-full" asChild>
             <Link href={`/opportunities/${item.id}` as Route}>
               Ver análise completa
             </Link>
           </Button>
-          <Button variant="outline" size="sm" className="w-full rounded-full" asChild>
+          <Button variant="outline" size="sm" className="w-full" asChild>
             <Link href={`/opportunities/${item.id}/proposal` as Route}>
               Criar proposta
             </Link>
@@ -899,7 +899,7 @@ function DetailDrawer({
           <Button
             variant="ghost"
             size="sm"
-            className="w-full rounded-full text-neutral-500 hover:text-rose-600"
+            className="w-full rounded-lg text-neutral-500 hover:text-rose-600"
             onClick={onIgnore}
           >
             Ignorar

@@ -5,13 +5,13 @@ import {
   isEnabled,
   knowledgeStats,
   resolveAiLabApiKey,
-} from "@/server/integrations/ai-lab";
+} from "@/server/infra/clients/ai-lab";
 import { handleApiRouteError } from "@/server/http/api-response";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import {
   assertCronAuthorized,
   getCronHealthSnapshot,
-} from "@/server/security/cron-auth";
+} from "@/server/infra/security/cron-auth";
 
 export const dynamic = "force-dynamic";
 

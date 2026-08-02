@@ -16,7 +16,7 @@ const {
   loggerErrorMock: vi.fn(),
 }));
 
-vi.mock("@/server/db", () => ({
+vi.mock("@/server/infra/database/db", () => ({
   prisma: {
     radarOpportunityIndex: {
       findMany: opportunityFindManyMock,
@@ -34,7 +34,7 @@ vi.mock("@/server/services/notifications/user-notification-service", () => ({
   createUserNotification: createUserNotificationMock,
 }));
 
-vi.mock("@/server/logging/logger", () => ({
+vi.mock("@/server/infra/logging/logger", () => ({
   logger: {
     info: loggerInfoMock,
     error: loggerErrorMock,

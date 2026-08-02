@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 
-import { prisma } from "@/server/db";
-import { logger } from "@/server/logging/logger";
+import { prisma } from "@/server/infra/database/db";
+import { logger } from "@/server/infra/logging/logger";
 
 const radarSearchLogLogger = logger.child({
   scope: "radar-search-log-service"

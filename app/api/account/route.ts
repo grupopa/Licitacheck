@@ -12,12 +12,12 @@ import {
   buildInsensitiveEmailFilter,
   normalizeEmailAddress
 } from "@/server/auth/email-address";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { AppError } from "@/server/errors/app-error";
 import { handleApiRouteError } from "@/server/http/api-response";
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { issueEmailVerification } from "@/server/auth/email-verification";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import {
   clearUserBusinessProfile,
   syncUserBusinessProfile

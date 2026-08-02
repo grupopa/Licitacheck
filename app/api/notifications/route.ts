@@ -4,7 +4,7 @@ import { notificationsQuerySchema } from "@/lib/validators";
 import { requireFastCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
 import { createRouteTimer, logSlowApiRoute } from "@/server/http/timing";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { listUserNotifications } from "@/server/services/notifications/user-notification-service";
 
 const notificationRouteLogger = logger.child({

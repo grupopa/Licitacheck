@@ -2,7 +2,7 @@ import { z } from "zod";
 import JSON5 from "json5";
 import { jsonrepair } from "jsonrepair";
 
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 const ollamaResponseSchema = z.object({
   model: z.string().min(1),

@@ -1,6 +1,6 @@
 import { Prisma, type AnalysisKind, type DocumentCategory, type PlanKey } from "@prisma/client";
 
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { DOCUMENT_VALIDITY_ALERT_NOTIFICATION_TITLE } from "@/server/services/compliance/document-validity-alert-constants";
 
 const MILLIS_PER_DAY = 24 * 60 * 60 * 1000;

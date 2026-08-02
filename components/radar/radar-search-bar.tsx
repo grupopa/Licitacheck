@@ -123,7 +123,7 @@ export function RadarSearchBar({
         <button
           type="button"
           aria-label="Buscar"
-          className="absolute right-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-xl p-2 bg-gradient-to-br from-blue-600 to-cyan-500 text-white shadow-md shadow-blue-500/20 transition hover:shadow-lg hover:shadow-blue-500/30 disabled:cursor-not-allowed disabled:opacity-60"
+          className="absolute right-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-xl p-2 bg-primary text-white disabled:cursor-not-allowed disabled:opacity-60"
           disabled={isPending}
           onClick={handleSubmit}
         >

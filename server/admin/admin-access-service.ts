@@ -1,4 +1,4 @@
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { normalizeEmailAddress } from "@/server/auth/email-address";
 
 const BLOCKED_USERS_SETTING_KEY = "admin.blockedUsers.v1";

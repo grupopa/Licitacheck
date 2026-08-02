@@ -183,7 +183,7 @@ export function AiActionRecommendations({
     <div className="space-y-5">
       {/* Primary action card */}
       {primaryAction && (
-        <div className="rounded-xl border border-blue-500/20 bg-gradient-to-br from-blue-500/10 to-blue-600/5 p-4">
+        <div className="rounded-xl border border-blue-500/20 bg-primary/10 p-4">
           <div className="flex items-start gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
               {primaryAction.icon}
@@ -241,7 +241,7 @@ export function AiActionRecommendations({
           {/* Progress bar */}
           <div className="h-1 overflow-hidden rounded-full bg-neutral-100">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-blue-500 to-blue-400 transition-all duration-300"
+              className="h-full rounded-full bg-primary transition-all duration-300"
               style={{ width: `${progress}%` }}
             />
           </div>

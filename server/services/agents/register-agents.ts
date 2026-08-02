@@ -3,7 +3,6 @@ import { ComplianceAgent } from "./compliance-agent";
 import { ProposalAgent } from "./proposal-agent";
 import { MonitoringAgent } from "./monitoring-agent";
 import { PricingAgent } from "./pricing-agent";
-import { radarSyncJobHandler } from "@/server/jobs/radar-sync-job";
 
 export function registerAgents(): void {
   const agents = [
@@ -31,14 +30,4 @@ export function registerAgents(): void {
       },
     });
   }
-
-  // Register Radar sync job (every 10 minutes)
-  registerJob({
-    id: "sync-radar-from-ai-lab",
-    name: "Sync Radar Opportunities from AI Lab",
-    schedule: "*/10 * * * *",
-    enabled: true,
-    timeoutMs: 10 * 60 * 1000,
-    handler: radarSyncJobHandler,
-  });
 }

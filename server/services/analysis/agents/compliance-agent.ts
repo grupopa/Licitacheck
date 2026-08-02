@@ -3,7 +3,7 @@
  * Responsável por analisar sanções, exigências legais e conformidade
  */
 
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import type { AnalysisAgent, AnalysisAgentInput, AnalysisAgentResult } from "./agent-interface";
 
 export class ComplianceAgent implements AnalysisAgent {

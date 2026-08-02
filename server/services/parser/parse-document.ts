@@ -1,4 +1,4 @@
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { buildBusinessIntelligence } from "@/server/services/business-intelligence/commercial-decision-engine";
 import type {
   TenderDecisionFeedback,

@@ -11,7 +11,7 @@ import { tenderConfig } from "../config";
 import { createConnectorLogger } from "../logger";
 import { buildTenderFingerprint, normalizeDateBR } from "../normalizer";
 import { classifyTenderRelevance } from "../relevanceClassifier";
-import { fetchJson } from "@/server/providers/shared/http-client";
+import { fetchJson } from "@/server/infra/providers/shared/http-client";
 
 type AuctionType = "R" | "D" | "E" | "C" | string;
 

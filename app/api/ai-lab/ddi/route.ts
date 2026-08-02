@@ -12,7 +12,7 @@ import {
   isEnabled,
   resolveAiLabApiKey,
   type DueDiligenceInput
-} from "@/server/integrations/ai-lab";
+} from "@/server/infra/clients/ai-lab";
 
 const ddiBodySchema = z.object({
   cnpj: z.string().min(14, "CNPJ e obrigatorio."),

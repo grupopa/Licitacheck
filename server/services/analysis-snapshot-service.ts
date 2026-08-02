@@ -10,7 +10,7 @@ import type { AnalysisSnapshot } from "@/lib/analysis-snapshot";
 import {
   formatPublicBiddingDisplay,
   resolvePublicBiddingIdentityFromAnalysis
-} from "@/src/lib/bidding/resolve-public-bidding-identity";
+} from "@/server/domain/bidding/resolve-bidding-identity";
 import {
   analyzeProcurementObject,
   buildOpportunitySectionAnalyses,

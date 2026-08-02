@@ -3,15 +3,15 @@ import { z } from "zod";
 
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import {
   search,
   isCapabilityEnabled,
   isEnabled,
   resolveAiLabApiKey,
   type SearchInput,
-} from "@/server/integrations/ai-lab";
-import { checkRateLimit, getClientIdentifier, rateLimitResponse } from "@/server/security/api-rate-limit";
+} from "@/server/infra/clients/ai-lab";
+import { checkRateLimit, getClientIdentifier, rateLimitResponse } from "@/server/infra/security/api-rate-limit";
 
 const routeLogger = logger.child({
   scope: "api",

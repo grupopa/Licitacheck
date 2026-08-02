@@ -7,10 +7,10 @@
 import * as cheerio from "cheerio";
 import type { Element } from "domhandler";
 
-import type { TenderSourceConnector, TenderSearchParams, TenderSearchResult } from "../types";
+import type { TenderSourceConnector, TenderSearchParams, TenderSearchResult, TenderDetails } from "../types";
 import { tenderConfig } from "../config";
 import { createConnectorLogger } from "../logger";
-import { buildTenderFingerprint, normalizeDateBR } from "../normalizer";
+import { buildTenderFingerprint, normalizeDateBR, normalizeCurrencyBR } from "../normalizer";
 import { classifyTenderRelevance } from "../relevanceClassifier";
 import { stripHtmlToText } from "@/lib/text";
 
@@ -222,7 +222,59 @@ export class DfComprasConnector implements TenderSourceConnector {
     return new Date().getFullYear().toString();
   }
 
-  private sleep(ms: number): Promise<void> {
+  
+  async fetchDetails(tender: TenderSearchResult): Promise<TenderDetails> {
+    if (!tender.processUrl) {
+      return { ...tender };
+    }
+
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), tenderConfig.browserTimeoutMs);
+
+      const response = await fetch(tender.processUrl, {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (compatible; LicitaCheck/1.0)",
+          Accept: "text/html,application/xhtml+xml"
+        },
+        signal: controller.signal
+      });
+      clearTimeout(timeout);
+
+      if (!response.ok) {
+        return { ...tender };
+      }
+
+      const html = await response.text();
+      const $ = cheerio.load(html);
+
+      // Extract valor estimado
+      const valorText = $("body").text();
+      const valorMatch = valorText.match(/Valor estimado[:\s]*R\$\s*([\d.,]+)/i);
+      const valorEstimado = valorMatch ? normalizeCurrencyBR(valorMatch[1]) : undefined;
+
+      // Extract data da sessão
+      const dataSessaoMatch = valorText.match(/Data da sess[ãa]o[:\s]*(\d{2}\/\d{2}\/\d{4})/i);
+      const dataEncerramento = dataSessaoMatch ? normalizeDateBR(dataSessaoMatch[1]) : undefined;
+
+      // Extract processo SEI
+      const processoMatch = valorText.match(/Processo SEI-GDF[:\s]*([\w\d.-]+)/i);
+      const processo = processoMatch ? processoMatch[1].trim() : undefined;
+
+      return {
+        ...tender,
+        valorEstimado: valorEstimado ?? tender.valorEstimado,
+        dataEncerramento: dataEncerramento ?? tender.dataEncerramento,
+        processo: processo ?? tender.processo
+      };
+    } catch (err) {
+      log.warn("DF fetchDetails failed", { url: tender.processUrl, error: String(err) });
+      return { ...tender };
+    }
+  }
+
+
+private sleep(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 }

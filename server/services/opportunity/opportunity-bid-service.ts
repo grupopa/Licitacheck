@@ -1,6 +1,6 @@
 import type { BidAutomationMode, OpportunityCompetitionLevel, Prisma } from "@prisma/client";
 
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { AppError } from "@/server/errors/app-error";
 import { ensureUserSubscription } from "@/server/billing/plan-service";
 

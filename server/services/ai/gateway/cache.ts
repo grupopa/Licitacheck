@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 const cacheLogger = logger.child({ scope: "ai-cache" });
 
