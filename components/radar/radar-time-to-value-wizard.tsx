@@ -434,7 +434,8 @@ export function RadarTimeToValueWizard({
 
       // Use AI Lab as the primary source for opportunities
       const searchParams = new URLSearchParams();
-      searchParams.set("daysBack", String(savedPreferences.daysBack));
+      // Don't filter by daysBack on onboarding - show all available opportunities
+      searchParams.set("daysBack", "365");
       searchParams.set("page", "1");
       searchParams.set("pageSize", "10");
       searchParams.set("somenteAbertas", "true");
