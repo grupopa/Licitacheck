@@ -89,6 +89,7 @@ LicitaCheck_Architecture_Audit.Rmd
 
 # AI / IDE tool metadata and local environments
 .agent/
+.agents/
 .claude/
 .codebuddy/
 .codex/
