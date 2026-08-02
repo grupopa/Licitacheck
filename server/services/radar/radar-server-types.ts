@@ -355,7 +355,8 @@ export type RadarSearchSource =
   | "pncp-live"
   | "pncp-hybrid"
   | "pncp-search-live"
-  | "pncp-stale-cache";
+  | "pncp-stale-cache"
+  | "alerta-licitacao-hybrid";
 
 export type RadarSearchDiagnostics = {
   source: RadarSearchSource;
