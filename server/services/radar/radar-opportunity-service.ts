@@ -115,7 +115,6 @@ import {
 import { semanticSearchRadarOpportunities } from "@/server/services/embeddings/radar-embedding-pipeline";
 import { expandSearchQuery } from "@/server/services/radar/radar-query-expansion-service";
 import { fetchRadarIndexByControlNumbers } from "@/server/services/radar/radar-item-search";
-import { searchAlertaLicitacao, mapAlertaLicitacaoToRadarItem } from "@/server/services/radar/alerta-licitacao-service";
 import {
   sanitizeShortText,
   sanitizeLongText,
