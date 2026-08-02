@@ -9,7 +9,7 @@ import { promisify } from "util";
 import Tesseract from "tesseract.js";
 
 import { serverEnv } from "@/server/config/env";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { withTempPdfFile } from "@/server/services/pdf-text/temp-file";
 
 export type OcrPdfResult = {

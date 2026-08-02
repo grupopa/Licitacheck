@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { sendBatchListCloudSessionInput } from "@/src/modules/monitoring-v2/services/batchlist-cloud-session.service";
 import { sendComprasGovCloudSessionInput } from "@/src/modules/monitoring-v2/services/comprasgov-cloud-session.service";
 

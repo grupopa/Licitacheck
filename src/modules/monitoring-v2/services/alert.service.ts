@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { createUserNotification } from "@/server/services/notifications/user-notification-service";
 import { sendEmail } from "@/server/infra/notifications/email/email-service";
 import { serverEnv } from "@/server/config/env";

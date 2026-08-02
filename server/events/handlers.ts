@@ -1,6 +1,6 @@
 import { on, type EventPayload } from "./event-bus";
-import { prisma } from "@/server/db";
-import { logger } from "@/server/logging/logger";
+import { prisma } from "@/server/infra/database/db";
+import { logger } from "@/server/infra/logging/logger";
 import type { OpportunityPipelineStage } from "@prisma/client";
 
 const handlersLog = logger.child({ scope: "event-handlers" });

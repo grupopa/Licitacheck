@@ -9,8 +9,8 @@
 
 import { Prisma } from "@prisma/client";
 
-import { prisma } from "@/server/db";
-import { logger } from "@/server/logging/logger";
+import { prisma } from "@/server/infra/database/db";
+import { logger } from "@/server/infra/logging/logger";
 import { serverEnv } from "@/server/config/env";
 
 const preliminaryLogger = logger.child({ scope: "radar-preliminary-ai" });

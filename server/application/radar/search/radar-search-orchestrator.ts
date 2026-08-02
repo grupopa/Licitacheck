@@ -730,6 +730,17 @@ export async function searchRadarOpportunitiesFromIndex(
     });
   }
 
+  // Closing soon filter: dataEncerramentoProposta <= now + 48h AND > now
+  if (input.closingSoon) {
+    const closingSoonUpper = new Date(now.getTime() + 48 * 60 * 60 * 1000);
+    whereClauses.push({
+      AND: [
+        { dataEncerramentoProposta: { gte: now } },
+        { dataEncerramentoProposta: { lte: closingSoonUpper } }
+      ]
+    });
+  }
+
   const where: Prisma.RadarOpportunityIndexWhereInput =
     whereClauses.length > 0
       ? {

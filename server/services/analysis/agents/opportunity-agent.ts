@@ -3,7 +3,7 @@
  * Responsável por analisar viabilidade comercial, mercado e competitividade
  */
 
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import type { AnalysisAgent, AnalysisAgentInput, AnalysisAgentResult } from "./agent-interface";
 
 export class OpportunityAgent implements AnalysisAgent {

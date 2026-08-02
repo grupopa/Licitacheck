@@ -7,9 +7,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireCurrentUserForApi } from "@/server/auth/session";
-import { logger } from "@/server/logging/logger";
-import { aiLabConfig } from "@/server/integrations/ai-lab/config";
-import { resolveAiLabApiKey } from "@/server/integrations/ai-lab";
+import { logger } from "@/server/infra/logging/logger";
+import { aiLabConfig } from "@/server/infra/clients/ai-lab/config";
+import { resolveAiLabApiKey } from "@/server/infra/clients/ai-lab";
 
 const routeLogger = logger.child({ scope: "api/ai-lab/radar-chat" });
 

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { serverEnv } from "@/server/config/env";
 import { AppError } from "@/server/errors/app-error";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { GeminiRequestError } from "@/server/services/ai/gemini-client";
 import { GroqRequestError } from "@/server/services/ai/groq-client";
 import { OpenAIRequestError } from "@/server/services/ai/openai-client";

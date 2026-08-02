@@ -1,4 +1,4 @@
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 export function logSlowApiRoute(route: string, startedAt: number, context?: Record<string, unknown>) {
   const durationMs = Date.now() - startedAt;

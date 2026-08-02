@@ -5,7 +5,7 @@ import { z } from "zod";
 import { getBaileysStatus } from "@/baileys-service";
 import { requireAdminPermissionForApi } from "@/server/admin/admin-permission-service";
 import { serverEnv } from "@/server/config/env";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { handleApiRouteError } from "@/server/http/api-response";
 
 const actionSchema = z.discriminatedUnion("action", [

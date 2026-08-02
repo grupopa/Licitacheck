@@ -11,7 +11,7 @@
 
 import { z } from "zod";
 import { serverEnv } from "@/server/config/env";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 const expansionLogger = logger.child({ scope: "radar-query-expansion" });
 

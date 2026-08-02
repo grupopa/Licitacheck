@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { dispatchOpportunityBidAutomation } from "@/server/services/opportunity/opportunity-bid-automation-service";
-import { assertCronAuthorized, getCronHealthSnapshot } from "@/server/security/cron-auth";
+import { assertCronAuthorized, getCronHealthSnapshot } from "@/server/infra/security/cron-auth";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;

@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { analysisStartSchema } from "@/lib/validators";
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { createUserNotification } from "@/server/services/notifications/user-notification-service";
 import { getRadarAnalysisStatus, startRadarOpportunityAnalysis } from "@/server/services/radar/radar-opportunity-service";
 

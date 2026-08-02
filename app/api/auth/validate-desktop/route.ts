@@ -16,12 +16,12 @@ import {
   assertLoginAttemptAllowed,
   clearLoginThrottle,
   recordFailedLoginAttempt
-} from "@/server/security/auth-throttle";
+} from "@/server/infra/security/auth-throttle";
 import { isUserBlocked } from "@/server/admin/admin-access-service";
 import { ensureUserSubscription } from "@/server/billing/plan-service";
 import { getRequestMetadata } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 const desktopLogger = logger.child({ scope: "validate-desktop" });
 

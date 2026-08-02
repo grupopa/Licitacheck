@@ -1,4 +1,4 @@
-import { fetchJson } from "@/server/providers/shared/http-client";
+import { fetchJson } from "@/server/infra/providers/shared/http-client";
 import { normalizeItemDescription } from "@/server/services/pricing/normalization";
 import type {
   PricingProvider,

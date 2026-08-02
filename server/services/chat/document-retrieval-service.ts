@@ -1,6 +1,6 @@
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { extractMeaningfulTokens, normalizeSearchText } from "@/lib/text";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { sanitizeChatDocumentName } from "@/server/services/chat/chat-security";
 import { vectorSearchDocumentChunks } from "@/server/services/embeddings/chunk-embedding-pipeline";
 

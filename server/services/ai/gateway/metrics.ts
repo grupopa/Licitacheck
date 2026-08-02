@@ -1,4 +1,4 @@
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import type { AiProviderName, AiMetricsSnapshot } from "./types";
 
 const metricsLogger = logger.child({ scope: "ai-metrics" });

@@ -10,9 +10,9 @@ import type {
 } from "@/types/assistant";
 import type { AnalysisDetail } from "@/types/domain";
 import { serverEnv } from "@/server/config/env";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { AppError } from "@/server/errors/app-error";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { getAnalysisDetail } from "@/server/services/analysis-service";
 import { buildAiInputHash } from "@/server/services/ai/ai-hash";
 import {

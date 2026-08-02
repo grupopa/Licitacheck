@@ -1,4 +1,4 @@
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { extractPdfTextPipeline } from "@/server/services/pdf-text";
 import {
   detectTextBlocks,

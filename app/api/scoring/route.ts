@@ -5,7 +5,7 @@ import { getCurrentUserFromRequest } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
 import { scoringFacade } from "@/server/core/scoring";
 import type { OpportunityScoreInput } from "@/server/core/scoring";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 
 const querySchema = z.object({
   opportunityId: z.string().min(1),

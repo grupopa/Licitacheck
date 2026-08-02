@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const findBusinessProfileMock = vi.hoisted(() => vi.fn());
 const findRadarPreferenceMock = vi.hoisted(() => vi.fn());
 
-vi.mock("@/server/db", () => ({
+vi.mock("@/server/infra/database/db", () => ({
   prisma: {
     userBusinessProfile: {
       findUnique: findBusinessProfileMock,

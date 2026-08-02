@@ -26,7 +26,9 @@ import { classifyTenderRelevance, MINING_ENVIRONMENTAL_KEYWORDS } from "../relev
 
 const log = createConnectorLogger("sc");
 
-const BASE_URL = "https://sistemas.sc.gov.br/sea/portaldecompras/processos_publicados_portal.asp";
+const OLD_PORTAL_URL = "https://sistemas.sc.gov.br/sea/portaldecompras/processos_publicados_portal.asp";
+const NEW_PORTAL_URL = "https://compras.sc.gov.br";
+const BASE_URL = OLD_PORTAL_URL; // Still scrape from old portal for listing, but links go to new portal
 
 export class ScPortalComprasConnector implements TenderSourceConnector {
   id = "sc";
@@ -160,7 +162,13 @@ export class ScPortalComprasConnector implements TenderSourceConnector {
     // Extract número and link from first cell
     const link = cell0.find("a").first();
     const numero = link.text().trim() || cell0.text().trim();
-    const processUrl = link.attr("href") || undefined;
+    // Map old editais.sc.gov.br links to new compras.sc.gov.br
+    const rawHref = link.attr("href") || undefined;
+    const processUrl = rawHref
+      ? rawHref.replace(/editais\.sc\.gov\.br\/governo\/ge\/usu_edital\.asp\?nuedital=([^&]+)&cdorgao=(.+)/,
+          `${NEW_PORTAL_URL}/processo?edital=$1&orgao=$2`)
+        .replace(/http:\/\//, "https://")
+      : undefined;
 
     // Modalidade
     const modalidade = cell1.text().replace(/<br\s*\/?>/gi, " ").trim()
@@ -239,7 +247,10 @@ export class ScPortalComprasConnector implements TenderSourceConnector {
     if (links.length > 0) {
       const href = $(links[0]).attr("href");
       if (href) {
-        processUrl = href.startsWith("http") ? href : `https://sistemas.sc.gov.br${href.startsWith("/") ? "" : "/sea/portaldecompras/"}${href}`;
+        // Map old editais.sc.gov.br links to new portal
+      const mappedHref = href.replace(/editais\.sc\.gov\.br\/governo\/ge\/usu_edital\.asp\?nuedital=([^&]+)&cdorgao=(.+)/,
+        `${NEW_PORTAL_URL}/processo?edital=$1&orgao=$2`);
+      processUrl = mappedHref.startsWith("http") ? mappedHref : `${NEW_PORTAL_URL}/processo?q=${encodeURIComponent(mappedHref)}`;
       }
     }
 
@@ -312,7 +323,10 @@ export class ScPortalComprasConnector implements TenderSourceConnector {
 
     const link = item.find("a").first().attr("href");
     const processUrl = link
-      ? link.startsWith("http") ? link : `https://sistemas.sc.gov.br${link}`
+      ? (link.includes("editais.sc.gov.br")
+          ? link.replace(/editais\.sc\.gov\.br\/governo\/ge\/usu_edital\.asp\?nuedital=([^&]+)&cdorgao=(.+)/,
+              `${NEW_PORTAL_URL}/processo?edital=$1&orgao=$2`)
+          : link.startsWith("http") ? link : `${NEW_PORTAL_URL}${link}`)
       : undefined;
 
     const classification = classifyTenderRelevance(objeto);

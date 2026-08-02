@@ -60,7 +60,7 @@ log "Files synced."
 # STEP 2: Install dependencies
 # =============================================================================
 log "[2/7] Installing dependencies..."
-ssh "$VPS_HOST" "cd $VPS_DIR && npm ci --no-audit --no-fund --legacy-peer-deps --omit=dev 2>&1 | tail -5"
+ssh "$VPS_HOST" "cd $VPS_DIR && npm ci --no-audit --no-fund --legacy-peer-deps 2>&1 | tail -5"
 log "Dependencies installed."
 
 # =============================================================================

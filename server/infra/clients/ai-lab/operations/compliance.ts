@@ -6,7 +6,7 @@
  * - Due Diligence de Integridade
  */
 
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { aiLabRequest } from "../client";
 import type { AuditEditalInput, DueDiligenceInput } from "../contracts";
 

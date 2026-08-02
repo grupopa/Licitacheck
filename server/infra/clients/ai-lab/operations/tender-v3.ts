@@ -1,5 +1,5 @@
 import { serverEnv } from "@/server/config/env";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import type { AnalyzeEditalOutput } from "@/server/infra/clients/ai-lab/contracts";
 import { aiLabConfig } from "@/server/infra/clients/ai-lab/config";
 import { z } from "zod";

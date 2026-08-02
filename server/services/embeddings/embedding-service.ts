@@ -1,5 +1,5 @@
 import { serverEnv } from "@/server/config/env";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 const embeddingLogger = logger.child({ scope: "embedding-service" });
 

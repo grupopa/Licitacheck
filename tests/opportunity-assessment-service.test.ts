@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { OpportunityProviderRegistry } from "@/server/providers/interfaces/opportunity-providers";
+import type { OpportunityProviderRegistry } from "@/server/infra/providers/interfaces/opportunity-providers";
 import { OpportunityAssessmentService } from "@/server/services/opportunity/opportunity-assessment-service";
 
 function createService(overrides?: Partial<OpportunityProviderRegistry>) {

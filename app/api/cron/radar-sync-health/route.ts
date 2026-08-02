@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { handleApiRouteError } from "@/server/http/api-response";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import {
   assertCronAuthorized,
   getCronHealthSnapshot,
-} from "@/server/security/cron-auth";
-import { prisma } from "@/server/db";
+} from "@/server/infra/security/cron-auth";
+import { prisma } from "@/server/infra/database/db";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +15,7 @@ const routeLogger = logger.child({
   route: "GET /api/cron/radar-sync-health",
 });
 
-const SYNC_STATE_KEY = "pncp-opportunities-open";
+const SYNC_STATE_KEY = "radar-sync";
 const STALE_RUNNING_THRESHOLD_MS = 30 * 60 * 1000; // 30 minutos
 const AUTO_UNSTUCK_THRESHOLD_MS = 60 * 60 * 1000; // 1 hora (mais conservador)
 

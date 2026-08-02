@@ -1,7 +1,7 @@
 import { sendEmail } from "@/server/infra/notifications/email/email-service";
 import { publicCompanyCnpj, publicCompanyName, publicContactEmail } from "@/lib/public-contact";
 import { SITE_URL } from "@/lib/site-metadata";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 const waitlistEmailLogger = logger.child({ scope: "waitlist-emails" });
 

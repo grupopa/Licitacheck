@@ -1,8 +1,8 @@
 import { SecurityThrottleScope } from "@prisma/client";
 
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { AppError } from "@/server/errors/app-error";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 const authThrottleLogger = logger.child({
   scope: "auth-throttle"

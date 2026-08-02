@@ -7,9 +7,9 @@
  * NotificationLog, NotificationQueue ao schema.prisma
  */
 
-import { prisma as prismaClient } from "@/server/db";
-import { logger } from "@/server/logging/logger";
-import { createWhatsAppClient } from "@/server/integrations/whatsapp/whatsapp-client";
+import { prisma as prismaClient } from "@/server/infra/database/db";
+import { logger } from "@/server/infra/logging/logger";
+import { createWhatsAppClient } from "@/server/infra/clients/whatsapp/whatsapp-client";
 import { formatCurrencyBRL } from "@/lib/format";
 
 const notificationLogger = logger.child({ scope: "whatsapp-notifications" });

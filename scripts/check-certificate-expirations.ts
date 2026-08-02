@@ -1,4 +1,4 @@
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { verificarVencimentoCertidoes } from "@/server/services/certidoes/certidoes-engine";
 
 async function main() {

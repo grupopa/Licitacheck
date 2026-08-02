@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { BRAZIL_STATES } from "@/lib/brazil-geo";
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
-import { fetchJson } from "@/server/providers/shared/http-client";
+import { fetchJson } from "@/server/infra/providers/shared/http-client";
 
 type IpApiCoResponse = {
   city?: string;

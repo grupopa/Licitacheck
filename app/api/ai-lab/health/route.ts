@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 
 import { handleApiRouteError } from "@/server/http/api-response";
-import { logger } from "@/server/logging/logger";
-import { healthCheck, isEnabled, knowledgeStats, resolveAiLabApiKey } from "@/server/integrations/ai-lab";
+import { logger } from "@/server/infra/logging/logger";
+import { healthCheck, isEnabled, knowledgeStats, resolveAiLabApiKey } from "@/server/infra/clients/ai-lab";
 import { requireCurrentUserForApi } from "@/server/auth/session";
 
 const routeLogger = logger.child({

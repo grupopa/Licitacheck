@@ -248,7 +248,7 @@ export function PricingGrid({
           return (
             <Card
               key={plan.key}
-              className={`relative flex h-full min-w-0 flex-col rounded-2xl transition-all duration-300 hover:-translate-y-1 ${cardClassName}`}
+              className={`relative flex h-full min-w-0 flex-col rounded-2xl transition-all duration-300 ${cardClassName}`}
             >
               {isFeatured ? (
                 <div className="absolute right-4 top-4 z-10">

@@ -8,10 +8,10 @@ import {
   resolvePublicBiddingIdentityFromAnalysis
 } from "@/server/domain/bidding/resolve-bidding-identity";
 import { requireFastCurrentUserForApi } from "@/server/auth/session";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { handleApiRouteError } from "@/server/http/api-response";
 import { createRouteTimer, logSlowApiRoute } from "@/server/http/timing";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import type { AnalysisDetailView, DealBreakerFlagView, OpportunityFindingView } from "@/types/view-models";
 
 type Params = {

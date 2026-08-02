@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { cleanupExpiredRejectedOpportunities, cleanupExpiredAndRejectedOpportunities } from "@/server/services/analysis-service";
-import { assertCronAuthorized, getCronHealthSnapshot } from "@/server/security/cron-auth";
+import { assertCronAuthorized, getCronHealthSnapshot } from "@/server/infra/security/cron-auth";
 import { cleanupExpiredPrivacyRecords } from "@/server/services/privacy/privacy-service";
 
 export const dynamic = "force-dynamic";

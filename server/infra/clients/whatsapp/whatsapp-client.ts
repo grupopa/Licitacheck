@@ -4,7 +4,7 @@
  * Integração com WhatsApp Business API para envio de alertas de licitações
  */
 
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 const whatsappLogger = logger.child({ scope: "whatsapp-client" });
 

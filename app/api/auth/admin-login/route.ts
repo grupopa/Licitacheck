@@ -6,8 +6,8 @@ import { authenticateUser } from "@/server/auth/auth-service";
 import { AppError } from "@/server/errors/app-error";
 import { handleApiRouteError } from "@/server/http/api-response";
 import { getRequestMetadata } from "@/server/auth/session";
-import { prisma } from "@/server/db";
-import { sendEmail } from "@/server/notifications/email/email-service";
+import { prisma } from "@/server/infra/database/db";
+import { sendEmail } from "@/server/infra/notifications/email/email-service";
 
 export async function POST(request: Request) {
   try {

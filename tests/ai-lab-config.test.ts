@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { aiLabConfig } from "@/server/integrations/ai-lab/config";
+import { aiLabConfig } from "@/server/infra/clients/ai-lab/config";
 
 describe("aiLabConfig", () => {
   it("baseUrl returns a string", () => {

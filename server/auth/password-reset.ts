@@ -8,10 +8,10 @@ import {
 import { buildPublicSiteUrl } from "@/server/auth/auth-url";
 import { hashPassword, verifyPassword } from "@/server/auth/password";
 import { serverEnv } from "@/server/config/env";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { AppError } from "@/server/errors/app-error";
-import { logger } from "@/server/logging/logger";
-import { sendEmail } from "@/server/notifications/email/email-service";
+import { logger } from "@/server/infra/logging/logger";
+import { sendEmail } from "@/server/infra/notifications/email/email-service";
 
 const passwordResetLogger = logger.child({
   scope: "password-reset"

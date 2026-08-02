@@ -7,7 +7,7 @@ import {
 } from "@/components/workspace/ops-components";
 import { requireCurrentUser } from "@/server/auth/session";
 import { getInternalContent } from "@/server/admin/internal-content-service";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 
 export const dynamic = "force-dynamic";
 

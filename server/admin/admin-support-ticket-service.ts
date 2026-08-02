@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 
 const SUPPORT_TICKETS_SETTING_KEY = "admin.supportTickets.v1";
 

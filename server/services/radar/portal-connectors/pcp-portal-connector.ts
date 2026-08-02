@@ -16,7 +16,7 @@ import {
   tokenOverlapSimilarity
 } from "@/server/services/radar/opportunity-normalization";
 import { normalizePcpOpportunityItem } from "@/server/services/radar/opportunity-item-normalization";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 const pcpApiBaseUrl = "https://compras.api.portaldecompraspublicas.com.br";
 const pcpSiteBaseUrl = "https://www.portaldecompraspublicas.com.br";

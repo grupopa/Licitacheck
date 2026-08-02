@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 
 interface PageProps {
   params: Promise<{ analysisId: string }>;

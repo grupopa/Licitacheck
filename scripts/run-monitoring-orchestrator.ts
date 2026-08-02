@@ -1,4 +1,4 @@
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { runMonitoringOrchestrator } from "@/src/modules/monitoring-v2/services/monitoring-orchestrator.service";
 
 type CliOptions = {

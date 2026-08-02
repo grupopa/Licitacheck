@@ -3,8 +3,8 @@ import {
   Prisma
 } from "@prisma/client";
 
-import { prisma } from "@/server/db";
-import { logger } from "@/server/logging/logger";
+import { prisma } from "@/server/infra/database/db";
+import { logger } from "@/server/infra/logging/logger";
 import { searchCatalogSuggestions } from "@/server/services/catalog/catalog-service";
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
 import { stripHtmlToText } from "@/lib/text";
@@ -15,7 +15,7 @@ import {
 import { AppError } from "@/server/errors/app-error";
 import {
   fetchJson
-} from "@/server/providers/shared/http-client";
+} from "@/server/infra/providers/shared/http-client";
 import {
   persistPncpAttachments,
   readPncpAttachmentCollection,

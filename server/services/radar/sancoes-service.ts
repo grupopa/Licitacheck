@@ -6,7 +6,7 @@
  * - TCU (Lista de Licitantes Inidôneos)
  */
 
-import { logger } from '@/server/logging/logger';
+import { logger } from '@/server/infra/logging/logger';
 
 export type StatusSancao = "LIMPO" | "COM_SANCAO";
 

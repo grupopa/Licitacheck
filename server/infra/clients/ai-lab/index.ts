@@ -5,7 +5,7 @@
  * Este é o único ponto de entrada para todas as operações do AI Lab.
  */
 
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { aiLabConfig } from "./config";
 import { aiLabHealthCheck } from "./client";
 import { AiLabError, AiLabErrorType } from "./errors";

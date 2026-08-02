@@ -3,9 +3,9 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { assertCronAuthorized, getCronHealthSnapshot } from "@/server/security/cron-auth";
+import { assertCronAuthorized, getCronHealthSnapshot } from "@/server/infra/security/cron-auth";
 import { processWhatsAppNotificationQueue } from "@/server/services/notifications/whatsapp-notification-service";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 const cronLogger = logger.child({ scope: "cron", route: "POST /api/cron/whatsapp-notifications" });
 

@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { requireAdminPermissionForApi } from "@/server/admin/admin-permission-service";
 import { handleApiRouteError } from "@/server/http/api-response";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import {
   searchQueridoDiario,
   getQueridoDiarioConnectorHealth,

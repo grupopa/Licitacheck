@@ -1,5 +1,5 @@
 import { AppError } from "@/server/errors/app-error";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 import { buildTextDocumentStructure } from "./page-builder";
 import { buildDocumentIntelligence } from "@/server/services/document-intelligence";

@@ -4,7 +4,7 @@
  * Inspirado no AEC-Tenders que permite salvar em Notion CRM
  */
 
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { formatCurrencyBRL } from "@/lib/format";
 
 const notionLogger = logger.child({ scope: "notion-integration" });

@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { Prisma } from "@prisma/client";
 
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import {
   extractRadarAnalysisDocumentBundle,
   extractRadarAnalysisRunId,
@@ -17,7 +17,7 @@ import {
 } from "@/lib/radar-analysis";
 import { parseAnalysisSnapshot } from "@/lib/analysis-snapshot";
 import { AppError } from "@/server/errors/app-error";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import {
   escapeSqlLikePattern,
   parsePncpDateTime
@@ -1709,8 +1709,8 @@ async function triggerAiLabPncpAnalysis(input: {
   ano?: number;
   sequencialCompra?: number;
 }): Promise<boolean> {
-  const { isEnabled, resolveAiLabApiKey, analyzePncp } = await import("@/server/integrations/ai-lab");
-  const { aiLabConfig } = await import("@/server/integrations/ai-lab/config");
+  const { isEnabled, resolveAiLabApiKey, analyzePncp } = await import("@/server/infra/clients/ai-lab");
+  const { aiLabConfig } = await import("@/server/infra/clients/ai-lab/config");
 
   if (!isEnabled() || !aiLabConfig.pncpEnabled()) {
     return false;

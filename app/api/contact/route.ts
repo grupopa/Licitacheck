@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { publicContactEmail, publicWhatsappDisplay } from "@/lib/public-contact";
-import { logger } from "@/server/logging/logger";
-import { sendEmail } from "@/server/notifications/email/email-service";
+import { logger } from "@/server/infra/logging/logger";
+import { sendEmail } from "@/server/infra/notifications/email/email-service";
 
 const contactLogger = logger.child({
   route: "POST /api/contact"

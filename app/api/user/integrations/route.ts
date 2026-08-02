@@ -9,7 +9,7 @@
 
 import { NextResponse } from "next/server";
 import { requireCurrentUser } from "@/server/auth/session";
-import { prisma as prismaClient } from "@/server/db";
+import { prisma as prismaClient } from "@/server/infra/database/db";
 import { createApiKey, listUserApiKeys, revokeApiKey } from "@/server/services/api-keys";
 
 // Cast para any até que o model seja adicionado ao Prisma schema

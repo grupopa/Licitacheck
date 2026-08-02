@@ -1,8 +1,8 @@
 import type { BidAutomationMode, Prisma } from "@prisma/client";
 
 import { ensureUserSubscription } from "@/server/billing/plan-service";
-import { prisma } from "@/server/db";
-import { logger } from "@/server/logging/logger";
+import { prisma } from "@/server/infra/database/db";
+import { logger } from "@/server/infra/logging/logger";
 import { createUserNotification } from "@/server/services/notifications/user-notification-service";
 import {
   parseBidSimulationRounds,

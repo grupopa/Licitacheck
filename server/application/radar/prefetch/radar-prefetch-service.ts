@@ -9,7 +9,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { radarPrefetchMaxDocuments } from "@/server/services/radar/radar-constants";
 import {
   sortPncpFilesForEditalDiscovery,

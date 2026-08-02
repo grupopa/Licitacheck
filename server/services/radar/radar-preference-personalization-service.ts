@@ -1,5 +1,5 @@
 import { radarPreferencesSchema } from "@/lib/validators";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import type { BusinessProfileSnapshot } from "@/server/services/account/user-business-profile-service";
 
 const RADAR_KEYWORDS_MAX_LENGTH = 600;

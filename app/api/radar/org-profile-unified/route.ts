@@ -12,7 +12,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getUnifiedOrgProfile } from "@/server/services/radar/org-profile-unified-service";
 import { handleApiRouteError } from "@/server/http/api-response";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 const routeLogger = logger.child({ scope: "org-profile-unified" });
 

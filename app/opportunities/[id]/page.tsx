@@ -12,7 +12,7 @@ import {
   getAnalysisDetail,
   getAnalysisDocumentDiagnostic
 } from "@/server/services/analysis-service";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 
 export const dynamic = "force-dynamic";
 

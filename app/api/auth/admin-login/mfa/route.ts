@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { handleApiRouteError } from "@/server/http/api-response";
 import { setCurrentSessionCookie, createUserSession } from "@/server/auth/session";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { AppError } from "@/server/errors/app-error";
 
 const mfaSchema = z.object({

@@ -5,10 +5,10 @@
  * Handles fetching PNCP purchase details and files for import.
  */
 
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { AppError } from "@/server/errors/app-error";
-import { logger } from "@/server/logging/logger";
-import { fetchJson } from "@/server/providers/shared/http-client";
+import { logger } from "@/server/infra/logging/logger";
+import { fetchJson } from "@/server/infra/providers/shared/http-client";
 import {
   mapIndexedOpportunityToPurchaseDetail,
 } from "@/server/services/radar/radar-detail-service";

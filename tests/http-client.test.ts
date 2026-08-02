@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => {
   };
 });
 
-vi.mock("@/server/logging/logger", () => ({
+vi.mock("@/server/infra/logging/logger", () => ({
   logger: mocks.logger
 }));
 

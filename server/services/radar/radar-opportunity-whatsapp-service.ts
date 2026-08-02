@@ -5,9 +5,9 @@
  * Integra com a sessao nativa Baileys.
  */
 
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { serverEnv } from "@/server/config/env";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { sendMonitoringAlert } from "@/baileys-service";
 
 const whatsappOpportunityLogger = logger.child({

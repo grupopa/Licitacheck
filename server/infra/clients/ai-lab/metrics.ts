@@ -7,7 +7,7 @@
 
 import { randomUUID } from "node:crypto";
 
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 const metricsLogger = logger.child({ scope: "ai-lab-metrics" });
 

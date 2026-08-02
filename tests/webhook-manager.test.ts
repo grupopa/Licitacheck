@@ -16,7 +16,7 @@ const {
   subscriptionUpdateMock: vi.fn(),
 }));
 
-vi.mock("@/server/db", () => ({
+vi.mock("@/server/infra/database/db", () => ({
   prisma: {
     user: {
       findUnique: userFindUniqueMock,
@@ -35,7 +35,7 @@ vi.mock("@/server/db", () => ({
   },
 }));
 
-vi.mock("@/server/logging/logger", () => ({
+vi.mock("@/server/infra/logging/logger", () => ({
   logger: {
     info: vi.fn(),
     error: vi.fn(),

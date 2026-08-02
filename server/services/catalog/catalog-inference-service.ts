@@ -6,10 +6,10 @@
  */
 
 import { z } from "zod";
-import { aiLabConfig } from "@/server/integrations/ai-lab/config";
-import { aiLabRequest } from "@/server/integrations/ai-lab/client";
-import { logger } from "@/server/logging/logger";
-import { prisma } from "@/server/db";
+import { aiLabConfig } from "@/server/infra/clients/ai-lab/config";
+import { aiLabRequest } from "@/server/infra/clients/ai-lab/client";
+import { logger } from "@/server/infra/logging/logger";
+import { prisma } from "@/server/infra/database/db";
 
 const catalogInferenceLogger = logger.child({ scope: "catalog-inference" });
 

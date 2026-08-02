@@ -4,7 +4,7 @@
  * Orquestração de chat contextual via AI Lab.
  */
 
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { aiLabConfig } from "../config";
 import { aiLabRequest } from "../client";
 import { adaptChatResponse } from "../adapters/chat-adapter";

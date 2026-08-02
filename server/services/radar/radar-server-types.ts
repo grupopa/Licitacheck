@@ -19,6 +19,7 @@ export type RadarSearchInput = {
   codigoUnidadeAdministrativa?: string;
   idUsuario?: number;
   somenteAbertas?: boolean;
+  closingSoon?: boolean;
   daysBack: number;
   page: number;
   pageSize: number;

@@ -651,7 +651,7 @@ export function RadarOpportunitiesPanel() {
       if (filterDebounceRef.current) clearTimeout(filterDebounceRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, filterMode, preferencesLoaded, pageSizeState]);
+  }, [page, filterMode, preferencesLoaded, pageSizeState, closingSoonFilter, quickPreset]);
 
   useEffect(() => {
     if (!preferencesLoaded || bootstrapSearchCompleted) {
@@ -1089,6 +1089,11 @@ export function RadarOpportunitiesPanel() {
     // Só enviar somenteAbertas quando o preset exige licitações abertas
     if (quickPreset === "open" || quickPreset === "critical") {
       params.set("somenteAbertas", "true");
+    }
+
+    // Closing soon: enviar quando filtro ativo
+    if (closingSoonFilter) {
+      params.set("closingSoon", "true");
     }
 
     // Personalização por perfil: enviar quando há preferências salvas
@@ -1862,7 +1867,7 @@ export function RadarOpportunitiesPanel() {
           onOpenClosingSoon={() => {
             setQuickPreset("critical");
             setResultScope("all");
-            setClosingSoonFilter(false);
+            setClosingSoonFilter(true);
             setRefineQuery("");
             setPage(1);
             requestAnimationFrame(() => {
@@ -2009,7 +2014,16 @@ export function RadarOpportunitiesPanel() {
             <div className="mt-3 flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => setClosingSoonFilter((v) => !v)}
+                onClick={() => {
+                  setClosingSoonFilter((v) => {
+                    const next = !v;
+                    // Trigger search with the new filter value
+                    setTimeout(() => {
+                      setPage(1);
+                    }, 0);
+                    return next;
+                  });
+                }}
                 className={cn(
                   "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition",
                   closingSoonFilter

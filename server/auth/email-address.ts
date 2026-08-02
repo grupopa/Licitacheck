@@ -1,4 +1,4 @@
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 
 export function normalizeEmailAddress(value: string) {
   return value.trim().toLowerCase();
