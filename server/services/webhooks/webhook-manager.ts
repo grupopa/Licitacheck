@@ -85,6 +85,11 @@ async function sendWebhookWithRetry(
   let lastError: string | undefined;
   const startTime = Date.now();
 
+  // Compute HMAC over the event payload (with signature field zeroed)
+  const signableEvent = { ...event, signature: "" };
+  const signature = generateSignature(signableEvent, secret);
+  const signedEvent = { ...event, signature };
+
   for (let attempt = 1; attempt <= retries; attempt++) {
     const attemptStart = Date.now();
 
@@ -94,11 +99,11 @@ async function sendWebhookWithRetry(
         headers: {
           "Content-Type": "application/json",
           "User-Agent": "LicitaCheck-Webhook/1.0",
-          "X-Signature": event.signature,
-          "X-Delivery-ID": event.id,
+          "X-Signature": signature,
+          "X-Delivery-ID": signedEvent.id,
           "X-Attempt": String(attempt),
         },
-        body: JSON.stringify(event),
+        body: JSON.stringify(signedEvent),
         signal: AbortSignal.timeout(WEBHOOK_CONFIG.timeoutMs),
       });
 
@@ -204,6 +209,7 @@ export async function buildWebhookEvent(
   }
 
   const empresaNome = usuario.businessProfile?.companyName || usuario.companyName || "Empresa";
+  const empresaId = usuario.businessProfile?.cnpj || usuario.id;
 
   const event: WebhookEvent = {
     id: generateEventId(),
@@ -215,7 +221,7 @@ export async function buildWebhookEvent(
       email: usuario.email,
     },
     empresa: {
-      id: usuario.id,
+      id: empresaId,
       nome: empresaNome,
     },
     oportunidade: {
@@ -249,8 +255,8 @@ export async function dispatchWebhookEvent(
   // Buscar subscriptions ativas para este tipo de evento
   const subscriptions = await prisma.webhookSubscription.findMany({
     where: {
+      empresaId: event.empresa.id,
       ativo: true,
-      userId: usuarioId,
       OR: [
         { eventosInscritos: { has: tipo } },
         { eventosInscritos: { has: "test" } }, // Recebem todos
@@ -330,6 +336,8 @@ export async function createWebhookSubscription(
       headers: {
         "Content-Type": "application/json",
         "User-Agent": "LicitaCheck-Webhook/1.0",
+        "X-Signature": testEvent.signature,
+        "X-Delivery-ID": testEvent.id,
       },
       body: JSON.stringify(testEvent),
       signal: AbortSignal.timeout(5000),

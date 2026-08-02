@@ -113,11 +113,9 @@ export function extractRadarQueryGroupsWithBigrams(value: string | undefined): Q
     const tokens = [...new Set(tokenizePhrase(seg))];
     if (tokens.length === 0) continue;
 
-    // Generate bigrams from the original segment words (before stop-word removal)
-    // so "locacao de veiculos" produces "locacao de" and "de veiculos" bigrams
-    // that can match the full phrase in the indexed text.
-    const rawWords = seg.split(/\s+/).map((t) => t.trim()).filter((t) => t.length >= 2);
-    const bigrams = extractBigrams(rawWords);
+    // Generate bigrams from the filtered tokens (after stop-word removal)
+    // so "outorga de agua" → tokens ["outorga", "agua"] → bigram "outorga agua"
+    const bigrams = extractBigrams(tokens);
 
     groups.push({ tokens, bigrams });
   }
