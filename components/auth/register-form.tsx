@@ -89,7 +89,7 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
   });
 
   return (
-    <div className="w-full rounded-lg border border-neutral-200/80 bg-white/95 p-6 shadow-[0_24px_80px_-48px_rgba(15,23,42,0.55)] backdrop-blur sm:p-8">
+    <div className="w-full rounded-lg border border-neutral-200 bg-white p-6 shadow-sm sm:p-8">
       <div className="space-y-2 text-center">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
           LicitaCheck

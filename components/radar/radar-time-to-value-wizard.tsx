@@ -531,7 +531,7 @@ export function RadarTimeToValueWizard({
 
   return (
     <Card className="surface-strong border-2 border-blue-100">
-      <CardHeader className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-t-lg">
+      <CardHeader className="bg-primary/5 rounded-t-lg">
         <div className="flex items-center gap-3">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-600 text-white shadow-lg">
             <Zap className="h-6 w-6" />
@@ -831,7 +831,7 @@ export function RadarTimeToValueWizard({
                         className="rounded-xl border border-neutral-200 bg-neutral-50 p-4"
                       >
                         <div className="flex items-start gap-3">
-                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-sm font-bold text-neutral-900">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-neutral-900">
                             {index + 1}
                           </div>
                           <div className="min-w-0 flex-1">
@@ -918,7 +918,7 @@ export function RadarTimeToValueWizard({
                   type="button"
                   onClick={handleSaveAndSearch}
                   disabled={isSearching || isGenerating}
-                  className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700"
+                  className="bg-primary hover:bg-primary/90"
                 >
                   {isSearching ? (
                     <>
@@ -940,7 +940,7 @@ export function RadarTimeToValueWizard({
                 variant={alertCreated ? "outline" : "default"}
                 onClick={handleCreateRecurringAlert}
                 disabled={isCreatingAlert || alertCreated}
-                className={!alertCreated ? "bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700" : ""}
+                className={!alertCreated ? "bg-emerald-600 hover:bg-emerald-700" : ""}
               >
                 {isCreatingAlert ? (
                   <>
@@ -983,7 +983,7 @@ export function RadarTimeToValueWizard({
 
         {/* CTA to Radar */}
         {stepIndex === 3 && (
-          <div className="rounded-xl border border-2 border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50 p-6 text-center">
+          <div className="rounded-xl border border-2 border-blue-200 bg-primary/5 p-6 text-center">
             <h3 className="text-lg font-bold text-gray-900">
               {previewItems.length > 0 ? "🎉 Seu Radar está configurado!" : "✅ Preferências salvas!"}
             </h3>
@@ -993,7 +993,7 @@ export function RadarTimeToValueWizard({
                 : "Continue no Radar para ver todas as oportunidades disponíveis."
               }
             </p>
-            <Button asChild size="lg" className="mt-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700">
+            <Button asChild size="lg" className="mt-4 bg-primary hover:bg-primary/90">
               <Link href={"/radar" as Route} className="gap-2">
                 {previewItems.length > 0 ? "Abrir Radar Personalizado" : "Ir para o Radar"}
                 <ArrowRight className="h-5 w-5" />

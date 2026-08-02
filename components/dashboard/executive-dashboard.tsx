@@ -6,15 +6,9 @@ import {
   BellRing,
   CalendarClock,
   CheckCircle2,
-  ClipboardList,
   Eye,
-  FileCheck2,
-  Gauge,
-  MonitorCheck,
   Radar,
   SearchCheck,
-  ShieldAlert,
-  Sparkles,
   Target,
   TrendingUp,
   type LucideIcon
@@ -54,8 +48,7 @@ function formatRelativeTime(dateStr: string): string {
   if (abs < 86_400_000) {
     const h = Math.floor(abs / 3_600_000);
     const m = Math.round((abs % 3_600_000) / 60_000);
-    const s = m > 0 ? `${h}h${m}min` : `${h}h`;
-    return past ? `há ${s}` : `em ${s}`;
+    return past ? `há ${h}h${m > 0 ? `${m}min` : ""}` : `em ${h}h${m > 0 ? `${m}min` : ""}`;
   }
   const d = Math.floor(abs / 86_400_000);
   return past ? `há ${d}d` : `em ${d}d`;
@@ -74,70 +67,57 @@ export function ExecutiveDashboard({
 
   return (
     <WorkspacePage className="max-w-[1500px]">
-      {/* ── HERO SECTION ── */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-700 px-6 py-8 shadow-xl sm:px-8 sm:py-10">
-        {/* Background effects */}
-        <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
-          <div className="absolute -top-20 -right-20 w-64 h-64 bg-white/5 rounded-full blur-3xl"></div>
-          <div className="absolute -bottom-20 -left-20 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl"></div>
+      {/* ── HEADER ── */}
+      <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Início</p>
+          <h1 className="mt-1 truncate text-2xl font-bold tracking-tight text-neutral-900 md:text-3xl">
+            {greeting}, {firstName}.
+          </h1>
         </div>
-
-        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-200/80">
-              Início
-            </p>
-            <h1 className="mt-3 max-w-4xl text-2xl font-bold tracking-tight text-white md:text-3xl">
-              {greeting}, {firstName}.
-            </h1>
-            <p className="mt-2 max-w-3xl text-sm leading-7 text-blue-100/80">
-              Oportunidades, ações prioritárias, prazos e alertas para decidir o próximo passo rapidamente.
-            </p>
-          </div>
-          <div className="flex shrink-0 flex-wrap gap-3">
-            <Button asChild className="gap-2 bg-white text-blue-700 hover:bg-blue-50 shadow-lg rounded-full h-11 px-6 font-semibold">
-              <Link href={"/radar" as Route}>
-                <SearchCheck className="h-4 w-4" />
-                Buscar oportunidades
-              </Link>
-            </Button>
-            <Button asChild variant="ghost" className="gap-2 text-white border border-white/20 hover:bg-white/10 rounded-full h-11 px-6">
-              <Link href={"/opportunities" as Route}>
-                <Target className="h-4 w-4" />
-                Minhas Licitações
-              </Link>
-            </Button>
-          </div>
+        <div className="flex shrink-0 flex-wrap gap-3">
+          <Button asChild className="gap-2 h-10 px-4 font-semibold">
+            <Link href={"/radar" as Route}>
+              <SearchCheck className="h-4 w-4" />
+              Buscar oportunidades
+            </Link>
+          </Button>
+          <Button asChild variant="outline" className="gap-2 h-10 px-4">
+            <Link href={"/opportunities" as Route}>
+              <Target className="h-4 w-4" />
+              Minhas Licitações
+            </Link>
+          </Button>
         </div>
+      </header>
 
-        {/* Recommended action banner */}
-        {nextPriority ? (
-          <div className="relative mt-6 rounded-2xl border border-white/10 bg-white/10 backdrop-blur-sm px-5 py-4">
-            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-amber-300" />
-                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-amber-200">
-                    Ação recomendada
-                  </p>
-                </div>
-                <p className="mt-1.5 line-clamp-1 text-sm font-semibold text-white">
-                  {nextPriority.title}
-                </p>
-                <p className="mt-1 text-sm text-blue-100/70">
-                  {nextPriority.recommendedAction}
+      {/* ── RECOMMENDED ACTION (INLINE) ── */}
+      {nextPriority ? (
+        <div className="mb-6 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <Target className="h-4 w-4 text-primary" />
+                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
+                  Ação recomendada
                 </p>
               </div>
-              <Button asChild size="sm" className="shrink-0 gap-2 bg-white text-blue-700 hover:bg-blue-50 rounded-full font-semibold">
-                <Link href={nextPriority.href as Route}>
-                  {nextPriority.actionLabel}
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              </Button>
+              <p className="mt-1 line-clamp-1 font-semibold text-neutral-900">
+                {nextPriority.title}
+              </p>
+              <p className="mt-0.5 text-sm text-neutral-600">
+                {nextPriority.recommendedAction}
+              </p>
             </div>
+            <Button asChild size="sm" className="shrink-0 gap-2">
+              <Link href={nextPriority.href as Route}>
+                {nextPriority.actionLabel}
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </Button>
           </div>
-        ) : null}
-      </section>
+        </div>
+      ) : null}
 
       {/* ── KPI BAR ── */}
       <DashboardKpiBar snapshot={snapshot} />
@@ -261,7 +241,7 @@ function DashboardSection({
           ) : null}
         </div>
         {actionHref && actionLabel ? (
-          <Button asChild variant="outline" size="sm" className="shrink-0 gap-2 rounded-full">
+          <Button asChild variant="outline" size="sm" className="shrink-0 gap-2">
             <Link href={actionHref as Route}>
               {actionLabel}
               <ArrowRight className="h-3.5 w-3.5" />
@@ -305,7 +285,7 @@ function PriorityItem({ priority }: { priority: ExecutiveDashboardPriority }) {
             {priority.recommendedAction}
           </p>
         </div>
-        <Button asChild size="sm" className="gap-2 rounded-full lg:justify-self-end">
+        <Button asChild size="sm" className="gap-2 lg:justify-self-end">
           <Link href={priority.href as Route}>
             {priority.actionLabel}
             <ArrowRight className="h-3.5 w-3.5" />
@@ -324,12 +304,12 @@ function RecommendedOpportunityCard({
   opportunity: ExecutiveDashboardRecommendedOpportunity;
 }) {
   return (
-    <article className="group flex min-h-[240px] flex-col rounded-2xl border border-neutral-200 bg-white px-5 py-5 shadow-sm transition-all duration-200 hover:shadow-lg hover:border-neutral-300 hover:-translate-y-0.5">
+    <article className="group flex min-h-[240px] flex-col rounded-2xl border border-neutral-200 bg-white px-5 py-5 shadow-sm transition-all duration-200 hover:shadow-md hover:border-neutral-300">
       <div className="flex flex-wrap items-center gap-2">
         <ToneBadge tone={opportunity.riskLabel === "Prazo crítico" ? "danger" : "info"}>
           {opportunity.riskLabel}
         </ToneBadge>
-        <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-blue-500 to-cyan-500 px-2.5 py-0.5 text-xs font-semibold text-white shadow-sm">
+        <span className="inline-flex items-center gap-1 rounded-lg bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
           <TrendingUp className="h-3 w-3" />
           {opportunity.fitScore}%
         </span>
@@ -339,7 +319,7 @@ function RecommendedOpportunityCard({
       </h3>
       <p className="mt-2 line-clamp-1 text-sm text-neutral-500">{opportunity.agency}</p>
       <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-        <div className="rounded-xl bg-neutral-50 p-3">
+        <div className="rounded-lg bg-neutral-50 p-3">
           <dt className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400">Valor</dt>
           <dd className="mt-1 truncate font-bold text-neutral-900 tabular-nums">
             {opportunity.estimatedValue == null
@@ -347,7 +327,7 @@ function RecommendedOpportunityCard({
               : formatCurrencyBRL(Math.round(opportunity.estimatedValue * 100))}
           </dd>
         </div>
-        <div className="rounded-xl bg-neutral-50 p-3">
+        <div className="rounded-lg bg-neutral-50 p-3">
           <dt className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400">Abertura</dt>
           <dd className="mt-1 truncate font-bold text-neutral-900">
             {opportunity.openingAt ? formatDateTime(opportunity.openingAt) : "N/I"}
@@ -355,7 +335,7 @@ function RecommendedOpportunityCard({
         </div>
       </dl>
       <div className="mt-auto grid gap-2 pt-4 sm:grid-cols-2">
-        <Button asChild variant="outline" size="sm" className="gap-2 rounded-full">
+        <Button asChild variant="outline" size="sm" className="gap-2">
           <Link href={opportunity.href as Route}>
             <Eye className="h-3.5 w-3.5" />
             Ver detalhes
@@ -373,8 +353,8 @@ function AgendaEventCard({ event }: { event: ExecutiveDashboardAgendaEvent }) {
   return (
     <article className="group rounded-2xl border border-neutral-200 bg-white px-4 py-4 shadow-sm transition-all duration-200 hover:shadow-md hover:border-neutral-300">
       <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-purple-500 shadow-sm">
-          <CalendarClock className="h-4 w-4 text-white" />
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <CalendarClock className="h-4 w-4" />
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -398,7 +378,7 @@ function AgendaEventCard({ event }: { event: ExecutiveDashboardAgendaEvent }) {
               · {formatRelativeTime(event.eventDate)}
             </span>
           </p>
-          <Button asChild variant="outline" size="sm" className="mt-3 w-full gap-2 rounded-full">
+          <Button asChild variant="outline" size="sm" className="mt-3 w-full gap-2">
             <Link href={event.href as Route}>Abrir licitação</Link>
           </Button>
         </div>
@@ -412,13 +392,6 @@ function AgendaEventCard({ event }: { event: ExecutiveDashboardAgendaEvent }) {
 function AlertCard({ alert }: { alert: ExecutiveDashboardAlert }) {
   const Icon = alert.tone === "success" ? CheckCircle2 : alert.tone === "info" ? BellRing : AlertTriangle;
 
-  const gradientMap: Record<string, string> = {
-    danger: "from-rose-500 to-pink-500",
-    warning: "from-amber-500 to-orange-500",
-    success: "from-emerald-500 to-green-500",
-    info: "from-blue-500 to-cyan-500",
-  };
-
   return (
     <Link
       href={alert.href as Route}
@@ -426,8 +399,11 @@ function AlertCard({ alert }: { alert: ExecutiveDashboardAlert }) {
     >
       <div className="flex items-start gap-3">
         <span className={cn(
-          "flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br shadow-sm",
-          gradientMap[alert.tone] ?? "from-blue-500 to-cyan-500"
+          "flex h-10 w-10 items-center justify-center rounded-xl",
+          alert.tone === "danger" && "bg-rose-500",
+          alert.tone === "warning" && "bg-amber-500",
+          alert.tone === "success" && "bg-emerald-500",
+          alert.tone === "info" && "bg-primary"
         )}>
           <Icon className="h-4 w-4 text-white" />
         </span>
@@ -455,8 +431,8 @@ function EmptyPanel({
 }) {
   return (
     <div className="rounded-2xl border border-dashed border-neutral-300 bg-neutral-50/50 px-6 py-10 text-center">
-      <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500 shadow-sm">
-        <Icon className="h-5 w-5 text-white" />
+      <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
+        <Icon className="h-5 w-5" />
       </span>
       <p className="mt-4 text-sm font-semibold text-neutral-800">{title}</p>
       <p className="mx-auto mt-1.5 max-w-md text-sm leading-6 text-neutral-500">{description}</p>

@@ -205,7 +205,7 @@ export function CommandPalette({ isAdmin }: { isAdmin: boolean }) {
           )}
 
           {filteredTools.length > 0 && filteredNav.length > 0 && (
-            <li className="mx-3 my-2 h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
+            <li className="mx-3 my-2 h-px bg-neutral-200" />
           )}
 
           {filteredTools.length > 0 && (
