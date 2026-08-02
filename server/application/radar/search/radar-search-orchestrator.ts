@@ -367,6 +367,35 @@ export async function searchRadarOpportunities(
       selectedModalityIds
     });
 
+    // Live supplement for keyword searches: when index results are few,
+    // supplement with live PNCP search WITHOUT writing to the index.
+    if (hasKeywordQuery && indexedResult.items.length < 20 && pncpSearchSupplementEnabled) {
+      try {
+        const liveSearch = await fetchRadarSearchSupplement({
+          query: input.query,
+          somenteAbertas,
+          selectedUfs: selectedUfScopes,
+          selectedModalityIds: hasExplicitModalityFilter ? selectedModalityIds : [],
+          maxPages: 5,
+          pageSize: 50
+        });
+
+        if (liveSearch.items.length > 0) {
+          const liveCards = liveSearch.items
+            .filter((item) => matchesRadarScopeFilter(item, input))
+            .map(mapSearchItemToRadarCard);
+          const existingControls = new Set(indexedResult.items.map((i) => i.numeroControlePncp));
+          const newCards = liveCards.filter((c) => !existingControls.has(c.numeroControlePncp));
+          if (newCards.length > 0) {
+            indexedResult.items = [...indexedResult.items, ...newCards];
+            indexedResult.total += newCards.length;
+          }
+        }
+      } catch (error) {
+        radarLogger.warn("Live supplement failed for keyword search.", { query: input.query, error });
+      }
+    }
+
     radarSearchCache.set(cacheKey, {
       expiresAt: Date.now() + radarSearchCacheTtlMs,
       result: indexedResult
