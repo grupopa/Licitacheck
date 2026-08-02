@@ -353,11 +353,16 @@ export function RadarOpportunitiesPanel() {
   const sevenDaysFromNow = useMemo(() => Date.now() + 7 * 24 * 60 * 60 * 1000, []);
   const quickFilteredItems = useMemo(() => {
     return portalFilteredItems.filter((item) => {
-      if (!matchQuickPreset(item, quickPreset, quickScoreProfile)) return false;
+      // Skip "critical" preset filter when server already filtered by closingSoon
+      if (quickPreset === "critical" && closingSoonFilter) {
+        // Server already filtered by closingSoon, skip client-side filter
+      } else if (!matchQuickPreset(item, quickPreset, quickScoreProfile)) {
+        return false;
+      }
       const v = item.estimatedValue;
       if (parsedMinValue !== null && (v === null || v < parsedMinValue)) return false;
       if (parsedMaxValue !== null && (v === null || v > parsedMaxValue)) return false;
-      if (closingSoonFilter) {
+      if (closingSoonFilter && quickPreset !== "critical") {
         if (!item.closingAt) return false;
         const t = new Date(item.closingAt).getTime();
         if (t <= Date.now() || t > sevenDaysFromNow) return false;
@@ -1870,6 +1875,8 @@ export function RadarOpportunitiesPanel() {
             setClosingSoonFilter(true);
             setRefineQuery("");
             setPage(1);
+            // Trigger immediate search without debounce for better UX
+            setTimeout(() => fetchRadarData(), 0);
             requestAnimationFrame(() => {
               document.getElementById("radar-results-start")?.scrollIntoView({ behavior: "smooth", block: "start" });
             });
@@ -1877,6 +1884,7 @@ export function RadarOpportunitiesPanel() {
           onHighConfidence={() => {
             setQuickPreset("high_confidence_ai");
             setResultScope("all");
+            setTimeout(() => fetchRadarData(), 0);
             requestAnimationFrame(() => {
               document.getElementById("radar-results-start")?.scrollIntoView({ behavior: "smooth", block: "start" });
             });
@@ -1884,6 +1892,7 @@ export function RadarOpportunitiesPanel() {
           onHighValue={() => {
             setQuickPreset("high_value");
             setResultScope("all");
+            setTimeout(() => fetchRadarData(), 0);
             requestAnimationFrame(() => {
               document.getElementById("radar-results-start")?.scrollIntoView({ behavior: "smooth", block: "start" });
             });
