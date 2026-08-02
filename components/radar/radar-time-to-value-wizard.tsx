@@ -438,7 +438,7 @@ export function RadarTimeToValueWizard({
       searchParams.set("page", "1");
       searchParams.set("pageSize", "10");
       searchParams.set("somenteAbertas", "true");
-      if (savedPreferences.keywords.trim()) searchParams.set("q", savedPreferences.keywords.trim());
+      if (savedPreferences.keywords.trim()) searchParams.set("query", savedPreferences.keywords.trim());
       if (savedPreferences.city.trim()) searchParams.set("city", savedPreferences.city.trim());
       for (const uf of savedPreferences.ufs) searchParams.append("uf", uf);
       for (const modality of savedPreferences.modalities) searchParams.append("modality", modality);
