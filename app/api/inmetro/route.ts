@@ -88,7 +88,6 @@ export async function GET(request: NextRequest) {
 
     const { checkCertificationRequirement } = await import("@/server/services/integration/inmetro-service");
     
-    // @ts-expect-error - função exportada do módulo
     const requirement = checkCertificationRequirement(produto);
 
     return NextResponse.json({
