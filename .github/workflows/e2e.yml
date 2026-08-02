@@ -57,8 +57,7 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Enable pgvector extension
-        run: |
-          psql postgresql://postgres:postgres@localhost:5432/licitacheck_test -c "CREATE EXTENSION IF NOT EXISTS vector;"
+        run: psql postgresql://postgres:postgres@localhost:5432/licitacheck_test -c "CREATE EXTENSION IF NOT EXISTS vector;"
 
       - name: Push Prisma schema
         run: npx prisma db push --skip-generate
@@ -71,6 +70,15 @@ jobs:
         run: npm run build
         env:
           NEXT_BUILD_IGNORE_TYPE_ERRORS: "true"
+
+      - name: Start app
+        run: npx next start -p 3000 &
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/licitacheck_test
+          ASAAS_ENV: production
+
+      - name: Wait for app
+        run: npx wait-on http://localhost:3000 --timeout 60000
 
       - name: Run E2E tests
         run: npx playwright test
