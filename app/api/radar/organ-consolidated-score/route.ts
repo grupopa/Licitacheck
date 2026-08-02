@@ -15,7 +15,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { requireFastCurrentUserForApi } from "@/server/auth/session";
 import { calculateOrganConsolidatedScore, resolveCityCodeByName } from "@/server/services/radar/organ-consolidated-score-service";
 

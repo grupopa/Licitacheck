@@ -5,7 +5,7 @@ import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
 import { formatCurrencyBRL, formatDate } from "@/lib/format";
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { AppError } from "@/server/errors/app-error";
 
 type ProposalData = {

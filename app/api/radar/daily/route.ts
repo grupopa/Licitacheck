@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { assertCronAuthorized, getCronHealthSnapshot } from "@/server/security/cron-auth";
-import { logger } from "@/server/logging/logger";
+import { assertCronAuthorized, getCronHealthSnapshot } from "@/server/infra/security/cron-auth";
+import { logger } from "@/server/infra/logging/logger";
 import { dispatchOpportunityEmails } from "@/server/services/radar/radar-opportunity-email-service";
 
 export const dynamic = "force-dynamic";

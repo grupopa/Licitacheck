@@ -1,10 +1,10 @@
 import { normalizeCnpj } from "@/lib/cnpj";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { AppError } from "@/server/errors/app-error";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import type { OperationalCapacity, UserCommercialProfile } from "@/server/services/business-intelligence/types";
 import { generateProfileEmbedding } from "@/server/services/embeddings/profile-embedding-pipeline";
-import { fetchJson, isHttpProviderError } from "@/server/providers/shared/http-client";
+import { fetchJson, isHttpProviderError } from "@/server/infra/providers/shared/http-client";
 
 const businessProfileLogger = logger.child({
   scope: "user-business-profile-service"

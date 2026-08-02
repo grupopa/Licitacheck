@@ -5,7 +5,7 @@ import { Download, Printer } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatCurrency, buildRadarOpportunityCardPresentation } from "./radar-utils";
 import type { RadarOpportunity } from "./radar-types";
-import type { OpportunityScoreUserProfile } from "@/src/lib/opportunities/scoring";
+import type { OpportunityScoreUserProfile } from "@/server/core/scoring";
 
 type RadarPdfExportProps = {
   items: RadarOpportunity[];

@@ -3,7 +3,7 @@
  * Responsável por avaliar viabilidade econômica, precificação e mercado
  */
 
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import type { AnalysisAgent, AnalysisAgentInput, AnalysisAgentResult } from "./agent-interface";
 
 type PricingInfo = {

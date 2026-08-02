@@ -1,14 +1,14 @@
 import { formatCnpj, maskCnpj, normalizeCnpj } from "@/lib/cnpj";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import type {
   CompanyProfileResult,
   ProcurementProviderRegistry
-} from "@/server/providers/interfaces/procurement-providers";
-import { getMockProviderRecord } from "@/server/providers/mock/shared";
+} from "@/server/infra/providers/interfaces/procurement-providers";
+import { getMockProviderRecord } from "@/server/infra/providers/mock/shared";
 import {
   createProcurementProviderRegistry,
   type ProcurementProviderFactoryInput
-} from "@/server/providers/provider-registry";
+} from "@/server/infra/providers/provider-registry";
 
 export class CompanyCheckService {
   private providers: ProcurementProviderRegistry;

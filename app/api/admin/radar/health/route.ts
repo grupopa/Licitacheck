@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 
 import { requireFastCurrentUserForApi } from "@/server/auth/session";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import {
   getRadarOpportunityIndexStatus,
   isRadarIndexSyncInFlight

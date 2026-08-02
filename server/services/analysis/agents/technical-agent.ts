@@ -3,7 +3,7 @@
  * Responsável por avaliar aspectos técnicos, especificações e viabilidade operacional
  */
 
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import type { AnalysisAgent, AnalysisAgentInput, AnalysisAgentResult } from "./agent-interface";
 
 export class TechnicalAgent implements AnalysisAgent {

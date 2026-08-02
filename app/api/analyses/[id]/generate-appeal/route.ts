@@ -15,7 +15,7 @@ import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 
 import { requireCurrentUserForApi } from "@/server/auth/session";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { handleApiRouteError } from "@/server/http/api-response";
 import { AppError } from "@/server/errors/app-error";
 import { fileStorage } from "@/server/services/storage/file-storage";
@@ -26,10 +26,10 @@ import {
   resolveAiAuditErrorCode,
   resolveAiAuditStatusFromError,
 } from "@/server/services/ai/ai-access-governance-service";
-import { assertAiWriteAllowed, resolveRequestIpAddress } from "@/server/security/ai-throttle";
-import { analyzeRecurso, isEnabled as aiLabEnabled, resolveAiLabApiKey } from "@/server/integrations/ai-lab";
-import { aiLabConfig } from "@/server/integrations/ai-lab/config";
-import { logger } from "@/server/logging/logger";
+import { assertAiWriteAllowed, resolveRequestIpAddress } from "@/server/infra/security/ai-throttle";
+import { analyzeRecurso, isEnabled as aiLabEnabled, resolveAiLabApiKey } from "@/server/infra/clients/ai-lab";
+import { aiLabConfig } from "@/server/infra/clients/ai-lab/config";
+import { logger } from "@/server/infra/logging/logger";
 
 type Params = {
   params: Promise<{ id: string }>;

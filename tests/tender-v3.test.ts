@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const operationLoggerWarnMock = vi.fn();
 const operationLoggerInfoMock = vi.fn();
 
-vi.mock("@/server/logging/logger", () => ({
+vi.mock("@/server/infra/logging/logger", () => ({
   logger: {
     child: () => ({
       warn: operationLoggerWarnMock,
@@ -20,7 +20,7 @@ describe("tender-v3", () => {
   });
 
   it("monta um relatório profissional com blocos executivos, técnicos e alertas de qualidade", async () => {
-    const { buildTenderV3ProfessionalReport } = await import("@/server/integrations/ai-lab/operations/tender-v3");
+    const { buildTenderV3ProfessionalReport } = await import("@/server/infra/clients/ai-lab/operations/tender-v3");
 
     const report = buildTenderV3ProfessionalReport({
       documentName: "edital.pdf",
@@ -59,7 +59,7 @@ describe("tender-v3", () => {
   });
 
   it("detecta quando o relatório não tem as seções mínimas esperadas", async () => {
-    const { validateTenderV3ProfessionalReport } = await import("@/server/integrations/ai-lab/operations/tender-v3");
+    const { validateTenderV3ProfessionalReport } = await import("@/server/infra/clients/ai-lab/operations/tender-v3");
 
     const validation = validateTenderV3ProfessionalReport({
       conclusao_executiva: {

@@ -13,8 +13,8 @@ import {
   normalizePncpItemToRadarItem,
   upsertPncpRadarOpportunityItems
 } from "@/server/services/radar/opportunity-item-normalization";
-import { prisma } from "@/server/db";
-import { logger } from "@/server/logging/logger";
+import { prisma } from "@/server/infra/database/db";
+import { logger } from "@/server/infra/logging/logger";
 
 const routeLogger = logger.child({ scope: "price-intelligence-route" });
 

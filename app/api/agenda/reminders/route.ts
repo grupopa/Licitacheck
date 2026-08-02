@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { dispatchAgendaReminders } from "@/server/services/agenda/opportunity-agenda-reminder-service";
-import { assertCronAuthorized, getCronHealthSnapshot } from "@/server/security/cron-auth";
-import { logger } from "@/server/logging/logger";
+import { assertCronAuthorized, getCronHealthSnapshot } from "@/server/infra/security/cron-auth";
+import { logger } from "@/server/infra/logging/logger";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;

@@ -29,11 +29,13 @@ import type {
   OpportunityQuickScore,
   OpportunityRecommendationLabel,
   OpportunityScoreUserProfile
-} from "@/src/lib/opportunities/scoring";
+} from "@/server/core/scoring";
 import {
   buildOpportunityCardScorePresentation,
-  buildOpportunityQuickScore
-} from "@/src/lib/opportunities/scoring";
+} from "@/server/core/scoring/scoring-presenter";
+import {
+  buildOpportunityQuickScore,
+} from "@/server/core/scoring/scoring-engine";
 import { normalizeOpportunityObject as normalizeOpportunityObjectData } from "@/lib/opportunity-object";
 
 // ── Validação / normalização ──
@@ -1071,8 +1073,12 @@ function buildDeadlinePresentation(item: RadarOpportunity) {
     };
   }
 
-  const diffMs = date.getTime() - Date.now();
-  const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+  // Usar comparação por data calendário (ignorar horas)
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const deadlineStart = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const diffMs = deadlineStart.getTime() - todayStart.getTime();
+  const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
   const exactLabel = new Intl.DateTimeFormat("pt-BR", {
     day: "2-digit",
     month: "2-digit",
@@ -1371,11 +1377,15 @@ export function matchQuickPreset(
   if (preset === "without_value") return item.estimatedValue == null || item.estimatedValue <= 0;
 
   const now = Date.now();
-  const activeWindowTimestamp = getOptionalTimestamp(item.closingAt) ?? getOptionalTimestamp(item.openingAt);
-  if (activeWindowTimestamp == null) return false;
-  const diffMs = activeWindowTimestamp - now;
-  if (preset === "open") return diffMs >= 0;
-  if (preset === "critical") return diffMs >= 0 && diffMs <= 1000 * 60 * 60 * 48;
+  const closingTimestamp = getOptionalTimestamp(item.closingAt);
+  if (preset === "open") {
+    if (closingTimestamp == null) return true;
+    return closingTimestamp >= now;
+  }
+  if (preset === "critical") {
+    if (closingTimestamp == null) return false;
+    return closingTimestamp >= now && closingTimestamp - now <= 1000 * 60 * 60 * 48;
+  }
   return true;
 }
 

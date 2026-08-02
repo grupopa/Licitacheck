@@ -10,7 +10,7 @@ import { z } from "zod";
 import { requireAgentAuth } from "@/server/agent/agent-auth";
 import { serverEnv } from "@/server/config/env";
 import { handleApiRouteError } from "@/server/http/api-response";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 const captchaLogger = logger.child({ scope: "break-captcha" });
 

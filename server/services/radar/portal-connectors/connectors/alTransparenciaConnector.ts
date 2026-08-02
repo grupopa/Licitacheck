@@ -18,7 +18,7 @@ import type {
 } from "../types";
 import { tenderConfig } from "../config";
 import { createConnectorLogger } from "../logger";
-import { normalizeDateBR, buildTenderFingerprint } from "../normalizer";
+import { normalizeDateBR, normalizeCurrencyBR, buildTenderFingerprint } from "../normalizer";
 import { classifyTenderRelevance } from "../relevanceClassifier";
 
 const log = createConnectorLogger("al");
@@ -220,6 +220,7 @@ export class AlTransparenciaConnector implements TenderSourceConnector {
       numero: numero || undefined,
       objeto,
       dataAbertura: normalizedDate,
+      valorEstimado: normalizeCurrencyBR(String(item.valor_global || "")) || undefined,
       detectedKeywords: classification.matchedKeywords,
       relevanceScore: classification.score,
       fingerprint

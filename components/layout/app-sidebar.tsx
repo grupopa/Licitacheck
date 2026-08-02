@@ -248,7 +248,7 @@ export const AppSidebar = memo(function AppSidebar({
         </SidebarGroup>
 
         {!desktopCollapsed && (
-          <div className="mx-4 mb-5 h-px bg-gradient-to-r from-transparent via-border to-transparent" />
+          <div className="mx-4 mb-5 h-px bg-neutral-200" />
         )}
 
         <SidebarGroup

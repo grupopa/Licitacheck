@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { requireAdminPermissionForApi } from "@/server/admin/admin-permission-service";
 import { handleApiRouteError } from "@/server/http/api-response";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 
 const bulkSchema = z.object({
   ids: z.array(z.string().min(1)).min(1).max(200),

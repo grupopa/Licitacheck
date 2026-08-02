@@ -19,6 +19,7 @@ export type RadarSearchInput = {
   codigoUnidadeAdministrativa?: string;
   idUsuario?: number;
   somenteAbertas?: boolean;
+  closingSoon?: boolean;
   daysBack: number;
   page: number;
   pageSize: number;
@@ -356,7 +357,8 @@ export type RadarSearchSource =
   | "pncp-hybrid"
   | "pncp-search-live"
   | "pncp-stale-cache"
-  | "alerta-licitacao-hybrid";
+  | "index-empty"
+  | "index-not-ready";
 
 export type RadarSearchDiagnostics = {
   source: RadarSearchSource;

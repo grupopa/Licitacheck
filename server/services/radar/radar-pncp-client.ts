@@ -14,18 +14,21 @@ import {
   fetchJson,
   isHttpProviderError,
   type HttpProviderError
-} from "@/server/providers/shared/http-client";
-import { logger } from "@/server/logging/logger";
+} from "@/server/infra/providers/shared/http-client";
+import { logger } from "@/server/infra/logging/logger";
 import { normalizeSearchText } from "@/lib/text";
 
 const pncpLogger = logger.child({ scope: "radar-pncp-client" });
 
 export function getRadarRateLimitBackoffMs(error: HttpProviderError, attempt: number) {
+  // Priority: Retry-After header > exponential backoff
   const retryAfterMs = error.retryAfterMs ?? 0;
   const exponentialBackoffMs = radarRateLimitBackoffMs * 2 ** Math.max(0, attempt - 1);
+  // Add jitter to prevent thundering herd
+  const jitter = Math.random() * 1000;
   return Math.min(
     radarRateLimitBackoffMaxMs,
-    Math.max(retryAfterMs, exponentialBackoffMs)
+    Math.max(retryAfterMs + jitter, exponentialBackoffMs)
   );
 }
 
@@ -271,3 +274,56 @@ export function buildPncpSearchItemUrl(value: string | null | undefined) {
 
   return null;
 }
+
+
+/**
+ * Fetch items for a specific PNCP purchase (CATMAT/CATSER items).
+ * Endpoint: /api/pncp/v1/orgaos/{cnpj}/compras/{ano}/{sequencial}/itens
+ */
+export async function fetchPncpItemDetails(
+  cnpj: string,
+  ano: number | string,
+  sequencial: number | string
+): Promise<Array<{
+  numeroItem: number;
+  descricao: string;
+  quantidade: number;
+  unidadeMedida: string;
+  valorUnitarioEstimado: number;
+  valorTotal: number;
+  catmat?: string;
+  catser?: string;
+}>> {
+  const url = `https://pncp.gov.br/api/pncp/v1/orgaos/${cnpj}/compras/${ano}/${sequencial}/itens`;
+  try {
+    const items = await fetchJson<Array<{
+      numeroItem: number;
+      descricao: string;
+      quantidade: number;
+      unidadeMedida: string;
+      valorUnitarioEstimado: number;
+      valorTotal: number;
+      codigoMaterialServico?: string;
+    }>>(url, {
+      provider: "pncp-items",
+      timeoutMs: 10_000,
+      headers: {
+        "User-Agent": "LicitaCheck/2.0 (radar-items)",
+        "Accept": "application/json"
+      }
+    });
+    return (items ?? []).map((item) => ({
+      numeroItem: item.numeroItem,
+      descricao: item.descricao,
+      quantidade: item.quantidade,
+      unidadeMedida: item.unidadeMedida,
+      valorUnitarioEstimado: item.valorUnitarioEstimado,
+      valorTotal: item.valorTotal,
+      catmat: item.codigoMaterialServico || undefined,
+    }));
+  } catch (error) {
+    pncpLogger.warn("Failed to fetch PNCP item details", { cnpj, ano, sequencial, error: String(error) });
+    return [];
+  }
+}
+

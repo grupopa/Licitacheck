@@ -3,7 +3,7 @@
  * Responsável por ponderar contribuições e gerar decisão estratégica
  */
 
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import type {
   AnalysisAgentResult,
   DecisionJudgeInput,

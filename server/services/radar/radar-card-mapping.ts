@@ -12,7 +12,7 @@ import { normalizeOpportunityObject } from "@/lib/opportunity-object";
 import {
   resolvePublicBiddingIdentity,
   type PublicBiddingIdentity
-} from "@/src/lib/bidding/resolve-public-bidding-identity";
+} from "@/server/domain/bidding/resolve-bidding-identity";
 import {
   normalizeSearchText
 } from "@/server/services/radar/opportunity-normalization";

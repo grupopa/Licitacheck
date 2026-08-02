@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 
 import { connectToWhatsApp, sendMonitoringAlert, isWaConnected } from '../baileys-service';
-import { prisma } from '@/server/db';
+import { prisma } from '@/server/infra/database/db';
 
 const POLL_INTERVAL_MS = 5000; // Checa o banco a cada 5 segundos
 

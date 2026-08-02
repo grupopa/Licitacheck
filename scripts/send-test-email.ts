@@ -1,6 +1,6 @@
 import { serverEnv } from "@/server/config/env";
 import { AppError } from "@/server/errors/app-error";
-import { sendEmail } from "@/server/notifications/email/email-service";
+import { sendEmail } from "@/server/infra/notifications/email/email-service";
 
 const subject = "Teste de envio Licitacheck";
 

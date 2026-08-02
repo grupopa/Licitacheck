@@ -7,8 +7,8 @@
  * ApiKey ao schema.prisma
  */
 
-import { prisma as prismaClient } from "@/server/db";
-import { logger } from "@/server/logging/logger";
+import { prisma as prismaClient } from "@/server/infra/database/db";
+import { logger } from "@/server/infra/logging/logger";
 import { randomBytes } from "crypto";
 
 const apiKeyLogger = logger.child({ scope: "api-keys" });

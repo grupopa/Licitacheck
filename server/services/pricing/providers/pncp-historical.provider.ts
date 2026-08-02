@@ -1,4 +1,4 @@
-import { RealOpportunityIntelligenceProvider } from "@/server/providers/real/real-opportunity-intelligence-provider";
+import { RealOpportunityIntelligenceProvider } from "@/server/infra/providers/real/real-opportunity-intelligence-provider";
 import type {
   PricingProvider,
   PricingProviderSearchInput,

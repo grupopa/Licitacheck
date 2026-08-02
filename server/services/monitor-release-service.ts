@@ -24,7 +24,7 @@
 
 import { createLruCache, type LruCache } from "@/server/lib/lru-cache";
 import { serverEnv } from "@/server/config/env";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 export interface MonitorReleaseFile {
   url: string;

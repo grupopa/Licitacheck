@@ -98,7 +98,7 @@ export const proposalProfileSchema = z.object({
   cnpj: z.string().trim().min(14, "Informe um CNPJ válido.").max(18),
   address: z.string().trim().min(5, "Informe o endereço.").max(320),
   phone: z.string().trim().min(6, "Informe o telefone.").max(40),
-  email: z.string().trim().email("Informe um e-mail válido.").max(160),
+  email: z.string().trim().email("Informe um e-mail válido.").max(180),
   responsibleName: z.string().trim().min(2, "Informe o responsável.").max(140),
   stateRegistration: proposalShortField,
   responsibleCpf: proposalShortField,
@@ -218,11 +218,11 @@ export const loginSchema = z.object({
 });
 
 export const forgotPasswordSchema = z.object({
-  email: z.string().trim().email("Informe um e-mail valido.")
+  email: z.string().trim().email("Informe um e-mail válido.")
 });
 
 export const resetPasswordSchema = z.object({
-  token: z.string().trim().min(32, "Token de recuperacao invalido."),
+  token: z.string().trim().min(32, "Token de recuperacao inválido."),
   password: z
     .string()
     .min(8, PASSWORD_POLICY_HINT)
@@ -786,6 +786,7 @@ export const radarSearchSchema = z.object({
   catalogDescription: z.string().trim().max(600).optional(),
   catalogTerms: z.array(z.string().trim().min(2).max(120)).max(20).optional(),
   somenteAbertas: z.boolean().default(false),
+  closingSoon: z.boolean().default(false),
   daysBack: z.coerce.number().int().min(1).max(365).default(45),
   page: z.coerce.number().int().min(1).max(100).default(1),
   pageSize: z.coerce.number().int().min(6).max(60).default(12)

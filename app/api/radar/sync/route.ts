@@ -4,7 +4,7 @@ import {
   getRadarOpportunityIndexStatus,
   syncRadarOpportunityIndex
 } from "@/server/services/radar/radar-opportunity-service";
-import { assertCronAuthorized } from "@/server/security/cron-auth";
+import { assertCronAuthorized } from "@/server/infra/security/cron-auth";
 import { requireFastCurrentUserForApi } from "@/server/auth/session";
 
 export const dynamic = "force-dynamic";

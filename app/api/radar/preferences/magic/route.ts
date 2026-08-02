@@ -4,7 +4,7 @@ import { z } from "zod";
 import { isValidCnpj, normalizeCnpj } from "@/lib/cnpj";
 import { getPlanLinkedCnpjLimit } from "@/lib/constants";
 import { requireCurrentUserForApi } from "@/server/auth/session";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { AppError } from "@/server/errors/app-error";
 import { handleApiRouteError } from "@/server/http/api-response";
 import { syncUserBusinessProfile } from "@/server/services/account/user-business-profile-service";

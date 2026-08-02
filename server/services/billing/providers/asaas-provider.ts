@@ -17,9 +17,9 @@ import {
 } from "@/server/billing/plan-catalog";
 import { changeUserPlan } from "@/server/billing/plan-service";
 import { serverEnv } from "@/server/config/env";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { AppError } from "@/server/errors/app-error";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import type {
   BillingProvider,
   CreateCheckoutInput,

@@ -11,9 +11,9 @@
  * - Sanções (CEIS/CNEP) via integração externa
  */
 
-import { prisma } from '@/server/db';
-import { logger } from '@/server/logging/logger';
-import { searchRadarContracts } from '@/server/integrations/ai-lab';
+import { prisma } from '@/server/infra/database/db';
+import { logger } from '@/server/infra/logging/logger';
+import { searchRadarContracts } from '@/server/infra/clients/ai-lab';
 
 // ─── Interfaces ───────────────────────────────────────────────────────────────
 

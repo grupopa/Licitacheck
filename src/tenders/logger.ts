@@ -5,7 +5,7 @@
  * tender monitoring operations.
  */
 
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 export const tenderLogger = logger.child({ scope: "tenders" });
 

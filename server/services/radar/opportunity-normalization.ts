@@ -280,3 +280,33 @@ function parseOpportunityDate(value: Date | string | null | undefined) {
   const date = value instanceof Date ? value : new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
 }
+
+
+/**
+ * Build broad search text: object + agency + city + process
+ * Used for free-text search where finding by agency/city name is useful
+ */
+export function buildSearchText(
+  objetoCompra: string | null,
+  agency: string | null,
+  city: string | null,
+  externalProcessNumber: string | null
+): string {
+  return normalizeSearchText(
+    [objetoCompra, agency, city, externalProcessNumber].filter(Boolean).join(' ')
+  ) ?? '';
+}
+
+/**
+ * Build narrow search text: object + process only
+ * Used for criteria matching where false positives from agency names are undesirable
+ */
+export function buildObjectText(
+  objetoCompra: string | null,
+  externalProcessNumber: string | null
+): string {
+  return normalizeSearchText(
+    [objetoCompra, externalProcessNumber].filter(Boolean).join(' ')
+  ) ?? '';
+}
+

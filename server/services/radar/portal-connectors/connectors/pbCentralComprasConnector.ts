@@ -171,6 +171,7 @@ export class PbCentralComprasConnector implements TenderSourceConnector {
       objeto,
       dataAbertura,
       dataPublicacao,
+      valorEstimado: typeof item.valorEstimado === 'number' ? item.valorEstimado : undefined,
       detectedKeywords: classification.matchedKeywords,
       relevanceScore: classification.score,
       fingerprint

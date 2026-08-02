@@ -1,12 +1,13 @@
 # Supercronic config for LicitaCheck scheduled jobs
 # Schedule: UTC times
 
-# Radar full sync por UF (3x/semana: seg/qua/sex 06h BRT = 09:00 UTC)
-# Janela: ultimos 30 dias, pre-cacheia via /api/cron/precarga-pncp
-0 9 * * 1,3,5 curl -s -X POST -H "X-Cron-Secret: ${CRON_SECRET}" http://localhost:3000/api/cron/precarga-pncp
+# Radar incremental sync - daily at 18h BRT (21:00 UTC)
+# Uses syncRadarSources orchestrator (multi-source: PNCP + portais + Licitanet + DOU)
+0 21 * * * curl -s -X POST -H "Content-Type: application/json" -H "X-Cron-Secret: ${CRON_SECRET}" -d '{"reason":"daily-incremental","incremental":true}' http://localhost:3000/api/cron/radar-sync
 
-# Radar incremental sync (todo dia 18h BRT = 21:00 UTC) - atualiza publicacoes recentes
-0 21 * * * curl -s -X POST -H "Content-Type: application/json" -H "X-Cron-Secret: ${CRON_SECRET}" -d '{"reason":"daily-incremental","maxPages":50}' http://localhost:3000/api/cron/radar-sync
+# Radar full sync - weekly Mon/Wed/Fri at 06h BRT (09:00 UTC)
+# Full sync via orchestrator (maxPages from env, defaults handled internally)
+0 9 * * 1,3,5 curl -s -X POST -H "Content-Type: application/json" -H "X-Cron-Secret: ${CRON_SECRET}" -d '{"reason":"weekly-full","force":true}' http://localhost:3000/api/cron/radar-sync
 
 # Daily digest - 07:00 BRT (10:00 UTC)
 0 10 * * * curl -s -X POST -H "X-Cron-Secret: ${CRON_SECRET}" http://localhost:3000/api/cron/daily-digest

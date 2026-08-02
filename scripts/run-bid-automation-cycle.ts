@@ -1,4 +1,4 @@
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { dispatchOpportunityBidAutomation } from "@/server/services/opportunity/opportunity-bid-automation-service";
 
 function parseIntegerArg(prefix: string) {

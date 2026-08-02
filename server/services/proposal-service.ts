@@ -5,10 +5,10 @@ import { formatCurrencyBRL, formatDate } from "@/lib/format";
 import {
   formatPublicBiddingDisplay,
   resolvePublicBiddingIdentityFromAnalysis
-} from "@/src/lib/bidding/resolve-public-bidding-identity";
-import { prisma } from "@/server/db";
+} from "@/server/domain/bidding/resolve-bidding-identity";
+import { prisma } from "@/server/infra/database/db";
 import { AppError } from "@/server/errors/app-error";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { resolveBusinessProfileSnapshotByCnpj } from "@/server/services/account/user-business-profile-service";
 import { isValidProposalItem } from "@/server/services/proposal-item-validation";
 

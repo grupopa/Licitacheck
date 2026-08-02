@@ -219,7 +219,7 @@ export function RadarStatsBar({
         "bg-blue-50",
         <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-blue-100">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-blue-500 to-blue-400 transition-all duration-700"
+            className="h-full rounded-full bg-primary transition-all duration-700"
             style={{ width: `${Math.min(100, (stats.openCount / Math.max(stats.totalItems, 1)) * 100)}%` }}
           />
         </div>,
@@ -287,7 +287,7 @@ export function RadarStatsBar({
               className={cn(
                 "h-2 flex-1 rounded-full transition-all duration-500",
                 i < Math.round(confidencePercent / 10)
-                  ? "bg-gradient-to-r from-blue-500 to-blue-400"
+                  ? "bg-primary"
                   : "bg-blue-100"
               )}
             />

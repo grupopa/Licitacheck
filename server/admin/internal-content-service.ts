@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 
 export type InternalContentPayload = {
   onboarding: {

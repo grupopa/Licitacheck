@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => {
   };
 });
 
-vi.mock("@/server/logging/logger", () => ({
+vi.mock("@/server/infra/logging/logger", () => ({
   logger: mocks.logger
 }));
 
@@ -44,7 +44,7 @@ describe("fetchJson", () => {
     );
 
     const { fetchJson, isHttpProviderError } = await import(
-      "@/server/providers/shared/http-client"
+      "@/server/infra/providers/shared/http-client"
     );
 
     const result = fetchJson("https://pncp.gov.br/api/test", {
@@ -82,7 +82,7 @@ describe("fetchJson", () => {
     );
 
     const { fetchJson, isHttpProviderError } = await import(
-      "@/server/providers/shared/http-client"
+      "@/server/infra/providers/shared/http-client"
     );
 
     const result = fetchJson("https://brasilapi.com.br/api/cnpj/v1/27044495000107", {

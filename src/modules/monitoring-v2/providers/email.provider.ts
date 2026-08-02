@@ -1,7 +1,7 @@
 import type { MonitoringProvider } from "@/src/modules/monitoring-v2/providers/base.provider";
 import { fetchImapMessages, type ImapConnectionConfig } from "@/src/modules/monitoring-v2/email/imap-client";
 import { parseEmailsToUnifiedEvents } from "@/src/modules/monitoring-v2/email/email-parser";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 const emailProviderLogger = logger.child({
   scope: "monitoring-v2-email-provider"

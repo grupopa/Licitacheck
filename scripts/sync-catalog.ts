@@ -4,7 +4,7 @@
  */
 
 import { Prisma } from "@prisma/client";
-import { prisma } from "../server/db";
+import { prisma } from "../server/infra/database/db";
 
 const COMPRAS_API_URL = "https://dadosabertos.compras.gov.br";
 const TIMEOUT_MS = 15_000;

@@ -1,5 +1,5 @@
 import { normalizeSearchText } from "@/lib/text";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { isValidProposalItem } from "@/server/services/proposal-item-validation";
 import type { ParsedField, ParsedItem } from "@/server/services/parser/types";
 import type { TextDocumentStructure } from "@/server/services/parser/types";

@@ -3,7 +3,7 @@
  * Responsável por coordenar a execução dos 5 agentes e gerenciar o fluxo de trabalho
  */
 
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import type { AnalysisAgent, AnalysisAgentInput, AnalysisAgentResult } from "./agent-interface";
 import { DecisionJudge } from "./decision-judge";
 import { RequirementAgent } from "./requirement-agent";

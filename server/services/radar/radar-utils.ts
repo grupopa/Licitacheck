@@ -33,7 +33,18 @@ export function withTimeout<T>(promise: Promise<T>, ms: number, label?: string):
 export function parsePncpDateTime(value: string | null | undefined): Date | null {
   if (!value) return null;
   const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? null : d;
+  if (Number.isNaN(d.getTime())) return null;
+  // PNCP usa horário de Brasília (UTC-3). Se a string não tem timezone,
+  // JavaScript interpreta como horário local do servidor. Ajustamos para BRT.
+  const hasTimezone = /[Zz]|[+-]\d{2}:?\d{2}$/.test(value.trim());
+  if (!hasTimezone) {
+    // Ajustar de horário do servidor para BRT (UTC-3)
+    const serverOffset = d.getTimezoneOffset(); // em minutos, negativo para leste
+    const brtOffset = 180; // UTC-3 = +180 minutos
+    const diff = serverOffset + brtOffset; // diferença entre servidor e BRT
+    d.setTime(d.getTime() + diff * 60 * 1000);
+  }
+  return d;
 }
 
 export function sanitizeShortText(value: string | null | undefined, maxLen = 300): string | null {

@@ -14,7 +14,7 @@
 # =============================================================================
 
 APP_URL="https://app.licitacheck.com.br"
-CRON_SECRET="fqDTr2XjktqDlmaVFkvNoF+EJgJjEAB2hgCSPIVQpos="
+CRON_SECRET="${CRON_SECRET:?CRON_SECRET não definido — defina no .env}"
 
 echo ""
 echo "======================================================"

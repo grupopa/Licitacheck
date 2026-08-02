@@ -4,8 +4,6 @@ import { headers } from "next/headers";
 
 import "@/app/globals.css";
 import { AppShell } from "@/components/layout/app-shell";
-import { ServiceWorkerRegister } from "@/components/layout/service-worker-register";
-import { PWAInstallPrompt, ServiceWorkerUpdatePrompt } from "@/components/pwa/pwa-install-prompt";
 import { PostHogProvider } from "@/components/providers/posthog-provider";
 import { CookieConsentBanner } from "@/components/public/cookie-consent-banner";
 import { WhatsAppFloatingButton } from "@/components/public/whatsapp-floating-button";
@@ -66,7 +64,7 @@ export const metadata: Metadata = {
     ],
     apple: { url: "/apple-icon.png", sizes: "180x180", type: "image/png" }
   },
-  manifest: "/manifest.json",
+
   appleWebApp: {
     capable: true,
     title: APP_NAME,
@@ -115,9 +113,6 @@ export default async function RootLayout({
       <body className={`${inter.variable} ${sora.variable} bg-neutral-50 text-neutral-900 antialiased`}>
           <PostHogProvider nonce={nonce}>
             <AppShell>{children}</AppShell>
-            <ServiceWorkerRegister />
-            <PWAInstallPrompt />
-            <ServiceWorkerUpdatePrompt />
             <CookieConsentBanner />
             <WhatsAppFloatingButton />
             <Toaster richColors position="bottom-right" />

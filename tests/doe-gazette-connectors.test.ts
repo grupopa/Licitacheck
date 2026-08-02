@@ -19,7 +19,7 @@ vi.mock(
   },
 );
 
-vi.mock("@/server/db", () => ({
+vi.mock("@/server/infra/database/db", () => ({
   prisma: {
     officialGazettePublication: {
       upsert: upsertMock,

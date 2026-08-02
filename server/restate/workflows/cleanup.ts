@@ -1,7 +1,7 @@
 import * as restate from "@restatedev/restate-sdk";
 
-import { prisma } from "@/server/db";
-import { logger } from "@/server/logging/logger";
+import { prisma } from "@/server/infra/database/db";
+import { logger } from "@/server/infra/logging/logger";
 import { cleanupExpiredRejectedOpportunities } from "@/server/services/analysis-service";
 import { cleanupExpiredPrivacyRecords } from "@/server/services/privacy/privacy-service";
 

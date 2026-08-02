@@ -20,11 +20,11 @@ import {
 } from "@/server/auth/session";
 import { serverEnv } from "@/server/config/env";
 import { AppError } from "@/server/errors/app-error";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import {
   clearRegistrationThrottle,
   recordFailedRegistrationAttempt
-} from "@/server/security/auth-throttle";
+} from "@/server/infra/security/auth-throttle";
 
 type Params = {
   params: Promise<{

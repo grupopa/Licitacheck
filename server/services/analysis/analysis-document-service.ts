@@ -6,9 +6,9 @@ import type {
 } from "@prisma/client";
 import { normalizeSearchText } from "@/lib/text";
 import { serverEnv } from "@/server/config/env";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { AppError } from "@/server/errors/app-error";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { classifyDocument } from "@/server/services/classification/document-classifier";
 import { upsertDocumentChunks } from "@/server/services/chat/document-chunk-service";
 import {

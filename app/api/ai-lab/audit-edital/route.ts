@@ -12,7 +12,7 @@ import {
   isEnabled,
   resolveAiLabApiKey,
   type AuditEditalInput
-} from "@/server/integrations/ai-lab";
+} from "@/server/infra/clients/ai-lab";
 
 const auditEditalBodySchema = z.object({
   texto: z.string().min(100, "Texto do edital muito curto.")

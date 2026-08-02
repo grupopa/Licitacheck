@@ -13,7 +13,7 @@ set -e
 
 # Configuração
 CRONJOB_API_KEY="${CRONJOB_API_KEY:?CRONJOB_API_KEY não definida}"
-CRON_SECRET="${CRON_SECRET:-2264d6205055d6034d5a804d68bc37bb4dcfefb7a26707969dcbd0c3d7baf92a}"
+CRON_SECRET="${CRON_SECRET:?CRON_SECRET não definido — defina no .env}"
 APP_URL="https://app.licitacheck.com.br"
 API_BASE="https://api.cron-job.org"
 

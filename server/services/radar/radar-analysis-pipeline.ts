@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { Prisma } from "@prisma/client";
 
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import {
   extractRadarAnalysisDocumentBundle,
   extractRadarAnalysisRunId,
@@ -17,7 +17,7 @@ import {
 } from "@/lib/radar-analysis";
 import { parseAnalysisSnapshot } from "@/lib/analysis-snapshot";
 import { AppError } from "@/server/errors/app-error";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import {
   escapeSqlLikePattern,
   parsePncpDateTime
@@ -53,12 +53,14 @@ import {
   buildPreliminaryOpportunityDecision
 } from "@/server/services/radar/radar-card-mapping";
 import { saveNormalizedOpportunityItems } from "@/server/services/radar/opportunity-item-normalization";
-import {
-  createAnalysis,
-  ingestDocumentFromBuffer,
-  refreshAnalysisSnapshot,
-  rerunAnalysis
-} from "@/server/services/analysis-service";
+import type {
+  AnalysisPort,
+  CreateAnalysisInput,
+  IngestDocumentInput,
+  RefreshSnapshotInput,
+  RerunAnalysisInput,
+} from "@/server/domain/radar/analysis-port";
+import { createAnalysisAdapter } from "@/server/infra/analysis/analysis-adapter";
 import {
   choosePrimaryPncpAttachment,
   persistPncpAttachments,
@@ -68,6 +70,20 @@ import {
   type PncpPersistedAttachment
 } from "@/server/services/radar/pncp-attachments-store";
 import { createUserNotification } from "@/server/services/notifications/user-notification-service";
+
+// ─── AnalysisPort (dependency injection) ──────────────────────────────────────
+let analysisPort: AnalysisPort | null = null;
+
+export function setAnalysisPort(port: AnalysisPort): void {
+  analysisPort = port;
+}
+
+function getAnalysisPort(): AnalysisPort {
+  if (!analysisPort) {
+    analysisPort = createAnalysisAdapter();
+  }
+  return analysisPort;
+}
 import type {
   PncpFileReference,
   PncpPurchaseDetail,
@@ -315,7 +331,9 @@ async function primeRadarOpportunityInBackground(input: {
     });
 
     if (!aiLabFastPathSucceeded) {
-      await refreshAnalysisSnapshot(input.userId, input.analysisId, {
+      await getAnalysisPort().refreshSnapshot({
+        userId: input.userId,
+        analysisId: input.analysisId,
         aiMode: "DEFAULT",
         requireAiInsight: false
       });
@@ -482,7 +500,8 @@ export async function importRadarOpportunity(input: {
     existingAttachmentCollection,
     initialItems
   );
-  const analysis = await createAnalysis(input.userId, {
+  const analysis = await getAnalysisPort().createAnalysis({
+    userId: input.userId,
     kind: "OPPORTUNITY_SCOUT",
     caseName,
     agency,
@@ -1049,7 +1068,7 @@ async function startRadarOpportunityAnalysisUnchecked(input: {
     const rerunTimeoutPromise = new Promise<never>((_, reject) => {
       setTimeout(() => reject(new Error("Radar reanalysis timed out after 5 minutes")), rerunTimeoutMs);
     });
-    Promise.race([rerunAnalysis(input.userId, existing.id), rerunTimeoutPromise]).catch(async (error) => {
+    Promise.race([getAnalysisPort().rerunAnalysis({ userId: input.userId, analysisId: existing.id }), rerunTimeoutPromise]).catch(async (error) => {
       const reason = error instanceof Error ? error.message : String(error);
       radarLogger.error("Radar reanalysis failed after explicit start request.", {
         analysisId: existing.id,
@@ -1345,7 +1364,7 @@ async function processRadarImportDocumentsInBackground(input: {
       // Always run rerunAnalysis to create extractedRequirements and
       // editalParsedDocuments. The AI Lab professionalReport is saved
       // separately as a snapshot — both reports coexist.
-      await rerunAnalysis(input.userId, input.analysisId);
+      await getAnalysisPort().rerunAnalysis({ userId: input.userId, analysisId: input.analysisId });
     } catch (error) {
       await markRadarEnrichmentFailed(input.analysisId, "analysis_stage:failed_enrichment");
       radarLogger.error("Radar import analysis rerun failed after background document processing.", {
@@ -1358,7 +1377,9 @@ async function processRadarImportDocumentsInBackground(input: {
         // Skip AI Lab in fallback — the rerunAnalysis above already dispatched
         // a request to AI Lab that may still be processing. Calling again would
         // result in a duplicate request that returns empty {}.
-        const report = await refreshAnalysisSnapshot(input.userId, input.analysisId, {
+        const report = await getAnalysisPort().refreshSnapshot({
+          userId: input.userId,
+          analysisId: input.analysisId,
           aiMode: "DEFAULT",
           requireAiInsight: false,
           skipAiLab: true,
@@ -1492,7 +1513,7 @@ async function ingestPrimaryRadarAttachmentBeforeReturning(input: {
     processedSourceUrls.add(primaryUrl);
 
     try {
-      await rerunAnalysis(input.userId, input.analysisId);
+      await getAnalysisPort().rerunAnalysis({ userId: input.userId, analysisId: input.analysisId });
     } catch (error) {
       warnings.push("O edital principal foi salvo, mas a reanálise inicial não concluiu nesta etapa.");
       radarLogger.error("Primary radar attachment rerun failed.", {
@@ -1535,7 +1556,7 @@ async function ingestPrefetchedRadarDocument(input: {
   }
 
   try {
-    const created = await ingestDocumentFromBuffer({
+    const created = await getAnalysisPort().ingestDocument({
       userId: input.userId,
       analysisId: input.analysisId,
       bucket: inferDocumentBucket(input.document.sourceFile, input.document.fileName),
@@ -1632,7 +1653,7 @@ async function ingestRadarDownloadedFile(input: {
     }
 
     try {
-      const created = await ingestDocumentFromBuffer({
+      const created = await getAnalysisPort().ingestDocument({
         userId: input.userId,
         analysisId: input.analysisId,
         bucket: inferDocumentBucket(input.file, flattened.fileName),
@@ -1688,8 +1709,8 @@ async function triggerAiLabPncpAnalysis(input: {
   ano?: number;
   sequencialCompra?: number;
 }): Promise<boolean> {
-  const { isEnabled, resolveAiLabApiKey, analyzePncp } = await import("@/server/integrations/ai-lab");
-  const { aiLabConfig } = await import("@/server/integrations/ai-lab/config");
+  const { isEnabled, resolveAiLabApiKey, analyzePncp } = await import("@/server/infra/clients/ai-lab");
+  const { aiLabConfig } = await import("@/server/infra/clients/ai-lab/config");
 
   if (!isEnabled() || !aiLabConfig.pncpEnabled()) {
     return false;

@@ -1,6 +1,6 @@
-import { sendEmail } from "@/server/notifications/email/email-service";
+import { sendEmail } from "@/server/infra/notifications/email/email-service";
 import { serverEnv } from "@/server/config/env";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { sendAgendaWhatsAppMessage } from "@/server/services/agenda/whatsapp-sender";
 
 const SAO_PAULO_TIME_ZONE = "America/Sao_Paulo";

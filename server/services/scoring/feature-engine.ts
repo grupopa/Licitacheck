@@ -3,9 +3,9 @@
  * Calcula features utilizadas no score de oportunidade
  */
 
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { ScoringFeatures } from "./scoring-types";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 /**
  * Calcula todas as features para uma oportunidade

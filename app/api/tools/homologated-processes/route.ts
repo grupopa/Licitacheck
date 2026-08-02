@@ -5,8 +5,8 @@ import { canAccessToolSuiteFeature, normalizeAppPlanKey } from "@/lib/tool-suite
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { AppError } from "@/server/errors/app-error";
 import { handleApiRouteError } from "@/server/http/api-response";
-import { logger } from "@/server/logging/logger";
-import { fetchJson } from "@/server/providers/shared/http-client";
+import { logger } from "@/server/infra/logging/logger";
+import { fetchJson } from "@/server/infra/providers/shared/http-client";
 
 const querySchema = z.object({
   q: z.string().trim().max(220).optional().default(""),

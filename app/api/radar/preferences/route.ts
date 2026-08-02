@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { radarPreferencesSchema } from "@/lib/validators";
 import { requireCurrentUserForApi } from "@/server/auth/session";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { handleApiRouteError } from "@/server/http/api-response";
 
 function unique(values: string[]) {

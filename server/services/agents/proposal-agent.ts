@@ -1,5 +1,5 @@
-import { prisma } from "@/server/db";
-import { logger } from "@/server/logging/logger";
+import { prisma } from "@/server/infra/database/db";
+import { logger } from "@/server/infra/logging/logger";
 import { emit, createEvent } from "@/server/events";
 import type { AgentRunResult } from "./agent-interface";
 import { BaseAgent } from "./agent-interface";

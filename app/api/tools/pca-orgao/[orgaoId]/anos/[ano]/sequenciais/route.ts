@@ -4,7 +4,7 @@ import { z } from "zod";
 import { canAccessToolSuiteFeature, normalizeAppPlanKey } from "@/lib/tool-suite-access";
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { listPcaSequenciais } from "@/server/services/catalog/pca-service";
 
 const querySchema = z.object({

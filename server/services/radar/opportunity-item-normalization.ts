@@ -1,8 +1,8 @@
 import { Prisma, type OpportunityItemDataQuality, type OpportunitySource } from "@prisma/client";
 
 import { stripHtmlToText } from "@/lib/text";
-import { prisma } from "@/server/db";
-import { logger } from "@/server/logging/logger";
+import { prisma } from "@/server/infra/database/db";
+import { logger } from "@/server/infra/logging/logger";
 import { isValidProposalItem } from "@/server/services/proposal-item-validation";
 import { normalizeObjectText, normalizeSearchText } from "@/server/services/radar/opportunity-normalization";
 import type {

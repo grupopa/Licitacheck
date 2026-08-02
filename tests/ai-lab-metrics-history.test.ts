@@ -5,7 +5,7 @@ import {
   createHistoryEntry,
   getAllAiLabMetrics,
   normalizeHistoryEntries,
-} from "@/server/integrations/ai-lab/metrics";
+} from "@/server/infra/clients/ai-lab/metrics";
 
 function buildSnapshot(totalCalls: number) {
   const base = getAllAiLabMetrics();

@@ -87,7 +87,7 @@ export function NewOpportunityWizard() {
 
   return (
     <div className="space-y-6">
-      <Card className="overflow-hidden rounded-3xl border border-neutral-200 bg-white shadow-xl">
+      <Card className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm">
         <CardHeader className="space-y-4">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="max-w-3xl">

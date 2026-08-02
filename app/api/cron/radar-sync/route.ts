@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { handleApiRouteError } from "@/server/http/api-response";
-import { logger } from "@/server/logging/logger";
-import { assertCronAuthorized } from "@/server/security/cron-auth";
+import { logger } from "@/server/infra/logging/logger";
+import { assertCronAuthorized } from "@/server/infra/security/cron-auth";
 import { syncRadarSources } from "@/server/services/radar/radar-sync-orchestrator";
 
 export const dynamic = "force-dynamic";

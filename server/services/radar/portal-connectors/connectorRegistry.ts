@@ -26,6 +26,10 @@ import { amEComprasConnector } from "./connectors/amEComprasConnector";
 import { rsCelicConnector } from "./connectors/rsCelicConnector";
 import { seComprasNetConnector } from "./connectors/seComprasNetConnector";
 import { toComprasConnector } from "./connectors/toComprasConnector";
+import { comprasGovFallbackConnector } from "./connectors/comprasGovFallbackConnector";
+import { rjSigaConnector } from "./connectors/rjSigaConnector";
+import { esSiadesConnector } from "./connectors/esSiadesConnector";
+import { fiemgConnector, firjanConnector, fiergsConnector, fiemsConnector, fiebConnector, fiescConnector, sfiemtConnector, sfiecConnector, senaiCetiqtConnector, itaipuConnector, sececConnector } from "./connectors/paradigmaConnector";
 
 const log = tenderLogger.child({ module: "registry" });
 
@@ -74,20 +78,34 @@ const ALL_CONNECTORS: TenderSourceConnector[] = [
   pbCentralComprasConnector,
   amEComprasConnector,
   rsCelicConnector,
+  comprasGovFallbackConnector,
 
   // Stub connectors for remaining states
   new StubConnector("ac", "Portal de Licitações do Acre", "AC", "hybrid", "https://licitacao.ac.gov.br/"),
   new StubConnector("ap", "Compras Amapá / SIGA", "AP", "browser", "https://compras.portal.ap.gov.br/"),
   new StubConnector("ce", "Portal Compras Ceará", "CE", "browser", "https://www.portalcompras.ce.gov.br/"),
-  new StubConnector("es", "Portal de Compras ES", "ES", "browser", "https://compras.es.gov.br/"),
+  esSiadesConnector,
   new StubConnector("go", "SISLOG Goiás", "GO", "browser", "https://sislog.go.gov.br/"),
   new StubConnector("ms", "Compras MS", "MS", "browser", "https://www.compras.ms.gov.br/"),
   new StubConnector("pr", "Compras Paraná / GMS", "PR", "browser", "https://www.administracao.pr.gov.br/Compras/"),
-  new StubConnector("rj", "SIGA-RJ / Portal de Compras RJ", "RJ", "browser", "https://www.rj.gov.br/servico/acessar-portal-de-compras-siga1440"),
+  rjSigaConnector,
   new StubConnector("rn", "Portal de Compras RN", "RN", "browser", "https://www.compras.rn.gov.br/"),
   new StubConnector("rr", "SELC Roraima", "RR", "hybrid", "https://selc.rr.gov.br/"),
   new StubConnector("sp", "BEC-SP / Compras SP", "SP", "browser", "https://www.bec.sp.gov.br/"),
   
+
+  // Paradigma platform connectors
+  fiemgConnector,
+  firjanConnector,
+  fiergsConnector,
+  fiemsConnector,
+  fiebConnector,
+  fiescConnector,
+  sfiemtConnector,
+  sfiecConnector,
+  senaiCetiqtConnector,
+  itaipuConnector,
+  sececConnector,
 
   // MG-specific connectors (experimental, disabled by default)
   new StubConnector("prodemge", "Prodemge Compras MG", "MG", "api", "https://dadosabertos.mg.gov.br/"),

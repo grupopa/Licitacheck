@@ -1,11 +1,11 @@
 import { Prisma } from "@prisma/client";
 
-import { prisma } from "@/server/db";
-import { logger } from "@/server/logging/logger";
+import { prisma } from "@/server/infra/database/db";
+import { logger } from "@/server/infra/logging/logger";
 import {
   resolvePublicBiddingIdentity,
   type PublicBiddingIdentity
-} from "@/src/lib/bidding/resolve-public-bidding-identity";
+} from "@/server/domain/bidding/resolve-bidding-identity";
 import {
   normalizeAgencyName,
   normalizeCnpj,
@@ -117,25 +117,7 @@ export async function syncRadarOpportunityIndex(options?: {
   return syncPromise;
 }
 
-export function triggerRadarIndexSyncInBackground(reason: string) {
-  const now = Date.now();
-  const minIntervalMs = 1000 * 60 * 2;
 
-  if (radarIndexSyncPromise) {
-    return;
-  }
-
-  if (now - lastRadarIndexSyncTriggerAt < minIntervalMs) {
-    return;
-  }
-
-  lastRadarIndexSyncTriggerAt = now;
-  void syncRadarOpportunityIndex({
-    reason
-  }).catch((error) => {
-    radarLogger.warn("Radar index background sync failed.", { reason, error });
-  });
-}
 
 function resolveRadarSyncMaxPagesPerUf() {
   const envMax = Number(process.env.RADAR_SYNC_MAX_PAGES_PER_UF ?? "");
@@ -706,3 +688,5 @@ function mapIdentityToRadarPersistence(identity: PublicBiddingIdentity) {
     pncpControlNumber: identity.pncpControlNumber
   };
 }
+
+export { fetchPncpItemDetails } from "@/server/services/radar/radar-pncp-client";

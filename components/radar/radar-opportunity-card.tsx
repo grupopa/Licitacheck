@@ -24,8 +24,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { cn } from "@/lib/utils";
 import { extractHighlightTokens } from "@/lib/text";
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
-import { writeRadarDetailSnapshot } from "@/lib/radar-detail-cache";
-import type { OpportunityScoreUserProfile } from "@/src/lib/opportunities/scoring";
+import type { OpportunityScoreUserProfile } from "@/server/core/scoring";
 import { useOrganScoreMini } from "./organ-score-mini";
 
 import type { AnalysisPipelineState, RadarOpportunity } from "./radar-types";
@@ -344,7 +343,6 @@ export const OpportunityCard = memo(function OpportunityCard({
 
   const handleOpenDetail = useCallback(
     (e: React.MouseEvent) => {
-      writeRadarDetailSnapshot(item);
       if (onOpenDetail) {
         e.preventDefault();
         onOpenDetail();
@@ -354,7 +352,6 @@ export const OpportunityCard = memo(function OpportunityCard({
   );
 
   const openDetail = useCallback(() => {
-    writeRadarDetailSnapshot(item);
     onOpenDetail?.();
   }, [item, onOpenDetail]);
 
@@ -491,7 +488,7 @@ export const OpportunityCard = memo(function OpportunityCard({
   return (
     <article
       className={cn(
-        "group flex h-full flex-col rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:border-neutral-300",
+        "group flex h-full flex-col rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm transition-all duration-300   hover:border-neutral-300",
         selection?.selected && "ring-2 ring-blue-500/40 border-blue-400"
       )}
       style={opportunityCardRenderStyle}

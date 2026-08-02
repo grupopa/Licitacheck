@@ -1,4 +1,4 @@
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { resolveAiRoute } from "./router";
 import { validateInput, validateOutput } from "./guardrails";
 import { computeCacheKey, getCached, setCache } from "./cache";
