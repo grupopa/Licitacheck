@@ -443,7 +443,7 @@ export function RadarTimeToValueWizard({
       for (const uf of savedPreferences.ufs) searchParams.append("uf", uf);
       for (const modality of savedPreferences.modalities) searchParams.append("modality", modality);
 
-      const previewResponse = await fetch(`/api/radar/opportunities/ai-lab?${searchParams.toString()}`, {
+      const previewResponse = await fetch(`/api/radar/opportunities?${searchParams.toString()}`, {
         method: "GET"
       });
       const previewPayload = (await previewResponse.json().catch(() => null)) as
