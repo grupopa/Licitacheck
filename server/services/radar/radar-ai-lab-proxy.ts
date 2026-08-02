@@ -375,6 +375,13 @@ function resolveRelevanceScore(item: AiLabRadarOpportunity): number | null {
 function mapOpportunity(item: AiLabRadarOpportunity) {
   const control = readOpportunityControlNumber(item);
   const controlNumber = String(control ?? "").trim() || String(item.id);
+
+  // Filtrar ComprasBa sem objeto (dados corrompidos)
+  const source = normalizeSource(item.source);
+  if ((source === "BA" || source === "PORTAL") && !item.objeto?.trim()) {
+    return null;
+  }
+
   const decisionConfidence = resolveDecisionConfidence(item);
   const confidenceLabel = confidenceBucket(decisionConfidence);
   const decisionAction = decisionActionFromConfidence(decisionConfidence);
@@ -392,7 +399,6 @@ function mapOpportunity(item: AiLabRadarOpportunity) {
       .map((value) => (value == null ? "" : String(value).trim()))
       .filter(Boolean)
       .join(" - ") || objectSummary;
-  const source = normalizeSource(item.source);
   const openingAt = parseDateTime(item.dataAberturaProposta);
   const closingAt = parseDateTime(item.dataEncerramentoProposta ?? null);
   const publishedAt = parseDateTime(item.dataPublicacao);

@@ -1541,6 +1541,13 @@ export async function GET(request: Request) {
       : enrichedResponseItems;
     const orderedResponseItems = selectedCatalog
       ? [...catalogFilteredResponseItems].sort((left, right) => {
+          const sourceOrder = { PNCP: 0, DOU: 1 };
+          const leftSourcePriority = (sourceOrder as Record<string, number>)[left.source] ?? 2;
+          const rightSourcePriority = (sourceOrder as Record<string, number>)[right.source] ?? 2;
+          if (leftSourcePriority !== rightSourcePriority) {
+            return leftSourcePriority - rightSourcePriority;
+          }
+
           const byCatalog = compareNullableNumberDesc(
             readOptionalNumberField(left, "catalogEvidenceScore"),
             readOptionalNumberField(right, "catalogEvidenceScore")
@@ -1558,6 +1565,13 @@ export async function GET(request: Request) {
         })
       : shouldPrioritizePersonalization
       ? [...enrichedResponseItems].sort((left, right) => {
+          const sourceOrder = { PNCP: 0, DOU: 1 };
+          const leftSourcePriority = (sourceOrder as Record<string, number>)[left.source] ?? 2;
+          const rightSourcePriority = (sourceOrder as Record<string, number>)[right.source] ?? 2;
+          if (leftSourcePriority !== rightSourcePriority) {
+            return leftSourcePriority - rightSourcePriority;
+          }
+
           const byDecision = compareNullableNumberDesc(
             left.decisionConfidence,
             right.decisionConfidence
