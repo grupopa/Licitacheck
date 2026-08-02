@@ -24,7 +24,6 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { cn } from "@/lib/utils";
 import { extractHighlightTokens } from "@/lib/text";
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
-import { writeRadarDetailSnapshot } from "@/lib/radar-detail-cache";
 import type { OpportunityScoreUserProfile } from "@/server/core/scoring";
 import { useOrganScoreMini } from "./organ-score-mini";
 
@@ -344,7 +343,6 @@ export const OpportunityCard = memo(function OpportunityCard({
 
   const handleOpenDetail = useCallback(
     (e: React.MouseEvent) => {
-      writeRadarDetailSnapshot(item);
       if (onOpenDetail) {
         e.preventDefault();
         onOpenDetail();
@@ -354,7 +352,6 @@ export const OpportunityCard = memo(function OpportunityCard({
   );
 
   const openDetail = useCallback(() => {
-    writeRadarDetailSnapshot(item);
     onOpenDetail?.();
   }, [item, onOpenDetail]);
 

@@ -119,7 +119,6 @@ import { useRadarCatalog } from "./use-radar-catalog";
 import { useRadarOnboarding } from "./use-radar-onboarding";
 import { RadarDashboardCharts } from "./radar-dashboard-charts";
 import { RadarPdfExport } from "./radar-pdf-export";
-import { writeRadarDetailSnapshot } from "@/lib/radar-detail-cache";
 import { RadarOpportunityModal } from "./radar-opportunity-modal";
 
 type SavedProfile = { name: string; q: string; u: string; c: string; m: string; d: string; min: string; max: string; };
@@ -2571,7 +2570,6 @@ export function RadarOpportunitiesPanel() {
                     <Link
                       href={`/radar/detalhe?controle=${encodeURIComponent(controlId)}` as Route}
                       className="block text-sm font-semibold leading-snug text-neutral-900 line-clamp-3 hover:text-blue-300"
-                      onClick={() => writeRadarDetailSnapshot(item)}
                     >
                       {card.displayTitle}
                     </Link>

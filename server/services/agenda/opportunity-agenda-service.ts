@@ -1,6 +1,6 @@
 import { type OpportunityAgendaStatus } from "@prisma/client";
 
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { AppError } from "@/server/errors/app-error";
 import { serverEnv } from "@/server/config/env";
 import { resolvePublicBiddingIdentity } from "@/server/domain/bidding/resolve-bidding-identity";
@@ -34,46 +34,7 @@ async function fetchFromPncpFallback(numeroControlePncp: string) {
 
     const data = (await res.json()) as any;
 
-    // Upsert into radarOpportunityIndex so future lookups work
-    const now = new Date();
-    await prisma.radarOpportunityIndex.upsert({
-      where: { numeroControlePncp },
-      create: {
-        numeroControlePncp,
-        source: "PNCP",
-        objetoCompra: data.objetoCompra ?? null,
-        agency: data.orgaoEntidade?.razaoSocial ?? null,
-        cnpj: data.orgaoEntidade?.cnpj ?? null,
-        uf: data.unidadeOrgao?.ufSigla ?? null,
-        city: data.unidadeOrgao?.municipioNome ?? null,
-        modalidadeNome: data.modalidadeNome ?? null,
-        valorTotalEstimado: data.valorTotalEstimado ?? null,
-        dataPublicacaoPncp: data.dataPublicacaoPncp ? new Date(data.dataPublicacaoPncp) : null,
-        dataAberturaProposta: data.dataAberturaProposta ? new Date(data.dataAberturaProposta) : null,
-        dataEncerramentoProposta: data.dataEncerramentoProposta ? new Date(data.dataEncerramentoProposta) : null,
-        situacaoCompraNome: data.situacaoCompraNome ?? null,
-        linkSistemaOrigem: data.linkSistemaOrigem ?? null,
-        linkProcessoEletronico: data.linkProcessoEletronico ?? null,
-        sourceKind: "pncp-fallback",
-        codigoIbge: data.unidadeOrgao?.codigoIbge ?? null,
-        codigoUnidadeAdministrativa: data.unidadeOrgao?.codigoUnidade ?? null,
-      },
-      update: {
-        objetoCompra: data.objetoCompra ?? null,
-        agency: data.orgaoEntidade?.razaoSocial ?? null,
-        cnpj: data.orgaoEntidade?.cnpj ?? null,
-        uf: data.unidadeOrgao?.ufSigla ?? null,
-        city: data.unidadeOrgao?.municipioNome ?? null,
-        modalidadeNome: data.modalidadeNome ?? null,
-        valorTotalEstimado: data.valorTotalEstimado ?? null,
-        dataAberturaProposta: data.dataAberturaProposta ? new Date(data.dataAberturaProposta) : null,
-        dataEncerramentoProposta: data.dataEncerramentoProposta ? new Date(data.dataEncerramentoProposta) : null,
-        situacaoCompraNome: data.situacaoCompraNome ?? null,
-        linkSistemaOrigem: data.linkSistemaOrigem ?? null,
-        linkProcessoEletronico: data.linkProcessoEletronico ?? null,
-      },
-    });
-
+    // Data fetched from PNCP (not persisted to index — sync worker handles that)
     return {
       numeroControlePncp,
       objetoCompra: data.objetoCompra ?? null,

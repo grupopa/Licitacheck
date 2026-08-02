@@ -6,9 +6,9 @@ import path from "node:path";
 import { path7za } from "7zip-bin";
 import { Prisma } from "@prisma/client";
 
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { AppError } from "@/server/errors/app-error";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import {
   classifyOpportunityDuplicate,
   extractImportantObjectTokens,
@@ -721,8 +721,9 @@ async function findDuplicateOpportunity(candidate: DouEntryCandidate) {
 }
 
 async function persistDouOpportunity(candidate: DouEntryCandidate, duplicateMatch: OpportunityDuplicateMatch) {
-  await prisma.radarOpportunityIndex.create({
-    data: {
+  await prisma.radarOpportunityIndex.upsert({
+    where: { numeroControlePncp: candidate.id },
+    create: {
       numeroControlePncp: candidate.id,
       source: "DOU",
       confidence: candidate.confidence,
@@ -758,6 +759,23 @@ async function persistDouOpportunity(candidate: DouEntryCandidate, duplicateMatc
       linkProcessoEletronico: candidate.directEditalUrl ?? candidate.externalUrl,
       sourceKind: `dou-inlabs:${candidate.section}`,
       sourceUpdatedAt: candidate.publicationDate,
+      sourceCapturedAt: new Date()
+    },
+    update: {
+      sourceRawText: candidate.rawSnippet,
+      queryTextNormalized: normalizeLooseText([
+        candidate.title,
+        candidate.agency,
+        candidate.modality,
+        candidate.processNumber,
+        candidate.procurementNumber,
+        candidate.objectSummary,
+        candidate.rawSnippet
+      ].filter(Boolean).join(" "))?.slice(0, 2600) ?? null,
+      objetoCompra: candidate.objectSummary,
+      agency: candidate.agency ?? "Órgão não informado",
+      agencyNormalized: normalizeAgencyName(candidate.agency),
+      sourceUrl: candidate.sourceUrl ?? candidate.externalUrl,
       sourceCapturedAt: new Date()
     }
   });

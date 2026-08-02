@@ -7,9 +7,9 @@
  * @module radar-opportunity-service
  */
 
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { AppError } from "@/server/errors/app-error";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 // Search orchestrator
 import {
@@ -28,9 +28,6 @@ import {
   writeCityCodeCache,
   readStatsCache,
   writeStatsCache,
-  readPersistentCache,
-  writePersistentCache,
-  prunePersistentCacheIfNeeded,
 } from "@/server/application/radar/cache/radar-cache-service";
 
 // Import service
@@ -54,7 +51,6 @@ import {
 // Re-exports from radar-index-sync (sync operations used by consumers)
 export {
   syncRadarOpportunityIndex,
-  triggerRadarIndexSyncInBackground,
   getRadarIndexStatusCached,
   upsertRadarOpportunityIndexBatch,
   isRadarIndexSyncInFlight,
