@@ -1073,8 +1073,12 @@ function buildDeadlinePresentation(item: RadarOpportunity) {
     };
   }
 
-  const diffMs = date.getTime() - Date.now();
-  const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+  // Usar comparação por data calendário (ignorar horas)
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const deadlineStart = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const diffMs = deadlineStart.getTime() - todayStart.getTime();
+  const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
   const exactLabel = new Intl.DateTimeFormat("pt-BR", {
     day: "2-digit",
     month: "2-digit",

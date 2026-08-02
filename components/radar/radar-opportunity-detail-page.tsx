@@ -2743,8 +2743,13 @@ function getDaysUntil(value: string | null) {
     return null;
   }
 
-  const diffMs = date.getTime() - Date.now();
-  return Math.floor(diffMs / (1000 * 60 * 60 * 24));
+  // Usar comparação por data calendário (ignorar horas)
+  // para que "Amanhã" signifique "próximo dia útil", não "próximas 24h"
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const deadlineStart = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const diffMs = deadlineStart.getTime() - todayStart.getTime();
+  return Math.round(diffMs / (1000 * 60 * 60 * 24));
 }
 
 function inferFitLabel(item: RadarOpportunity) {
