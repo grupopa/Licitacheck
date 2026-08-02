@@ -153,6 +153,7 @@ async function computeExecutiveDashboardSnapshot(
     prisma.radarOpportunityIndex.findMany({
       where: {
         editalAvailable: true,
+        source: "PNCP",
         ...(analyzedControls.length > 0
           ? {
               numeroControlePncp: {
