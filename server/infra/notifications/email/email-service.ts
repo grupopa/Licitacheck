@@ -6,7 +6,7 @@ import nodemailer from "nodemailer";
 
 import { serverEnv } from "@/server/config/env";
 import { AppError } from "@/server/errors/app-error";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 const emailLogger = logger.child({
   scope: "email-service",

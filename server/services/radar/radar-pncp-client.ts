@@ -14,8 +14,8 @@ import {
   fetchJson,
   isHttpProviderError,
   type HttpProviderError
-} from "@/server/providers/shared/http-client";
-import { logger } from "@/server/logging/logger";
+} from "@/server/infra/providers/shared/http-client";
+import { logger } from "@/server/infra/logging/logger";
 import { normalizeSearchText } from "@/lib/text";
 
 const pncpLogger = logger.child({ scope: "radar-pncp-client" });

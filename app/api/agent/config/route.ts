@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { requireAgentAuth } from "@/server/agent/agent-auth";
 import { handleApiRouteError } from "@/server/http/api-response";
-import { checkAgentRateLimit, rateLimitedResponse } from "@/server/security/agent-rate-limit";
+import { checkAgentRateLimit, rateLimitedResponse } from "@/server/infra/security/agent-rate-limit";
 
 export const dynamic = "force-dynamic";
 

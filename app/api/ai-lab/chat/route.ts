@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import {
   assertAiCapabilityEnabled,
   recordAiAccessAudit,
@@ -15,8 +15,8 @@ import {
   getOrProvisionAiLabKey
 } from "@/server/services/ai/ai-lab-client";
 import { askAnalysisAssistant } from "@/server/services/ai/analysis-assistant-service";
-import { assertAiWriteAllowed, resolveRequestIpAddress } from "@/server/security/ai-throttle";
-import { checkRateLimit, getClientIdentifier, rateLimitResponse } from "@/server/security/api-rate-limit";
+import { assertAiWriteAllowed, resolveRequestIpAddress } from "@/server/infra/security/ai-throttle";
+import { checkRateLimit, getClientIdentifier, rateLimitResponse } from "@/server/infra/security/api-rate-limit";
 import type { AiLabChatResponse } from "@/types/ai-lab-context";
 import type { AnalysisAssistantResult } from "@/types/assistant";
 

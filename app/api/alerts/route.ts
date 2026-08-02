@@ -4,7 +4,7 @@ import type { Prisma } from "@prisma/client";
 
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 
 const createAlertSchema = z.object({
   name: z.string().trim().max(200).optional(),

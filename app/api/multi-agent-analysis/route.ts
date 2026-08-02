@@ -7,7 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { MultiAgentAnalysisService } from '@/server/services/analysis/multi-agent-analysis-service';
 import { requireCurrentUserForApi } from '@/server/auth/session';
-import { logger } from '@/server/logging/logger';
+import { logger } from '@/server/infra/logging/logger';
 
 const postBodySchema = z.object({
   analysisId: z.string().min(1, 'Analysis ID is required'),

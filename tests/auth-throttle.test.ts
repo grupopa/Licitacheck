@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { calculateThrottleUpdate } from "@/server/security/auth-throttle";
+import { calculateThrottleUpdate } from "@/server/infra/security/auth-throttle";
 
 describe("auth throttle policy", () => {
   it("starts counting from the first failure", () => {

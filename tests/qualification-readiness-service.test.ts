@@ -14,7 +14,7 @@ const saveMock = vi.fn();
 const syncCertidaoEmpresaFromCompanyDocumentMock = vi.fn();
 const extractTextFromFileMock = vi.fn();
 
-vi.mock("@/server/db", () => ({
+vi.mock("@/server/infra/database/db", () => ({
   prisma: prismaMock
 }));
 

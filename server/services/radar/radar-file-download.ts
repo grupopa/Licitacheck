@@ -12,7 +12,7 @@ import {
   isKnownPublicEditalPageUrl
 } from "@/server/services/analysis/document-source-gate";
 import { AppError } from "@/server/errors/app-error";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { sanitizePncpAttachmentFileName } from "@/server/services/radar/pncp-attachments-store";
 import { normalizeSearchText } from "@/server/services/radar/opportunity-normalization";
 import {

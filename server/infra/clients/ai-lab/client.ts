@@ -16,8 +16,8 @@ import { randomUUID } from "node:crypto";
 import { SecurityThrottleScope } from "@prisma/client";
 import type { ZodType } from "zod";
 
-import { prisma } from "@/server/db";
-import { logger } from "@/server/logging/logger";
+import { prisma } from "@/server/infra/database/db";
+import { logger } from "@/server/infra/logging/logger";
 import { aiLabConfig } from "./config";
 import {
   AiLabError,

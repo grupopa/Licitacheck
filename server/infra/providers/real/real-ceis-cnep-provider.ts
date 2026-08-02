@@ -2,7 +2,7 @@ import type {
   CeisCnepProvider,
   PublicSourceResult
 } from "@/server/infra/providers/interfaces/procurement-providers";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { fetchJson } from "@/server/infra/providers/shared/http-client";
 
 type SanctionRecord = {

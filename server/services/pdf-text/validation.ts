@@ -1,7 +1,7 @@
 import { execFile } from "child_process";
 import { promisify } from "util";
 
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 import { withTempPdfFile } from "./temp-file";
 import type { PdfValidationResult } from "./types";

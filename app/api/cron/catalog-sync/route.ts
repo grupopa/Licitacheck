@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { handleApiRouteError } from "@/server/http/api-response";
-import { assertCronAuthorized } from "@/server/security/cron-auth";
+import { assertCronAuthorized } from "@/server/infra/security/cron-auth";
 import { syncCatalog } from "@/server/services/catalog/catalog-service";
 
 export async function POST(request: NextRequest) {

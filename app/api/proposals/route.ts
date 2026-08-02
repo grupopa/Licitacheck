@@ -3,8 +3,8 @@ import type { Route } from "next";
 
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
-import { prisma } from "@/server/db";
-import { checkRateLimit, getClientIdentifier, rateLimitResponse } from "@/server/security/api-rate-limit";
+import { prisma } from "@/server/infra/database/db";
+import { checkRateLimit, getClientIdentifier, rateLimitResponse } from "@/server/infra/security/api-rate-limit";
 
 export async function GET(request: Request) {
   try {

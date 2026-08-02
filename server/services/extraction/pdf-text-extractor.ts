@@ -1,6 +1,6 @@
 import { serverEnv } from "@/server/config/env";
 import { isAppError } from "@/server/errors/app-error";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { PdfTextExtractionError } from "@/server/services/pdf-text/pipeline";
 import {
   extractTextFromPDF,

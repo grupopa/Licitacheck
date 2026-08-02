@@ -6,10 +6,10 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { getIntelligencePrices } from "@/server/integrations/ai-lab";
+import { getIntelligencePrices } from "@/server/infra/clients/ai-lab";
 import { handleApiRouteError } from "@/server/http/api-response";
 import { requireCurrentUserForApi } from "@/server/auth/session";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 const routeLogger = logger.child({ scope: "radar-prices" });
 

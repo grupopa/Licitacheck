@@ -24,7 +24,7 @@
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const AdmZip = require("adm-zip") as any;
 
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 // ─── Tipos ─────────────────────────────────────────────────────────────────────
 

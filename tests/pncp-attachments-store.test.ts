@@ -9,7 +9,7 @@ type CacheRow = {
 
 const rows = new Map<string, CacheRow>();
 
-vi.mock("@/server/db", () => ({
+vi.mock("@/server/infra/database/db", () => ({
   prisma: {
     radarSearchCache: {
       findUnique: vi.fn(async ({ where }: { where: { cacheKey: string } }) => rows.get(where.cacheKey) ?? null),

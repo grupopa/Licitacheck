@@ -5,13 +5,13 @@ import type {
 } from "@prisma/client";
 
 import { normalizeSearchText } from "@/lib/text";
-import { createOpportunityProviderRegistry } from "@/server/providers/opportunity-provider-registry";
+import { createOpportunityProviderRegistry } from "@/server/infra/providers/opportunity-provider-registry";
 import type {
   OpportunityItemInput,
   OpportunityProviderRegistry,
   OpportunityStructuredItem,
   PricingInsightResult
-} from "@/server/providers/interfaces/opportunity-providers";
+} from "@/server/infra/providers/interfaces/opportunity-providers";
 import {
   analyzeProcurementObject,
   buildOpportunitySectionAnalyses,

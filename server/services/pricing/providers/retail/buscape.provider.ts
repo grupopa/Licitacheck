@@ -1,4 +1,4 @@
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { normalizeItemDescription } from "@/server/services/pricing/normalization";
 import { withRetailBrowserPage } from "@/server/services/pricing/providers/retail/browser";
 import {

@@ -5,7 +5,7 @@
  * Requer modelo Contract no Prisma.
  */
 
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 const copilotoLogger = logger.child({ scope: "copiloto-service" });
 

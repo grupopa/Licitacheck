@@ -5,7 +5,7 @@ import { detectPortalFromUrl } from "@/src/modules/monitoring-v2/engine/portal-d
 import type { MonitoringUserContext } from "@/src/modules/monitoring-v2/models/unified-event.model";
 import { decryptMonitoringConfig } from "@/src/modules/monitoring-v2/security/connection-crypto";
 import { resolvePortalMonitoringStrategy } from "@/src/modules/monitoring-v2/strategies/registry";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { AppError } from "@/server/errors/app-error";
 
 export async function listPortalCards(userId: string) {

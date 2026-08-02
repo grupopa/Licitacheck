@@ -3,14 +3,14 @@ import type { DocumentCategory, SourceStatus, SourceType } from "@prisma/client"
 import { cnpjToHash, formatCnpj, isValidCnpj } from "@/lib/cnpj";
 import { DOCUMENT_CATEGORY_LABELS } from "@/lib/constants";
 import type { CertidaoResult } from "@/src/lib/certidoes/types";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { AppError } from "@/server/errors/app-error";
 import { resolveBusinessProfileSnapshotByCnpj } from "@/server/services/account/user-business-profile-service";
 import {
   consultarCertidoesEmpresa,
 } from "@/server/services/certidoes/certidoes-engine";
 import { companyCheckService } from "@/server/services/company-check-service";
-import { fetchSicafCrcByCnpj, SICAF_CRC_URL } from "@/server/integrations/sicaf";
+import { fetchSicafCrcByCnpj, SICAF_CRC_URL } from "@/server/infra/clients/sicaf";
 import {
   qualificationTrackedCategories,
   uploadCompanyQualificationDocument

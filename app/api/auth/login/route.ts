@@ -9,7 +9,7 @@ import {
 } from "@/server/auth/session";
 import { DEFAULT_DASHBOARD_PATH } from "@/lib/constants";
 import { handleApiRouteError } from "@/server/http/api-response";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 const loginLogger = logger.child({ scope: "auth-login" });
 

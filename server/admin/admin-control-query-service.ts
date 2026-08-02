@@ -1,4 +1,4 @@
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { serverEnv } from "@/server/config/env";
 import { getAdminBillingOverview } from "@/server/admin/admin-service";
 import { getAiOrchestrationMetrics } from "@/server/services/ai/ai-orchestration-metrics";

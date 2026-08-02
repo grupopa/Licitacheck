@@ -5,7 +5,7 @@
  * como fallback/complemento à busca semântica por embeddings.
  */
 
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 const matcherLogger = logger.child({ scope: "tfidf-matcher" });
 

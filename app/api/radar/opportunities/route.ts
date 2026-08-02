@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 
 import { radarSearchSchema } from "@/lib/validators";
 import { requireFastCurrentUserForApi } from "@/server/auth/session";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { AppError } from "@/server/errors/app-error";
 import { handleApiRouteError } from "@/server/http/api-response";
 import {
@@ -50,7 +50,7 @@ import {
   expandQueryForPncpSearch,
   type CatalogInferenceResult
 } from "@/server/services/catalog/catalog-inference-service";
-import { checkRateLimit, getClientIdentifier, rateLimitResponse } from "@/server/security/api-rate-limit";
+import { checkRateLimit, getClientIdentifier, rateLimitResponse } from "@/server/infra/security/api-rate-limit";
 
 function parseBooleanQuery(value: string | null) {
   if (value == null) {
@@ -1079,6 +1079,7 @@ export async function GET(request: Request) {
           .map((value) => value.trim())
           .filter(Boolean),
       somenteAbertas: parseBooleanQuery(searchParams.get("somenteAbertas")),
+      closingSoon: parseBooleanQuery(searchParams.get("closingSoon")) ?? false,
       daysBack: searchParams.get("daysBack") ?? String(RADAR_DEFAULT_DAYS_BACK),
       page: searchParams.get("page") ?? undefined,
       pageSize: searchParams.get("pageSize") ?? undefined

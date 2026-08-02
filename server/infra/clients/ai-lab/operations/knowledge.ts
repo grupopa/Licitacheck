@@ -4,7 +4,7 @@
  * Orquestração de busca e upload de knowledge base via AI Lab.
  */
 
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { aiLabConfig } from "../config";
 import { aiLabRequest } from "../client";
 import { adaptSearchResponse } from "../adapters/search-adapter";

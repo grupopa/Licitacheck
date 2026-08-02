@@ -1,7 +1,7 @@
 import * as restate from "@restatedev/restate-sdk";
 
-import { prisma } from "@/server/db";
-import { logger } from "@/server/logging/logger";
+import { prisma } from "@/server/infra/database/db";
+import { logger } from "@/server/infra/logging/logger";
 import { dispatchAgendaReminders, dispatchImmediateAgendaReminders } from "@/server/services/agenda/opportunity-agenda-reminder-service";
 
 const reminderLogger = logger.child({ scope: "restate-agenda-reminders" });

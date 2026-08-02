@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => {
   };
 });
 
-vi.mock("@/server/logging/logger", () => ({
+vi.mock("@/server/infra/logging/logger", () => ({
   logger: mocks.logger,
 }));
 
@@ -32,7 +32,7 @@ vi.mock("@/server/config/env", () => ({
   },
 }));
 
-vi.mock("@/server/db", () => ({
+vi.mock("@/server/infra/database/db", () => ({
   prisma: {
     securityThrottle: mocks.securityThrottle,
   },
@@ -78,7 +78,7 @@ describe("aiLabRequest", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const { aiLabRequest } =
-      await import("@/server/integrations/ai-lab/client");
+      await import("@/server/infra/clients/ai-lab/client");
 
     await expect(
       aiLabRequest<{
@@ -122,7 +122,7 @@ describe("aiLabRequest", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const { aiLabRequest } =
-      await import("@/server/integrations/ai-lab/client");
+      await import("@/server/infra/clients/ai-lab/client");
 
     await expect(
       aiLabRequest({
@@ -152,7 +152,7 @@ describe("aiLabRequest", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const { aiLabRequest } =
-      await import("@/server/integrations/ai-lab/client");
+      await import("@/server/infra/clients/ai-lab/client");
 
     await expect(
       aiLabRequest({
@@ -182,7 +182,7 @@ describe("aiLabRequest", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const { aiLabRequest } =
-      await import("@/server/integrations/ai-lab/client");
+      await import("@/server/infra/clients/ai-lab/client");
 
     const request = () =>
       aiLabRequest({
@@ -224,7 +224,7 @@ describe("aiLabRequest", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const { aiLabRequest } =
-      await import("@/server/integrations/ai-lab/client");
+      await import("@/server/infra/clients/ai-lab/client");
 
     await expect(
       aiLabRequest({

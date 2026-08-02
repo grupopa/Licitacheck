@@ -21,11 +21,11 @@ const prismaMock = {
 const requestSicafCrcMock = vi.fn();
 const extractTextFromPdfMock = vi.fn();
 
-vi.mock("@/server/db", () => ({
+vi.mock("@/server/infra/database/db", () => ({
   prisma: prismaMock
 }));
 
-vi.mock("@/server/integrations/sicaf", () => ({
+vi.mock("@/server/infra/clients/sicaf", () => ({
   SICAF_CRC_URL: "https://www3.comprasnet.gov.br/sicaf-web/public/pages/consultas/consultarCRC.jsf",
   requestSicafCrc: requestSicafCrcMock
 }));
@@ -44,7 +44,7 @@ vi.mock("@/server/services/notifications/user-notification-service", () => ({
   createUserNotification: vi.fn()
 }));
 
-vi.mock("@/server/notifications/email/email-service", () => ({
+vi.mock("@/server/infra/notifications/email/email-service", () => ({
   sendEmail: vi.fn()
 }));
 

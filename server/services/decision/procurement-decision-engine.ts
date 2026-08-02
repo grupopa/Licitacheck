@@ -5,7 +5,7 @@ import type {
 } from "@prisma/client";
 
 import { normalizeSearchText } from "@/lib/text";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import type { ParsedDocument, ParsedField, ParsedRequirement } from "@/server/services/parser/types";
 
 export type ProcurementDecision = "PARTICIPAR" | "ANALISAR" | "DESCARTAR";

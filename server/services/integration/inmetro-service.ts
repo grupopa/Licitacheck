@@ -9,7 +9,7 @@
  * - SIAC (Sistema de Acreditação)
  */
 
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 const inmetroLogger = logger.child({ scope: "inmetro" });
 

@@ -5,7 +5,7 @@
  * Monta payload, chama client, adapta resposta.
  */
 
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { aiLabConfig } from "../config";
 import { aiLabUpload, aiLabPollJob } from "../client";
 import { adaptEditalResponse } from "../adapters/edital-adapter";

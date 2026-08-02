@@ -3,8 +3,8 @@
  * Integra o orchestrator com o sistema de análise existente
  */
 
-import { logger } from "@/server/logging/logger";
-import { prisma } from "@/server/db";
+import { logger } from "@/server/infra/logging/logger";
+import { prisma } from "@/server/infra/database/db";
 import type { OpportunityAssessment, Prisma } from "@prisma/client";
 import { AnalysisOrchestrator, type AnalysisWorkflowConfig, type AnalysisWorkflowResult } from "./agents/analysis-orchestrator";
 import type { AnalysisAgentInput, AnalysisAgentResult } from "./agents/agent-interface";

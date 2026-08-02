@@ -1,5 +1,5 @@
 import { OPPORTUNITY_PIPELINE_COLUMNS, normalizeOpportunityPipelineStage } from "@/lib/opportunity-pipeline";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { parseBidSimulationRounds } from "@/server/services/opportunity/opportunity-bid-service";
 
 type LossReasonKey =

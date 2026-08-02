@@ -1,7 +1,7 @@
 import { randomBytes } from "crypto";
 import { type PlanKey, type UserRole } from "@prisma/client";
 
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { AppError } from "@/server/errors/app-error";
 import { hashPassword } from "@/server/auth/password";
 import { createUserSession } from "@/server/auth/session";

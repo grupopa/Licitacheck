@@ -17,12 +17,12 @@ import type {
   CertidoesWorkerResult
 } from "@/src/lib/certidoes/types";
 import { formatCnpj } from "@/lib/cnpj";
-import { prisma } from "@/server/db";
-import { logger } from "@/server/logging/logger";
-import { sendEmail } from "@/server/notifications/email/email-service";
+import { prisma } from "@/server/infra/database/db";
+import { logger } from "@/server/infra/logging/logger";
+import { sendEmail } from "@/server/infra/notifications/email/email-service";
 import { createUserNotification } from "@/server/services/notifications/user-notification-service";
 import { extractTextFromPDF } from "@/server/services/pdf/extract-text";
-import { fetchSicafCrcByCnpj, SICAF_CRC_URL } from "@/server/integrations/sicaf";
+import { fetchSicafCrcByCnpj, SICAF_CRC_URL } from "@/server/infra/clients/sicaf";
 import { fileStorage } from "@/server/services/storage/file-storage";
 import { buildUnifiedEvent } from "@/src/modules/monitoring-v2/models/unified-event.model";
 import { sendWhatsappMonitoringAlert } from "@/src/modules/monitoring-v2/services/whatsapp.service";

@@ -1,8 +1,8 @@
 import { Prisma } from "@prisma/client";
 
-import { prisma } from "@/server/db";
-import { logger } from "@/server/logging/logger";
-import { fetchJson } from "@/server/providers/shared/http-client";
+import { prisma } from "@/server/infra/database/db";
+import { logger } from "@/server/infra/logging/logger";
+import { fetchJson } from "@/server/infra/providers/shared/http-client";
 import { serverEnv } from "@/server/config/env";
 import { delay } from "@/server/services/radar/radar-utils";
 import { normalizeSearchText } from "@/server/services/radar/opportunity-normalization";

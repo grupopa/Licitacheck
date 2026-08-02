@@ -12,7 +12,7 @@ vi.mock("@/server/config/env", () => ({
   serverEnv: { NODE_ENV: "test" },
 }));
 
-vi.mock("@/server/logging/logger", () => {
+vi.mock("@/server/infra/logging/logger", () => {
   const logger = {
     child: vi.fn(),
     warn: vi.fn(),

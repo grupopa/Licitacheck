@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { mapTcuResponseToPublicSource } from "@/server/providers/real/real-tcu-provider";
+import { mapTcuResponseToPublicSource } from "@/server/infra/providers/real/real-tcu-provider";
 
 describe("mapTcuResponseToPublicSource", () => {
   it("maps NADA_CONSTA to clear", () => {

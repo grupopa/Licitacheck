@@ -9,7 +9,7 @@
  * 4. Embeddings semânticos (se disponível)
  */
 
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { TFIDFMatcher, getGlobalTFIDFMatcher, type TFIDFMatch } from "./tfidf-matcher";
 import { FuzzyMatcher, getGlobalFuzzyMatcher, type FuzzyMatch } from "./fuzzy-matcher";
 

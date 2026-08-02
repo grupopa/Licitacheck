@@ -12,7 +12,7 @@
  * Fonte: RadarOpportunityIndex (situacaoNormalized, datas, itens).
  */
 
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { parseNumeroControlePncp } from "@/server/services/radar/radar-utils";
 import { normalizeAgencyName } from "@/server/services/radar/opportunity-normalization";
 

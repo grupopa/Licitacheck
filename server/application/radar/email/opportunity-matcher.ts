@@ -7,8 +7,8 @@
 
 import { Prisma, type OpportunityEmailDeliveryType } from "@prisma/client";
 
-import { prisma } from "@/server/db";
-import { logger } from "@/server/logging/logger";
+import { prisma } from "@/server/infra/database/db";
+import { logger } from "@/server/infra/logging/logger";
 import { resolvePublicBiddingIdentity } from "@/server/domain/bidding/resolve-bidding-identity";
 import {
   applyRadarPersonalizationToOpportunities,

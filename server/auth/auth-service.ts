@@ -1,6 +1,6 @@
-﻿import { prisma } from "@/server/db";
+﻿import { prisma } from "@/server/infra/database/db";
 import { AppError } from "@/server/errors/app-error";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { Prisma } from "@prisma/client";
 import { ensureBasePlansAndSettings, ensureUserSubscription } from "@/server/billing/plan-service";
 import { hashPassword, verifyPassword } from "@/server/auth/password";
@@ -20,7 +20,7 @@ import {
   clearRegistrationThrottle,
   recordFailedLoginAttempt,
   recordFailedRegistrationAttempt
-} from "@/server/security/auth-throttle";
+} from "@/server/infra/security/auth-throttle";
 import {
   ensureRegistrationConsents,
   updateOptionalConsents

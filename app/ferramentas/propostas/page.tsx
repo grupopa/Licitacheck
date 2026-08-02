@@ -16,7 +16,7 @@ import { NewStandaloneProposalButton } from "@/components/proposals/new-standalo
 import { WorkspaceHeader, WorkspacePage } from "@/components/workspace/ops-components";
 import { formatCurrencyBRL, formatDate } from "@/lib/format";
 import { requireCurrentUser } from "@/server/auth/session";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 
 export const dynamic = "force-dynamic";
 

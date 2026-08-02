@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 
 export async function GET(request: Request) {
   try {

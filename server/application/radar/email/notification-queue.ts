@@ -11,10 +11,10 @@ import { stableStringify, buildContentHash, hasRecordValue } from "@/server/shar
 import { Prisma, type OpportunityEmailDeliveryType } from "@prisma/client";
 
 import { serverEnv } from "@/server/config/env";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { AppError } from "@/server/errors/app-error";
-import { logger } from "@/server/logging/logger";
-import { sendEmail } from "@/server/notifications/email/email-service";
+import { logger } from "@/server/infra/logging/logger";
+import { sendEmail } from "@/server/infra/notifications/email/email-service";
 import { sendOpportunityWhatsAppAlert } from "@/server/services/radar/radar-opportunity-whatsapp-service";
 
 const queueLogger = logger.child({ scope: "radar-notification-queue" });

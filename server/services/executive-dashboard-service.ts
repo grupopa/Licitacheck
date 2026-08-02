@@ -1,7 +1,7 @@
 import type { OpportunityPipelineStage } from "@prisma/client";
 import { unstable_cache } from "next/cache";
 
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { listOpportunityAnalyses } from "@/server/services/analysis-service";
 import { listOpportunityAgenda } from "@/server/services/agenda/opportunity-agenda-service";
 import { getQualificationCenterSnapshot } from "@/server/services/compliance/qualification-center-service";

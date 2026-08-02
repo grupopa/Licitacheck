@@ -5,10 +5,10 @@
  * Não requer PDF — usa apenas metadados da licitação.
  */
 import { NextResponse } from "next/server";
-import { prisma } from "@/server/db";
-import { logger } from "@/server/logging/logger";
-import { aiLabConfig } from "@/server/integrations/ai-lab/config";
-import { resolveAiLabApiKey } from "@/server/integrations/ai-lab";
+import { prisma } from "@/server/infra/database/db";
+import { logger } from "@/server/infra/logging/logger";
+import { aiLabConfig } from "@/server/infra/clients/ai-lab/config";
+import { resolveAiLabApiKey } from "@/server/infra/clients/ai-lab";
 import { requireCurrentUserForApi } from "@/server/auth/session";
 
 const routeLogger = logger.child({ scope: "api/analysis/preliminary" });

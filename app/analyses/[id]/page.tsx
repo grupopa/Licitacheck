@@ -29,7 +29,7 @@ import { sanitizeOpportunityDisplayName } from "@/lib/opportunity-display";
 import { requireCurrentUser } from "@/server/auth/session";
 import { getAnalysisDetail } from "@/server/services/analysis-service";
 import { getQualificationReadinessByAnalysis } from "@/server/services/compliance/qualification-readiness-service";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 
 export const dynamic = "force-dynamic";
 

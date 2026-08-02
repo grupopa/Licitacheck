@@ -3,14 +3,14 @@ import { z } from "zod";
 
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import {
   analyzeEdital,
   isCapabilityEnabled,
   isEnabled,
   resolveAiLabApiKey,
   type AnalyzeEditalInput,
-} from "@/server/integrations/ai-lab";
+} from "@/server/infra/clients/ai-lab";
 
 const routeLogger = logger.child({
   scope: "api",

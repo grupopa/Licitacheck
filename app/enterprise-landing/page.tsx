@@ -30,7 +30,7 @@ import {
 } from "@/lib/public-contact";
 import { getPublishedManagedPageHtml } from "@/server/admin/managed-page-service";
 import { PLAN_CATALOG } from "@/server/billing/plan-catalog";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import {
   getLandingFeaturedOpportunity,
   type LandingFeaturedOpportunity,

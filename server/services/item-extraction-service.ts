@@ -1,6 +1,6 @@
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { extractItemsFromPncp, normalizeItemDescription, OpportunityItem } from "@/lib/opportunity-object";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 
 export type ItemExtractionInput = {
   opportunityId: string;

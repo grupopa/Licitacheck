@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/server/db";
-import { logger } from "@/server/logging/logger";
+import { prisma } from "@/server/infra/database/db";
+import { logger } from "@/server/infra/logging/logger";
 import { embeddingToSql, generateEmbedding } from "./embedding-service";
 
 const pipelineLogger = logger.child({ scope: "radar-embedding-pipeline" });

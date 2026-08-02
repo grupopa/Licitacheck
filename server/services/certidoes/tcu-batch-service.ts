@@ -11,9 +11,9 @@
  * - CNIA/CNJ (Condenações Cíveis por Ato de Improbidade)
  */
 
-import { logger } from "@/server/logging/logger";
-import { RealTcuProvider } from "@/server/providers/real/real-tcu-provider";
-import type { PublicSourceResult } from "@/server/providers/interfaces/procurement-providers";
+import { logger } from "@/server/infra/logging/logger";
+import { RealTcuProvider } from "@/server/infra/providers/real/real-tcu-provider";
+import type { PublicSourceResult } from "@/server/infra/providers/interfaces/procurement-providers";
 
 const batchLogger = logger.child({ scope: "tcu-batch-certidoes" });
 

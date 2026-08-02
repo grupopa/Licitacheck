@@ -6,7 +6,7 @@ import {
 
 import { DOCUMENT_CATEGORY_LABELS } from "@/lib/constants";
 import { normalizeSearchText } from "@/lib/text";
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { qualificationTrackedCategories, type QualificationDocumentRow } from "@/server/services/compliance/qualification-center-service";
 import { parseDocumentOperationalMetadata, type QualificationValidationStatus } from "@/server/services/compliance/document-operational-metadata";
 import { hasMeaningfulExtractedText } from "@/server/services/extraction/pdf-text-extractor";

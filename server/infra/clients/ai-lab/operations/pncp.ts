@@ -4,7 +4,7 @@
  * Orquestração de análise direta por PNCP via AI Lab.
  */
 
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import { aiLabConfig } from "../config";
 import { aiLabRequest, aiLabPollJob } from "../client";
 import { adaptEditalResponse } from "../adapters/edital-adapter";
