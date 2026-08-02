@@ -1471,6 +1471,8 @@ export async function GET(request: Request) {
           : null;
       const vectorFitScore = vectorFitByControl[item.numeroControlePncp] ?? null;
       const blendedFitScore = blendProfileFitScore(item.profileFitScore ?? null, vectorFitScore);
+      // ponytail: sem CNPJ salvo, decisionConfidence = null (evita score especulativo)
+      const hasCnpj = Boolean(personalizationContext?.fitContext.hasSignals);
       const decision = buildRadarOpportunityDecision({
         fitScore: blendedFitScore,
         fitReasons: item.profileFitReasons ?? [],
@@ -1493,7 +1495,7 @@ export async function GET(request: Request) {
         closingAt: readOptionalDateTimeField(item, "closingAt"),
         status: item.status,
         decisionAction: decision.action,
-        decisionConfidence: Math.round(decision.confidence * 100),
+        decisionConfidence: hasCnpj ? Math.round(decision.confidence * 100) : null,
         decisionReasons: decision.reasons,
         aiRelevanceScore,
         aiRelevanceJustification,
@@ -1509,11 +1511,16 @@ export async function GET(request: Request) {
         : { value: baseCatalogEvidence };
       const catalogEvidence = catalogEvidenceResult.value;
 
+      // ponytail: ComprasBa/SC sem objeto = null, filtrado depois
+      const hasRequiredFields = item.objeto?.trim();
+      if (!hasRequiredFields && (item.source === "BA" || item.source === "PORTAL" || item.source === "SC")) {
+        return null;
+      }
       return {
         ...item,
         aiRelevanceScore,
         aiRelevanceJustification,
-        decisionConfidence: Math.round(decision.confidence * 100),
+        decisionConfidence: hasCnpj ? Math.round(decision.confidence * 100) : null,
         decisionAction: decision.action,
         decisionReasons: decision.reasons,
         decisionAudit: decision.audit,
@@ -1533,6 +1540,8 @@ export async function GET(request: Request) {
       const batchResults = await Promise.all(batch.map(enrichSingleItem));
       enrichedResponseItems.push(...batchResults);
     }
+    // ponytail: remove items null (ComprasBa/SC sem objeto)
+    const validEnrichedResponseItems = enrichedResponseItems.filter(Boolean);
     const shouldPrioritizePersonalization =
       Boolean(personalizationContext?.fitContext.hasSignals) &&
       !effectivePayload.query &&
