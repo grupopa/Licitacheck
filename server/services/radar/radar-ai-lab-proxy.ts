@@ -367,6 +367,12 @@ function buildObjectSummary(item: AiLabRadarOpportunity) {
 }
 
 function resolveRelevanceScore(item: AiLabRadarOpportunity): number | null {
+  // Filtrar ComprasBa sem objeto (dados corrompidos)
+  const source = normalizeSource(item.source);
+  if ((source === "BA" || source === "PORTAL") && !item.objeto?.trim()) {
+    return null;
+  }
+
   // Try relevanceScore first, then confidence (both are 0-1 scale)
   const score = item.relevanceScore ?? item.confidence ?? null;
   return normalizeRelevanceScore(score);
