@@ -1,15 +1,14 @@
 import * as restate from "@restatedev/restate-sdk";
 
-import { radarSyncService } from "./workflows/radar-sync";
-import { incrementalSyncService } from "./workflows/incremental-sync";
 import { digestService } from "./workflows/digest";
 import { agendaReminderService } from "./workflows/agenda-reminders";
 import { cleanupService } from "./workflows/cleanup";
 import { analysisPipelineService } from "./workflows/analysis-pipeline";
 
+// radar-sync and incremental-sync removed: sync now uses single orchestrator
+// called via /api/cron/radar-sync route
+
 export {
-  radarSyncService,
-  incrementalSyncService,
   digestService,
   agendaReminderService,
   cleanupService,
@@ -20,8 +19,6 @@ export {
  * All Restate service definitions registered in this endpoint.
  */
 export const allServices = [
-  radarSyncService,
-  incrementalSyncService,
   digestService,
   agendaReminderService,
   cleanupService,

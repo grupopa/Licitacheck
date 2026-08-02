@@ -16,9 +16,9 @@ import {
   Prisma
 } from "@prisma/client";
 
-import { prisma } from "@/server/db";
+import { prisma } from "@/server/infra/database/db";
 import { AppError } from "@/server/errors/app-error";
-import { logger } from "@/server/logging/logger";
+import { logger } from "@/server/infra/logging/logger";
 import {
   readSearchCache,
   writeSearchCache,
@@ -32,14 +32,11 @@ import {
   writeCityCodeCache,
   readStatsCache,
   writeStatsCache,
-  readPersistentCache,
-  writePersistentCache,
-  prunePersistentCacheIfNeeded,
 } from "@/server/application/radar/cache/radar-cache-service";
 import { resolveCityIbgeCode } from "@/server/infra/providers/ibge/ibge-provider";
 import {
   fetchJson
-} from "@/server/providers/shared/http-client";
+} from "@/server/infra/providers/shared/http-client";
 import {
   isTerminalRadarOpportunityStatus,
   terminalRadarOpportunityStatusTokens
@@ -79,9 +76,7 @@ import {
 } from "@/server/services/radar/radar-constants";
 import {
   syncRadarOpportunityIndex,
-  triggerRadarIndexSyncInBackground,
   getRadarIndexStatusCached,
-  upsertRadarOpportunityIndexBatch,
   isRadarIndexSyncInFlight,
   isRadarPncpSearchSupplementEnabled,
   resolveRadarPncpSearchSupplementMaxPages,
@@ -285,15 +280,6 @@ export async function searchRadarOpportunities(
     if (directRef) {
       const directItem = await fetchSinglePncpPurchase(directRef.cnpj, directRef.ano, directRef.sequencial);
       if (directItem) {
-        try {
-          await upsertRadarOpportunityIndexBatch([directItem], {
-            sourceKind: "pncp-direct-search",
-            capturedAt: new Date()
-          });
-        } catch (error) {
-          radarLogger.warn("Failed to index direct PNCP search item.", { error });
-        }
-
         const card = mapSearchItemToRadarCard(directItem);
         options?.onDiagnostics?.({
           source: "pncp-live"
@@ -308,6 +294,7 @@ export async function searchRadarOpportunities(
       }
     }
   }
+
   const somenteAbertas = resolveRadarOnlyOpenFlag(input);
   const advancedFilters = resolveRadarAdvancedFilters(input);
   const selectedModalityIds = resolveModalityIdsForRadarSearch(input);
@@ -370,13 +357,8 @@ export async function searchRadarOpportunities(
   const hasIdUsuarioFilter =
     Number.isFinite(Number(input.idUsuario)) && Number(input.idUsuario) > 0;
 
-
   const hasUnsupportedAdvancedFiltersForSearch =
     advancedFilters.idUsuario != null || advancedFilters.codigoModoDisputa != null;
-  // NOTE: We no longer bypass the index when keyword+open-only is active.
-  // This ensures LLM query expansion and semantic search always run before
-  // falling back to PNCP live. The PNCP supplement still fires as fallback
-  // when index returns < 5 results.
   const bypassIndexForKeywordSearch = false;
 
   const indexStatus = await getRadarIndexStatusCached();
@@ -385,378 +367,37 @@ export async function searchRadarOpportunities(
       selectedModalityIds
     });
 
-    if (hasKeywordQuery && indexedResult.items.length < 10 && pncpSearchSupplementEnabled) {
-      try {
-        const liveSearch = await fetchRadarSearchSupplement({
-          query: input.query,
-          somenteAbertas,
-          selectedUfs: selectedUfScopes,
-          selectedModalityIds: hasExplicitModalityFilter ? selectedModalityIds : [],
-          maxPages: 3,
-          pageSize: 50
-        });
-
-        if (liveSearch.items.length > 0) {
-          const matchedLiveItems = liveSearch.items.filter((item) => matchesRadarScopeFilter(item, input));
-          if (matchedLiveItems.length > 0) {
-            try {
-              await upsertRadarOpportunityIndexBatch(matchedLiveItems, {
-                sourceKind: somenteAbertas ? "proposta-open" : "publicacao",
-                capturedAt: new Date()
-              });
-            } catch (indexError) {
-              radarLogger.warn("Failed to index live fallback items.", { indexError });
-            }
-
-            const updatedIndexedResult = await searchRadarOpportunitiesFromIndex(input, {
-              selectedModalityIds
-            });
-
-            radarSearchCache.set(cacheKey, {
-              expiresAt: Date.now() + radarSearchCacheTtlMs,
-              result: updatedIndexedResult
-            });
-
-            options?.onDiagnostics?.({
-              source: "pncp-hybrid"
-            });
-
-            return updatedIndexedResult;
-          }
-        }
-      } catch (error) {
-        radarLogger.warn("Failed to fetch live search supplement as fallback.", { query: input.query, error });
-      }
-    }
-
     radarSearchCache.set(cacheKey, {
       expiresAt: Date.now() + radarSearchCacheTtlMs,
       result: indexedResult
     });
 
-    if (!indexStatus.isFresh) {
-      void triggerRadarIndexSyncInBackground("stale-index-search");
-
-      options?.onDiagnostics?.({
-        source: "index-stale"
-      });
-      return indexedResult;
-    } else {
-      options?.onDiagnostics?.({
-        source: "index-fresh"
-      });
-      return indexedResult;
-    }
+    options?.onDiagnostics?.({
+      source: indexStatus.isFresh ? "index-fresh" : "index-stale"
+    });
+    return indexedResult;
   }
 
-  void triggerRadarIndexSyncInBackground("index-not-ready-search");
-
-  try {
-    await prunePersistentCacheIfNeeded();
-  } catch (error) {
-    radarLogger.warn("Radar persistent cache prune failed.", { error });
-  }
-  const persistentScope = buildRadarPersistentScope(input, requestModalityScopes, {
-    pagesPerScope,
-    cityIbgeCode,
-    somenteAbertas,
-    codigoModoDisputa: advancedFilters.codigoModoDisputa,
-    cnpj: advancedFilters.cnpj,
-    codigoUnidadeAdministrativa: advancedFilters.codigoUnidadeAdministrativa,
-    idUsuario: advancedFilters.idUsuario
-  });
-  let scopedItems: PncpSearchItem[] = [];
-  let source: RadarSearchSource = "pncp-live";
-
-  if (!bypassIndexForKeywordSearch) {
-    try {
-      scopedItems = await readPersistentCache(persistentScope.cacheKey, {
-        maxAgeMs: somenteAbertas ? radarPersistentCacheOpenTtlMs : undefined
-      });
-    } catch (error) {
-      radarLogger.warn("Radar persistent cache read failed.", {
-        cacheKey: persistentScope.cacheKey,
-        error
-      });
-    }
-  }
-
-  if (scopedItems.length === 0) {
-    const now = new Date();
-    const startDate = new Date(now);
-    startDate.setDate(startDate.getDate() - input.daysBack);
-    const endDate = new Date(now);
-    if (somenteAbertas) {
-      endDate.setDate(endDate.getDate() + resolveRadarOpenLookaheadDays());
-    }
-    const formattedStartDate = formatPncpDate(startDate);
-    const formattedEndDate = formatPncpDate(endDate);
-    let successfulRequests = 0;
-    let rateLimitedRequests = 0;
-
-    const hasQuery = Boolean((input.query ?? "").trim());
-    const hasUnsupportedAdvancedFilters =
-      advancedFilters.idUsuario != null || advancedFilters.codigoModoDisputa != null;
-    const usePncpSearchAsPrimary =
-      hasQuery &&
-      somenteAbertas &&
-      !hasUnsupportedAdvancedFilters &&
-      pncpSearchSupplementEnabled;
-
-    let pncpSearchSupplement: { items: PncpSearchItem[]; successfulRequests: number } = {
-      items: [] as PncpSearchItem[],
-      successfulRequests: 0
-    };
-
-    if (usePncpSearchAsPrimary) {
-      const primaryResult = await fetchRadarSearchSupplement({
-          query: input.query,
-          somenteAbertas,
-          selectedUfs: selectedUfScopes,
-          selectedModalityIds: hasExplicitModalityFilter ? selectedModalityIds : [],
-          maxPages: radarPncpSearchPrimaryMaxPages,
-          pageSize: pncpSearchSupplementPageSize
-        }).catch((error) => {
-          radarLogger.warn("PNCP integrated search as primary failed.", {
-            somenteAbertas,
-            selectedUfs: selectedUfScopes,
-            selectedModalityIds: hasExplicitModalityFilter ? selectedModalityIds : [],
-            error
-          });
-          return {
-            items: [] as PncpSearchItem[],
-            successfulRequests: 0
-          };
-        });
-
-      successfulRequests = primaryResult.successfulRequests;
-      scopedItems = primaryResult.items.filter((item) => matchesRadarScopeFilter(item, input));
-      source = "pncp-search-live";
-    } else {
-      const pncpSearchSupplementPromise = canUsePncpSearchSupplement
-        ? fetchRadarSearchSupplement({
-            query: input.query,
-            somenteAbertas,
-            selectedUfs: selectedUfScopes,
-            selectedModalityIds: hasExplicitModalityFilter ? selectedModalityIds : [],
-            maxPages: Math.min(pncpSearchSupplementMaxPages, pagesPerScope),
-            pageSize: pncpSearchSupplementPageSize
-          }).catch((error) => {
-            radarLogger.warn("PNCP integrated search supplement failed.", {
-              somenteAbertas,
-              selectedUfs: selectedUfScopes,
-              selectedModalityIds: hasExplicitModalityFilter ? selectedModalityIds : [],
-              error
-            });
-
-            return {
-              items: [] as PncpSearchItem[],
-              successfulRequests: 0
-            };
-          })
-        : Promise.resolve({
-            items: [] as PncpSearchItem[],
-            successfulRequests: 0
-          });
-
-      const pageRequests = ufQueryScopes.flatMap((selectedUf) =>
-        requestModalityScopes.flatMap((modalityId) =>
-          Array.from({ length: pagesPerScope }, (_, index) => ({
-            uf: selectedUf,
-            modalityId,
-            page: index + 1,
-            cityIbgeCode
-          }))
-        )
-      );
-
-      const responses: PncpSearchResponse[] = [];
-      for (let index = 0; index < pageRequests.length; index += radarRequestBatchSize) {
-        const batch = pageRequests.slice(index, index + radarRequestBatchSize);
-        const batchResponses = await Promise.all(
-          batch.map(({ uf, modalityId, page, cityIbgeCode: requestCityIbgeCode }) =>
-            fetchRadarListingPageWithRetry({
-              somenteAbertas,
-              uf,
-              modalityId,
-              startDate: formattedStartDate,
-              endDate: formattedEndDate,
-              page,
-              pageSize: radarPageFetchSize,
-              cityIbgeCode: requestCityIbgeCode,
-              codigoModoDisputa: advancedFilters.codigoModoDisputa,
-              cnpj: advancedFilters.cnpj,
-              codigoUnidadeAdministrativa: advancedFilters.codigoUnidadeAdministrativa,
-              idUsuario: advancedFilters.idUsuario
-            })
-              .then((response) => {
-                successfulRequests += 1;
-                return response;
-              })
-              .catch((error) => {
-                if (isRadarRateLimitError(error)) {
-                  rateLimitedRequests += 1;
-                }
-                radarLogger.warn("PNCP radar request failed for scope page.", {
-                  somenteAbertas,
-                  uf,
-                  modalityId,
-                  page,
-                  cityIbgeCode: requestCityIbgeCode,
-                  error
-                });
-                return { data: [] } satisfies PncpSearchResponse;
-              })
-          )
-        );
-
-        responses.push(...batchResponses);
-      }
-
-      const merged = responses.flatMap((response) => response.data ?? []);
-      const consultaDeduped = dedupeByControlNumber(merged);
-      pncpSearchSupplement = await pncpSearchSupplementPromise;
-      const mergedDeduped = dedupeByControlNumber([
-        ...consultaDeduped,
-        ...pncpSearchSupplement.items
-      ]);
-      const supplementContributions = Math.max(0, mergedDeduped.length - consultaDeduped.length);
-
-      if (supplementContributions > 0) {
-        source = consultaDeduped.length > 0 ? "pncp-hybrid" : "pncp-search-live";
-      }
-
-      scopedItems = mergedDeduped.filter((item) => matchesRadarScopeFilter(item, input));
-    }
-
-    if (scopedItems.length === 0 && successfulRequests === 0 && rateLimitedRequests > 0) {
-      try {
-        const staleItems = await readPersistentCache(persistentScope.cacheKey, {
-          allowExpired: true
-        });
-
-        if (staleItems.length > 0) {
-          scopedItems = staleItems.filter((item) => matchesRadarScopeFilter(item, input));
-          source = "pncp-stale-cache";
-          radarLogger.warn("Using stale radar cache due PNCP rate limiting.", {
-            cacheKey: persistentScope.cacheKey,
-            itemCount: scopedItems.length,
-            rateLimitedRequests
-          });
-        }
-      } catch (error) {
-        radarLogger.warn("Radar stale cache fallback after rate limit failed.", {
-          cacheKey: persistentScope.cacheKey,
-          error
-        });
-      }
-    }
-
-    if (successfulRequests > 0 || pncpSearchSupplement.successfulRequests > 0) {
-      try {
-        await writePersistentCache({
-          ...persistentScope,
-          items: scopedItems,
-          onlyOpen: somenteAbertas
-        });
-      } catch (error) {
-        radarLogger.warn("Radar persistent cache write failed.", {
-          cacheKey: persistentScope.cacheKey,
-          error
-        });
-      }
-    } else {
-      try {
-        const staleItems = await readPersistentCache(persistentScope.cacheKey, {
-          allowExpired: true
-        });
-
-        if (staleItems.length > 0) {
-          scopedItems = staleItems.filter((item) => matchesRadarScopeFilter(item, input));
-          source = "pncp-stale-cache";
-          radarLogger.warn("Using stale radar cache due PNCP request failures.", {
-            cacheKey: persistentScope.cacheKey,
-            itemCount: scopedItems.length
-          });
-        } else {
-          throw new AppError({
-            message:
-              "Falha temporaria ao consultar o PNCP oficial. Tente novamente em instantes.",
-            code: "RADAR_PNCP_UNAVAILABLE",
-            statusCode: 503,
-            exposeMessage: true
-          });
-        }
-      } catch (error) {
-        if (error instanceof AppError) {
-          throw error;
-        }
-        radarLogger.warn("Radar stale cache fallback failed.", {
-          cacheKey: persistentScope.cacheKey,
-          error
-        });
-        const isRateLimited = rateLimitedRequests > 0;
-        throw new AppError({
-          message: isRateLimited
-            ? "PNCP oficial temporariamente limitou a consulta. Tente novamente em instantes."
-            : "Falha temporaria ao consultar o PNCP oficial. Tente novamente em instantes.",
-          code: isRateLimited ? "RADAR_PNCP_RATE_LIMITED" : "RADAR_PNCP_UNAVAILABLE",
-          statusCode: 503,
-          exposeMessage: true,
-          details: isRateLimited
-            ? {
-                rateLimitedRequests
-              }
-            : undefined
-        });
-      }
-    }
-  }
-
-  const filtered = scopedItems.filter(
-    (item) =>
-      matchesRadarFilter(item, input) &&
-      isActiveRadarOpportunity(item, {
-        onlyOpen: somenteAbertas
-      })
-  );
-  const sorted = filtered.sort((left, right) => {
-    const leftDate = new Date(left.dataPublicacaoPncp ?? 0).getTime();
-    const rightDate = new Date(right.dataPublicacaoPncp ?? 0).getTime();
-    return rightDate - leftDate;
-  });
-
-  const offset = (input.page - 1) * input.pageSize;
-  const pageItems = sorted.slice(offset, offset + input.pageSize);
-
-  const result = {
-    items: pageItems.map(mapSearchItemToRadarCard),
-    total: sorted.length,
+  // Index empty - return empty result. Search is read-only: no live PNCP
+  // fallback, no persistent cache, no background sync trigger.
+  const emptyResult: RadarSearchResult = {
+    items: [],
+    total: 0,
     page: input.page,
     pageSize: input.pageSize
   };
 
-  try {
-    await upsertRadarOpportunityIndexBatch(scopedItems, {
-      sourceKind: somenteAbertas ? "proposta-open" : "publicacao",
-      capturedAt: new Date()
-    });
-  } catch (error) {
-    radarLogger.warn("Failed to hydrate local radar index from scoped fetch.", { error });
-  }
-
   radarSearchCache.set(cacheKey, {
     expiresAt: Date.now() + radarSearchCacheTtlMs,
-    result
+    result: emptyResult
   });
 
   options?.onDiagnostics?.({
-    source
+    source: "index-empty"
   });
 
-  return result;
+  return emptyResult;
 }
-
 
 export async function searchRadarOpportunitiesFromIndex(
   input: RadarSearchInput,
@@ -1142,8 +783,7 @@ export async function searchRadarOpportunitiesFromIndex(
   }
 
   // Rerank: semantic results first (ordered by cosine similarity), then by date.
-  // This ensures "hidrogeologia" returns opportunities about poço artesiano,
-  // aquífero, água subterrânea ranked above purely chronological results.
+  // All sources (PNCP, portals, DOU) merged equally by publication date.
   const finalRows = hasSemanticResults
     ? [...rows]
         .sort((a, b) => {

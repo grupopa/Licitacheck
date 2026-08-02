@@ -39,7 +39,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
-import { readRadarDetailSnapshot, writeRadarDetailSnapshot } from "@/lib/radar-detail-cache";
 import {
   parsePncpAnalysisPayload,
   resolveRadarAnalysisLifecycleStatus,
@@ -376,105 +375,14 @@ export function RadarOpportunityDetailPage({
     [controlNumberOverride, searchParams]
   );
 
+  // Detail snapshot cache removed - data comes from API only
   useEffect(() => {
     if (!controlNumber) {
       return;
     }
-
-    const cached = readRadarDetailSnapshot(controlNumber);
-    if (!cached) {
-      return;
-    }
-
-    setItem((current) =>
-      current && current.numeroControlePncp === controlNumber
-        ? current
-        : {
-            ...cached,
-            items: [],
-            portalItems: [],
-            analysisDocumentBundle: null,
-            summary: {
-              itemsCount: 0,
-              totalEstimatedItemsValue: null,
-              itemsWithPublishedResult: 0,
-              averageReferenceUnitValue: null,
-              itemDataQuality: null
-            },
-            portalItemSummary: {
-              itemsCount: 0,
-              totalEstimatedItemsValue: null,
-              itemsWithPublishedResult: 0,
-              averageReferenceUnitValue: null,
-              itemDataQuality: null
-            },
-            documents: [],
-            warnings: []
-          }
-    );
-    setAnalysisState({
-      status: cached.analysisStatus ?? "NOT_ANALYZED",
-      analysisId: cached.analysisId ?? null
-    });
   }, [controlNumber]);
 
   function cacheDetail(detail: RadarOpportunity) {
-    writeRadarDetailSnapshot({
-      numeroControlePncp: detail.numeroControlePncp,
-      source: detail.source,
-      confidence: detail.confidence,
-      procurementNumber: detail.procurementNumber,
-      publicBiddingLabel: detail.publicBiddingLabel,
-      publicBiddingNumber: detail.publicBiddingNumber,
-      publicBiddingYear: detail.publicBiddingYear,
-      publicBiddingModality: detail.publicBiddingModality,
-      publicBiddingType: detail.publicBiddingType,
-      publicBiddingIdentitySource: detail.publicBiddingIdentitySource,
-      publicBiddingIdentityConfidence: detail.publicBiddingIdentityConfidence,
-      pncpControlNumber: detail.pncpControlNumber,
-      pncpVisibleTitle: detail.pncpVisibleTitle,
-      caseName: detail.caseName,
-      agency: detail.agency,
-      uf: detail.uf,
-      city: detail.city,
-      modality: detail.modality,
-      objectRaw: detail.objectRaw,
-      objectClean: detail.objectClean,
-      objectSummary: detail.objectSummary,
-      objectCategory: detail.objectCategory,
-      objectSubtype: detail.objectSubtype,
-      objectRemovedPrefix: detail.objectRemovedPrefix,
-      estimatedValue: detail.estimatedValue,
-      publishedAt: detail.publishedAt,
-      openingAt: detail.openingAt,
-      closingAt: detail.closingAt,
-      status: detail.status,
-      pncpUrl: detail.pncpUrl,
-      sourceUrl: detail.sourceUrl,
-      sourceRawText: detail.sourceRawText,
-      externalProcessNumber: detail.externalProcessNumber,
-      externalPortalName: detail.externalPortalName,
-      editalAvailable: detail.editalAvailable,
-      possibleDuplicateOf: detail.possibleDuplicateOf,
-      duplicateCandidate: detail.duplicateCandidate,
-      duplicateReason: detail.duplicateReason,
-      duplicateScore: detail.duplicateScore,
-      portalStatus: detail.portalStatus,
-      portalSourceName: detail.portalSourceName,
-      portalSourceUrl: detail.portalSourceUrl,
-      portalRawMetadata: detail.portalRawMetadata,
-      portalEnrichedAt: detail.portalEnrichedAt,
-      enrichmentCandidate: detail.enrichmentCandidate,
-      enrichmentError: detail.enrichmentError,
-      normalizedItemCount: detail.normalizedItemCount,
-      normalizedItemsEstimatedTotalValue: detail.normalizedItemsEstimatedTotalValue,
-      normalizedItemsQuality: detail.normalizedItemsQuality,
-      processingStage: detail.processingStage,
-      lastProcessedAt: detail.lastProcessedAt,
-      processUrl: detail.processUrl,
-      analysisStatus: detail.analysisStatus ?? "NOT_ANALYZED",
-      analysisId: detail.analysisId ?? null
-    });
   }
 
   function applyDetail(detail: RadarOpportunity) {
@@ -1141,14 +1049,9 @@ export function RadarOpportunityDetailPage({
               </div>
 
               <div className={cn("flex flex-wrap items-center gap-1.5 text-xs", embedded && "hidden")}>
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-medium border border-blue-400/30 bg-primary/10 text-primary">
-                  PNCP
+                <span className={cn("inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-medium", item.source && item.source !== "PNCP" ? "border border-violet-200 bg-violet-50 text-violet-700" : "border border-blue-400/30 bg-primary/10 text-primary")}>
+                  {item.externalPortalName ?? formatOpportunitySource(item.source ?? "PNCP")}
                 </span>
-                {item.source && item.source !== "PNCP" && (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-medium border border-violet-200 bg-violet-50 text-violet-700">
-                    {item.source}
-                  </span>
-                )}
                 {item.portalStatus === "ENRICHED" && (
                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-medium border border-emerald-200 bg-emerald-50 text-emerald-700">
                     Dados complementares
@@ -1419,7 +1322,12 @@ function OpportunityDecisionPanel({
       <p className="mt-1 text-xs leading-relaxed text-neutral-500">
         {item.editalAvailable !== false
           ? "Clique em Analisar edital para obter decisão, riscos e documentos exigidos."
-          : "O edital não foi encontrado. Você pode fazer upload manual ao analisar."}
+          : "O edital não foi encontrado no sistema. Você pode fazer upload manual ao analisar."}
+        {item.editalAvailable === false && item.processUrl && (
+          <a href={item.processUrl} target="_blank" rel="noopener noreferrer" className="ml-1 text-blue-600 hover:underline">
+            Acessar portal para baixar o edital
+          </a>
+        )}
       </p>
     </section>
   );
@@ -1636,7 +1544,7 @@ function ActionBar({
         onClick={onAnalyze}
       >
         {isImporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-        {isImporting ? "Analisando..." : analysisState.status === "ANALYZED" ? "Reanalisar edital" : "Analisar edital"}
+        {isImporting ? "Analisando..." : analysisState.status === "ANALYZED" ? "Reanalisar edital" : item.editalAvailable === false ? "Envie o edital" : "Analisar edital"}
       </Button>
 
       <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5">
@@ -1927,7 +1835,7 @@ function DetailTabs({
             <OverviewField label="Encerramento" value={formatCompactDate(item.closingAt)} />
             <OverviewField label="Valor estimado" value={formatCurrency(item.estimatedValue)} />
             <OverviewField label="Controle PNCP" value={item.numeroControlePncp} />
-            <OverviewField label="Fonte" value={formatOpportunitySource(item.source)} />
+            <OverviewField label="Fonte" value={item.externalPortalName ? `${formatOpportunitySource(item.source)} — ${item.externalPortalName}` : formatOpportunitySource(item.source)} />
           </div>
           <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">

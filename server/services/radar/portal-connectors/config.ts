@@ -67,7 +67,20 @@ export function loadTenderConfig(): TenderConfig {
       "pe",
       "pb",
       "am",
-      "rs"
+      "rs",
+      "rj",
+      "es",
+      "fiemg",
+      "firjan",
+      "fiergs",
+      "fiems",
+      "fieb",
+      "fiesc",
+      "sfiemt",
+      "sfiec",
+      "senai_cetiqt",
+      "itaipu",
+      "secec"
     ]),
     storageDir: process.env.TENDERS_STORAGE_DIR || "./storage/tenders"
   };

@@ -180,6 +180,8 @@ export class PeIntegradoConnector implements TenderSourceConnector {
       dataAbertura
     });
 
+    const dataEncerramento = item.tDtFinal ? normalizeDateBR(item.tDtFinal) || undefined : undefined;
+
     return {
       sourceId: this.id,
       sourceName: this.name,
@@ -193,6 +195,7 @@ export class PeIntegradoConnector implements TenderSourceConnector {
       numero: numero || undefined,
       objeto,
       dataAbertura,
+      dataEncerramento,
       detectedKeywords: classification.matchedKeywords,
       relevanceScore: classification.score,
       fingerprint

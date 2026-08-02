@@ -9,8 +9,8 @@
 import { createHash } from "node:crypto";
 import { Prisma, type OpportunityConfidence } from "@prisma/client";
 
-import { prisma } from "@/server/db";
-import { logger } from "@/server/logging/logger";
+import { prisma } from "@/server/infra/database/db";
+import { logger } from "@/server/infra/logging/logger";
 import {
   classifyOpportunityDuplicate,
   extractImportantObjectTokens,
@@ -61,6 +61,8 @@ type PortalOpportunityCandidate = {
   procurementNumber: string | null;
   publicationDate: Date | null;
   openingDate: Date | null;
+  closingDate: Date | null;
+  estimatedValue: number | null;
   status: string | null;
   sourceUrl: string | null;
   portalUrl: string | null;
@@ -123,8 +125,19 @@ export async function ingestStatePortalOpportunities(
         found: results.length
       });
 
+      // Fetch details (valor, prazo, etc.) from detail pages when available
+      let enrichedResults = results;
+      if (typeof connector.fetchDetails === "function") {
+        const detailLimit = Math.min(results.length, 50); // Cap to avoid overload
+        const detailPromises = results.slice(0, detailLimit).map((r) =>
+          connector.fetchDetails!(r).catch(() => r)
+        );
+        const detailed = await Promise.all(detailPromises);
+        enrichedResults = [...detailed, ...results.slice(detailLimit)];
+      }
+
       // Ingest each result
-      for (const result of results) {
+      for (const result of enrichedResults) {
         const candidate = mapResultToCandidate(result, connector.name);
 
         if (!candidate.objectSummary || candidate.objectSummary.length < 10) {
@@ -199,6 +212,8 @@ function mapResultToCandidate(
     procurementNumber: result.numero || null,
     publicationDate: parseIsoDate(result.dataPublicacao),
     openingDate: parseIsoDate(result.dataAbertura),
+    closingDate: parseIsoDate(result.dataEncerramento),
+    estimatedValue: typeof result.valorEstimado === "number" ? result.valorEstimado : null,
     status: result.status || null,
     sourceUrl: result.processUrl || result.portalUrl || null,
     portalUrl: result.portalUrl || null,
@@ -373,6 +388,8 @@ function buildPortalOpportunityData(
     situacaoNormalized: normalizeSearchText(candidate.status),
     dataPublicacaoPncp: candidate.publicationDate,
     dataAberturaProposta: candidate.openingDate,
+    dataEncerramentoProposta: candidate.closingDate,
+    valorTotalEstimado: candidate.estimatedValue,
     linkSistemaOrigem: candidate.sourceUrl,
     linkProcessoEletronico: candidate.sourceUrl,
     sourceKind: `portal:${candidate.sourceId}`,
