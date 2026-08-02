@@ -69,6 +69,7 @@ export function loadTenderConfig(): TenderConfig {
       "am",
       "rs",
       "rj",
+      "compras-gov",
       "es",
       "fiemg",
       "firjan",

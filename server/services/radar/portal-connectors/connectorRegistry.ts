@@ -26,6 +26,7 @@ import { amEComprasConnector } from "./connectors/amEComprasConnector";
 import { rsCelicConnector } from "./connectors/rsCelicConnector";
 import { seComprasNetConnector } from "./connectors/seComprasNetConnector";
 import { toComprasConnector } from "./connectors/toComprasConnector";
+import { comprasGovFallbackConnector } from "./connectors/comprasGovFallbackConnector";
 import { rjSigaConnector } from "./connectors/rjSigaConnector";
 import { esSiadesConnector } from "./connectors/esSiadesConnector";
 import { fiemgConnector, firjanConnector, fiergsConnector, fiemsConnector, fiebConnector, fiescConnector, sfiemtConnector, sfiecConnector, senaiCetiqtConnector, itaipuConnector, sececConnector } from "./connectors/paradigmaConnector";
@@ -77,6 +78,7 @@ const ALL_CONNECTORS: TenderSourceConnector[] = [
   pbCentralComprasConnector,
   amEComprasConnector,
   rsCelicConnector,
+  comprasGovFallbackConnector,
 
   // Stub connectors for remaining states
   new StubConnector("ac", "Portal de Licitações do Acre", "AC", "hybrid", "https://licitacao.ac.gov.br/"),

@@ -688,3 +688,5 @@ function mapIdentityToRadarPersistence(identity: PublicBiddingIdentity) {
     pncpControlNumber: identity.pncpControlNumber
   };
 }
+
+export { fetchPncpItemDetails } from "@/server/services/radar/radar-pncp-client";
