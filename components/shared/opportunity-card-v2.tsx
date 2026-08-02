@@ -390,7 +390,7 @@ export function OpportunityCardV2({
     <article
       className={cn(
         "group relative flex flex-col rounded-3xl border border-neutral-200 bg-white p-5",
-        "transition hover:-translate-y-1 hover:border-blue-500/35 hover:bg-white",
+        "transition  hover:border-blue-500/35 hover:bg-white",
         "hover:border-l-[3px] hover:shadow-[0_8px_25px_-8px_rgba(15,23,42,0.5)]",
         className
       )}

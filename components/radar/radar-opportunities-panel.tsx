@@ -2099,7 +2099,7 @@ export function RadarOpportunitiesPanel() {
           <div className="min-w-0">
             <div
               id="radar-results-start"
-              className="mb-4 flex flex-col gap-3 rounded-2xl border border-neutral-200 bg-gradient-to-r from-white/[0.04] to-white/[0.02] p-3 overflow-hidden lg:flex-row lg:items-center lg:justify-between"
+              className="mb-4 flex flex-col gap-3 rounded-2xl border border-neutral-200 bg-neutral-50 p-3 overflow-hidden lg:flex-row lg:items-center lg:justify-between"
             >
               <div className="min-w-0">
                 <p className="px-1 text-sm font-semibold text-neutral-900" aria-live="polite" aria-atomic="true">
@@ -2117,7 +2117,7 @@ export function RadarOpportunitiesPanel() {
                 {bgFetchProgress && bgFetchProgress.loaded < bgFetchProgress.total && (
                   <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-blue-500/10">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-blue-500 to-blue-400 transition-all duration-300"
+                      className="h-full rounded-full bg-primary transition-all duration-300"
                       style={{ width: `${Math.round((bgFetchProgress.loaded / Math.max(bgFetchProgress.total, 1)) * 100)}%` }}
                     />
                   </div>
@@ -2254,7 +2254,7 @@ export function RadarOpportunitiesPanel() {
               <div className={cn("gap-4", viewMode === "grid" ? "grid sm:grid-cols-2 xl:grid-cols-3 min-[1800px]:grid-cols-4" : "flex flex-col")}>
                 {Array.from({ length: 12 }).map((_, index) => (
                   <div key={index} className="overflow-hidden rounded-2xl border border-neutral-200 bg-white/[0.04]">
-                    <div className="h-3 animate-pulse bg-gradient-to-r from-transparent via-white/[0.06] to-transparent" />
+                    <div className="h-3 animate-pulse bg-neutral-100" />
                     <div className="p-5 space-y-4">
                       <div className="flex gap-2">
                         <div className="h-5 w-16 animate-pulse rounded-full bg-white/[0.06]" />
@@ -2280,8 +2280,8 @@ export function RadarOpportunitiesPanel() {
                 ))}
               </div>
             ) : renderItems.length === 0 ? (
-              <div className="rounded-2xl border border-neutral-200 bg-gradient-to-br from-white/[0.04] to-white/[0.02] p-12 text-center">
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500/20 to-violet-500/10">
+              <div className="rounded-2xl border border-neutral-200 bg-neutral-50 p-12 text-center">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10">
                   <Search className="h-7 w-7 text-blue-400" />
                 </div>
                 <h2 className="mt-5 text-xl font-bold text-neutral-900">
@@ -2339,8 +2339,8 @@ export function RadarOpportunitiesPanel() {
                 </div>
               </div>
             ) : viewMode === "map" ? (
-              <div className="rounded-2xl border border-neutral-200 bg-gradient-to-br from-white/[0.04] to-white/[0.02] p-8 text-center">
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500/20 to-blue-500/10">
+              <div className="rounded-2xl border border-neutral-200 bg-neutral-50 p-8 text-center">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50">
                   <MapPin className="h-7 w-7 text-emerald-400" />
                 </div>
                 <h2 className="mt-5 text-xl font-bold text-neutral-900">Visualização em Mapa</h2>

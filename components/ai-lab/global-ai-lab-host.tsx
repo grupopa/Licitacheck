@@ -603,7 +603,7 @@ export function GlobalAiLabHost() {
       {/* Drawer */}
       <aside
         className={cn(
-          "fixed inset-y-0 right-0 z-[97] flex w-full flex-col bg-white shadow-2xl transition-transform duration-250 ease-out print:hidden",
+          "fixed inset-y-0 right-0 z-[97] flex w-full flex-col bg-white shadow-lg transition-transform duration-250 ease-out print:hidden",
           "sm:w-[400px]",
           isOpen ? "translate-x-0" : "translate-x-full"
         )}

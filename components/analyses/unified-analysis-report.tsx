@@ -180,36 +180,36 @@ function getDecisionConfig(decision: DecisionType) {
   const configs = {
     PARTICIPAR: {
       label: "PARTICIPAR",
-      bgClass: "bg-gradient-to-br from-emerald-50 via-emerald-50/80 to-teal-50/60",
+      bgClass: "bg-emerald-50",
       borderClass: "border-emerald-200/80 shadow-emerald-100/50",
-      badgeClass: "bg-gradient-to-br from-emerald-500 to-emerald-600 text-white shadow-lg shadow-emerald-200",
+      badgeClass: "bg-emerald-600 text-white",
       icon: CheckCircle2,
       description: "Recomendamos participar desta licitação",
       accentColor: "emerald",
     },
     COM_ATENCAO: {
       label: "PARTICIPAR COM ATENÇÃO",
-      bgClass: "bg-gradient-to-br from-amber-50 via-orange-50/60 to-yellow-50/40",
+      bgClass: "bg-amber-50",
       borderClass: "border-amber-200/80 shadow-amber-100/50",
-      badgeClass: "bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-lg shadow-amber-200",
+      badgeClass: "bg-amber-600 text-white",
       icon: AlertTriangle,
       description: "Participe, mas com cuidado nestes pontos",
       accentColor: "amber",
     },
     NAO_PARTICIPAR: {
       label: "NÃO PARTICIPAR",
-      bgClass: "bg-gradient-to-br from-red-50 via-rose-50/60 to-pink-50/40",
+      bgClass: "bg-rose-50",
       borderClass: "border-red-200/80 shadow-red-100/50",
-      badgeClass: "bg-gradient-to-br from-red-500 to-rose-600 text-white shadow-lg shadow-red-200",
+      badgeClass: "bg-rose-600 text-white",
       icon: XCircle,
       description: "Não recomendamos participar",
       accentColor: "red",
     },
     ANALISE_INSUFICIENTE: {
       label: "ANALISAR",
-      bgClass: "bg-gradient-to-br from-slate-50 via-gray-50/80 to-neutral-50/60",
+      bgClass: "bg-slate-50",
       borderClass: "border-slate-200/80 shadow-slate-100/50",
-      badgeClass: "bg-gradient-to-br from-slate-500 to-slate-600 text-white shadow-lg shadow-slate-200",
+      badgeClass: "bg-slate-600 text-white",
       icon: FileText,
       description: "Análise em andamento ou dados insuficientes",
       accentColor: "slate",
@@ -406,7 +406,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
           <p className="text-sm font-semibold text-neutral-800 truncate">{data.modality}</p>
         </div>
         {data.valorEstimado ? (
-          <div className="rounded-xl border bg-gradient-to-br from-emerald-50/80 to-white p-4 shadow-sm border-emerald-100">
+          <div className="rounded-xl border bg-emerald-50 p-4 shadow-sm border-emerald-100">
             <div className="flex items-center gap-2 mb-2">
               <div className="p-1.5 rounded-lg bg-emerald-100">
                 <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
@@ -441,7 +441,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
         {data.dataEncerramentoProposta ? (
           <div className={cn(
             "rounded-xl border p-4 shadow-sm",
-            urgente ? "bg-gradient-to-br from-red-50 to-white border-red-200" : "bg-white"
+            urgente ? "bg-red-50 border-red-200" : "bg-white"
           )}>
             <div className="flex items-center gap-2 mb-2">
               <div className={cn("p-1.5 rounded-lg", urgente ? "bg-red-100" : "bg-orange-50")}>
@@ -480,7 +480,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
       {(data.condicaoMinima || data.proximoPasso) && (
         <div className="grid gap-4 md:grid-cols-2">
           {data.condicaoMinima ? (
-            <div className="rounded-xl border-l-4 border-l-amber-400 border border-amber-100 bg-gradient-to-r from-amber-50/80 to-white p-5 shadow-sm">
+            <div className="rounded-xl border-l-4 border-l-amber-400 border border-amber-100 bg-amber-50 p-5 shadow-sm">
               <p className="text-xs text-amber-700 uppercase tracking-widest font-bold flex items-center gap-2">
                 <div className="p-1 rounded-md bg-amber-100">
                   <Target className="w-3.5 h-3.5 text-amber-600" />
@@ -491,7 +491,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
             </div>
           ) : null}
           {data.proximoPasso ? (
-            <div className="rounded-xl border-l-4 border-l-blue-400 border border-blue-100 bg-gradient-to-r from-blue-50/80 to-white p-5 shadow-sm">
+            <div className="rounded-xl border-l-4 border-l-blue-400 border border-blue-100 bg-blue-50 p-5 shadow-sm">
               <p className="text-xs text-blue-700 uppercase tracking-widest font-bold flex items-center gap-2">
                 <div className="p-1 rounded-md bg-blue-100">
                   <Sparkles className="w-3.5 h-3.5 text-blue-600" />
@@ -519,7 +519,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
           <div className="space-y-2.5">
             {data.topPositiveFactors?.length ? (
               data.topPositiveFactors.map((f, i) => (
-                <div key={i} className="flex items-start gap-3 p-3 rounded-xl bg-gradient-to-r from-emerald-50/80 to-transparent border border-emerald-100 text-sm">
+                <div key={i} className="flex items-start gap-3 p-3 rounded-xl bg-emerald-50 border border-emerald-100 text-sm">
                   <div className="p-1 rounded-full bg-emerald-100 mt-0.5 shrink-0">
                     <Check className="w-3 h-3 text-emerald-600" />
                   </div>
@@ -539,8 +539,8 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
                 <div key={i} className={cn(
                   "flex items-start gap-3 p-3 rounded-xl border text-sm",
                   f.severity === "Alto" || f.severity === "Crítico"
-                    ? "bg-gradient-to-r from-red-50/80 to-transparent border-red-100"
-                    : "bg-gradient-to-r from-amber-50/80 to-transparent border-amber-100"
+                    ? "bg-red-50 border-red-100"
+                    : "bg-amber-50 border-amber-100"
                 )}>
                   <div className={cn("p-1 rounded-full mt-0.5 shrink-0", f.severity === "Alto" || f.severity === "Crítico" ? "bg-red-100" : "bg-amber-100")}>
                     <AlertTriangle className={cn("w-3 h-3", f.severity === "Alto" || f.severity === "Crítico" ? "text-red-600" : "text-amber-600")} />
@@ -596,8 +596,8 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
               <div key={i} className={cn(
                 "p-4 rounded-xl border shadow-sm",
                 alert.severity === "Crítico" || alert.severity === "Alto"
-                  ? "bg-gradient-to-r from-red-50/80 to-white border-red-100"
-                  : "bg-gradient-to-r from-amber-50/80 to-white border-amber-100"
+                  ? "bg-red-50 border-red-100"
+                  : "bg-amber-50 border-amber-100"
               )}>
                 <div className="flex items-center justify-between gap-2">
                   <p className="font-semibold text-sm text-neutral-800">{alert.title}</p>
@@ -647,9 +647,9 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
             {data.financialScenarios.map((s, i) => (
               <div key={i} className={cn(
                 "rounded-xl border p-4 shadow-sm transition-shadow hover:shadow-md",
-                s.risk === "ALTO" ? "border-red-200 bg-gradient-to-br from-red-50/80 to-white" :
-                s.risk === "MÉDIO" ? "border-amber-200 bg-gradient-to-br from-amber-50/80 to-white" :
-                "border-emerald-200 bg-gradient-to-br from-emerald-50/80 to-white"
+                s.risk === "ALTO" ? "border-red-200 bg-red-50" :
+                s.risk === "MÉDIO" ? "border-amber-200 bg-amber-50" :
+                "border-emerald-200 bg-emerald-50"
               )}>
                 <Badge variant={severityToBadge(s.risk === "ALTO" ? "Alto" : s.risk === "MÉDIO" ? "Médio" : "Baixo")} className="text-[10px] font-semibold mb-2.5">{s.risk}</Badge>
                 <p className="text-sm font-semibold text-neutral-800">{s.name}</p>
@@ -712,7 +712,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
           <div className="space-y-2.5">
             {data.documentChecklist!.map((c, i) => {
               const statusCfg: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline"; bgClass: string }> = {
-                obter_urgente: { label: "Obter urgente", variant: "destructive", bgClass: "bg-gradient-to-r from-red-50/60 to-white border-red-100" },
+                obter_urgente: { label: "Obter urgente", variant: "destructive", bgClass: "bg-red-50 border-red-100" },
                 obrigatorio: { label: "Obrigatório", variant: "default", bgClass: "bg-white" },
                 recomendado: { label: "Recomendado", variant: "secondary", bgClass: "bg-white" },
                 opcional: { label: "Opcional", variant: "outline", bgClass: "bg-white" },
@@ -767,9 +767,9 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
             {data.criticalRequirements.map((req, i) => (
               <div key={i} className={cn(
                 "flex items-center gap-3 p-3.5 rounded-xl border text-sm shadow-sm",
-                req.status === "OK" ? "bg-gradient-to-r from-emerald-50/80 to-white border-emerald-100" :
-                req.status === "BLOQUEANTE" ? "bg-gradient-to-r from-red-50/80 to-white border-red-100" :
-                "bg-gradient-to-r from-amber-50/80 to-white border-amber-100"
+                req.status === "OK" ? "bg-emerald-50 border-emerald-100" :
+                req.status === "BLOQUEANTE" ? "bg-red-50 border-red-100" :
+                "bg-amber-50 border-amber-100"
               )}>
                 <div className={cn("p-1.5 rounded-full shrink-0",
                   req.status === "OK" ? "bg-emerald-100" :
@@ -796,7 +796,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
             {data.pregoeiroQuestions!.map((p, i) => (
               <div key={i} className="rounded-xl border bg-white p-4 shadow-sm hover:shadow-md transition-shadow">
                 <p className="text-sm font-bold text-neutral-800 mb-2">{p.subject}</p>
-                <div className="p-3 rounded-lg bg-gradient-to-r from-indigo-50/80 to-blue-50/40 border border-indigo-100 mt-2">
+                <div className="p-3 rounded-lg bg-indigo-50 border border-indigo-100 mt-2">
                   <p className="text-sm italic text-indigo-900 leading-relaxed">"{p.question}"</p>
                 </div>
                 <div className="grid gap-2 mt-3 text-xs">
@@ -820,7 +820,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
       {/* Minuta pedido de esclarecimento */}
       {hasClarification ? (
         <SectionCard title="Minuta de pedido de esclarecimento" description="Texto pronto para envio ao pregoeiro" icon={FileText} accent="text-blue-500" accentBorder="border-l-blue-400">
-          <div className="rounded-xl border border-neutral-200 bg-gradient-to-br from-neutral-50 to-white p-5 text-sm leading-relaxed whitespace-pre-wrap text-neutral-700 shadow-inner">
+          <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-5 text-sm leading-relaxed whitespace-pre-wrap text-neutral-700 shadow-inner">
             {data.clarificationDraft}
           </div>
           <Button
@@ -844,7 +844,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
           ) : null}
           <div className="grid gap-4 md:grid-cols-2">
             {data.disputeStrategy.itemsToPrioritize.length > 0 ? (
-              <div className="rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50/80 to-white p-4 shadow-sm">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm">
                 <p className="text-[10px] font-bold text-emerald-700 uppercase tracking-widest mb-3 flex items-center gap-2">
                   <div className="p-1 rounded bg-emerald-100"><Check className="w-3 h-3 text-emerald-600" /></div>
                   Priorizar
@@ -859,7 +859,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
               </div>
             ) : null}
             {data.disputeStrategy.itemsToAvoid.length > 0 ? (
-              <div className="rounded-xl border border-red-200 bg-gradient-to-br from-red-50/80 to-white p-4 shadow-sm">
+              <div className="rounded-xl border border-red-200 bg-red-50 p-4 shadow-sm">
                 <p className="text-[10px] font-bold text-red-700 uppercase tracking-widest mb-3 flex items-center gap-2">
                   <div className="p-1 rounded bg-red-100"><XCircle className="w-3 h-3 text-red-600" /></div>
                   Evitar
@@ -877,13 +877,13 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
           {(data.disputeStrategy.agressiveScenario || data.disputeStrategy.conservativeScenario) ? (
             <div className="grid gap-3 md:grid-cols-2 mt-4">
               {data.disputeStrategy.agressiveScenario ? (
-                <div className="rounded-xl border border-orange-100 bg-gradient-to-r from-orange-50/60 to-white p-3.5 text-xs">
+                <div className="rounded-xl border border-orange-100 bg-orange-50 p-3.5 text-xs">
                   <span className="font-bold text-orange-700">Cenário agressivo:</span>{" "}
                   <span className="text-neutral-600">{data.disputeStrategy.agressiveScenario}</span>
                 </div>
               ) : null}
               {data.disputeStrategy.conservativeScenario ? (
-                <div className="rounded-xl border border-sky-100 bg-gradient-to-r from-sky-50/60 to-white p-3.5 text-xs">
+                <div className="rounded-xl border border-sky-100 bg-sky-50 p-3.5 text-xs">
                   <span className="font-bold text-sky-700">Cenário conservador:</span>{" "}
                   <span className="text-neutral-600">{data.disputeStrategy.conservativeScenario}</span>
                 </div>
@@ -897,7 +897,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
       {data.priceStrategy && (data.priceStrategy.guideline || data.priceStrategy.conclusion) ? (
         <SectionCard title="Estratégia de preços" description="Diretriz e plano de pesquisa recomendado" icon={DollarSign} accent="text-emerald-500" accentBorder="border-l-emerald-400">
           {data.priceStrategy.guideline ? (
-            <div className="text-sm mb-3 p-3.5 rounded-xl bg-gradient-to-r from-emerald-50/60 to-white border border-emerald-100">
+            <div className="text-sm mb-3 p-3.5 rounded-xl bg-emerald-50 border border-emerald-100">
               <span className="font-bold text-emerald-700">Diretriz:</span>{" "}
               <span className="text-neutral-700">{data.priceStrategy.guideline}</span>
             </div>
@@ -931,7 +931,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
               </div>
             ) : null}
             {data.operationalChecklist.onDisputeDay.length > 0 ? (
-              <div className="rounded-xl border border-amber-100 bg-gradient-to-br from-amber-50/60 to-white p-4 shadow-sm">
+              <div className="rounded-xl border border-amber-100 bg-amber-50 p-4 shadow-sm">
                 <p className="text-[10px] font-bold uppercase tracking-widest mb-3 text-amber-700 flex items-center gap-2">
                   <div className="p-1 rounded bg-amber-100"><Zap className="w-3 h-3 text-amber-600" /></div>
                   No dia da disputa
@@ -946,7 +946,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
               </div>
             ) : null}
             {data.operationalChecklist.ifWin.length > 0 ? (
-              <div className="rounded-xl border border-emerald-100 bg-gradient-to-br from-emerald-50/60 to-white p-4 shadow-sm">
+              <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-4 shadow-sm">
                 <p className="text-[10px] font-bold uppercase tracking-widest mb-3 text-emerald-700 flex items-center gap-2">
                   <div className="p-1 rounded bg-emerald-100"><CheckCircle2 className="w-3 h-3 text-emerald-600" /></div>
                   Se vencer
@@ -972,9 +972,9 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
               <div key={i} className="flex items-center gap-4 p-2.5 rounded-xl hover:bg-neutral-50/80 transition-colors">
                 <div className={cn(
                   "w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 shadow-sm",
-                  a.status === "CONCLUIDO" ? "bg-gradient-to-br from-emerald-400 to-emerald-500 text-white" :
-                  a.status === "EM_ANDAMENTO" ? "bg-gradient-to-br from-amber-400 to-amber-500 text-white" :
-                  a.status === "ATRASADO" ? "bg-gradient-to-br from-red-400 to-red-500 text-white" : "bg-neutral-100 text-neutral-400 border border-neutral-200"
+                  a.status === "CONCLUIDO" ? "bg-emerald-500 text-white" :
+                  a.status === "EM_ANDAMENTO" ? "bg-amber-500 text-white" :
+                  a.status === "ATRASADO" ? "bg-red-500 text-white" : "bg-neutral-100 text-neutral-400 border border-neutral-200"
                 )}>
                   {a.status === "CONCLUIDO" ? "✓" : i + 1}
                 </div>

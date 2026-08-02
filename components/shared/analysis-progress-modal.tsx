@@ -42,8 +42,8 @@ export function AnalysisProgressModal({
 
   return (
     <div className={cn("fixed inset-0 flex items-center justify-center bg-white/45 p-4", zIndexClassName)}>
-      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-primary/40/40 bg-white shadow-2xl">
-        <div className="bg-gradient-to-r from-primary/90 via-primary to-sky-500 px-5 py-4 text-neutral-900">
+      <div className="w-full max-w-md overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-md">
+        <div className="bg-primary px-5 py-4 text-white">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-900/80">
             {eyebrow}
           </p>
@@ -60,7 +60,7 @@ export function AnalysisProgressModal({
                   ? "bg-rose-500"
                   : status === "success"
                     ? "bg-emerald-500"
-                    : "bg-gradient-to-r from-success via-primary to-sky-500"
+                    : "bg-primary"
               )}
               style={{
                 width: `${Math.max(0, Math.min(100, Math.round(progressPercent)))}%`

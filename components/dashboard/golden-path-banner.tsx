@@ -168,7 +168,7 @@ export function GoldenPathBanner({
       <div
         className={cn(
           "rounded-2xl border px-5 py-4",
-          "bg-gradient-to-r from-slate-950 to-slate-900",
+          "bg-slate-900",
           cfg.bg,
           className
         )}
@@ -221,7 +221,7 @@ export function GoldenPathBanner({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-neutral-200/50 bg-gradient-to-r from-slate-950 to-slate-900 px-5 py-4",
+        "rounded-2xl border border-neutral-200/50 bg-slate-900 px-5 py-4",
         className
       )}
     >
