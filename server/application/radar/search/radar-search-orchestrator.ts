@@ -1,3 +1,4 @@
+import { searchItemsByKeyword } from "@/server/services/radar/item-enrichment-service";
 /**
  * Radar Search Orchestrator — Search execution and result aggregation.
  *
@@ -458,6 +459,16 @@ export async function searchRadarOpportunitiesFromIndex(
   // catches these. Falls back gracefully if pgvector is unavailable.
   let semanticPositionByControl: Map<string, number> = new Map();
   const hasKeywordQuery = queryGroups.length > 0;
+
+  // Item search: find opportunities by item description (CATMAT/CATSER)
+  let itemSearchControlNumbers: string[] = [];
+  if (hasKeywordQuery && input.query) {
+    try {
+      itemSearchControlNumbers = await searchItemsByKeyword(input.query, 200);
+    } catch {
+      // Item search unavailable — continue with keyword-only search
+    }
+  }
 
   if (hasKeywordQuery && input.query) {
     try {
