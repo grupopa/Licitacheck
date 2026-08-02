@@ -55,6 +55,10 @@ jobs:
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
+      - name: Enable pgvector extension
+        run: |
+          psql postgresql://postgres:postgres@localhost:5432/licitacheck_test -c "CREATE EXTENSION IF NOT EXISTS vector;"
+
       - name: Push Prisma schema
         run: npx prisma db push --skip-generate
 
