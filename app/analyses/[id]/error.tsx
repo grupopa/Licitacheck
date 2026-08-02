@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle } from "lucide-react";
@@ -34,9 +35,9 @@ export default function AnalysisErrorBoundary({
         <Button onClick={reset} variant="outline">
           Tentar novamente
         </Button>
-        <a href="/analyses" className="rounded-lg border border-neutral-200 px-4 py-2 text-sm font-medium">
+        <Link href="/analyses" className="rounded-lg border border-neutral-200 px-4 py-2 text-sm font-medium">
           Ver todas as análises
-        </a>
+        </Link>
       </div>
     </div>
   );

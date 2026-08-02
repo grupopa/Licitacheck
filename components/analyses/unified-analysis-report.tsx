@@ -797,7 +797,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
               <div key={i} className="rounded-xl border bg-white p-4 shadow-sm hover:shadow-md transition-shadow">
                 <p className="text-sm font-bold text-neutral-800 mb-2">{p.subject}</p>
                 <div className="p-3 rounded-lg bg-indigo-50 border border-indigo-100 mt-2">
-                  <p className="text-sm italic text-indigo-900 leading-relaxed">"{p.question}"</p>
+                  <p className="text-sm italic text-indigo-900 leading-relaxed">&quot;{p.question}&quot;</p>
                 </div>
                 <div className="grid gap-2 mt-3 text-xs">
                   <p className="text-neutral-600"><span className="font-bold text-neutral-800">Motivo:</span> {p.reason}</p>

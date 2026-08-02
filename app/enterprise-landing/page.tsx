@@ -537,7 +537,7 @@ export default async function EnterpriseLandingPage() {
                     ))}
                   </div>
                   <p className="text-slate-700 mb-6 italic">
-                    "{testimonial.content}"
+                    &quot;{testimonial.content}&quot;
                   </p>
                   <div>
                     <h4 className="font-semibold text-slate-900">
