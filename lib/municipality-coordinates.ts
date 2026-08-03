@@ -119,6 +119,38 @@ export function findMunicipalitiesWithinRadiusKm(
   return result;
 }
 
+export function findCityNamesWithinRadiusKm(
+  reference: { lat: number; lng: number },
+  radiusKm: number,
+  uf?: string
+): string[] {
+  const { byCityKey, byIbgeCode } = getCoordinatesCache();
+  const result: string[] = [];
+  
+  // Find IBGE codes within radius
+  const nearbyIbgeCodes = new Set<string>();
+  for (const [ibgeCode, coords] of byIbgeCode) {
+    if (haversineDistanceKm(reference, coords) <= radiusKm) {
+      nearbyIbgeCodes.add(ibgeCode);
+    }
+  }
+  
+  // Find city names that match these IBGE codes
+  for (const [key, coords] of byCityKey) {
+    const [keyUf, cityName] = key.split(":");
+    if (uf && keyUf !== uf.toUpperCase()) continue;
+    
+    // Check if this city's coordinates are within radius
+    if (haversineDistanceKm(reference, coords) <= radiusKm) {
+      if (cityName && !result.includes(cityName)) {
+        result.push(cityName);
+      }
+    }
+  }
+  
+  return result;
+}
+
 export function resolveMunicipalityCoordinates(input: {
   uf: string;
   city: string | null | undefined;
