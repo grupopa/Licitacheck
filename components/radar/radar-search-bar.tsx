@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState, useTransition, useEffect } from "react";
+import { useCallback, useRef, useState, useEffect, useMemo } from "react";
 import { Clock, Loader2, Search, X, MapPin } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -58,24 +58,28 @@ export function RadarSearchBar({
   const [isLoadingCities, setIsLoadingCities] = useState(false);
   const [showCitySuggestions, setShowCitySuggestions] = useState(false);
 
-  // Detect city in query
+  // Detect city in query with debounce
   useEffect(() => {
-    if (query.trim().length >= 3) {
-      const detection = detectCityQuery(query);
-      setCityDetection(detection);
-      
-      // If likely a city, fetch suggestions
-      if (detection.isLikelyCity && detection.detectedCity) {
-        fetchCitySuggestions(detection.detectedCity, detection.detectedUf);
+    const timer = setTimeout(() => {
+      if (query.trim().length >= 3) {
+        const detection = detectCityQuery(query);
+        setCityDetection(detection);
+        
+        // If likely a city, fetch suggestions
+        if (detection.isLikelyCity && detection.detectedCity) {
+          fetchCitySuggestions(detection.detectedCity, detection.detectedUf);
+        } else {
+          setCitySuggestions([]);
+          setShowCitySuggestions(false);
+        }
       } else {
+        setCityDetection(null);
         setCitySuggestions([]);
         setShowCitySuggestions(false);
       }
-    } else {
-      setCityDetection(null);
-      setCitySuggestions([]);
-      setShowCitySuggestions(false);
-    }
+    }, 300);
+
+    return () => clearTimeout(timer);
   }, [query]);
 
   const fetchCitySuggestions = useCallback(async (cityName: string, uf?: string | null) => {
@@ -84,7 +88,15 @@ export function RadarSearchBar({
       const params = new URLSearchParams({ q: cityName });
       if (uf) params.set("uf", uf);
       
-      const response = await fetch(`/api/radar/cities?${params.toString()}`);
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000);
+      
+      const response = await fetch(`/api/radar/cities?${params.toString()}`, {
+        credentials: "include",
+        signal: controller.signal
+      });
+      clearTimeout(timeout);
+      
       if (response.ok) {
         const data = await response.json();
         setCitySuggestions(data.cities || []);
