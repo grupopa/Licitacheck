@@ -1079,12 +1079,7 @@ export function RadarOpportunityDetailPage({
                 />
               )}
 
-              {/* Score real via API — disponível em todas as visualizações } */}
-              {item && (
-                <OpportunityScoreCardApi
-                  oportunidadeId={item.numeroControlePncp}
-                />
-              )}
+              {/* Score da Oportunidade removido - já aparece nos cards do radar */}
 
               {/* Score do órgão - dados fiscais e operacionais */}
               {item && item.uf && (item.cnpj || item.city) && (
