@@ -625,53 +625,26 @@ export async function searchRadarOpportunitiesFromIndex(
     }
   }
 
-  if (nearbyIbgeCodes && nearbyIbgeCodes.length > 0) {
-    // Filter by nearby cities using cityNormalized
-    const nearbyCityNames = findCityNamesWithinRadiusKm(
-      cityCoords!,
-      150,
-      input.uf?.trim().toUpperCase()
-    );
-    
-    if (nearbyCityNames.length > 0) {
-      whereClauses.push({
-        cityNormalized: {
-          in: nearbyCityNames
-        }
-      });
-    } else {
-      // Fallback: filter by UF only when city names can't be resolved
-      if (selectedUfs.length > 0) {
-        whereClauses.push({ uf: { in: selectedUfs } });
+  // City filter: simple contains (matches map behavior)
+  if (normalizedCity) {
+    whereClauses.push({
+      cityNormalized: {
+        contains: normalizedCity
       }
-    }
-  } else if (normalizedCity) {
-    // When no radius but city is specified: filter by city in the same UF
-    if (selectedUfs.length > 0) {
-      whereClauses.push({
-        AND: [
-          { uf: { in: selectedUfs } },
-          { cityNormalized: { contains: normalizedCity } }
-        ]
-      });
-    } else if (input.uf) {
-      whereClauses.push({
-        AND: [
-          { uf: input.uf.trim().toUpperCase() },
-          { cityNormalized: { contains: normalizedCity } }
-        ]
-      });
-    } else {
-      // No UF specified - just filter by city name
-      whereClauses.push({
-        cityNormalized: { contains: normalizedCity }
-      });
-    }
-  } else if (selectedUfs.length > 0) {
-    // No city, just filter by UF
-    whereClauses.push({ uf: { in: selectedUfs } });
+    });
+  }
+
+  // UF filter
+  if (selectedUfs.length > 0) {
+    whereClauses.push({
+      uf: {
+        in: selectedUfs
+      }
+    });
   } else if (input.uf) {
-    whereClauses.push({ uf: input.uf.trim().toUpperCase() });
+    whereClauses.push({
+      uf: input.uf.trim().toUpperCase()
+    });
   }
 
   if (hasExplicitModalityFilter && options.selectedModalityIds.length > 0) {
@@ -701,36 +674,27 @@ export async function searchRadarOpportunitiesFromIndex(
   }
 
   if (input.daysBack > 0) {
+    // Simple date filter: only require publication date within range
+    // (matches the map's approach - much more permissive)
     whereClauses.push({
-      OR: [
-        {
-          dataPublicacaoPncp: {
-            gte: daysBackStart
-          }
-        },
-        {
-          dataAberturaProposta: {
-            gte: daysBackStart
-          }
-        },
-        {
-          dataEncerramentoProposta: {
-            gte: daysBackStart
-          }
-        }
-      ]
+      dataPublicacaoPncp: {
+        gte: daysBackStart
+      }
     });
   }
 
+  // Require UF to be set (matches map behavior)
+  whereClauses.push({
+    uf: { not: null }
+  });
+
   if (onlyOpen) {
-    // Simple filter: exclude only records with encerramento definitively past
-    // or with terminal status. Keep everything else.
+    // Simple filter: keep if encerramento is future OR abertura is future
+    // (exactly like the map)
     whereClauses.push({
       OR: [
         { dataEncerramentoProposta: { gte: now } },
-        { dataEncerramentoProposta: null },
-        { dataAberturaProposta: { gte: now } },
-        { dataPublicacaoPncp: { gte: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000) } }
+        { dataAberturaProposta: { gte: now } }
       ]
     });
   }
