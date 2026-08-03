@@ -201,50 +201,7 @@ async function resolveSelectedCatalogFromQuery(query: string | null | undefined)
     }
   }
 
-  // Se não encontrou código numérico, tenta inferir via busca local
-  const trimmedQuery = query.trim();
-  if (trimmedQuery.length >= 3) {
-    // Tenta buscar no catálogo local com a descrição
-    const suggestions = await searchCatalogSuggestions(trimmedQuery, 8);
-    if (suggestions.length > 0) {
-      // Ordena por score e retorna o melhor match
-      suggestions.sort((left, right) => right.score - left.score);
-      const bestMatch = suggestions[0];
-
-      // Só considera se tiver score razoável (evita matches ruins)
-      if (bestMatch.score >= 30) {
-        return {
-          type: bestMatch.type,
-          code: bestMatch.code,
-          description: bestMatch.description,
-          equivalentTerms: bestMatch.equivalentTerms ?? []
-        } satisfies SelectedCatalogSearch;
-      }
-    }
-
-    // Se ainda não encontrou, tenta inferência via IA (fallback)
-    try {
-      const inferredCode = await inferCatalogCodeFromDescription(trimmedQuery, {
-        useAI: false, // Primeiro tenta busca local que já fizemos
-        fallbackToLocal: true
-      });
-
-      if (inferredCode) {
-        // Gera termos equivalentes baseados na descrição
-        const { expandedTerms } = await expandQueryForPncpSearch(trimmedQuery);
-
-        return {
-          type: inferredCode.type,
-          code: inferredCode.code,
-          description: inferredCode.description,
-          equivalentTerms: expandedTerms
-        } satisfies SelectedCatalogSearch;
-      }
-    } catch {
-      // Silencia erro e continua com busca textual normal
-    }
-  }
-
+  // NÃO inferir catálogo a partir de texto livre - apenas códigos numéricos explícitos
   return null;
 }
 
@@ -255,7 +212,7 @@ function hasCatalogTextEvidence(text: string, value: string | null | undefined) 
   }
 
   const hits = distinctiveTerms.filter((term) => text.includes(term)).length;
-  const requiredHits = distinctiveTerms.length === 1 ? 1 : Math.min(2, distinctiveTerms.length);
+  const requiredHits = Math.min(2, distinctiveTerms.length);
   return {
     matched: hits >= requiredHits,
     hits
@@ -379,7 +336,7 @@ function scoreCatalogEvidence(
       .flatMap((term) => extractDistinctiveCatalogTerms(term))
       .slice(0, 20);
     const equivalentHits = equivalentTerms.filter((term) => text.includes(term)).length;
-    if (equivalentHits > 0) {
+    if (equivalentHits >= 2) {
       return {
         catalogMatchSource: catalog.type,
         catalogMatchCode: code,
