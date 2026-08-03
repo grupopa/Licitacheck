@@ -18,8 +18,9 @@ const BRT_OFFSET_MS = 3 * 60 * 60 * 1000; // 3 hours in milliseconds
  * Converts a date string from BRT (Brazilian Time) to UTC.
  * Brazilian government APIs return times in BRT (UTC-3).
  * This function adds 3 hours to convert to UTC for proper storage.
+ * Returns ISO string (YYYY-MM-DDTHH:MM:SS.000Z) or null.
  */
-export function brtToUtc(dateStr: string | null | undefined): Date | null {
+export function brtToUtc(dateStr: string | null | undefined): string | null {
   if (!dateStr) return null;
   const trimmed = dateStr.trim();
   
@@ -38,7 +39,8 @@ export function brtToUtc(dateStr: string | null | undefined): Date | null {
       )
     );
     // Add BRT offset to convert to UTC
-    return new Date(date.getTime() + BRT_OFFSET_MS);
+    const utcDate = new Date(date.getTime() + BRT_OFFSET_MS);
+    return utcDate.toISOString();
   }
   
   // Parse BR format: DD/MM/YYYY HH:MM
@@ -56,14 +58,16 @@ export function brtToUtc(dateStr: string | null | undefined): Date | null {
       )
     );
     // Add BRT offset to convert to UTC
-    return new Date(date.getTime() + BRT_OFFSET_MS);
+    const utcDate = new Date(date.getTime() + BRT_OFFSET_MS);
+    return utcDate.toISOString();
   }
   
   // Fallback: try parsing as-is
   const parsed = new Date(trimmed);
   if (!Number.isNaN(parsed.getTime())) {
     // Assume it's already in BRT, add offset
-    return new Date(parsed.getTime() + BRT_OFFSET_MS);
+    const utcDate = new Date(parsed.getTime() + BRT_OFFSET_MS);
+    return utcDate.toISOString();
   }
   
   return null;
