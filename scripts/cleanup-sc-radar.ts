@@ -46,7 +46,7 @@ async function main() {
         { sourceKind: "portal:sc" },
         { externalPortalName: { contains: "Santa Catarina", mode: "insensitive" } }
       ],
-      createdAt: { lt: cutoff }
+      dataPublicacaoPncp: { lt: cutoff }
     }
   });
 
@@ -66,24 +66,25 @@ async function main() {
         { sourceKind: "portal:sc" },
         { externalPortalName: { contains: "Santa Catarina", mode: "insensitive" } }
       ],
-      createdAt: { lt: cutoff }
+      dataPublicacaoPncp: { lt: cutoff }
     },
     select: {
       id: true,
-      title: true,
+      pncpVisibleTitle: true,
       source: true,
       sourceKind: true,
       uf: true,
-      createdAt: true,
-      estimatedValue: true
+      dataPublicacaoPncp: true,
+      pncpEstimatedValue: true
     },
     take: 5,
-    orderBy: { createdAt: "desc" }
+    orderBy: { dataPublicacaoPncp: "desc" }
   });
 
   console.log(`\n📋 Sample opportunities to delete:`);
   for (const item of sample) {
-    console.log(`   - ${item.title?.slice(0, 60)}... (${item.sourceKind || item.source}, ${item.createdAt.toISOString().slice(0, 10)})`);
+    const date = item.dataPublicacaoPncp?.toISOString().slice(0, 10) || "data desconhecida";
+    console.log(`   - ${(item.pncpVisibleTitle || "sem titulo").slice(0, 60)}... (${item.sourceKind || item.source}, ${date})`);
   }
 
   if (dryRun) {
@@ -101,7 +102,7 @@ async function main() {
         { sourceKind: "portal:sc" },
         { externalPortalName: { contains: "Santa Catarina", mode: "insensitive" } }
       ],
-      createdAt: { lt: cutoff }
+      dataPublicacaoPncp: { lt: cutoff }
     }
   });
 
