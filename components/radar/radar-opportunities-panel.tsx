@@ -185,7 +185,7 @@ export function RadarOpportunitiesPanel() {
   const [sortBy, setSortBy] = useState<RadarSortOption>("relevance");
   const [viewMode, setViewMode] = useState<RadarViewMode>("grid");
   const [resultScope, setResultScope] = useState<RadarResultScope>("all");
-  const [quickPreset, setQuickPreset] = useState<RadarQuickPreset>("all");
+  const [quickPreset, setQuickPreset] = useState<RadarQuickPreset>("open");
   const [response, setResponse] = useState<RadarSearchResponse>(defaultRadarState);
   const {
     favorites, rejected, favoriteItems, rejectedItems,
