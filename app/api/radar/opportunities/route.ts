@@ -1410,19 +1410,6 @@ export async function GET(request: Request) {
       ? applyRadarPersonalizationToOpportunities(rankedItems, personalizationContext)
       : rankedItems;
 
-    // Filter by distance when user has active CNPJ profile (200km radius)
-    const hasActiveCnpj = personalizationContext?.fitContext.hasSignals && 
-      personalizationContext.referencePoint !== null;
-    const MAX_DISTANCE_KM = 200;
-    
-    const filteredByDistance = hasActiveCnpj
-      ? responseItems.filter((item) => {
-          const distance = item.distanceFromReferenceKm;
-          // Keep items without distance (unknown location) or within 200km
-          return distance == null || distance <= MAX_DISTANCE_KM;
-        })
-      : responseItems;
-
     // Enriquece cada item com decisão, fit, catálogo etc.
     // Quando há selectedCatalog, cada item pode fazer uma query externa ao PNCP
     // (resolveCatalogEvidenceWithPncpItems). Para evitar N+1 ilimitado, processamos
@@ -1499,8 +1486,8 @@ export async function GET(request: Request) {
 
     // Processa em batches para limitar concorrência de queries externas ao PNCP
     const enrichedResponseItems: Awaited<ReturnType<typeof enrichSingleItem>>[] = [];
-    for (let i = 0; i < filteredByDistance.length; i += CATALOG_EVIDENCE_CONCURRENCY) {
-      const batch = filteredByDistance.slice(i, i + CATALOG_EVIDENCE_CONCURRENCY);
+    for (let i = 0; i < responseItems.length; i += CATALOG_EVIDENCE_CONCURRENCY) {
+      const batch = responseItems.slice(i, i + CATALOG_EVIDENCE_CONCURRENCY);
       const batchResults = await Promise.all(batch.map(enrichSingleItem));
       enrichedResponseItems.push(...batchResults);
     }
@@ -1609,11 +1596,7 @@ export async function GET(request: Request) {
         prioritizeCount: decisionSummary.actionDistribution.PRIORIZAR,
         actionDistribution: decisionSummary.actionDistribution
       },
-      total: selectedCatalog 
-        ? responseItemsWithAnalysisState.length 
-        : hasActiveCnpj 
-          ? filteredByDistance.length 
-          : result.total,
+      total: selectedCatalog ? responseItemsWithAnalysisState.length : result.total,
       items: responseItemsWithAnalysisState,
       selectedCatalog: selectedCatalog
         ? {

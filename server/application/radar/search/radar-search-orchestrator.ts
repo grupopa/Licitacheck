@@ -626,7 +626,7 @@ export async function searchRadarOpportunitiesFromIndex(
   }
 
   if (nearbyIbgeCodes && nearbyIbgeCodes.length > 0) {
-    // Filter by nearby cities using cityNormalized (more reliable than codigoIbge)
+    // Filter by nearby cities using cityNormalized
     const nearbyCityNames = findCityNamesWithinRadiusKm(
       cityCoords!,
       150,
@@ -640,16 +640,38 @@ export async function searchRadarOpportunitiesFromIndex(
         }
       });
     } else {
-      // Fallback to IBGE codes if city names couldn't be resolved
-      whereClauses.push({ codigoIbge: { in: nearbyIbgeCodes } });
+      // Fallback: filter by UF only when city names can't be resolved
+      if (selectedUfs.length > 0) {
+        whereClauses.push({ uf: { in: selectedUfs } });
+      }
     }
   } else if (normalizedCity) {
-    // Fallback when coordinates cannot be resolved: exact city name match.
-    whereClauses.push({
-      cityNormalized: {
-        contains: normalizedCity
-      }
-    });
+    // When no radius but city is specified: filter by city in the same UF
+    if (selectedUfs.length > 0) {
+      whereClauses.push({
+        AND: [
+          { uf: { in: selectedUfs } },
+          { cityNormalized: { contains: normalizedCity } }
+        ]
+      });
+    } else if (input.uf) {
+      whereClauses.push({
+        AND: [
+          { uf: input.uf.trim().toUpperCase() },
+          { cityNormalized: { contains: normalizedCity } }
+        ]
+      });
+    } else {
+      // No UF specified - just filter by city name
+      whereClauses.push({
+        cityNormalized: { contains: normalizedCity }
+      });
+    }
+  } else if (selectedUfs.length > 0) {
+    // No city, just filter by UF
+    whereClauses.push({ uf: { in: selectedUfs } });
+  } else if (input.uf) {
+    whereClauses.push({ uf: input.uf.trim().toUpperCase() });
   }
 
   if (hasExplicitModalityFilter && options.selectedModalityIds.length > 0) {
