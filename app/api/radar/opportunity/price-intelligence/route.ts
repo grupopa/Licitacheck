@@ -129,7 +129,12 @@ export async function GET(request: NextRequest) {
       sourceUrl: normalizePncpHistoricalUrl(record.sourceUrl, record.pncpControlNumber)
     }));
 
-    result.status = status;
+    // Set status: "confidential" when no estimate but historical records exist
+    if (!hasEstimate && result.recordCount > 0) {
+      result.status = "confidential";
+    } else {
+      result.status = status;
+    }
     result.opportunityEstimatedValue = hasEstimate ? Number(pncpEstimatedValue) : null;
 
     routeLogger.info("Price intelligence route completed.", {
