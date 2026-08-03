@@ -1619,7 +1619,7 @@ export function formatLocation(city: string | null, uf: string | null) {
 }
 
 export function formatCurrency(value: number | null) {
-  if (value == null || !Number.isFinite(value)) return "Valor não informado";
+  if (value == null || !Number.isFinite(value)) return "Sigiloso";
   return value.toLocaleString("pt-BR", {
     style: "currency",
     currency: "BRL",

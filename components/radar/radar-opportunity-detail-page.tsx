@@ -1059,7 +1059,7 @@ export function RadarOpportunityDetailPage({
                 )}
                 {item.estimatedValue == null && (
                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-medium border border-amber-200 bg-amber-50 text-amber-700">
-                    Orcamento nao informado
+                    Valor sigiloso
                   </span>
                 )}
               </div>
