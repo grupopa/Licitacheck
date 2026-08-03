@@ -14,7 +14,7 @@ import {
 } from "@/server/services/radar/radar-preference-personalization-service";
 import { searchRadarOpportunities } from "@/server/services/radar/radar-opportunity-service";
 
-const RADAR_DEFAULT_DAYS_BACK = 7;
+const RADAR_DEFAULT_DAYS_BACK = 30;
 
 function normalizeMagicDaysBack(value: unknown) {
   if (value === "" || value == null) {

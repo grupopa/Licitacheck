@@ -22,7 +22,7 @@ function unique(values: string[]) {
   return output;
 }
 
-const RADAR_DEFAULT_DAYS_BACK = 7;
+const RADAR_DEFAULT_DAYS_BACK = 30;
 
 export async function GET(request: Request) {
   try {
