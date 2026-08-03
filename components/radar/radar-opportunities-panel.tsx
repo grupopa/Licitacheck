@@ -1847,6 +1847,13 @@ export function RadarOpportunitiesPanel() {
               selectedCatalog={hookCatalog.selectedCatalog}
               onSelectCatalog={selectCatalogSuggestion}
               onClearCatalog={clearSelectedCatalog}
+              onCitySelect={(cityName, uf) => {
+                setUf(uf);
+                setCity(cityName);
+                setFilterMode("cidade");
+                setPage(1);
+                setTimeout(() => fetchRadarData(1, { filterMode: "cidade", uf, city: cityName }), 0);
+              }}
             />
             <div className="flex sm:hidden items-center gap-2">
               <Button

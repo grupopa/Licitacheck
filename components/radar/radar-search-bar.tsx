@@ -1,10 +1,17 @@
 "use client";
 
-import { useCallback, useRef, useState, useTransition } from "react";
-import { Clock, Loader2, Search, X } from "lucide-react";
+import { useCallback, useRef, useState, useTransition, useEffect } from "react";
+import { Clock, Loader2, Search, X, MapPin } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { CatalogSuggestion } from "./radar-types";
+import { detectCityQuery, type CityDetectionResult } from "@/lib/radar/city-detection";
+
+type CitySuggestion = {
+  id: number;
+  nome: string;
+  uf: string;
+};
 
 type RadarSearchBarProps = {
   query: string;
@@ -20,6 +27,7 @@ type RadarSearchBarProps = {
   selectedCatalog: CatalogSuggestion | null;
   onSelectCatalog: (suggestion: CatalogSuggestion) => void;
   onClearCatalog: () => void;
+  onCitySelect?: (city: string, uf: string) => void;
   placeholder?: string;
   className?: string;
 };
@@ -38,12 +46,56 @@ export function RadarSearchBar({
   selectedCatalog,
   onSelectCatalog,
   onClearCatalog,
-  placeholder = "Digite produto, servico, orgao ou palavra-chave (CATMAT/CATSER ao digitar códigos)",
+  onCitySelect,
+  placeholder = "Digite produto, servico, orgao ou palavra-chave (CATMAT/CATSER ao digitar codigos)",
   className,
 }: RadarSearchBarProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [showRecentSearches, setShowRecentSearches] = useState(false);
   const [showCatalogDropdown, setShowCatalogDropdown] = useState(false);
+  const [cityDetection, setCityDetection] = useState<CityDetectionResult | null>(null);
+  const [citySuggestions, setCitySuggestions] = useState<CitySuggestion[]>([]);
+  const [isLoadingCities, setIsLoadingCities] = useState(false);
+  const [showCitySuggestions, setShowCitySuggestions] = useState(false);
+
+  // Detect city in query
+  useEffect(() => {
+    if (query.trim().length >= 3) {
+      const detection = detectCityQuery(query);
+      setCityDetection(detection);
+      
+      // If likely a city, fetch suggestions
+      if (detection.isLikelyCity && detection.detectedCity) {
+        fetchCitySuggestions(detection.detectedCity, detection.detectedUf);
+      } else {
+        setCitySuggestions([]);
+        setShowCitySuggestions(false);
+      }
+    } else {
+      setCityDetection(null);
+      setCitySuggestions([]);
+      setShowCitySuggestions(false);
+    }
+  }, [query]);
+
+  const fetchCitySuggestions = useCallback(async (cityName: string, uf?: string | null) => {
+    setIsLoadingCities(true);
+    try {
+      const params = new URLSearchParams({ q: cityName });
+      if (uf) params.set("uf", uf);
+      
+      const response = await fetch(`/api/radar/cities?${params.toString()}`);
+      if (response.ok) {
+        const data = await response.json();
+        setCitySuggestions(data.cities || []);
+        setShowCitySuggestions(data.cities?.length > 0);
+      }
+    } catch {
+      setCitySuggestions([]);
+    } finally {
+      setIsLoadingCities(false);
+    }
+  }, []);
 
   const handleInputChange = useCallback(
     (value: string) => {
@@ -64,6 +116,7 @@ export function RadarSearchBar({
   const handleSubmit = useCallback(() => {
     setShowRecentSearches(false);
     setShowCatalogDropdown(false);
+    setShowCitySuggestions(false);
     onSubmit();
   }, [onSubmit]);
 
@@ -75,6 +128,17 @@ export function RadarSearchBar({
     [onSelectCatalog]
   );
 
+  const handleSelectCity = useCallback(
+    (city: CitySuggestion) => {
+      if (onCitySelect) {
+        onCitySelect(city.nome, city.uf);
+      }
+      setShowCitySuggestions(false);
+      // Keep the query as is, the parent component will handle the filter
+    },
+    [onCitySelect]
+  );
+
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLInputElement>) => {
       if (event.key === "Enter") {
@@ -84,6 +148,7 @@ export function RadarSearchBar({
       if (event.key === "Escape") {
         setShowRecentSearches(false);
         setShowCatalogDropdown(false);
+        setShowCitySuggestions(false);
       }
     },
     [handleSubmit]
@@ -111,6 +176,7 @@ export function RadarSearchBar({
             setTimeout(() => {
               setShowRecentSearches(false);
               setShowCatalogDropdown(false);
+              setShowCitySuggestions(false);
             }, 200);
           }}
           onKeyDown={handleKeyDown}
@@ -134,6 +200,51 @@ export function RadarSearchBar({
           )}
         </button>
       </div>
+
+      {/* City detection hint */}
+      {cityDetection?.isLikelyCity && !showCitySuggestions && citySuggestions.length === 0 && (
+        <div className="mt-2 flex items-center gap-2 px-1">
+          <MapPin className="h-3.5 w-3.5 text-blue-500" />
+          <span className="text-xs text-blue-600">
+            Parece uma cidade. Clique em Buscar para filtrar por localidade.
+          </span>
+        </div>
+      )}
+
+      {/* City suggestions dropdown */}
+      {showCitySuggestions && citySuggestions.length > 0 && (
+        <div className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-xl">
+          <p className="px-4 pt-3 pb-1.5 text-xs font-semibold uppercase tracking-widest text-neutral-400">
+            <MapPin className="inline h-3 w-3 mr-1" />
+            Cidades encontradas
+          </p>
+          <div className="max-h-72 overflow-y-auto p-2">
+            {citySuggestions.map((city) => (
+              <button
+                key={`${city.id}`}
+                type="button"
+                className="flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-neutral-50"
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                  handleSelectCity(city);
+                }}
+              >
+                <span className="mt-0.5 shrink-0 rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-bold text-blue-700">
+                  {city.uf}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <span className="block text-sm text-neutral-700">
+                    {city.nome}
+                  </span>
+                  <span className="mt-0.5 block text-xs text-neutral-500">
+                    Clique para filtrar licitações desta cidade
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {showRecentSearches && recentSearches.length > 0 && !query && !selectedCatalog && (
         <div className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-xl">
@@ -216,6 +327,13 @@ export function RadarSearchBar({
         <div className="flex items-center gap-2 mt-2 px-1">
           <Loader2 className="h-3.5 w-3.5 animate-spin text-neutral-400" />
           <span className="text-xs text-neutral-500">Buscando sugestoes no catalogo...</span>
+        </div>
+      )}
+
+      {isLoadingCities && (
+        <div className="flex items-center gap-2 mt-2 px-1">
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-500" />
+          <span className="text-xs text-blue-600">Buscando cidades...</span>
         </div>
       )}
 
