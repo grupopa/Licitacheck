@@ -28,7 +28,8 @@ import {
   normalizeDateBR,
   normalizeCurrencyBR,
   extractDetectedKeywords,
-  buildTenderFingerprint
+  buildTenderFingerprint,
+  brtToUtc
 } from "../normalizer";
 import { classifyTenderRelevance, MINING_ENVIRONMENTAL_KEYWORDS } from "../relevanceClassifier";
 
@@ -240,9 +241,9 @@ export class PncpConnector implements TenderSourceConnector {
       processo: item.processo || item.numeroProcesso,
 
       objeto,
-      dataPublicacao: normalizeDateBR(item.dataPublicacaoPncp || "") || undefined,
-      dataAbertura: normalizeDateBR(item.dataAberturaProposta || item.dataAberturaEdital || "") || undefined,
-      dataEncerramento: normalizeDateBR(item.dataEncerramentoProposta || "") || undefined,
+      dataPublicacao: brtToUtc(item.dataPublicacaoPncp || "") || undefined,
+      dataAbertura: brtToUtc(item.dataAberturaProposta || item.dataAberturaEdital || "") || undefined,
+      dataEncerramento: brtToUtc(item.dataEncerramentoProposta || "") || undefined,
       valorEstimado: item.valorTotalEstimado ?? normalizeCurrencyBR(item.valorEstimado || "") ?? undefined,
 
       status: item.situacaoCompra || item.situacao,
