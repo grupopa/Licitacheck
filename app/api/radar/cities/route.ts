@@ -10,13 +10,18 @@ type CitySearchResult = {
   id: number;
   nome: string;
   uf: string;
-  UF?: { sigla: string };
 };
 
 type IbgeMunicipio = {
   id: number;
   nome: string;
-  UF: { sigla: string };
+  microrregiao?: {
+    mesorregiao?: {
+      UF?: {
+        sigla: string;
+      };
+    };
+  };
 };
 
 export async function GET(request: NextRequest) {
@@ -64,7 +69,7 @@ export async function GET(request: NextRequest) {
       .map((city) => ({
         id: city.id,
         nome: city.nome,
-        uf: city.UF.sigla
+        uf: city.microrregiao?.mesorregiao?.UF?.sigla ?? ""
       }))
       .slice(0, 10); // Limit to 10 results
 
