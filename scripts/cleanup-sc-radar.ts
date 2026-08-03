@@ -28,11 +28,7 @@ async function main() {
   // Count SC opportunities
   const totalCount = await prisma.radarOpportunityIndex.count({
     where: {
-      OR: [
-        { uf: "SC" },
-        { sourceKind: "portal:sc" },
-        { externalPortalName: { contains: "Santa Catarina", mode: "insensitive" } }
-      ]
+      uf: "SC"
     }
   });
 
@@ -41,11 +37,7 @@ async function main() {
   // Count old SC opportunities
   const oldCount = await prisma.radarOpportunityIndex.count({
     where: {
-      OR: [
-        { uf: "SC" },
-        { sourceKind: "portal:sc" },
-        { externalPortalName: { contains: "Santa Catarina", mode: "insensitive" } }
-      ],
+      uf: "SC",
       dataPublicacaoPncp: { lt: cutoff }
     }
   });
@@ -61,11 +53,7 @@ async function main() {
   // Show sample of what will be deleted
   const sample = await prisma.radarOpportunityIndex.findMany({
     where: {
-      OR: [
-        { uf: "SC" },
-        { sourceKind: "portal:sc" },
-        { externalPortalName: { contains: "Santa Catarina", mode: "insensitive" } }
-      ],
+      uf: "SC",
       dataPublicacaoPncp: { lt: cutoff }
     },
     select: {
@@ -97,11 +85,7 @@ async function main() {
   console.log(`\n🗑️  Deleting old SC opportunities...`);
   const result = await prisma.radarOpportunityIndex.deleteMany({
     where: {
-      OR: [
-        { uf: "SC" },
-        { sourceKind: "portal:sc" },
-        { externalPortalName: { contains: "Santa Catarina", mode: "insensitive" } }
-      ],
+      uf: "SC",
       dataPublicacaoPncp: { lt: cutoff }
     }
   });
@@ -123,11 +107,7 @@ async function main() {
   // Show remaining count
   const remainingCount = await prisma.radarOpportunityIndex.count({
     where: {
-      OR: [
-        { uf: "SC" },
-        { sourceKind: "portal:sc" },
-        { externalPortalName: { contains: "Santa Catarina", mode: "insensitive" } }
-      ]
+      uf: "SC"
     }
   });
 
