@@ -1512,7 +1512,7 @@ export async function GET(request: Request) {
       const catalogEvidence = catalogEvidenceResult.value;
 
       // ponytail: ComprasBa/SC sem objeto = null, filtrado depois
-      const hasRequiredFields = item.objeto?.trim();
+      const hasRequiredFields = item.objectSummary?.trim();
       if (!hasRequiredFields && (item.source === "BA" || item.source === "PORTAL" || item.source === "SC")) {
         return null;
       }
