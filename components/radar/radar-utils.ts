@@ -955,12 +955,32 @@ export function resolveSourceLabel(item: RadarOpportunity) {
   const rawPortal = (item.portalSourceName ?? item.externalPortalName ?? "").trim();
   const normalizedPortal = normalizeTextForMatch(rawPortal);
 
+  // Check sourceKind first to identify portal sources
+  const sourceKind = (item as any).sourceKind ?? "";
+  if (sourceKind.startsWith("portal:")) {
+    const portalId = sourceKind.replace("portal:", "");
+    const portalLabels: Record<string, string> = {
+      sc: "Portal SC",
+      ba: "Portal BA",
+      al: "Portal AL",
+      mt: "Portal MT",
+      ro: "Portal RO",
+      mg: "Portal MG",
+      pa: "Portal PA",
+      pe: "Portal PE",
+      pb: "Portal PB",
+      am: "Portal AM",
+      rs: "Portal RS"
+    };
+    return portalLabels[portalId] ?? `Portal ${portalId.toUpperCase()}`;
+  }
+
   if (/comprasgov|comprasnet/.test(normalizedPortal)) return "ComprasGov";
   if (/\bbll\b|bolsa de licitacoes/.test(normalizedPortal)) return "BLL";
   if (/\bbnc\b|bolsa nacional/.test(normalizedPortal)) return "BNC";
   if (/compras ?mg|minas gerais/.test(normalizedPortal)) return "ComprasMG";
   if (/licitanet/.test(normalizedPortal)) return "Licitanet";
-  if (rawPortal) return truncateAtWord(rawPortal, 18);
+  if (rawPortal && rawPortal !== "PNCP") return truncateAtWord(rawPortal, 18);
 
   const sourceLabels: Record<OpportunitySource, string> = {
     PNCP: "PNCP",
