@@ -667,15 +667,20 @@ export function RadarOpportunitiesPanel() {
       hookOnboarding.setShowCnpjOnboarding(true);
     }
 
-    // Always start with a broad search (no preference filters)
-    // User must explicitly click "Aplicar preferências" to filter by saved prefs
+    // If user has saved preferences, start in "preferencias" mode to filter by profile
+    // Otherwise, start with broad search in "estado" mode
     if (restoredSearchState) {
       setFilterMode(restoredSearchState.filterMode);
       fetchRadarData(restoredSearchState.page, {
         ...restoredSearchState,
         filterMode: restoredSearchState.filterMode
       });
+    } else if (hasSavedPreferenceSignal) {
+      // User completed onboarding - start with their preferences
+      setFilterMode("preferencias");
+      fetchRadarData(1, { filterMode: "preferencias" });
     } else {
+      // No preferences saved - show all opportunities
       fetchRadarData(1);
     }
 
