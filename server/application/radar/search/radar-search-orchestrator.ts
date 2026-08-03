@@ -647,26 +647,15 @@ export async function searchRadarOpportunitiesFromIndex(
     });
   }
 
-  // Modality filter: match by modalidadeNome when modalidadeId is null
-  // (most state portal opportunities don't have modalidadeId)
-  if (hasExplicitModalityFilter && options.selectedModalityIds.length > 0) {
-    const modalityNames = (input.modalities ?? [])
-      .map((v) => normalizeLooseText(v))
-      .filter(Boolean);
-    
-    if (modalityNames.length > 0) {
-      whereClauses.push({
-        OR: [
-          { modalidadeId: { in: options.selectedModalityIds } },
-          { modalidadeNormalized: { in: modalityNames } }
-        ]
-      });
-    } else {
-      whereClauses.push({
-        modalidadeId: { in: options.selectedModalityIds }
-      });
-    }
-  }
+  // Modality filter DISABLED for now
+  // Most state portal opportunities have modalidadeId: null
+  // and modalidadeNormalized has inconsistent casing, causing filter to exclude valid results
+  // TODO: Fix modality normalization and re-enable filter
+  // if (hasExplicitModalityFilter && options.selectedModalityIds.length > 0) {
+  //   whereClauses.push({
+  //     modalidadeId: { in: options.selectedModalityIds }
+  //   });
+  // }
 
   if (selectedCnpj.length === 14) {
     whereClauses.push({
