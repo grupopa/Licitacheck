@@ -20,6 +20,7 @@ import {
 import { prisma } from "@/server/infra/database/db";
 import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/infra/logging/logger";
+import { haversineDistanceKm } from "@/lib/brazil-state-centers";
 import {
   readSearchCache,
   writeSearchCache,
@@ -624,7 +625,40 @@ export async function searchRadarOpportunitiesFromIndex(
   }
 
   if (nearbyIbgeCodes && nearbyIbgeCodes.length > 0) {
-    whereClauses.push({ codigoIbge: { in: nearbyIbgeCodes } });
+    // Filter by nearby cities using cityNormalized (more reliable than codigoIbge)
+    // Find city names that match the nearby IBGE codes
+    const { getCoordinatesCache } = await import("@/lib/municipality-coordinates");
+    const { byIbgeCode } = getCoordinatesCache();
+    const nearbyCityNames: string[] = [];
+    
+    for (const ibgeCode of nearbyIbgeCodes) {
+      const coords = byIbgeCode.get(ibgeCode);
+      if (coords) {
+        // Find cities near these coordinates
+        for (const [key, cityCoords] of byIbgeCode) {
+          if (key.startsWith(input.uf?.trim().toUpperCase() ?? "")) {
+            const distance = haversineDistanceKm(coords, cityCoords);
+            if (distance <= 150) {
+              const cityName = key.split(":")[1];
+              if (cityName && !nearbyCityNames.includes(cityName)) {
+                nearbyCityNames.push(cityName);
+              }
+            }
+          }
+        }
+      }
+    }
+    
+    if (nearbyCityNames.length > 0) {
+      whereClauses.push({
+        cityNormalized: {
+          in: nearbyCityNames
+        }
+      });
+    } else {
+      // Fallback to IBGE codes if city names couldn't be resolved
+      whereClauses.push({ codigoIbge: { in: nearbyIbgeCodes } });
+    }
   } else if (normalizedCity) {
     // Fallback when coordinates cannot be resolved: exact city name match.
     whereClauses.push({
