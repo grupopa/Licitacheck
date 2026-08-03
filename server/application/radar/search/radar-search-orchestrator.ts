@@ -625,8 +625,44 @@ export async function searchRadarOpportunitiesFromIndex(
     }
   }
 
-  // City filter: simple contains (matches map behavior)
-  if (normalizedCity) {
+  // City filter: use radius search when city is specified
+  if (normalizedCity && input.uf) {
+    // Try to find nearby cities within 150km radius
+    const uf = input.uf.trim().toUpperCase();
+    const cityCoords = resolveMunicipalityCoordinates({
+      uf,
+      city: input.city,
+      codigoIbge: null
+    });
+    
+    if (cityCoords) {
+      const nearbyCityNames = findCityNamesWithinRadiusKm(cityCoords, 150, uf);
+      
+      if (nearbyCityNames.length > 0) {
+        // Use the list of nearby cities
+        whereClauses.push({
+          cityNormalized: {
+            in: nearbyCityNames
+          }
+        });
+      } else {
+        // Fallback to simple contains
+        whereClauses.push({
+          cityNormalized: {
+            contains: normalizedCity
+          }
+        });
+      }
+    } else {
+      // Coordinates not found, use simple contains
+      whereClauses.push({
+        cityNormalized: {
+          contains: normalizedCity
+        }
+      });
+    }
+  } else if (normalizedCity) {
+    // City without UF - simple contains
     whereClauses.push({
       cityNormalized: {
         contains: normalizedCity
