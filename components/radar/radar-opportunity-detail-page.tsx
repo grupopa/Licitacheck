@@ -942,7 +942,7 @@ export function RadarOpportunityDetailPage({
 
           {item ? (
             <div className={cn("grid grid-cols-2 gap-1.5 sm:grid-cols-4 overflow-hidden", embedded ? "gap-1" : "gap-2")}>
-              {item.estimatedValue != null ? (
+              {item.estimatedValue != null && item.estimatedValue > 0 ? (
                 <div className="group relative flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-neutral-50 px-2 py-1.5 sm:px-2.5 sm:py-2 overflow-hidden" title={`Valor estimado: ${formatCurrency(item.estimatedValue)}`}>
                   <DollarSign className={cn("shrink-0 text-emerald-600", embedded ? "h-3 w-3" : "h-3.5 w-3.5")} />
                   <div className="min-w-0">
@@ -2904,8 +2904,8 @@ function resolvePortalStatusTone(status: PortalEnrichmentStatus | null | undefin
 }
 
 function formatCurrency(value: number | null) {
-  if (typeof value !== "number" || Number.isNaN(value)) {
-    return "Sem valor";
+  if (typeof value !== "number" || Number.isNaN(value) || value === 0) {
+    return "Sigiloso";
   }
 
   return new Intl.NumberFormat("pt-BR", {

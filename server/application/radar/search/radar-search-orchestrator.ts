@@ -771,7 +771,7 @@ export async function searchRadarOpportunitiesFromIndex(
     : takeOriginal;
 
   // Stats cache: reuse openCount/closingSoonCount/highValueAgg across requests with same WHERE
-  const statsCacheKey = `stats:${JSON.stringify(where).slice(0, 500)}`;
+  const statsCacheKey = `stats:${simpleHash(JSON.stringify(where))}`;
   const cachedStats = radarStatsCache.get(statsCacheKey);
   const useCachedStats = cachedStats && cachedStats.expiresAt > Date.now();
 
@@ -868,6 +868,16 @@ export async function searchRadarOpportunitiesFromIndex(
         ? { originalQuery: input.query ?? null, expandedTerms, usedLLM: usedLLMExpansion }
         : null
   };
+}
+
+function simpleHash(str: string): string {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    const char = str.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash = hash & hash;
+  }
+  return Math.abs(hash).toString(36);
 }
 
 function pruneRadarSearchCache() {
