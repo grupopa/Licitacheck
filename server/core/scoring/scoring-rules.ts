@@ -420,3 +420,82 @@ export function resolveScoreConfidence(input: {
   if (points >= 3) return "medium" satisfies OpportunityScoreConfidence;
   return "low" satisfies OpportunityScoreConfidence;
 }
+
+// ---------------------------------------------------------------------------
+// Source priority boost — PNCP gets priority over state portals
+// ---------------------------------------------------------------------------
+
+const SOURCE_PRIORITY_BOOST: Record<string, number> = {
+  // PNCP: highest priority (has CNPJ, value, deadline)
+  pncp: 15,
+  PNCP: 15,
+  
+  // Federal/centralized portals: medium-high priority
+  comprasgov: 10,
+  licitardigital: 10,
+  
+  // State portals with API: medium priority
+  sc: 5,
+  ba: 5,
+  al: 5,
+  mt: 5,
+  ro: 5,
+  rs: 5,
+  
+  // State portals with HTML scraping: lower priority
+  mg: 3,
+  pa: 3,
+  pe: 3,
+  pb: 3,
+  am: 3,
+  
+  // Monitoring platforms: lowest priority
+  bll: 2,
+  bnc: 2,
+  bbm: 2,
+  comprasmg: 2,
+  generic: 1
+};
+
+/**
+ * Returns a boost value (0-15) based on the opportunity source.
+ * PNCP gets the highest boost because it has the most complete data
+ * (CNPJ, estimated value, deadline, etc.).
+ * 
+ * State portals get lower boosts because they often lack:
+ * - CNPJ
+ * - Estimated value
+ * - Structured deadline
+ */
+export function getSourcePriorityBoost(source?: string | null): number {
+  if (!source) return 0;
+  return SOURCE_PRIORITY_BOOST[source] ?? 1;
+}
+
+/**
+ * Returns a penalty factor (0-1) for sources with incomplete data.
+ * Applied to reduce scores for portals that don't provide:
+ * - Estimated value
+ * - CNPJ
+ * - Structured deadline
+ */
+export function getDataCompletenessFactor(opportunity: OpportunityScoreInput): number {
+  let factor = 1.0;
+  
+  // Penalty for missing estimated value
+  if (opportunity.estimatedValue == null) {
+    factor *= 0.85; // 15% penalty
+  }
+  
+  // Penalty for missing deadline
+  if (getOpportunityDeadlineTimestamp(opportunity) == null) {
+    factor *= 0.9; // 10% penalty
+  }
+  
+  // Bonus for having source confidence (PNCP has this)
+  if (opportunity.sourceConfidence === "HIGH") {
+    factor *= 1.1; // 10% bonus
+  }
+  
+  return Math.max(0.5, Math.min(1.2, factor));
+}

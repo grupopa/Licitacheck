@@ -358,7 +358,9 @@ async function preCarregarPncp(opcoes = {}) {
             let erros429Consecutivos = 0;
 
             while (true) {
-                const url = `https://pncp.gov.br/api/consulta/v1/contratacoes/publicacao?dataInicial=${dataIni}&dataFinal=${dataFim}&codigoModalidadeContratacao=${mod}&uf=${uf}&pagina=${pagina}&tamanhoPagina=${CONFIG.TAM_PAGINA}`;
+                // Use 'proposta' endpoint for open opportunities (accepting proposals)
+                // instead of 'publicacao' which returns ALL published items including closed
+                const url = `https://pncp.gov.br/api/consulta/v1/contratacoes/proposta?dataFinal=${dataFim}&codigoModalidadeContratacao=${mod}&uf=${uf}&pagina=${pagina}&tamanhoPagina=${CONFIG.TAM_PAGINA}`;
 
                 const res = await fetchJSON(url, CONFIG.TIMEOUT_MS);
                 if (!res.ok) {

@@ -10,7 +10,9 @@ import type {
 import {
   clampScore,
   detectHardBlock,
+  getDataCompletenessFactor,
   getDaysUntilDeadline,
+  getSourcePriorityBoost,
   hasProfileSignals,
   normalizeScoreText,
   resolveScoreConfidence,
@@ -110,6 +112,18 @@ export function buildOpportunityQuickScore(
       competitionAgencyScore * scoreWeights.competitionAgency +
       strategicRelevanceScore * scoreWeights.strategicRelevance
   );
+
+  // Apply source priority boost (PNCP gets +15, state portals get less)
+  const sourceBoost = getSourcePriorityBoost(opportunity.source);
+  if (sourceBoost > 0) {
+    licitaScore = clampScore(licitaScore + sourceBoost);
+  }
+
+  // Apply data completeness factor (penalize portals without value/deadline)
+  const dataFactor = getDataCompletenessFactor(opportunity);
+  if (dataFactor < 1.0) {
+    licitaScore = clampScore(licitaScore * dataFactor);
+  }
 
   if (hardBlock.isHardBlock) {
     licitaScore = Math.min(licitaScore, hardBlock.reason === "Fora do foco configurado" ? 34 : 42);
