@@ -282,7 +282,7 @@ export type ImportExperienceStage = "importing" | "success" | "error";
 
 // ── Constantes ──
 
-export const RADAR_DEFAULT_DAYS_BACK = 7;
+export const RADAR_DEFAULT_DAYS_BACK = 30;
 export const RADAR_SEARCH_CACHE_TTL_MS = 1000 * 60 * 5;
 export const RADAR_SEARCH_PAGE_SIZE = 60;
 
