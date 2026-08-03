@@ -43,10 +43,15 @@ const TIER_6: string[] = [
 ];
 
 const TIER_5: string[] = [
-  "car",
   "cadastro ambiental rural",
-  "pae",
+  "plano de atendimento ambiental",
   "relatorio anual de lavra"
+];
+
+// Terms that need word boundary matching (not substring)
+const TIER_5_WORD_BOUNDARY: string[] = [
+  "car",  // Must match "CAR" as whole word, not "carro"
+  "pae"   // Must match "PAE" as whole word, not "paes"
 ];
 
 const TIER_3: string[] = [
@@ -145,6 +150,7 @@ export function classifyTenderRelevance(objetoRaw: string): ClassificationResult
   score += scoreTier(text, TIER_8, 8, matchedKeywords);
   score += scoreTier(text, TIER_6, 6, matchedKeywords);
   score += scoreTier(text, TIER_5, 5, matchedKeywords);
+  score += scoreTierWordBoundary(text, TIER_5_WORD_BOUNDARY, 5, matchedKeywords);
   score += scoreTier(text, TIER_3, 3, matchedKeywords);
 
   // Apply penalties only if no protection term is present
@@ -188,11 +194,29 @@ function scoreTier(
   return tierScore;
 }
 
+function scoreTierWordBoundary(
+  text: string,
+  keywords: string[],
+  weight: number,
+  matched: string[]
+): number {
+  let tierScore = 0;
+  for (const kw of keywords) {
+    // Use word boundary regex to avoid false matches (e.g., "car" in "carro")
+    const regex = new RegExp(`\\b${kw}\\b`, "i");
+    if (regex.test(text)) {
+      tierScore += weight;
+      matched.push(kw);
+    }
+  }
+  return tierScore;
+}
+
 // ---------------------------------------------------------------------------
 // Quick check: is this text potentially relevant? (fast pre-filter)
 // ---------------------------------------------------------------------------
 
-const ALL_POSITIVE_TERMS = [...TIER_10, ...TIER_8, ...TIER_6, ...TIER_5, ...TIER_3];
+const ALL_POSITIVE_TERMS = [...TIER_10, ...TIER_8, ...TIER_6, ...TIER_5, ...TIER_5_WORD_BOUNDARY, ...TIER_3];
 
 export function isPotentiallyRelevant(objetoRaw: string): boolean {
   const text = normalizeText(objetoRaw);
