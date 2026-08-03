@@ -9,6 +9,67 @@
 import { createHash } from "node:crypto";
 
 // ---------------------------------------------------------------------------
+// Timezone utilities (BRT = UTC-3)
+// ---------------------------------------------------------------------------
+
+const BRT_OFFSET_MS = 3 * 60 * 60 * 1000; // 3 hours in milliseconds
+
+/**
+ * Converts a date string from BRT (Brazilian Time) to UTC.
+ * Brazilian government APIs return times in BRT (UTC-3).
+ * This function adds 3 hours to convert to UTC for proper storage.
+ */
+export function brtToUtc(dateStr: string | null | undefined): Date | null {
+  if (!dateStr) return null;
+  const trimmed = dateStr.trim();
+  
+  // Parse ISO format
+  const isoMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})(?::(\d{2}))?/);
+  if (isoMatch) {
+    const [, year, month, day, hours, minutes, seconds] = isoMatch;
+    const date = new Date(
+      Date.UTC(
+        parseInt(year!),
+        parseInt(month!) - 1,
+        parseInt(day!),
+        parseInt(hours!),
+        parseInt(minutes!),
+        seconds ? parseInt(seconds) : 0
+      )
+    );
+    // Add BRT offset to convert to UTC
+    return new Date(date.getTime() + BRT_OFFSET_MS);
+  }
+  
+  // Parse BR format: DD/MM/YYYY HH:MM
+  const brMatch = trimmed.match(/^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  if (brMatch) {
+    const [, day, month, year, hours, minutes, seconds] = brMatch;
+    const date = new Date(
+      Date.UTC(
+        parseInt(year!),
+        parseInt(month!) - 1,
+        parseInt(day!),
+        parseInt(hours!),
+        parseInt(minutes!),
+        seconds ? parseInt(seconds) : 0
+      )
+    );
+    // Add BRT offset to convert to UTC
+    return new Date(date.getTime() + BRT_OFFSET_MS);
+  }
+  
+  // Fallback: try parsing as-is
+  const parsed = new Date(trimmed);
+  if (!Number.isNaN(parsed.getTime())) {
+    // Assume it's already in BRT, add offset
+    return new Date(parsed.getTime() + BRT_OFFSET_MS);
+  }
+  
+  return null;
+}
+
+// ---------------------------------------------------------------------------
 // Text normalization
 // ---------------------------------------------------------------------------
 
