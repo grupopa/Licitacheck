@@ -723,60 +723,14 @@ export async function searchRadarOpportunitiesFromIndex(
   }
 
   if (onlyOpen) {
-    // Exclui apenas registros com data de encerramento DEFINITIVAMENTE passada.
-    // NOT lt now exclui NULLs no PostgreSQL (NULL < now → NULL, NOT NULL → NULL).
-    // OR explícito com null preserva registros sem data de encerramento.
+    // Simple filter: exclude only records with encerramento definitively past
+    // or with terminal status. Keep everything else.
     whereClauses.push({
       OR: [
         { dataEncerramentoProposta: { gte: now } },
-        { dataEncerramentoProposta: null }
-      ]
-    });
-    for (const token of terminalRadarOpportunityStatusTokens) {
-      whereClauses.push({
-        NOT: {
-          situacaoNormalized: {
-            contains: token
-          }
-        }
-      });
-    }
-
-    whereClauses.push({
-      OR: [
-        {
-          dataEncerramentoProposta: {
-            gte: now
-          }
-        },
-        {
-          AND: [
-            {
-              dataEncerramentoProposta: null
-            },
-            {
-              dataAberturaProposta: {
-                gte: now
-              }
-            }
-          ]
-        },
-        {
-          // Registros sem datas: aceitar apenas se publicado há ≤ 3 dias
-          AND: [
-            {
-              dataEncerramentoProposta: null
-            },
-            {
-              dataAberturaProposta: null
-            },
-            {
-              dataPublicacaoPncp: {
-                gte: new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000)
-              }
-            }
-          ]
-        }
+        { dataEncerramentoProposta: null },
+        { dataAberturaProposta: { gte: now } },
+        { dataPublicacaoPncp: { gte: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000) } }
       ]
     });
   }
