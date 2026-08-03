@@ -56,7 +56,6 @@ export function loadTenderConfig(): TenderConfig {
       "mt",
       "ro",
       "mg",
-      "ba",
       "pa",
       "pe",
       "pb",
