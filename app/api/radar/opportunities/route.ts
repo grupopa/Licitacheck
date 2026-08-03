@@ -1547,8 +1547,8 @@ export async function GET(request: Request) {
       !effectivePayload.query &&
       !payload.query;
     const catalogFilteredResponseItems = selectedCatalog
-      ? enrichedResponseItems.filter((item) => (readOptionalNumberField(item, "catalogEvidenceScore") ?? 0) > 0)
-      : enrichedResponseItems;
+      ? validEnrichedResponseItems.filter((item) => (readOptionalNumberField(item, "catalogEvidenceScore") ?? 0) > 0)
+      : validEnrichedResponseItems;
     const orderedResponseItems = selectedCatalog
       ? [...catalogFilteredResponseItems].sort((left, right) => {
           const sourceOrder = { PNCP: 0, DOU: 1 };
@@ -1574,7 +1574,7 @@ export async function GET(request: Request) {
           return parseOpportunityOpeningTimestamp(left.openingAt) - parseOpportunityOpeningTimestamp(right.openingAt);
         })
       : shouldPrioritizePersonalization
-      ? [...enrichedResponseItems].sort((left, right) => {
+      ? [...validEnrichedResponseItems].sort((left, right) => {
           const sourceOrder = { PNCP: 0, DOU: 1 };
           const leftSourcePriority = (sourceOrder as Record<string, number>)[left.source] ?? 2;
           const rightSourcePriority = (sourceOrder as Record<string, number>)[right.source] ?? 2;
@@ -1611,7 +1611,7 @@ export async function GET(request: Request) {
 
           return parseOpportunityOpeningTimestamp(left.openingAt) - parseOpportunityOpeningTimestamp(right.openingAt);
         })
-      : enrichedResponseItems;
+      : validEnrichedResponseItems;
     const uniqueOrderedResponseItems = dedupeRadarOpportunitiesByControl(orderedResponseItems);
     const analysisStates = analysisStateResultEarly.value;
     timer.mark("analysis_state");
