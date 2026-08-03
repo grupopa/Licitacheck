@@ -346,7 +346,16 @@ export function RadarTimeToValueWizard({
       const payload = (await response.json().catch(() => null)) as RadarMagicResponse | null;
 
       if (!response.ok) {
-        setError(payload?.error ?? "Falha ao gerar configuração automática por CNPJ.");
+        const errorMsg = payload?.error ?? "Falha ao gerar configuração automática por CNPJ.";
+        // Show specific error for trial expired
+        if (response.status === 403 && errorMsg.includes("expirou")) {
+          setError("Seu teste gratuito expirou. Redirecionando...");
+          setTimeout(() => {
+            window.location.href = "/pricing";
+          }, 2000);
+          return;
+        }
+        setError(errorMsg);
         return;
       }
 
@@ -387,7 +396,16 @@ export function RadarTimeToValueWizard({
         | null;
 
       if (!saveResponse.ok) {
-        setError(savePayload?.error ?? "Falha ao salvar preferências.");
+        const errorMsg = savePayload?.error ?? "Falha ao salvar preferências.";
+        // Show specific error for trial expired
+        if (saveResponse.status === 403 && errorMsg.includes("expirou")) {
+          setError("Seu teste gratuito expirou. Redirecionando...");
+          setTimeout(() => {
+            window.location.href = "/pricing";
+          }, 2000);
+          return;
+        }
+        setError(errorMsg);
         return;
       }
 
@@ -425,7 +443,16 @@ export function RadarTimeToValueWizard({
         | null;
 
       if (!saveResponse.ok) {
-        setError(savePayload?.error ?? "Falha ao salvar preferências do onboarding.");
+        const errorMsg = savePayload?.error ?? "Falha ao salvar preferências do onboarding.";
+        // Show specific error for trial expired
+        if (saveResponse.status === 403 && errorMsg.includes("expirou")) {
+          setError("Seu teste gratuito expirou. Redirecionando...");
+          setTimeout(() => {
+            window.location.href = "/pricing";
+          }, 2000);
+          return;
+        }
+        setError(errorMsg);
         return;
       }
 
