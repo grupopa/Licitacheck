@@ -726,17 +726,15 @@ export async function searchRadarOpportunitiesFromIndex(
     uf: { not: null }
   });
 
-  // onlyOpen filter DISABLED - was excluding valid results
-  // The frontend already has a "Limpar filtro de categoria" button
-  // TODO: Re-enable with better logic that doesn't exclude valid results
-  // if (onlyOpen) {
-  //   whereClauses.push({
-  //     OR: [
-  //       { dataEncerramentoProposta: { gte: now } },
-  //       { dataAberturaProposta: { gte: now } }
-  //     ]
-  //   });
-  // }
+  // onlyOpen filter: exclude licitações with encerramento definitively past
+  if (onlyOpen) {
+    whereClauses.push({
+      OR: [
+        { dataEncerramentoProposta: { gte: now } },
+        { dataEncerramentoProposta: null }
+      ]
+    });
+  }
 
   // Closing soon filter: dataEncerramentoProposta <= now + 48h AND > now
   if (input.closingSoon) {
