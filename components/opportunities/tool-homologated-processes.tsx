@@ -97,6 +97,7 @@ export function ToolHomologatedProcesses() {
   const [message, setMessage] = useState<string | null>(null);
   const [total, setTotal] = useState(0);
   const [catalogMatches, setCatalogMatches] = useState<CatalogMatch[]>([]);
+  const [selectedCatalogItem, setSelectedCatalogItem] = useState<number | null>(null);
   const [prices, setPrices] = useState<PracticedPrice[]>([]);
   const [atas, setAtas] = useState<HomologatedAta[]>([]);
   const [stats, setStats] = useState<{
@@ -165,6 +166,7 @@ export function ToolHomologatedProcesses() {
       }
 
       setCatalogMatches(Array.isArray(payload.catalogMatches) ? payload.catalogMatches : []);
+      setSelectedCatalogItem(null);
       const nextPrices = Array.isArray(payload.prices) ? payload.prices : [];
       const nextAtas = Array.isArray(payload.homologatedAtas) ? payload.homologatedAtas : [];
       setPrices(nextPrices);
@@ -247,12 +249,18 @@ export function ToolHomologatedProcesses() {
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             {catalogMatches.map((item) => (
-              <span
+              <button
                 key={item.itemCode}
-                className="inline-flex rounded-full border border-neutral-200 bg-neutral-50 px-3 py-1 text-xs text-neutral-900"
+                type="button"
+                onClick={() => setSelectedCatalogItem(selectedCatalogItem === item.itemCode ? null : item.itemCode)}
+                className={`inline-flex rounded-full border px-3 py-1 text-xs transition-colors cursor-pointer ${
+                  selectedCatalogItem === item.itemCode
+                    ? "border-blue-300 bg-blue-50 text-blue-700 font-medium"
+                    : "border-neutral-200 bg-neutral-50 text-neutral-900 hover:bg-blue-50 hover:border-blue-200"
+                }`}
               >
                 {item.itemCode} - {item.description}
-              </span>
+              </button>
             ))}
           </div>
         </div>
@@ -275,14 +283,14 @@ export function ToolHomologatedProcesses() {
               </tr>
             </thead>
             <tbody>
-              {prices.length === 0 ? (
+              {(selectedCatalogItem !== null ? prices.filter((p) => p.itemCode === selectedCatalogItem) : prices).length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-3 py-6 text-center text-sm text-neutral-500">
-                    Nenhum preco praticado encontrado para o filtro atual.
+                    {selectedCatalogItem !== null ? "Nenhum preco praticado encontrado para este item do catalogo." : "Nenhum preco praticado encontrado para o filtro atual."}
                   </td>
                 </tr>
               ) : (
-                prices.map((item) => (
+                (selectedCatalogItem !== null ? prices.filter((p) => p.itemCode === selectedCatalogItem) : prices).map((item) => (
                   <tr key={item.id} className="border-t border-neutral-200 align-top">
                     <td className="px-3 py-2 text-neutral-900">
                       <p className="font-semibold">{item.itemCode ?? "-"}</p>
