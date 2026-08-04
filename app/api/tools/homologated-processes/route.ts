@@ -38,6 +38,119 @@ function normalizeLooseText(value: string) {
     .trim();
 }
 
+const MISSPELLING_ALIASES: Record<string, string[]> = {
+  tonner: ["toner"],
+  toner: ["tonner"],
+  cartucho: ["cartocho", "catrucho"],
+  cartocho: ["cartucho"],
+  catrucho: ["cartucho"],
+  impressora: ["impresssora"],
+  mouse: ["mousi"],
+  teclado: ["telclado"],
+  monitor: ["moniton"],
+  cabos: ["cabo"],
+  fonte: ["fontes"],
+  bateria: ["baterias"],
+  disco: ["discos"],
+  ssd: ["ssdd"],
+  memoria: ["memoria", "memmoria"],
+  processador: ["procesador", "processsador"],
+  placa: ["plakca"],
+  camera: ["camara", "câmera"],
+  lente: ["lentes"],
+  fone: ["fone", "fones"],
+  caixa: ["caixas"],
+  led: ["leds"],
+  projetor: ["projetor", "projetorre"],
+  scanner: ["scaner", "escaner"],
+  retroprojetor: ["retroprojetor"],
+  cartao: ["cartão", "catao"],
+  pendrive: ["pen drive", "pendriver"],
+  adaptador: ["adaptador", "adaptater"],
+  switch: ["swich", "switch"],
+  roteador: ["roteador", "rotador"],
+  nobreak: ["nobreak", "nobreque"],
+  estabilizador: ["estabilizador", "estabilizaador"],
+};
+
+function expandWithAliases(tokens: string[]): string[] {
+  const expanded = new Set<string>(tokens);
+  for (const token of tokens) {
+    const aliases = MISSPELLING_ALIASES[token];
+    if (aliases) {
+      for (const alias of aliases) {
+        expanded.add(alias);
+      }
+    }
+  }
+  return [...expanded];
+}
+
+function levenshteinDistance(a: string, b: string): number {
+  if (a.length === 0) return b.length;
+  if (b.length === 0) return a.length;
+
+  const matrix: number[][] = [];
+
+  for (let i = 0; i <= b.length; i++) {
+    matrix[i] = [i];
+  }
+  for (let j = 0; j <= a.length; j++) {
+    matrix[0][j] = j;
+  }
+
+  for (let i = 1; i <= b.length; i++) {
+    for (let j = 1; j <= a.length; j++) {
+      const cost = b[i - 1] === a[j - 1] ? 0 : 1;
+      matrix[i][j] = Math.min(
+        matrix[i - 1][j] + 1,
+        matrix[i][j - 1] + 1,
+        matrix[i - 1][j - 1] + cost
+      );
+    }
+  }
+
+  return matrix[b.length][a.length];
+}
+
+function isFuzzyMatch(text: string, token: string): boolean {
+  if (text.includes(token)) return true;
+
+  const maxLen = Math.max(text.length, token.length);
+  const threshold = maxLen <= 4 ? 1 : maxLen <= 8 ? 2 : Math.floor(maxLen * 0.3);
+  if (levenshteinDistance(text, token) <= threshold) return true;
+
+  if (token.length >= 4 && text.length >= 4) {
+    const prefix = token.slice(0, Math.min(4, Math.ceil(token.length * 0.6)));
+    if (text.startsWith(prefix)) return true;
+  }
+
+  return false;
+}
+
+function scoreTextMatch(text: string, tokens: string[]) {
+  if (tokens.length === 0) {
+    return 0;
+  }
+
+  const expandedTokens = expandWithAliases(tokens);
+  let score = 0;
+
+  for (const token of expandedTokens) {
+    if (text.includes(token)) {
+      score += 1;
+    } else if (isFuzzyMatch(text, token)) {
+      score += 0.5;
+    }
+  }
+
+  if (score > 0 && text.startsWith(tokens[0])) {
+    score += 1;
+  }
+
+  return score;
+}
+
 function normalizeNullableText(value: unknown) {
   if (typeof value !== "string") {
     return null;
@@ -78,25 +191,6 @@ function addDays(base: Date, days: number) {
   const next = new Date(base);
   next.setDate(next.getDate() + days);
   return next;
-}
-
-function scoreTextMatch(text: string, tokens: string[]) {
-  if (tokens.length === 0) {
-    return 0;
-  }
-
-  let score = 0;
-  for (const token of tokens) {
-    if (text.includes(token)) {
-      score += 1;
-    }
-  }
-
-  if (score > 0 && text.startsWith(tokens[0])) {
-    score += 1;
-  }
-
-  return score;
 }
 
 function toUnixTime(value: string | null) {
@@ -300,6 +394,8 @@ function buildCatalogMatches(rows: MaterialCatalogRow[], query: string, maxItems
     .filter((token) => token.length >= 3)
     .slice(0, 8);
 
+  const expandedTokens = expandWithAliases(tokens);
+
   const ranked = rows
     .map((row) => {
       const itemCode = Number(row.codigoItem);
@@ -315,8 +411,8 @@ function buildCatalogMatches(rows: MaterialCatalogRow[], query: string, maxItems
       const searchable = normalizeLooseText(
         `${description ?? ""} ${groupName ?? ""} ${className ?? ""} ${pdmName ?? ""}`
       );
-      const score = scoreTextMatch(searchable, tokens);
-      if (tokens.length > 0 && score === 0) {
+      const score = scoreTextMatch(searchable, expandedTokens);
+      if (expandedTokens.length > 0 && score === 0) {
         return null;
       }
 
@@ -369,7 +465,12 @@ function buildCatalogQueryVariants(query: string) {
     variants.add(token);
   }
 
-  return [...variants].filter((item) => item.length > 0).slice(0, 4);
+  const expandedTokens = expandWithAliases(tokens);
+  for (const token of expandedTokens.slice(0, 5)) {
+    variants.add(token);
+  }
+
+  return [...variants].filter((item) => item.length > 0).slice(0, 6);
 }
 
 function isBudgetExpired(deadlineUnixMs: number) {
@@ -712,7 +813,7 @@ export async function GET(request: Request) {
           },
           items: [],
           message:
-            "Nao foi possivel mapear este produto para codigo de catalogo oficial. Tente termo mais especifico ou codigo CATMAT."
+            "Nao foi possivel mapear este produto para codigo de catalogo oficial. Verifique a grafia (ex.: TONER, nao TONNER), tente o codigo CATMAT, ou use um termo mais curto como 'papel A4' ou 'toner preto'."
         },
         {
           headers: {
