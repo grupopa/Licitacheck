@@ -8,11 +8,10 @@ import {
   PackageCheck,
   Search,
   ShieldCheck,
-  Waves,
   type LucideIcon
 } from "lucide-react";
 
-import { SectionCard, WorkspacePage } from "@/components/workspace/ops-components";
+import { WorkspacePage } from "@/components/workspace/ops-components";
 import {
   getToolSuiteFeatureRequirement,
   normalizeAppPlanKey,
@@ -32,6 +31,9 @@ type ToolCard = {
   description: string;
   href: string;
   category: ToolCategory;
+  gradient: string;
+  iconBg: string;
+  iconColor: string;
   comingSoon?: boolean;
 };
 
@@ -40,21 +42,27 @@ const toolCards: ToolCard[] = [
     id: "habilitacao",
     featureKey: "QUALIFICATION_CENTER",
     icon: FileCheck2,
-    title: "Centro de Certidões e Habilitação",
+    title: "Centro de Certidões",
     description:
       "Controle validade documental, organize certidões e deixe a habilitação pronta para o edital.",
     href: "/ferramentas/habilitacao",
-    category: "essential"
+    category: "essential",
+    gradient: "from-emerald-50 to-teal-50",
+    iconBg: "bg-emerald-100",
+    iconColor: "text-emerald-600"
   },
   {
     id: "homologados",
     featureKey: "HOMOLOGATED_SEARCH",
     icon: Search,
-    title: "Busca de Preços Praticados e Atas",
+    title: "Busca de Preços",
     description:
       "Consulte base oficial para defender preço, entender mercado e comparar fornecedores.",
     href: "/ferramentas/homologados",
-    category: "essential"
+    category: "essential",
+    gradient: "from-blue-50 to-indigo-50",
+    iconBg: "bg-blue-100",
+    iconColor: "text-blue-600"
   },
   {
     id: "precificacao",
@@ -64,7 +72,10 @@ const toolCards: ToolCard[] = [
     description:
       "Monte preço sugerido com custo, margem, impostos e leitura comercial mais segura.",
     href: "/ferramentas/precificacao",
-    category: "essential"
+    category: "essential",
+    gradient: "from-violet-50 to-purple-50",
+    iconBg: "bg-violet-100",
+    iconColor: "text-violet-600"
   },
   {
     id: "propostas",
@@ -74,7 +85,10 @@ const toolCards: ToolCard[] = [
     description:
       "Edite campos, itens, condições comerciais e texto final da proposta por licitação.",
     href: "/ferramentas/propostas",
-    category: "essential"
+    category: "essential",
+    gradient: "from-amber-50 to-orange-50",
+    iconBg: "bg-amber-100",
+    iconColor: "text-amber-600"
   },
   {
     id: "certidoes-tcu",
@@ -82,19 +96,25 @@ const toolCards: ToolCard[] = [
     icon: ShieldCheck,
     title: "Certidões TCU em Massa",
     description:
-      "Consulte TCU, CEIS e CNEP para múltiplos CNPJs de uma vez. Verifique concorrentes ou valide habilitação em lote.",
+      "Consulte TCU, CEIS e CNEP para múltiplos CNPJs. Verifique concorrentes ou valide habilitação em lote.",
     href: "/ferramentas/certidoes-tcu",
-    category: "essential"
+    category: "essential",
+    gradient: "from-rose-50 to-pink-50",
+    iconBg: "bg-rose-100",
+    iconColor: "text-rose-600"
   },
   {
     id: "recebimento",
     featureKey: "CONTRACT_RECEIPT",
     icon: PackageCheck,
-    title: "Monitor de Recebimento Contratual",
+    title: "Recebimento Contratual",
     description:
-      "Acompanhe prazos de recebimento provisório e definitivo (Art. 140, Lei 14.133) com checklist e alertas de vencimento.",
+      "Acompanhe prazos de recebimento provisório e definitivo (Art. 140, Lei 14.133) com checklist e alertas.",
     href: "/ferramentas/recebimento",
-    category: "essential"
+    category: "essential",
+    gradient: "from-cyan-50 to-sky-50",
+    iconBg: "bg-cyan-100",
+    iconColor: "text-cyan-600"
   },
   {
     id: "lances",
@@ -105,6 +125,9 @@ const toolCards: ToolCard[] = [
       "Módulo em estabilização. Recurso será liberado em breve.",
     href: "/ferramentas",
     category: "execution",
+    gradient: "from-slate-50 to-gray-50",
+    iconBg: "bg-slate-100",
+    iconColor: "text-slate-400",
     comingSoon: true
   }
 ];
@@ -117,30 +140,45 @@ export default async function FerramentasPage() {
   const executionCards = toolCards.filter((tool) => tool.category === "execution");
 
   return (
-    <WorkspacePage className="space-y-4 bg-neutral-50">
-      <SectionCard
-        title="Ferramentas essenciais"
-        subtitle="Tudo o que ajuda a decidir, montar proposta e proteger habilitação."
-        className="overflow-hidden rounded-2xl border border-white/10 bg-white"
-      >
-        <div className="grid gap-3 xl:grid-cols-2">
-          {essentialCards.map((tool) => (
-            <ToolIndexCard key={tool.id} planKey={userPlanKey} tool={tool} />
-          ))}
+    <WorkspacePage className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50">
+      <div className="mx-auto max-w-5xl space-y-8 px-4 py-2">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            Ferramentas
+          </h1>
+          <p className="text-sm text-slate-500">
+            Tudo o que ajuda a decidir, montar proposta e proteger habilitação.
+          </p>
         </div>
-      </SectionCard>
 
-      <SectionCard
-        title="Execução em disputa"
-        subtitle="Módulos para a fase operacional da sessão, com foco em tempo real."
-        className="overflow-hidden rounded-2xl border border-white/10 bg-white"
-      >
-        <div className="grid gap-3 xl:grid-cols-2">
-          {executionCards.map((tool) => (
-            <ToolIndexCard key={tool.id} planKey={userPlanKey} tool={tool} />
-          ))}
-        </div>
-      </SectionCard>
+        <section className="space-y-4">
+          <div className="flex items-center gap-2">
+            <div className="h-1 w-1 rounded-full bg-emerald-500" />
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">
+              Essenciais
+            </h2>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {essentialCards.map((tool) => (
+              <ToolIndexCard key={tool.id} planKey={userPlanKey} tool={tool} />
+            ))}
+          </div>
+        </section>
+
+        <section className="space-y-4">
+          <div className="flex items-center gap-2">
+            <div className="h-1 w-1 rounded-full bg-amber-500" />
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">
+              Execução
+            </h2>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {executionCards.map((tool) => (
+              <ToolIndexCard key={tool.id} planKey={userPlanKey} tool={tool} />
+            ))}
+          </div>
+        </section>
+      </div>
     </WorkspacePage>
   );
 }
@@ -160,57 +198,49 @@ function ToolIndexCard({
   return (
     <Link
       href={(isComingSoon ? "/ferramentas" : isLocked ? "/pricing" : tool.href) as Route}
-      className={`group block rounded-xl border border-white/10 bg-white/90 p-4 shadow-[0_18px_45px_-36px_rgba(0,0,0,0.9)] transition-all duration-200 hover:-translate-y-0.5 hover:border-white/20 hover:bg-neutral-100 ${
-        isLocked ? "border-dashed opacity-90" : ""
-      }`}
+      className={`group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-gradient-to-br p-5 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-slate-200/50 ${
+        tool.gradient
+      } ${isLocked ? "border-dashed opacity-80" : "hover:border-slate-300"}`}
     >
-      <div className="flex items-start gap-3">
-        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-neutral-50 text-slate-300 transition-colors group-hover:text-blue-200">
-          <Icon className="h-5 w-5" />
-        </span>
-        <div className="min-w-0">
+      <div className="flex items-start gap-4">
+        <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${tool.iconBg} transition-transform duration-300 group-hover:scale-110`}>
+          <Icon className={`h-6 w-6 ${tool.iconColor}`} />
+        </div>
+        <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-base font-semibold text-neutral-900">
+            <h3 className="text-base font-semibold text-slate-900">
               {tool.title}
-            </p>
+            </h3>
             <span
-              className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold uppercase tracking-[0.12em] ${
+              className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
                 isComingSoon
-                  ? "border-amber-400/30 bg-amber-400/10 text-amber-200"
+                  ? "bg-amber-100 text-amber-700"
                   : isLocked
-                  ? "border-white/20 bg-neutral-50 text-slate-300"
-                  : "border-emerald-400/30 bg-emerald-400/10 text-emerald-200"
+                  ? "bg-slate-100 text-slate-500"
+                  : "bg-emerald-100 text-emerald-700"
               }`}
             >
               {isComingSoon ? "Em breve" : isLocked ? requirement.requiredPlanLabel : "Liberado"}
             </span>
           </div>
-          <p className="mt-1 text-sm text-neutral-500">{tool.description}</p>
-          <p className="mt-3 text-xs font-semibold uppercase tracking-[0.12em] text-blue-300">
-            {isComingSoon ? "Disponível em breve" : isLocked ? "Ver planos" : "Abrir módulo"}
+          <p className="mt-1.5 text-sm leading-relaxed text-slate-500">
+            {tool.description}
           </p>
         </div>
       </div>
-    </Link>
-  );
-}
 
-function SummaryTile({
-  label,
-  value,
-  hint
-}: {
-  label: string;
-  value: string;
-  hint: string;
-}) {
-  return (
-    <div className="subtle-card bg-white">
-      <p className="panel-label">
-        {label}
-      </p>
-      <p className="mt-2 text-lg font-semibold text-neutral-900">{value}</p>
-      <p className="mt-1 text-sm text-neutral-500">{hint}</p>
-    </div>
+      <div className="mt-4 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider">
+        <span className={`${
+          isComingSoon ? "text-slate-400" : isLocked ? "text-slate-400" : "text-blue-600 group-hover:text-blue-700"
+        } transition-colors`}>
+          {isComingSoon ? "Disponível em breve" : isLocked ? "Ver planos" : "Abrir módulo"}
+        </span>
+        {!isComingSoon && !isLocked && (
+          <svg className="h-3.5 w-3.5 text-blue-500 transition-transform group-hover:translate-x-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+          </svg>
+        )}
+      </div>
+    </Link>
   );
 }
