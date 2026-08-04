@@ -45,6 +45,10 @@ type HomologatedAta = {
   managerUnit: string | null;
   startDate: string | null;
   endDate: string | null;
+  pncpUrl?: string | null;
+  uf?: string | null;
+  municipio?: string | null;
+  modalidade?: string | null;
 };
 
 type HomologatedSearchResponse = {

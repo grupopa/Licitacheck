@@ -313,6 +313,10 @@ export async function GET(request: Request) {
       managerUnit: string | null;
       startDate: string | null;
       endDate: string | null;
+      pncpUrl: string | null;
+      uf: string | null;
+      municipio: string | null;
+      modalidade: string | null;
     };
 
     const allPrices: CollectedPrice[] = [];
@@ -424,13 +428,17 @@ export async function GET(request: Request) {
         purchaseControlNumber: ataItem.numero_controle_pncp ?? null,
         itemCode: null,
         description: ataItem.description?.slice(0, 200) ?? null,
-        supplierName: null,
-        supplierDocument: null,
-        unitValue: null,
-        totalValue: null,
+        supplierName: ataItem.orgao_nome ?? null,
+        supplierDocument: ataItem.orgao_cnpj ?? null,
+        unitValue: parseNumber((ataItem as Record<string, unknown>).valorGlobal ?? null),
+        totalValue: parseNumber((ataItem as Record<string, unknown>).valorGlobal ?? null),
         managerUnit: ataItem.orgao_nome ?? null,
-        startDate: ataItem.dataPublicacaoPncp ?? null,
-        endDate: ataItem.dataVigenciaFinal ?? null,
+        startDate: (ataItem as Record<string, unknown>).dataInicioVigencia as string ?? null,
+        endDate: (ataItem as Record<string, unknown>).dataFimVigencia as string ?? null,
+        pncpUrl: ataItem.item_url ? `https://pncp.gov.br/app${ataItem.item_url}` : null,
+        uf: (ataItem as Record<string, unknown>).uf as string ?? null,
+        municipio: (ataItem as Record<string, unknown>).municipioNome as string ?? null,
+        modalidade: (ataItem as Record<string, unknown>).modalidadeLicitacaoNome as string ?? null,
       });
     }
 
