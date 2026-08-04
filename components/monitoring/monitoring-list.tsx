@@ -233,7 +233,7 @@ export function MonitoringList() {
           <CardContent className="flex flex-col items-center justify-center py-12">
             <p className="text-neutral-500">Nenhum monitoramento configurado.</p>
             <p className="mt-1 text-sm text-neutral-400">
-              Clique em "Novo Monitoramento" para começar.
+              Clique em &quot;Novo Monitoramento&quot; para começar.
             </p>
           </CardContent>
         </Card>

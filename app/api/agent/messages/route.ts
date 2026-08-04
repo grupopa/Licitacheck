@@ -61,7 +61,7 @@ export async function POST(request: Request) {
     const mentionMessages = body.messages.filter(isClientMentionMessage);
 
     let inserted = 0;
-    let duplicates = 0;
+    const duplicates = 0;
     const ignored = body.messages.length - mentionMessages.length;
 
     // Message persistence removed: monitoredMessage model no longer exists.
