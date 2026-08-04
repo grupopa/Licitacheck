@@ -143,7 +143,7 @@ export function MonitoringDetail({ monitoringId }: { monitoringId: string }) {
           )}
         </div>
         <img
-          src={`/portals/${data.provider.toLowerCase()}.svg`}
+          src={`/portals/${data.provider.toLowerCase()}.png`}
           alt={data.provider}
           className="h-12 w-12 rounded-xl object-contain"
           onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}

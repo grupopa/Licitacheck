@@ -9,7 +9,7 @@ export class LicitarDigitalProvider implements IMonitorProvider {
   readonly id = "LICITARDIGITAL" as const;
   readonly name = "Licitar Digital";
   readonly domain = "licitardigital.com.br";
-  readonly logoUrl = "/portals/licitardigital.svg";
+  readonly logoUrl = "/portals/licitardigital.png";
   readonly brandColor = "#7C3AED";
 
   supports(url: string): boolean {
