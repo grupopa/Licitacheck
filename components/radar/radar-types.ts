@@ -285,6 +285,8 @@ export type ImportExperienceStage = "importing" | "success" | "error";
 export const RADAR_DEFAULT_DAYS_BACK = 30;
 export const RADAR_SEARCH_CACHE_TTL_MS = 1000 * 60 * 5;
 export const RADAR_SEARCH_PAGE_SIZE = 60;
+export const RADAR_PAGE_SIZE_OPTIONS = [30, 60, 100] as const;
+export type RadarPageSizeOption = (typeof RADAR_PAGE_SIZE_OPTIONS)[number];
 
 export const FAVORITES_STORAGE_KEY = "licitacheck-radar-favorites";
 export const REJECTED_STORAGE_KEY = "licitacheck-radar-rejected";

@@ -1,14 +1,12 @@
 import { registerJob } from "@/server/jobs/job-registry";
 import { ComplianceAgent } from "./compliance-agent";
 import { ProposalAgent } from "./proposal-agent";
-import { MonitoringAgent } from "./monitoring-agent";
 import { PricingAgent } from "./pricing-agent";
 
 export function registerAgents(): void {
   const agents = [
     new ComplianceAgent(),
     new ProposalAgent(),
-    new MonitoringAgent(),
     new PricingAgent(),
   ];
 

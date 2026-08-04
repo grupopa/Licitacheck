@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { RADAR_PAGE_SIZE_OPTIONS, type RadarPageSizeOption } from "./radar-types";
 
 export function FilterSelect({
   label,
@@ -46,6 +47,7 @@ export function RadarPaginationControls({
   totalPages,
   isPending,
   onPageChange,
+  onPageSizeChange,
   showPageNumbers = false,
   totalItems,
   pageSize,
@@ -55,6 +57,7 @@ export function RadarPaginationControls({
   totalPages: number;
   isPending: boolean;
   onPageChange: (page: number) => void;
+  onPageSizeChange?: (size: RadarPageSizeOption) => void;
   showPageNumbers?: boolean;
   totalItems?: number;
   pageSize?: number;
@@ -89,6 +92,28 @@ export function RadarPaginationControls({
           Próxima
         </Button>
       </div>
+      {onPageSizeChange && (
+        <div className="inline-flex items-center gap-1 rounded-2xl border border-neutral-200 bg-neutral-50 p-1">
+          {RADAR_PAGE_SIZE_OPTIONS.map((size) => (
+            <Button
+              key={size}
+              type="button"
+              variant={pageSize === size ? "default" : "ghost"}
+              size="sm"
+              className={cn(
+                "h-9 rounded-xl px-2 text-xs",
+                pageSize === size
+                  ? "bg-blue-600 text-white hover:bg-blue-700"
+                  : "text-neutral-600 hover:bg-white hover:text-neutral-900"
+              )}
+              disabled={isPending}
+              onClick={() => onPageSizeChange(size)}
+            >
+              {size}
+            </Button>
+          ))}
+        </div>
+      )}
       {showPageNumbers ? (
         <div className="flex max-w-full gap-1 overflow-x-auto rounded-2xl border border-neutral-200 bg-white p-1">
           {pageNumbers.map((pageNumber) => (

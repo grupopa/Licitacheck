@@ -65,7 +65,6 @@ function resolvePageType(pathname: string): string {
   if (pathname.includes("/radar")) return "radar";
   if (pathname.includes("/dashboard")) return "dashboard";
   if (pathname.includes("/proposta")) return "proposal";
-  if (pathname.includes("/monitoring")) return "monitoring";
   if (pathname.includes("/ferramentas") || pathname.includes("/tools")) return "tools";
   if (pathname.includes("/relatorios") || pathname.includes("/reports")) return "reports";
   if (pathname.includes("/notifications") || pathname.includes("/notificacoes")) return "notifications";

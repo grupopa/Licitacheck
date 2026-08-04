@@ -26,12 +26,10 @@ export default async function AdminUsagePage() {
         <AdminMetricCard label="Logins (7d)" value={String(usage.logins7d)} />
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <AdminMetricCard label="Análises totais" value={String(usage.analysesTotal)} />
         <AdminMetricCard label="Análises (30d)" value={String(usage.analyses30d)} />
-        <AdminMetricCard label="Itens monitorados" value={String(usage.monitoringItems)} />
         <AdminMetricCard label="Robôs ativos" value={String(usage.botsEnabled)} />
-        <AdminMetricCard label="Alertas (30d)" value={String(usage.alerts30d)} />
       </div>
     </section>
   );

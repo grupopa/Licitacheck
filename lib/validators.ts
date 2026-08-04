@@ -529,24 +529,6 @@ export const adminUpdateAnalysisSchema = z
     "Informe ao menos um campo para atualização."
   );
 
-export const adminUpdateMonitoringItemSchema = z
-  .object({
-    status: z.enum(["ACTIVE", "PAUSED", "ERROR", "EXPIRED", "ARCHIVED"]).optional(),
-    priority: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]).optional(),
-    alertChannels: z.array(z.enum(["INAPP", "EMAIL", "WHATSAPP"])).max(3).optional()
-  })
-  .refine(
-    (value) =>
-      typeof value.status === "string" ||
-      typeof value.priority === "string" ||
-      Array.isArray(value.alertChannels),
-    "Informe ao menos um campo para atualização."
-  );
-
-export const adminRunMonitoringItemSchema = z.object({
-  maxEvents: z.coerce.number().int().min(1).max(200).optional()
-});
-
 export const adminUpdateBillingSessionSchema = z.object({
   status: z.enum(["PENDING", "APPROVED", "REJECTED", "CANCELED"]),
   paidAt: z
@@ -788,8 +770,8 @@ export const radarSearchSchema = z.object({
   somenteAbertas: z.boolean().default(false),
   closingSoon: z.boolean().default(false),
   daysBack: z.coerce.number().int().min(1).max(365).default(45),
-  page: z.coerce.number().int().min(1).max(100).default(1),
-  pageSize: z.coerce.number().int().min(6).max(60).default(12)
+  page: z.coerce.number().int().min(1).max(500).default(1),
+  pageSize: z.coerce.number().int().min(6).max(100).default(12)
 });
 
 export const radarPreferencesSchema = z.object({

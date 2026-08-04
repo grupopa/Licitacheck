@@ -14,8 +14,7 @@ import {
   type DocumentValidityAlertUserTarget
 } from "@/server/services/compliance/document-validity-service";
 import { createUserNotification } from "@/server/services/notifications/user-notification-service";
-import { buildUnifiedEvent } from "@/src/modules/monitoring-v2/models/unified-event.model";
-import { sendWhatsappMonitoringAlert } from "@/src/modules/monitoring-v2/services/whatsapp.service";
+import { sendWhatsAppAlert } from "@/server/services/notifications/whatsapp-alert-service";
 
 const validityAlertLogger = logger.child({
   scope: "document-validity-alert-service"
@@ -372,27 +371,9 @@ async function dispatchForUser(input: {
   }
 
   if (serverEnv.DOCUMENT_VALIDITY_ALERT_WHATSAPP_ENABLED) {
-    const whatsappEvent = buildUnifiedEvent({
-      source: "api",
-      portal: "licitacheck-documentos",
-      eventType: "notification",
-      title: notificationTitle,
-      description: summaryMessage,
-      message: summaryMessage,
-      detectedCompany: true,
-      detectedBy: "keyword",
-      severity: summary.expiredCount > 0 ? "critical" : "high",
-      sourceUrl: `${serverEnv.APP_BASE_URL.replace(/\/+$/, "")}/dashboard`,
-      rawData: {
-        windowDays: summary.windowDays,
-        expiredCount: summary.expiredCount,
-        expiringSoonCount: summary.expiringSoonCount,
-        followUpLevel: reengagementD1 ? "D1" : "INITIAL"
-      }
-    });
-
-    const whatsappResult = await sendWhatsappMonitoringAlert({
-      event: whatsappEvent,
+    const whatsappMessage = `LICITACHECK - ${notificationTitle}\n\n${summaryMessage}`;
+    const whatsappResult = await sendWhatsAppAlert({
+      message: whatsappMessage,
       userPhone: input.target.userPhone,
       userWhatsappNumber: input.target.userWhatsappNumber
     });

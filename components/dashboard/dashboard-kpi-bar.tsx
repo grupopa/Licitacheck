@@ -5,7 +5,6 @@ import {
   ClipboardList,
   FileCheck2,
   Gauge,
-  MonitorCheck,
   Radar,
   ShieldAlert,
 } from "lucide-react";
@@ -18,7 +17,6 @@ const metricIcons: Record<ExecutiveDashboardMetric["key"], React.ComponentType<{
   criticalDeadlines: ShieldAlert,
   sessionsToday: CalendarClock,
   pendingProposals: ClipboardList,
-  monitoring: MonitorCheck,
   documentsExpiring: FileCheck2,
 };
 
@@ -27,7 +25,6 @@ const metricHrefs: Partial<Record<ExecutiveDashboardMetric["key"], string>> = {
   criticalDeadlines: "/agenda",
   sessionsToday: "/agenda",
   pendingProposals: "/ferramentas/propostas",
-  monitoring: "/monitoring",
   documentsExpiring: "/ferramentas/habilitacao",
 };
 

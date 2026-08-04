@@ -106,17 +106,6 @@ const toolCards: ToolCard[] = [
     href: "/ferramentas",
     category: "execution",
     comingSoon: true
-  },
-  {
-    id: "pregoeiro",
-    featureKey: "CHAT_MONITORING",
-    icon: Waves,
-    title: "Monitoramento de Sessão",
-    description:
-      "Módulo em estabilização. Recurso será liberado em breve.",
-    href: "/ferramentas",
-    category: "execution",
-    comingSoon: true
   }
 ];
 

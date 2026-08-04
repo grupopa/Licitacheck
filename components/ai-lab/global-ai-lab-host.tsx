@@ -194,20 +194,7 @@ function getQuickActions(
   }
 
   if (pageType === "monitoring") {
-    return [
-      {
-        id: "summarize_movements",
-        label: "Resumir movimentações",
-        analysisMode: "quick",
-        defaultMessage: "Resuma as movimentações recentes desta licitação monitorada.",
-      },
-      {
-        id: "deadline_risk",
-        label: "Risco de prazo",
-        analysisMode: "quick",
-        defaultMessage: "Há risco de prazo nas movimentações mais recentes?",
-      },
-    ];
+    return [];
   }
 
   if (pageType === "tools") {

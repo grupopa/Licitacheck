@@ -35,38 +35,38 @@ export async function GET(request: Request) {
     }
 
     // Fetch active monitoring connections separately
-    const connections = await prisma.monitoringConnection.findMany({
+    const connections = await prisma.monitoring.findMany({
       where: { userId: agent.userId, status: "ACTIVE" },
       select: {
         id: true,
-        portal: true,
-        displayName: true,
-        sessionEncrypted: true,
+        provider: true,
+        title: true,
+        url: true,
       },
     });
 
     // Build portals list (without exposing credentials)
     const portals = connections.map((conn) => ({
       id: conn.id,
-      portal: conn.portal,
-      label: conn.displayName || conn.portal,
-      hasCredentials: Boolean(conn.sessionEncrypted),
+      portal: conn.provider,
+      label: conn.title || conn.provider,
+      hasCredentials: false,
     }));
 
     // Fetch active monitoring items (BLL/BNC links) for the agent
-    const monitoredItems = await prisma.monitoringItem.findMany({
+    const monitoredItems = await prisma.monitoring.findMany({
       where: {
         userId: agent.userId,
         status: "ACTIVE",
-        portal: { in: ["bll", "bnc"] },
+        provider: { in: ["BLL", "BNC"] },
       },
       select: {
         id: true,
-        portal: true,
-        sourceUrl: true,
+        provider: true,
+        url: true,
         title: true,
-        normalizedExternalId: true,
-        normalizedProcessId: true,
+        externalId: true,
+        processId: true,
         updatedAt: true,
       },
       orderBy: { createdAt: "desc" },
@@ -76,9 +76,9 @@ export async function GET(request: Request) {
     // Build monitored links for the agent
     const monitoredLinks = monitoredItems.map((item) => ({
       id: item.id,
-      portal: item.portal,
-      url: item.sourceUrl,
-      label: item.title || item.normalizedProcessId || item.sourceUrl,
+      portal: item.provider,
+      url: item.url,
+      label: item.title || item.processId || item.url,
       companyCnpj: null,
       status: "active" as const,
       updatedAt: item.updatedAt.toISOString(),

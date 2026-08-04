@@ -24,8 +24,7 @@ import { createUserNotification } from "@/server/services/notifications/user-not
 import { extractTextFromPDF } from "@/server/services/pdf/extract-text";
 import { fetchSicafCrcByCnpj, SICAF_CRC_URL } from "@/server/infra/clients/sicaf";
 import { fileStorage } from "@/server/services/storage/file-storage";
-import { buildUnifiedEvent } from "@/src/modules/monitoring-v2/models/unified-event.model";
-import { sendWhatsappMonitoringAlert } from "@/src/modules/monitoring-v2/services/whatsapp.service";
+import { sendWhatsAppAlert } from "@/server/services/notifications/whatsapp-alert-service";
 import { serverEnv } from "@/server/config/env";
 
 const certidoesLogger = logger.child({
@@ -1295,25 +1294,9 @@ export async function verificarVencimentoCertidoes() {
         }
       }
 
-      const whatsappEvent = buildUnifiedEvent({
-        source: "api",
-        portal: "licitacheck-certidoes",
-        eventType: "notification",
-        title: "Alerta de vencimento de certidao",
-        description: message,
-        message,
-        detectedCompany: true,
-        detectedBy: "keyword",
-        severity: daysUntil < 0 ? "critical" : daysUntil <= 7 ? "high" : "medium",
-        sourceUrl: `${serverEnv.APP_BASE_URL}/ferramentas/habilitacao`,
-        rawData: {
-          cnpj: certidao.cnpj,
-          tipo: certidao.tipo,
-          level
-        }
-      });
-      const whatsappResult = await sendWhatsappMonitoringAlert({
-        event: whatsappEvent,
+      const whatsappMessage = `LICITACHECK ALERTA - CERTIDAO\n\nSeveridade: ${daysUntil < 0 ? "CRITICA" : daysUntil <= 7 ? "ALTA" : "MEDIA"}\n\n${message}\n\nLink: ${serverEnv.APP_BASE_URL}/ferramentas/habilitacao`;
+      const whatsappResult = await sendWhatsAppAlert({
+        message: whatsappMessage,
         userPhone: user.phone,
         userWhatsappNumber: user.whatsappNumber
       });

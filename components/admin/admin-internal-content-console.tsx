@@ -277,7 +277,6 @@ export function AdminInternalContentConsole({
                 <Field label="Início" value={content.sidebar.dashboardLabel} onChange={(value) => updateSidebar("dashboardLabel", value)} />
                 <Field label="Radar/Licitações" value={content.sidebar.radarLabel} onChange={(value) => updateSidebar("radarLabel", value)} />
                 <Field label="Mapa" value={content.sidebar.mapLabel} onChange={(value) => updateSidebar("mapLabel", value)} />
-                <Field label="Monitoramento" value={content.sidebar.monitoringLabel} onChange={(value) => updateSidebar("monitoringLabel", value)} />
                 <Field label="Concorrente" value={content.sidebar.competitorLabel} onChange={(value) => updateSidebar("competitorLabel", value)} />
                 <Field label="Habilitação" value={content.sidebar.qualificationLabel} onChange={(value) => updateSidebar("qualificationLabel", value)} />
                 <Field label="Minhas Licitações" value={content.sidebar.pipelineLabel} onChange={(value) => updateSidebar("pipelineLabel", value)} />
@@ -315,7 +314,6 @@ export function AdminInternalContentConsole({
                 {[
                   content.sidebar.dashboardLabel,
                   content.sidebar.radarLabel,
-                  content.sidebar.monitoringLabel,
                   content.sidebar.pipelineLabel,
                   content.sidebar.toolsLabel
                 ].map((label) => (

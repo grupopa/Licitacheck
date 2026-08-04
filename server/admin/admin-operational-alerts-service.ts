@@ -53,14 +53,14 @@ export async function getAdminOperationalAlerts() {
     aiPlanDenials24h,
     aiThrottled24h
   ] = await Promise.all([
-    prisma.monitoringRunLog.count({
+    prisma.monitoringLog.count({
       where: {
         createdAt: {
           gte: since24h
         }
       }
     }),
-    prisma.monitoringRunLog.count({
+    prisma.monitoringLog.count({
       where: {
         createdAt: {
           gte: since24h
@@ -70,19 +70,21 @@ export async function getAdminOperationalAlerts() {
         }
       }
     }),
-    prisma.monitoringAlertDelivery.count({
+    prisma.monitoringEvent.count({
       where: {
         createdAt: {
           gte: since24h
         }
       }
     }),
-    prisma.monitoringAlertDelivery.count({
+    prisma.monitoringEvent.count({
       where: {
         createdAt: {
           gte: since24h
         },
-        status: "FAILED"
+        readAt: {
+          not: null
+        }
       }
     }),
     prisma.radarSearchLog.count({
@@ -213,7 +215,6 @@ export async function getAdminOperationalAlerts() {
   ]);
 
   const monitoringErrorRate = percent(runErrors24h, runLogs24h);
-  const deliveryFailureRate = percent(alertDeliveryFailures24h, alertDeliveries24h);
   const radarErrorRate = percent(radarSearchFailures24h, radarSearches24h);
   const digestFailureRate = percent(digestFailures24h, digestEnabledProfiles);
   const pendingCheckoutAmount = pendingCheckouts24h._sum.amountCents ?? 0;
@@ -250,18 +251,6 @@ export async function getAdminOperationalAlerts() {
         "Há sinais de erro no polling de portais; vale revisar conexões expiradas e políticas de retry.",
       metricLabel: "Falha 24h",
       metricValue: `${monitoringErrorRate.toFixed(1)}% (${runErrors24h}/${runLogs24h})`
-    });
-  }
-
-  if (deliveryFailureRate >= 12 || alertDeliveryFailures24h >= 12) {
-    alerts.push({
-      id: "delivery-failure",
-      severity: deliveryFailureRate >= 25 ? "critical" : "warning",
-      title: "Falhas de entrega de alerta",
-      description:
-        "Parte dos alertas não chegou por e-mail/WhatsApp. Reavalie credenciais, provedores e limites de envio.",
-      metricLabel: "Falha de entrega 24h",
-      metricValue: `${deliveryFailureRate.toFixed(1)}% (${alertDeliveryFailures24h}/${alertDeliveries24h})`
     });
   }
 

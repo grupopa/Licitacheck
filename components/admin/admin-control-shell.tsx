@@ -53,7 +53,6 @@ const NAV_ITEMS: AdminNavItem[] = [
   { href: "/admin/editais", label: "Editais", icon: FileSearch, permission: "DASHBOARD_VIEW" },
   { href: "/admin/manual-edital-debug", label: "Debug edital", icon: SearchCheck, permission: "DASHBOARD_VIEW" },
   { href: "/admin/analises-ia", label: "Análises IA", icon: Bot, permission: "DASHBOARD_VIEW" },
-  { href: "/admin/monitoramento", label: "Monitoramento", icon: Activity, permission: "DASHBOARD_VIEW" },
   { href: "/admin/robo-lances", label: "Robô de lances", icon: BarChart3, permission: "DASHBOARD_VIEW" },
   { href: "/admin/financeiro", label: "Financeiro", icon: LineChart, permission: "BILLING_VIEW" },
   { href: "/admin/logs", label: "Logs e auditoria", icon: Logs, permission: "DASHBOARD_VIEW" },

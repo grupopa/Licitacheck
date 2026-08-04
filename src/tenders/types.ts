@@ -37,6 +37,8 @@ export type TenderSearchParams = {
   maxPages?: number;
   maxResults?: number;
   ignoreCache?: boolean;
+  /** Start offset for pagination (used by Licitar Digital connector). */
+  startOffset?: number;
 };
 
 // ---------------------------------------------------------------------------

@@ -375,41 +375,25 @@ async function getAdminMonitoringMetrics(): Promise<AdminMonitoringMetrics> {
   const windowDays = 14;
   const now = Date.now();
   const since = new Date(now - windowDays * 24 * 60 * 60 * 1000);
-  const monitoringChannels = ["INAPP", "EMAIL", "WHATSAPP"] as const;
   const emptyBreakdown: AdminMonitoringChannelMetric[] = [
-    {
-      channel: "INAPP",
-      sent: 0,
-      failed: 0,
-      failureRatePercent: 0
-    },
-    {
-      channel: "EMAIL",
-      sent: 0,
-      failed: 0,
-      failureRatePercent: 0
-    },
-    {
-      channel: "WHATSAPP",
-      sent: 0,
-      failed: 0,
-      failureRatePercent: 0
-    }
+    { channel: "INAPP", sent: 0, failed: 0, failureRatePercent: 0 },
+    { channel: "EMAIL", sent: 0, failed: 0, failureRatePercent: 0 },
+    { channel: "WHATSAPP", sent: 0, failed: 0, failureRatePercent: 0 }
   ];
 
   try {
-    const [totalEvents, highSeverityEvents, unreadEvents, deliveryByChannelAndStatus] =
+    const [totalEvents, highSeverityEvents, unreadEvents] =
       await Promise.all([
         prisma.monitoringEvent.count({
           where: {
-            detectedAt: {
+            createdAt: {
               gte: since
             }
           }
         }),
         prisma.monitoringEvent.count({
           where: {
-            detectedAt: {
+            createdAt: {
               gte: since
             },
             severity: {
@@ -419,69 +403,22 @@ async function getAdminMonitoringMetrics(): Promise<AdminMonitoringMetrics> {
         }),
         prisma.monitoringEvent.count({
           where: {
-            detectedAt: {
+            createdAt: {
               gte: since
             },
             readAt: null
           }
-        }),
-        prisma.monitoringAlertDelivery.groupBy({
-          by: ["channel", "status"],
-          where: {
-            createdAt: {
-              gte: since
-            },
-            status: {
-              in: ["SENT", "FAILED"]
-            }
-          },
-          _count: {
-            _all: true
-          }
         })
       ]);
 
-    const sentByChannel = new Map<AdminMonitoringChannelMetric["channel"], number>([
-      ["INAPP", 0],
-      ["EMAIL", 0],
-      ["WHATSAPP", 0]
-    ]);
-    const failedByChannel = new Map<AdminMonitoringChannelMetric["channel"], number>([
-      ["INAPP", 0],
-      ["EMAIL", 0],
-      ["WHATSAPP", 0]
-    ]);
-
-    for (const item of deliveryByChannelAndStatus) {
-      const channel = item.channel as AdminMonitoringChannelMetric["channel"];
-
-      if (item.status === "SENT") {
-        sentByChannel.set(channel, (sentByChannel.get(channel) ?? 0) + item._count._all);
-      } else if (item.status === "FAILED") {
-        failedByChannel.set(channel, (failedByChannel.get(channel) ?? 0) + item._count._all);
-      }
-    }
-
-    const channelBreakdown: AdminMonitoringChannelMetric[] = monitoringChannels.map((channel) => {
-        const sent = sentByChannel.get(channel) ?? 0;
-        const failed = failedByChannel.get(channel) ?? 0;
-        const total = sent + failed;
-        const failureRatePercent = total > 0 ? Number(((failed / total) * 100).toFixed(2)) : 0;
-
-        return {
-          channel,
-          sent,
-          failed,
-          failureRatePercent
-        };
-      });
-
-    const deliveredSent = channelBreakdown.reduce((total, item) => total + item.sent, 0);
-    const deliveredFailed = channelBreakdown.reduce((total, item) => total + item.failed, 0);
-    const deliveryFailureRatePercent =
-      deliveredSent + deliveredFailed > 0
-        ? Number(((deliveredFailed / (deliveredSent + deliveredFailed)) * 100).toFixed(2))
-        : 0;
+    const deliveredSent = 0;
+    const deliveredFailed = 0;
+    const deliveryFailureRatePercent = 0;
+    const channelBreakdown: AdminMonitoringChannelMetric[] = [
+      { channel: "INAPP", sent: 0, failed: 0, failureRatePercent: 0 },
+      { channel: "EMAIL", sent: 0, failed: 0, failureRatePercent: 0 },
+      { channel: "WHATSAPP", sent: 0, failed: 0, failureRatePercent: 0 }
+    ];
 
     return {
       windowDays,
@@ -714,8 +651,7 @@ async function getAdminSaasReadinessMetrics(): Promise<AdminSaasReadinessMetrics
         _count: {
           select: {
             analyses: true,
-            monitoringConnections: true,
-            monitoringItems: true
+            monitorings: true
           }
         }
       }
@@ -754,7 +690,7 @@ async function getAdminSaasReadinessMetrics(): Promise<AdminSaasReadinessMetrics
         hasRadarPreferences,
         hasFirstAnalysis: customer._count.analyses > 0,
         hasMonitoringSetup:
-          customer._count.monitoringConnections > 0 && customer._count.monitoringItems > 0,
+          customer._count.monitorings > 0,
         hasDigestEnabled: profile?.opportunityDigestEnabled === true
       };
     });

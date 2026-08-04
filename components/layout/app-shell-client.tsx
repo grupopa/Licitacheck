@@ -71,7 +71,6 @@ function resolvePageHeader(pathname: string): PageHeaderMeta {
   }
   if (pathname!.startsWith("/radar/detalhe")) return { title: "Detalhe da licitação" };
   if (pathname === "/mapa") return { title: "Mapa de licitações" };
-  if (pathname === "/monitoring") return { title: "Monitoramento", description: "Acompanhar disputas e portais" };
   if (pathname === "/analyses") return { title: "Análises", description: "Inteligência e análises de editais" };
   if (pathname === "/analyses/new") return { title: "Nova análise" };
   if (pathname!.startsWith("/analyses/")) return { title: "Análise do edital" };
