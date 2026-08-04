@@ -421,6 +421,7 @@ export async function GET(request: Request) {
       if (seenItemKeys.has(ataKey)) continue;
       seenItemKeys.add(ataKey);
 
+      const ataRecord = ataItem as unknown as Record<string, unknown>;
       allAtas.push({
         id: ataKey,
         ataNumber: ataItem.title ?? null,
@@ -430,15 +431,15 @@ export async function GET(request: Request) {
         description: ataItem.description?.slice(0, 200) ?? null,
         supplierName: ataItem.orgao_nome ?? null,
         supplierDocument: ataItem.orgao_cnpj ?? null,
-        unitValue: parseNumber((ataItem as Record<string, unknown>).valorGlobal ?? null),
-        totalValue: parseNumber((ataItem as Record<string, unknown>).valorGlobal ?? null),
+        unitValue: parseNumber(ataRecord.valor_global ?? null),
+        totalValue: parseNumber(ataRecord.valor_global ?? null),
         managerUnit: ataItem.orgao_nome ?? null,
-        startDate: (ataItem as Record<string, unknown>).dataInicioVigencia as string ?? null,
-        endDate: (ataItem as Record<string, unknown>).dataFimVigencia as string ?? null,
+        startDate: (ataRecord.data_inicio_vigencia as string) ?? null,
+        endDate: (ataRecord.data_fim_vigencia as string) ?? null,
         pncpUrl: ataItem.item_url ? `https://pncp.gov.br/app${ataItem.item_url}` : null,
-        uf: (ataItem as Record<string, unknown>).uf as string ?? null,
-        municipio: (ataItem as Record<string, unknown>).municipioNome as string ?? null,
-        modalidade: (ataItem as Record<string, unknown>).modalidadeLicitacaoNome as string ?? null,
+        uf: (ataRecord.uf as string) ?? null,
+        municipio: (ataRecord.municipio_nome as string) ?? null,
+        modalidade: (ataRecord.modalidade_licitacao_nome as string) ?? null,
       });
     }
 
