@@ -57,7 +57,8 @@ export default async function OpportunitiesPage() {
       submissionInstructions: analysis.opportunityAssessment?.submissionInstructions ?? null
     },
     aiFinalDecision: latestAiInsight?.finalDecision?.decision ?? null,
-    isProcessing: !analysis.opportunityAssessment
+    isProcessing: !analysis.opportunityAssessment,
+    attachmentsCount: analysis._count?.editalFiles ?? 0
     };
   });
 

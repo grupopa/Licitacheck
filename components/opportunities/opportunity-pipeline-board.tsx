@@ -5,13 +5,24 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  AlertCircle,
+  ArrowRight,
   Building2,
   Calendar,
+  CheckCircle2,
+  ChevronDown,
+  Clock,
+  DollarSign,
+  Filter,
   GripVertical,
   LayoutGrid,
   List,
   Loader2,
+  MoreHorizontal,
+  Paperclip,
   Search,
+  Sparkles,
+  TrendingUp,
   X
 } from "lucide-react";
 
@@ -45,6 +56,7 @@ export type OpportunityPipelineBoardItem = {
   opportunityPipelineStage: string | null;
   hasPendingProposal?: boolean;
   hasActiveBidAutomation?: boolean;
+  attachmentsCount?: number;
   opportunityAssessment: {
     commercialScore: number | null;
     estimatedTotalValueCents: number | null;
@@ -643,6 +655,17 @@ function BoardCard({
 }) {
   const title = buildCardTitle(item);
   const value = item.opportunityAssessment?.estimatedTotalValueCents;
+  const riskColor = {
+    LOW: "bg-emerald-100 text-emerald-700 border-emerald-200",
+    MEDIUM: "bg-amber-100 text-amber-700 border-amber-200",
+    HIGH: "bg-rose-100 text-rose-700 border-rose-200"
+  }[item.overallRisk];
+
+  const riskLabel = {
+    LOW: "Baixo",
+    MEDIUM: "Médio",
+    HIGH: "Alto"
+  }[item.overallRisk];
 
   return (
     <div
@@ -653,9 +676,12 @@ function BoardCard({
       }}
       onClick={onClick}
       className={cn(
-        "group cursor-pointer rounded-xl border border-neutral-200 bg-white p-3 shadow-sm transition-all duration-200 hover:shadow-md hover:border-neutral-300 ",
-        isDragging && "opacity-50",
-        isUpdating && "pointer-events-none opacity-60"
+        "group cursor-pointer rounded-xl border bg-white p-4 shadow-sm transition-all duration-200 hover:shadow-lg",
+        isDragging && "opacity-50 scale-95",
+        isUpdating && "pointer-events-none opacity-60",
+        item.overallRisk === "HIGH" && "border-rose-200 hover:border-rose-300",
+        item.overallRisk === "MEDIUM" && "border-amber-200 hover:border-amber-300",
+        item.overallRisk === "LOW" && "border-emerald-200 hover:border-emerald-300"
       )}
     >
       {isUpdating && (
@@ -665,23 +691,39 @@ function BoardCard({
         </div>
       )}
 
-      <p className="line-clamp-2 text-sm font-medium leading-snug text-neutral-900">
-        {title}
-      </p>
+      {/* Header with risk badge */}
+      <div className="flex items-start justify-between gap-2 mb-2">
+        <p className="line-clamp-2 text-sm font-medium leading-snug text-neutral-900 flex-1">
+          {title}
+        </p>
+        <span className={cn("text-[10px] font-semibold px-2 py-0.5 rounded-full border shrink-0", riskColor)}>
+          {riskLabel}
+        </span>
+      </div>
 
-      <div className="mt-2 flex items-center gap-1.5 text-xs text-neutral-500">
+      {/* Agency */}
+      <div className="flex items-center gap-1.5 text-xs text-neutral-500 mb-2">
         <Building2 className="h-3 w-3 shrink-0" />
         <span className="truncate">{item.agency}</span>
       </div>
 
-      <div className="mt-1.5 flex items-center justify-between">
-        {value ? (
-          <span className="text-xs font-semibold text-blue-600">
-            {formatCurrencyBRL(value)}
-          </span>
-        ) : (
-          <span className="text-xs text-neutral-400">Valor não informado</span>
-        )}
+      {/* Footer with value, date and attachments */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          {value ? (
+            <span className="text-sm font-bold text-blue-600">
+              {formatCurrencyBRL(value)}
+            </span>
+          ) : (
+            <span className="text-xs text-neutral-400">Valor não informado</span>
+          )}
+          {item.attachmentsCount && item.attachmentsCount > 0 && (
+            <span className="flex items-center gap-1 text-blue-600 text-xs">
+              <Paperclip className="h-3 w-3" />
+              {item.attachmentsCount}
+            </span>
+          )}
+        </div>
         <span className="flex items-center gap-1 text-xs text-neutral-400">
           <Calendar className="h-3 w-3" />
           {item.displaySessionDate}
@@ -722,6 +764,12 @@ function ListRow({
       </div>
 
       <div className="flex shrink-0 items-center gap-4 text-xs text-neutral-500">
+        {item.attachmentsCount && item.attachmentsCount > 0 ? (
+          <span className="flex items-center gap-1 text-blue-600">
+            <Paperclip className="h-3 w-3" />
+            {item.attachmentsCount}
+          </span>
+        ) : null}
         {value ? (
           <span className="font-semibold text-blue-600">
             {formatCurrencyBRL(value)}
