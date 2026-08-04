@@ -58,30 +58,6 @@ export function RadarSearchBar({
   const [isLoadingCities, setIsLoadingCities] = useState(false);
   const [showCitySuggestions, setShowCitySuggestions] = useState(false);
 
-  // Detect city in query with debounce
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (query.trim().length >= 3) {
-        const detection = detectCityQuery(query);
-        setCityDetection(detection);
-        
-        // If likely a city, fetch suggestions
-        if (detection.isLikelyCity && detection.detectedCity) {
-          fetchCitySuggestions(detection.detectedCity, detection.detectedUf);
-        } else {
-          setCitySuggestions([]);
-          setShowCitySuggestions(false);
-        }
-      } else {
-        setCityDetection(null);
-        setCitySuggestions([]);
-        setShowCitySuggestions(false);
-      }
-    }, 300);
-
-    return () => clearTimeout(timer);
-  }, [query]);
-
   const fetchCitySuggestions = useCallback(async (cityName: string, uf?: string | null) => {
     setIsLoadingCities(true);
     try {
@@ -108,6 +84,32 @@ export function RadarSearchBar({
       setIsLoadingCities(false);
     }
   }, []);
+
+  // Detect city in query with debounce
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (query.trim().length >= 3) {
+        const detection = detectCityQuery(query);
+        setCityDetection(detection);
+        
+        // If likely a city, fetch suggestions
+        if (detection.isLikelyCity && detection.detectedCity) {
+          fetchCitySuggestions(detection.detectedCity, detection.detectedUf);
+        } else {
+          setCitySuggestions([]);
+          setShowCitySuggestions(false);
+        }
+      } else {
+        setCityDetection(null);
+        setCitySuggestions([]);
+        setShowCitySuggestions(false);
+      }
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [query]);
+
+
 
   const handleInputChange = useCallback(
     (value: string) => {
