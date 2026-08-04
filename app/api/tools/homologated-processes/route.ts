@@ -82,6 +82,9 @@ type PncpSearchItem = {
   createdAt?: string;
   id: string;
   title?: string;
+  dataPublicacaoPncp?: string;
+  dataVigenciaFinal?: string;
+  numero_sequencial_compra_ata?: string;
   description?: string;
   item_url?: string;
   orgao_cnpj?: string;
@@ -190,6 +193,28 @@ async function fetchPncpItemResult(
   }
 }
 
+
+async function searchPncpAtas(query: string, limit: number): Promise<PncpSearchItem[]> {
+  const params = new URLSearchParams({
+    q: query,
+    tipos_documento: "ata",
+    pagina: "1",
+    tam_pagina: String(Math.min(limit, 20))
+  });
+
+  try {
+    const data = await fetchJson<PncpSearchResponse>(
+      `https://pncp.gov.br/api/search/?${params.toString()}`,
+      { provider: "pncp-ata-search", timeoutMs: PNCP_TIMEOUT_MS }
+    );
+    return Array.isArray(data?.items) ? data.items : [];
+  } catch (err) {
+    searchLogger.warn("PNCP ata search failed", { query, error: String(err) });
+    return [];
+  }
+}
+
+
 // ── Main handler ─────────────────────────────────────────────────
 
 export async function GET(request: Request) {
@@ -235,7 +260,11 @@ export async function GET(request: Request) {
     }
 
     // Step 1: Search PNCP for procurement objects matching the query
-    const searchItems = await searchPncpProcurements(query, 15);
+    // Run both searches in parallel
+    const [searchItems, ataSearchItems] = await Promise.all([
+      searchPncpProcurements(query, 15),
+      searchPncpAtas(query, 10)
+    ]);
 
     if (searchItems.length === 0) {
       return NextResponse.json(
@@ -375,6 +404,34 @@ export async function GET(request: Request) {
           }
         }
       }
+    }
+
+
+    // Step 2b: Process atas from search results
+    for (const ataItem of ataSearchItems) {
+      const ataCnpj = ataItem.orgao_cnpj;
+      const ataAno = ataItem.ano;
+      const ataSeq = ataItem.numero_sequencial ?? ataItem.numero_sequencial_compra_ata;
+      const ataKey = `ata-${ataCnpj}-${ataAno}-${ataSeq}-${ataItem.id}`;
+
+      if (seenItemKeys.has(ataKey)) continue;
+      seenItemKeys.add(ataKey);
+
+      allAtas.push({
+        id: ataKey,
+        ataNumber: ataItem.title ?? null,
+        ataControlNumber: ataItem.numero_controle_pncp ?? null,
+        purchaseControlNumber: ataItem.numero_controle_pncp ?? null,
+        itemCode: null,
+        description: ataItem.description?.slice(0, 200) ?? null,
+        supplierName: null,
+        supplierDocument: null,
+        unitValue: null,
+        totalValue: null,
+        managerUnit: ataItem.orgao_nome ?? null,
+        startDate: ataItem.dataPublicacaoPncp ?? null,
+        endDate: ataItem.dataVigenciaFinal ?? null,
+      });
     }
 
     // Step 3: Sort and limit
