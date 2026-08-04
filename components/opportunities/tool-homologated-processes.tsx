@@ -339,11 +339,11 @@ export function ToolHomologatedProcesses() {
             <thead className="bg-neutral-50 text-left text-xs uppercase tracking-[0.14em] text-neutral-500">
               <tr>
                 <th className="px-3 py-2">Ata</th>
-                <th className="px-3 py-2">Item</th>
+                <th className="px-3 py-2">Orgao</th>
                 <th className="px-3 py-2">Descricao</th>
-                <th className="px-3 py-2">Fornecedor</th>
-                <th className="px-3 py-2">Valor unit.</th>
-                <th className="px-3 py-2">Vigencia final</th>
+                <th className="px-3 py-2">Valor global</th>
+                <th className="px-3 py-2">Vigencia</th>
+                <th className="px-3 py-2">Local</th>
               </tr>
             </thead>
             <tbody>
@@ -357,26 +357,34 @@ export function ToolHomologatedProcesses() {
                 atas.map((item) => (
                   <tr key={item.id} className="border-t border-neutral-200 align-top">
                     <td className="px-3 py-2 text-neutral-900">
-                      <p className="font-semibold">{item.ataNumber ?? "Sem numero"}</p>
+                      {item.pncpUrl ? (
+                        <a href={item.pncpUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-blue-600 hover:underline">
+                          {item.ataNumber ?? "Sem numero"}
+                        </a>
+                      ) : (
+                        <p className="font-semibold">{item.ataNumber ?? "Sem numero"}</p>
+                      )}
                       <p className="mt-1 text-xs text-neutral-500">
-                        {item.ataControlNumber ?? item.purchaseControlNumber ?? "Sem controle PNCP"}
+                        {item.ataControlNumber ?? item.purchaseControlNumber ?? ""}
                       </p>
-                    </td>
-                    <td className="px-3 py-2 text-neutral-900">{item.itemCode ?? "-"}</td>
-                    <td className="px-3 py-2 text-neutral-500">
-                      <p className="line-clamp-3">{item.description || "Descrição não informada"}</p>
+                      {item.modalidade && <p className="mt-1 text-xs text-neutral-500">{item.modalidade}</p>}
                     </td>
                     <td className="px-3 py-2 text-neutral-500">
-                      {item.supplierName || "Fornecedor não informado"}
-                      <p className="mt-1 text-xs text-neutral-500">
-                        {item.supplierDocument || "-"}
-                      </p>
+                      <p className="line-clamp-2">{item.supplierName || ""}</p>
+                    </td>
+                    <td className="px-3 py-2 text-neutral-500">
+                      <p className="line-clamp-3">{item.description || ""}</p>
                     </td>
                     <td className="px-3 py-2 text-neutral-900">
-                      {formatCurrencyValue(item.unitValue)}
+                      {formatCurrencyValue(item.totalValue ?? item.unitValue)}
                     </td>
-                    <td className="px-3 py-2 text-neutral-500">
-                      {formatDateValue(item.endDate)}
+                    <td className="px-3 py-2 text-neutral-500 text-xs">
+                      {item.startDate && item.endDate ? (
+                        <span>{formatDateValue(item.startDate)} a {formatDateValue(item.endDate)}</span>
+                      ) : formatDateValue(item.endDate ?? item.startDate) ?? "Sem data"}
+                    </td>
+                    <td className="px-3 py-2 text-neutral-500 text-xs">
+                      {item.municipio && item.uf ? `${item.municipio} / ${item.uf}` : item.uf ?? item.municipio ?? ""}
                     </td>
                   </tr>
                 ))
