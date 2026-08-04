@@ -676,7 +676,7 @@ function BoardCard({
       }}
       onClick={onClick}
       className={cn(
-        "group cursor-pointer rounded-xl border bg-white p-4 shadow-sm transition-all duration-200 hover:shadow-lg",
+        "group cursor-pointer rounded-xl border bg-white p-5 shadow-sm transition-all duration-200 hover:shadow-lg min-h-[140px]",
         isDragging && "opacity-50 scale-95",
         isUpdating && "pointer-events-none opacity-60",
         item.overallRisk === "HIGH" && "border-rose-200 hover:border-rose-300",
@@ -691,24 +691,24 @@ function BoardCard({
         </div>
       )}
 
-      {/* Header with risk badge */}
-      <div className="flex items-start justify-between gap-2 mb-2">
-        <p className="line-clamp-2 text-sm font-medium leading-snug text-neutral-900 flex-1">
+      {/* Linha 1: Título + Risco */}
+      <div className="flex items-start justify-between gap-2 mb-3">
+        <p className="text-sm font-semibold leading-snug text-neutral-900 flex-1">
           {title}
         </p>
-        <span className={cn("text-[10px] font-semibold px-2 py-0.5 rounded-full border shrink-0", riskColor)}>
+        <span className={cn("text-xs font-semibold px-2 py-1 rounded-full border shrink-0", riskColor)}>
           {riskLabel}
         </span>
       </div>
 
-      {/* Agency */}
-      <div className="flex items-center gap-1.5 text-xs text-neutral-500 mb-2">
-        <Building2 className="h-3 w-3 shrink-0" />
-        <span className="truncate">{item.agency}</span>
+      {/* Linha 2: Órgão */}
+      <div className="flex items-center gap-1.5 text-sm text-neutral-600 mb-3">
+        <Building2 className="h-4 w-4 shrink-0" />
+        <span className="truncate font-medium">{item.agency}</span>
       </div>
 
-      {/* Footer with value, date and attachments */}
-      <div className="flex items-center justify-between gap-2">
+      {/* Linha 3: Valor + Data + Anexos */}
+      <div className="flex items-center justify-between gap-3 pt-2 border-t border-neutral-100">
         <div className="flex items-center gap-2">
           {value ? (
             <span className="text-sm font-bold text-blue-600">
@@ -717,17 +717,19 @@ function BoardCard({
           ) : (
             <span className="text-xs text-neutral-400">Valor não informado</span>
           )}
+        </div>
+        <div className="flex items-center gap-2">
           {item.attachmentsCount && item.attachmentsCount > 0 && (
             <span className="flex items-center gap-1 text-blue-600 text-xs">
-              <Paperclip className="h-3 w-3" />
+              <Paperclip className="h-3.5 w-3.5" />
               {item.attachmentsCount}
             </span>
           )}
+          <span className="flex items-center gap-1 text-xs text-neutral-500">
+            <Calendar className="h-3.5 w-3.5" />
+            {item.displaySessionDate}
+          </span>
         </div>
-        <span className="flex items-center gap-1 text-xs text-neutral-400">
-          <Calendar className="h-3 w-3" />
-          {item.displaySessionDate}
-        </span>
       </div>
     </div>
   );
