@@ -12,22 +12,6 @@ function hasValue(value: string | undefined) {
   return Boolean(value && value.trim().length > 0);
 }
 
-function getMonitoringWhatsappStatus(): IntegrationHealthStatus {
-  if (!serverEnv.MONITORING_WHATSAPP_ENABLED) {
-    return {
-      enabled: false,
-      configured: true,
-      mode: "disabled"
-    };
-  }
-
-  return {
-    enabled: true,
-    configured: true,
-    mode: "baileys"
-  };
-}
-
 export function isAiProviderConfigured(provider: RuntimeAiProvider) {
   if (provider === "openai") {
     return hasValue(serverEnv.openaiApiKey);
@@ -151,18 +135,6 @@ export function getIntegrationsHealthSnapshot() {
     ai: getAiIntegrationStatus(),
     email: getEmailIntegrationStatus(),
     billing: getBillingIntegrationStatus(),
-    monitoring: {
-      enabled: serverEnv.MONITORING_V2_ENABLED,
-      configured:
-        !serverEnv.MONITORING_V2_ENABLED ||
-        Boolean(serverEnv.MONITORING_SECRET_KEY && serverEnv.MONITORING_SECRET_KEY.trim().length > 0),
-      mode: "hybrid",
-      reason:
-        serverEnv.MONITORING_V2_ENABLED && !hasValue(serverEnv.MONITORING_SECRET_KEY)
-          ? "Configure MONITORING_SECRET_KEY para criptografar credenciais."
-          : undefined,
-      whatsapp: getMonitoringWhatsappStatus()
-    },
     providers: {
       openai: isAiProviderConfigured("openai"),
       deepseek: isAiProviderConfigured("deepseek")

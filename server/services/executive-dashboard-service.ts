@@ -14,7 +14,6 @@ export type ExecutiveDashboardMetric = {
     | "criticalDeadlines"
     | "sessionsToday"
     | "pendingProposals"
-    | "monitoring"
     | "documentsExpiring";
   label: string;
   value: number;
@@ -88,8 +87,6 @@ async function computeExecutiveDashboardSnapshot(
     qualification,
     draftProposals,
     pendingProposalCount,
-    activeMonitoringCount,
-    unreadMonitoringEvents,
     recommendedRadarRows
   ] = await Promise.all([
     listOpportunityAgenda({
@@ -126,30 +123,6 @@ async function computeExecutiveDashboardSnapshot(
         status: "DRAFT"
       }
     }),
-    prisma.monitoringItem.count({
-      where: {
-        userId,
-        status: "ACTIVE"
-      }
-    }).catch(() => 0),
-    prisma.monitoringEvent.findMany({
-      where: {
-        userId,
-        readAt: null
-      },
-      orderBy: {
-        eventTimestamp: "desc"
-      },
-      take: 4,
-      select: {
-        id: true,
-        title: true,
-        message: true,
-        sourceUrl: true,
-        severity: true,
-        eventTimestamp: true
-      }
-    }).catch(() => []),
     prisma.radarOpportunityIndex.findMany({
       where: {
         editalAvailable: true,
@@ -283,13 +256,6 @@ async function computeExecutiveDashboardSnapshot(
         tone: pendingProposalCount > 0 ? "warning" : "success"
       },
       {
-        key: "monitoring",
-        label: "Em monitoramento",
-        value: pipelineMonitoringCount + activeMonitoringCount,
-        hint: "Oportunidades e portais acompanhados após a decisão.",
-        tone: "info"
-      },
-      {
         key: "documentsExpiring",
         label: "Documentos vencendo",
         value: expiringDocuments,
@@ -314,8 +280,7 @@ async function computeExecutiveDashboardSnapshot(
     alerts: buildAlerts({
       criticalAnalyses,
       draftProposals,
-      qualificationDocuments: qualification?.documents ?? [],
-      unreadMonitoringEvents
+      qualificationDocuments: qualification?.documents ?? []
     })
   };
 }
@@ -451,13 +416,6 @@ function buildAlerts(input: {
     status: string;
     daysUntilExpiry: number | null;
   }>;
-  unreadMonitoringEvents: Array<{
-    id: string;
-    title: string | null;
-    message: string;
-    sourceUrl: string | null;
-    severity: string;
-  }>;
 }) {
   const alerts: ExecutiveDashboardAlert[] = [];
 
@@ -490,16 +448,6 @@ function buildAlerts(input: {
       detail: document.originalName,
       href: "/ferramentas/habilitacao",
       tone: "danger"
-    });
-  }
-
-  for (const event of input.unreadMonitoringEvents.slice(0, 3)) {
-    alerts.push({
-      id: `monitoring-${event.id}`,
-      title: event.title ?? "Atualização em monitoramento",
-      detail: truncate(event.message, 96),
-      href: normalizeInternalHref(event.sourceUrl, "/monitoring"),
-      tone: event.severity === "CRITICAL" || event.severity === "HIGH" ? "danger" : "info"
     });
   }
 

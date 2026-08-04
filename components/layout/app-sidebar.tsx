@@ -76,7 +76,7 @@ export const AppSidebar = memo(function AppSidebar({
     const shortcuts: Record<string, string> = {
       h: "/inicio", r: "/radar", l: "/opportunities",
       a: "/agenda", p: "/ferramentas/propostas",
-      m: "/monitoring", i: "/analyses", d: "/ferramentas"
+      i: "/analyses", d: "/ferramentas"
     };
     function onKeyDown(e: KeyboardEvent) {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
@@ -139,14 +139,6 @@ export const AppSidebar = memo(function AppSidebar({
       match: (value: string) =>
         value === "/ferramentas/propostas" ||
         value.startsWith("/ferramentas/propostas/")
-    },
-    {
-      href: "/monitoring",
-      label: "Monitoramento",
-      icon: Activity,
-      shortcut: "G M",
-      match: (value: string) =>
-        value === "/monitoring" || value.startsWith("/monitoring/")
     },
     {
       href: "/analyses",

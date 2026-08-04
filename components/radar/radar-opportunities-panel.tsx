@@ -1154,7 +1154,7 @@ export function RadarOpportunitiesPanel() {
 
     params.set("daysBack", snapshot.daysBack);
     params.set("page", String(selectedPage));
-    params.set("pageSize", mode === "top50" ? "50" : String(RADAR_SEARCH_PAGE_SIZE));
+    params.set("pageSize", mode === "top50" ? "50" : String(pageSizeState));
 
     const cachedResponse = readCachedRadarSearchResponse(mode, snapshot, selectedPage);
     if (cachedResponse && isFreshRadarResponseCache(cachedResponse)) {
@@ -1326,7 +1326,7 @@ export function RadarOpportunitiesPanel() {
     }
     params.set("daysBack", snapshot.daysBack);
     params.set("page", String(nextPage));
-    params.set("pageSize", String(RADAR_SEARCH_PAGE_SIZE));
+    params.set("pageSize", String(pageSizeState));
 
     // OTIMIZAÇÃO: Usar rota AI Lab (rápida) em vez da rota pesada
     fetch(`/api/radar/opportunities?${params.toString()}`, { method: "GET" })
@@ -2248,6 +2248,12 @@ export function RadarOpportunitiesPanel() {
                     totalPages={totalPages}
                     isPending={isPending}
                     onPageChange={handleChangeResultsPage}
+                    onPageSizeChange={(size) => {
+                      setPageSize(size);
+                      setPage(1);
+                    }}
+                    totalItems={allItemsTotal}
+                    pageSize={pageSize}
                   />
                 ) : null}
                 <div className="flex items-center gap-1 rounded-2xl border border-neutral-200 bg-white/[0.06] p-1" role="radiogroup" aria-label="Modo de exibição">
@@ -2473,6 +2479,10 @@ export function RadarOpportunitiesPanel() {
                 totalPages={totalPages}
                 isPending={isPending}
                 onPageChange={handleChangeResultsPage}
+                onPageSizeChange={(size) => {
+                  setPageSize(size);
+                  setPage(1);
+                }}
                 showPageNumbers
                 totalItems={visibleTotal}
                 pageSize={pageSize}

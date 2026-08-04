@@ -48,12 +48,8 @@ vi.mock("@/server/infra/notifications/email/email-service", () => ({
   sendEmail: vi.fn()
 }));
 
-vi.mock("@/src/modules/monitoring-v2/services/whatsapp.service", () => ({
-  sendWhatsappMonitoringAlert: vi.fn()
-}));
-
-vi.mock("@/src/modules/monitoring-v2/models/unified-event.model", () => ({
-  buildUnifiedEvent: vi.fn((input) => input)
+vi.mock("@/server/services/notifications/whatsapp-alert-service", () => ({
+  sendWhatsAppAlert: vi.fn()
 }));
 
 describe("certidoes-engine", () => {

@@ -960,6 +960,7 @@ export function resolveSourceLabel(item: RadarOpportunity) {
   if (sourceKind.startsWith("portal:")) {
     const portalId = sourceKind.replace("portal:", "");
     const portalLabels: Record<string, string> = {
+      licitardigital: "Licitar Digital",
       sc: "Portal SC",
       ba: "Portal BA",
       al: "Portal AL",

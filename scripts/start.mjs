@@ -11,8 +11,7 @@ const hasPrismaProxyProtocol =
   datasourceUrl.startsWith("prisma://") || datasourceUrl.startsWith("prisma+postgres://");
 const configuredPrismaClientEngineType = process.env.PRISMA_CLIENT_ENGINE_TYPE?.trim().toLowerCase();
 const shouldRunMigrations = process.env.RUN_DB_MIGRATE_ON_START !== "false";
-const shouldDedupeMonitoringAlertDeliveriesOnStart =
-  process.env.DEDUPE_MONITORING_ALERT_DELIVERIES_ON_START === "true";
+const shouldDedupeMonitoringAlertDeliveriesOnStart = false;
 const shouldEnforceUserEmailIdentityOnStart =
   process.env.ENFORCE_USER_EMAIL_IDENTITY_ON_START === "true";
 const failOnUserEmailIdentityEnforceError =
@@ -122,35 +121,6 @@ const bidAutomationMaxProfiles =
   bidAutomationMaxProfilesRaw <= 2_000
     ? Math.trunc(bidAutomationMaxProfilesRaw)
     : 200;
-const shouldMonitoringScheduler =
-  process.env.MONITORING_ORCHESTRATOR_SCHEDULER_ENABLED === "true";
-const shouldMonitoringRunOnStart =
-  process.env.MONITORING_ORCHESTRATOR_RUN_ON_START === "true";
-const monitoringIntervalSecondsRaw = Number(
-  process.env.MONITORING_ORCHESTRATOR_INTERVAL_SECONDS ?? "120"
-);
-const monitoringIntervalSeconds =
-  Number.isFinite(monitoringIntervalSecondsRaw) &&
-  monitoringIntervalSecondsRaw >= 20 &&
-  monitoringIntervalSecondsRaw <= 3600
-    ? Math.trunc(monitoringIntervalSecondsRaw)
-    : 120;
-const monitoringIntervalMs = monitoringIntervalSeconds * 1000;
-const monitoringMaxUsersRaw = Number(process.env.MONITORING_ORCHESTRATOR_MAX_USERS ?? "200");
-const monitoringMaxUsers =
-  Number.isFinite(monitoringMaxUsersRaw) &&
-  monitoringMaxUsersRaw >= 1 &&
-  monitoringMaxUsersRaw <= 5_000
-    ? Math.trunc(monitoringMaxUsersRaw)
-    : 200;
-const monitoringMaxEventsRaw = Number(process.env.MONITORING_ORCHESTRATOR_MAX_EVENTS ?? "");
-const monitoringMaxEvents =
-  Number.isFinite(monitoringMaxEventsRaw) &&
-  monitoringMaxEventsRaw >= 1 &&
-  monitoringMaxEventsRaw <= 500
-    ? Math.trunc(monitoringMaxEventsRaw)
-    : undefined;
-const monitoringPortal = process.env.MONITORING_ORCHESTRATOR_PORTAL?.trim().toLowerCase() || "";
 const shouldDocumentIngestionQueueScheduler =
   process.env.DOCUMENT_INGESTION_QUEUE_SCHEDULER_ENABLED === undefined
     ? appRole === "worker"
@@ -218,7 +188,6 @@ let radarDigestInFlight = false;
 let documentValidityAlertInFlight = false;
 let certidoesExpirationInFlight = false;
 let bidAutomationInFlight = false;
-let monitoringSweepInFlight = false;
 let documentIngestionQueueInFlight = false;
 let pricingWorkerInFlight = false;
 let whatsappDaemonInFlight = false;

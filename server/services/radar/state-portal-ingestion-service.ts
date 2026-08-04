@@ -66,6 +66,7 @@ type PortalOpportunityCandidate = {
   status: string | null;
   sourceUrl: string | null;
   portalUrl: string | null;
+  editalUrl: string | null;
   rawText: string;
   confidence: OpportunityConfidence;
   uf: string | null;
@@ -217,6 +218,7 @@ function mapResultToCandidate(
     status: result.status || null,
     sourceUrl: result.processUrl || result.portalUrl || null,
     portalUrl: result.portalUrl || null,
+    editalUrl: result.editalUrl || null,
     rawText: result.rawText || result.objeto,
     confidence,
     uf: result.uf || null,
@@ -349,9 +351,12 @@ function buildPortalOpportunityData(
   candidate: PortalOpportunityCandidate,
   duplicate: OpportunityDuplicateMatch
 ) {
+  // Use LICITARDIGITAL source for Licitar Digital portal
+  const source = candidate.sourceId === "licitardigital" ? "LICITARDIGITAL" : "PORTAL";
+
   return {
     numeroControlePncp: candidate.id,
-    source: "PORTAL" as const,
+    source: source as "PORTAL" | "LICITARDIGITAL",
     confidence: candidate.confidence,
     procurementNumber: candidate.procurementNumber,
     processo: candidate.processNumber,
@@ -390,8 +395,9 @@ function buildPortalOpportunityData(
     dataAberturaProposta: candidate.openingDate,
     dataEncerramentoProposta: candidate.closingDate,
     valorTotalEstimado: candidate.estimatedValue,
-    linkSistemaOrigem: candidate.sourceUrl,
+    linkSistemaOrigem: candidate.editalUrl || candidate.sourceUrl,
     linkProcessoEletronico: candidate.sourceUrl,
+    portalSourceUrl: candidate.editalUrl || candidate.portalUrl,
     sourceKind: `portal:${candidate.sourceId}`,
     sourceUpdatedAt: candidate.publicationDate ?? candidate.openingDate,
     sourceCapturedAt: new Date()

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
 export default function DownloadPage() {
-  redirect("/monitoring/download");
+  redirect("/ferramentas");
 }

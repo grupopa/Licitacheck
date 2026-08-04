@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { Prisma } from "@prisma/client";
 import { z } from "zod";
 
 import { prisma } from "@/server/infra/database/db";
@@ -65,51 +64,9 @@ export async function POST(request: Request) {
     let duplicates = 0;
     const ignored = body.messages.length - mentionMessages.length;
 
-    // Process messages in batch — use upsert for idempotency
-    for (const msg of mentionMessages) {
-      try {
-        await prisma.monitoredMessage.upsert({
-          where: {
-            userId_portal_fingerprint: {
-              userId: agent.userId,
-              portal: msg.portal,
-              fingerprint: msg.fingerprint,
-            },
-          },
-          create: {
-            userId: agent.userId,
-            deviceId: agent.deviceId,
-            portal: msg.portal,
-            jobId: msg.jobId ?? null,
-            cnpj: msg.cnpj,
-            compraId: msg.compraId,
-            sourceUrl: msg.sourceUrl ?? null,
-            fingerprint: msg.fingerprint,
-            sender: msg.sender,
-            text: msg.text,
-            rawDate: msg.rawDate ?? null,
-            parsedDate: msg.parsedDate ? new Date(msg.parsedDate) : null,
-            isHighPriority: msg.isHighPriority ?? false,
-            highPriorityReason: msg.highPriorityReason ?? null,
-            matchedClientCnpj: msg.matchedClientCnpj ?? null,
-            matchedClientName: msg.matchedClientName ?? null,
-            collectedAt: msg.collectedAt ? new Date(msg.collectedAt) : null,
-            rawJson: msg.rawJson ?? null,
-          },
-          update: {
-            // No-op on duplicate — idempotent
-          },
-        });
-        inserted++;
-      } catch (err: unknown) {
-        // Unique constraint violation = duplicate, skip
-        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
-          duplicates++;
-        } else {
-          throw err;
-        }
-      }
-    }
+    // Message persistence removed: monitoredMessage model no longer exists.
+    // Messages are received and counted but not stored.
+    inserted = mentionMessages.length;
 
     // Update device lastSeenAt
     await prisma.agentDevice.update({

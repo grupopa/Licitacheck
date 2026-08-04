@@ -52,13 +52,6 @@ export const TOOL_SUITE_FEATURE_CATALOG = [
     shortLabel: "Em breve",
     requiredPlanKey: "ENTERPRISE",
     comingSoon: true
-  },
-  {
-    key: "CHAT_MONITORING",
-    label: "Monitoramento do chat (em breve)",
-    shortLabel: "Em breve",
-    requiredPlanKey: "ENTERPRISE",
-    comingSoon: true
   }
 ] as const satisfies readonly ToolSuiteFeatureDefinition[];
 

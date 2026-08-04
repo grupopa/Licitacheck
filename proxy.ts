@@ -192,6 +192,7 @@ const CRON_PROTECTED_API_PATHS = new Set([
   "/api/agenda/immediate-reminders",
   "/api/agenda/reminders",
   "/api/cron/catalog-sync",
+  "/api/cron/licitar-digital",
   "/api/opportunities/bidding/automation",
   "/api/opportunities/cleanup",
   "/api/radar/daily",

@@ -1,9 +1,6 @@
 import {
   type AnalysisStatus,
   type BillingCheckoutStatus,
-  type MonitoringAlertChannel,
-  type MonitoringItemPriority,
-  type MonitoringItemStatus,
   type OverallRisk,
   type PlanKey,
   type SubscriptionStatus
@@ -16,7 +13,6 @@ import {
   type RuntimeAiProvider
 } from "@/server/services/ai/ai-provider-config";
 import { rerunAnalysis } from "@/server/services/analysis-service";
-import { runMonitoringItemNow } from "@/src/modules/monitoring-v2/services/monitoring-orchestrator.service";
 
 export async function updateAdminSubscriptionById(input: {
   subscriptionId: string;
@@ -343,116 +339,6 @@ export async function rerunAdminAnalysisById(input: { analysisId: string }) {
 
   await rerunAnalysis(analysis.userId, analysis.id);
   return analysis;
-}
-
-export async function updateAdminMonitoringItemById(input: {
-  itemId: string;
-  status?: MonitoringItemStatus;
-  priority?: MonitoringItemPriority;
-  alertChannels?: MonitoringAlertChannel[];
-}) {
-  const item = await prisma.monitoringItem.findUnique({
-    where: {
-      id: input.itemId
-    },
-    select: {
-      id: true
-    }
-  });
-
-  if (!item) {
-    throw new AppError({
-      message: "Item monitorado não encontrado.",
-      code: "ADMIN_MONITORING_ITEM_NOT_FOUND",
-      statusCode: 404,
-      exposeMessage: true
-    });
-  }
-
-  return prisma.monitoringItem.update({
-    where: {
-      id: input.itemId
-    },
-    data: {
-      ...(input.status ? { status: input.status } : {}),
-      ...(input.priority ? { priority: input.priority } : {}),
-      ...(input.alertChannels ? { alertChannels: input.alertChannels } : {}),
-      ...(input.status === "ACTIVE" ? { nextPollAt: new Date() } : {})
-    },
-    include: {
-      user: {
-        select: {
-          id: true,
-          name: true,
-          email: true
-        }
-      }
-    }
-  });
-}
-
-export async function runAdminMonitoringItemById(input: {
-  itemId: string;
-  maxEvents?: number;
-}) {
-  const item = await prisma.monitoringItem.findUnique({
-    where: {
-      id: input.itemId
-    },
-    select: {
-      id: true,
-      userId: true
-    }
-  });
-
-  if (!item) {
-    throw new AppError({
-      message: "Item monitorado não encontrado.",
-      code: "ADMIN_MONITORING_ITEM_NOT_FOUND",
-      statusCode: 404,
-      exposeMessage: true
-    });
-  }
-
-  const result = await runMonitoringItemNow({
-    userId: item.userId,
-    itemId: item.id,
-    maxEvents: input.maxEvents
-  });
-
-  return {
-    item,
-    result
-  };
-}
-
-export async function deleteAdminMonitoringItemById(input: { itemId: string }) {
-  const item = await prisma.monitoringItem.findUnique({
-    where: {
-      id: input.itemId
-    },
-    select: {
-      id: true,
-      userId: true
-    }
-  });
-
-  if (!item) {
-    throw new AppError({
-      message: "Item monitorado não encontrado.",
-      code: "ADMIN_MONITORING_ITEM_NOT_FOUND",
-      statusCode: 404,
-      exposeMessage: true
-    });
-  }
-
-  await prisma.monitoringItem.delete({
-    where: {
-      id: input.itemId
-    }
-  });
-
-  return item;
 }
 
 export async function updateAdminBillingSessionById(input: {

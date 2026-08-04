@@ -280,35 +280,6 @@ export async function getAdminAiRuntimeSnapshot() {
   };
 }
 
-export async function getAdminMonitoringSnapshot() {
-  const [connections, items, events7d, failedDeliveries7d] = await Promise.all([
-    prisma.monitoringConnection.count(),
-    prisma.monitoringItem.count(),
-    prisma.monitoringEvent.count({
-      where: {
-        detectedAt: {
-          gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
-        }
-      }
-    }),
-    prisma.monitoringAlertDelivery.count({
-      where: {
-        createdAt: {
-          gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
-        },
-        status: "FAILED"
-      }
-    })
-  ]);
-
-  return {
-    connections,
-    items,
-    events7d,
-    failedDeliveries7d
-  };
-}
-
 export async function getAdminUsageSnapshot() {
   const now = Date.now();
   const since7d = new Date(now - 7 * 24 * 60 * 60 * 1000);
@@ -322,9 +293,7 @@ export async function getAdminUsageSnapshot() {
     logins7d,
     analysesTotal,
     analyses30d,
-    monitoringItems,
-    botsEnabled,
-    alerts30d
+    botsEnabled
   ] = await Promise.all([
     prisma.user.count(),
     prisma.user.count({
@@ -367,17 +336,9 @@ export async function getAdminUsageSnapshot() {
         }
       }
     }),
-    prisma.monitoringItem.count(),
     prisma.opportunityBidProfile.count({
       where: {
         isEnabled: true
-      }
-    }),
-    prisma.monitoringAlertDelivery.count({
-      where: {
-        createdAt: {
-          gte: since30d
-        }
       }
     })
   ]);
@@ -390,9 +351,7 @@ export async function getAdminUsageSnapshot() {
     logins7d,
     analysesTotal,
     analyses30d,
-    monitoringItems,
-    botsEnabled,
-    alerts30d
+    botsEnabled
   };
 }
 
@@ -436,36 +395,6 @@ export async function getAdminMonetizationSnapshot() {
     mrrCents
   };
 }
-
-export const listAdminMonitoringItems = unstable_cache(
-  async function _listAdminMonitoringItems() {
-    return prisma.monitoringItem.findMany({
-      orderBy: {
-        updatedAt: "desc"
-      },
-      take: 400,
-      include: {
-        user: {
-          select: {
-            id: true,
-            name: true,
-            email: true
-          }
-        },
-        portalConnection: {
-          select: {
-            id: true,
-            provider: true,
-            status: true,
-            portal: true
-          }
-        }
-      }
-    });
-  },
-  ["admin-monitoring-items-list"],
-  { revalidate: ADMIN_LIST_CACHE_TTL_SECONDS }
-);
 
 export async function listAdminBiddingBots() {
   return prisma.opportunityBidProfile.findMany({
@@ -560,7 +489,6 @@ export async function getAdminIntegrationsSnapshot() {
     openaiConfigured: Boolean(serverEnv.openaiApiKey),
     deepseekConfigured: Boolean(serverEnv.deepseekApiKey),
     ollamaConfigured: Boolean(serverEnv.OLLAMA_BASE_URL),
-    monitoringEnabled: serverEnv.MONITORING_V2_ENABLED,
     radarIndexTotalRows,
     radarIndexCaptured24h,
     radarIndexNormalizationCoverage,

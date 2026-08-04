@@ -36,39 +36,38 @@ export async function POST(request: Request) {
     let updated = 0;
 
     for (const update of data.updates) {
-      // Verify ownership: item must belong to the agent's user
-      const item = await prisma.monitoringItem.findFirst({
+      // Verify ownership: monitoring must belong to the agent's user
+      const monitoring = await prisma.monitoring.findFirst({
         where: { id: update.linkId, userId: agent.userId },
       });
 
-      if (!item) continue;
+      if (!monitoring) continue;
 
       const updateData: Record<string, unknown> = {};
 
       if (update.lastCheckedAt) {
-        updateData.lastCheckedAt = new Date(update.lastCheckedAt);
+        updateData.lastSyncAt = new Date(update.lastCheckedAt);
       }
       if (update.lastMessageAt) {
         updateData.lastEventAt = new Date(update.lastMessageAt);
       }
       if (update.lastError) {
-        updateData.failureCount = (item.failureCount || 0) + 1;
-        // Mark as ERROR if too many failures
-        if ((item.failureCount || 0) + 1 >= 3) {
+        updateData.syncErrorCount = (monitoring.syncErrorCount || 0) + 1;
+        updateData.lastError = update.lastError;
+        if ((monitoring.syncErrorCount || 0) + 1 >= 3) {
           updateData.status = "ERROR";
         }
       }
-      if (update.status === "monitoring" && (item.status === "ACTIVE" || item.status === "ERROR")) {
-        updateData.lastSuccessAt = new Date();
-        updateData.failureCount = 0;
-        // Ensure status is ACTIVE (recover from ERROR)
-        if (item.status === "ERROR") {
+      if (update.status === "monitoring" && (monitoring.status === "ACTIVE" || monitoring.status === "ERROR")) {
+        updateData.syncErrorCount = 0;
+        updateData.lastError = null;
+        if (monitoring.status === "ERROR") {
           updateData.status = "ACTIVE";
         }
       }
 
       if (Object.keys(updateData).length > 0) {
-        await prisma.monitoringItem.update({
+        await prisma.monitoring.update({
           where: { id: update.linkId },
           data: updateData,
         });

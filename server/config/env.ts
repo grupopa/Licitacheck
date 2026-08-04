@@ -287,28 +287,8 @@ const serverEnvSchema = z.object({
   ADMIN_BOOTSTRAP_PASSWORD: optionalPasswordEnv,
   ADMIN_BOOTSTRAP_NAME: z.string().trim().optional(),
   AUTH_AUTO_VERIFY_ON_EMAIL_FAILURE: parseBooleanEnv(false),
-  MONITORING_V2_ENABLED: parseBooleanEnv(true),
   MONITORING_SECRET_KEY: z.string().trim().optional(),
-  MONITORING_WEBHOOK_SECRET: z.string().trim().optional(),
-  MONITORING_COMPRASGOV_CLOUD_ENABLED: parseBooleanEnv(false),
-  MONITORING_COMPRASGOV_CLOUD_REST_BASE_URL: z
-    .string()
-    .trim()
-    .url()
-    .default("https://production-sfo.browserless.io"),
-  MONITORING_COMPRASGOV_CLOUD_TOKEN: z.string().trim().optional(),
-  MONITORING_COMPRASGOV_PROXY_LIST: z.string().trim().optional(),
   MONITORING_CAPTCHA_API_KEY: z.string().trim().optional(),
-  MONITORING_COMPRASGOV_CLOUD_SESSION_TTL_MS: z
-    .coerce
-    .number()
-    .int()
-    .min(60_000)
-    .max(60 * 60 * 1000)
-    .default(10 * 60 * 1000),
-  MONITORING_ORCHESTRATOR_MAX_EVENTS: z.coerce.number().int().min(1).max(1000).default(200),
-  MONITORING_API_POLL_INTERVAL_MS: z.coerce.number().int().min(1000).max(60000).default(5000),
-  MONITORING_ALERT_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
   MONITOR_R2_PUBLIC_BASE_URL: z
     .string()
     .trim()
@@ -322,7 +302,6 @@ const serverEnvSchema = z.object({
   MONITOR_R2_FETCH_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30000).default(5000),
   MONITOR_R2_CACHE_TTL_MS: z.coerce.number().int().min(10000).max(3600000).default(5 * 60 * 1000),
   MONITORING_EMAIL_FETCH_MAX: z.coerce.number().int().min(1).max(200).default(50),
-  MONITORING_EVENT_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   MONITORING_WHATSAPP_ENABLED: parseBooleanEnv(false),
   MONITORING_WHATSAPP_PROVIDER: z.preprocess(() => "baileys", z.literal("baileys")).default("baileys"),
   MONITORING_WHATSAPP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(15000),
@@ -489,22 +468,8 @@ const parsed = serverEnvSchema.safeParse({
   ADMIN_BOOTSTRAP_PASSWORD: process.env.ADMIN_BOOTSTRAP_PASSWORD,
   ADMIN_BOOTSTRAP_NAME: process.env.ADMIN_BOOTSTRAP_NAME,
   AUTH_AUTO_VERIFY_ON_EMAIL_FAILURE: process.env.AUTH_AUTO_VERIFY_ON_EMAIL_FAILURE,
-  MONITORING_V2_ENABLED: process.env.MONITORING_V2_ENABLED,
   MONITORING_SECRET_KEY: process.env.MONITORING_SECRET_KEY,
-  MONITORING_WEBHOOK_SECRET: process.env.MONITORING_WEBHOOK_SECRET,
-  MONITORING_COMPRASGOV_CLOUD_ENABLED: process.env.MONITORING_COMPRASGOV_CLOUD_ENABLED,
-  MONITORING_COMPRASGOV_CLOUD_REST_BASE_URL:
-    process.env.MONITORING_COMPRASGOV_CLOUD_REST_BASE_URL,
-  MONITORING_COMPRASGOV_CLOUD_TOKEN: process.env.MONITORING_COMPRASGOV_CLOUD_TOKEN,
-  MONITORING_COMPRASGOV_PROXY_LIST: process.env.MONITORING_COMPRASGOV_PROXY_LIST,
   MONITORING_CAPTCHA_API_KEY: process.env.MONITORING_CAPTCHA_API_KEY,
-  MONITORING_COMPRASGOV_CLOUD_SESSION_TTL_MS:
-    process.env.MONITORING_COMPRASGOV_CLOUD_SESSION_TTL_MS,
-  MONITORING_ORCHESTRATOR_MAX_EVENTS: process.env.MONITORING_ORCHESTRATOR_MAX_EVENTS,
-  MONITORING_API_POLL_INTERVAL_MS: process.env.MONITORING_API_POLL_INTERVAL_MS,
-  MONITORING_ALERT_TIMEOUT_MS: process.env.MONITORING_ALERT_TIMEOUT_MS,
-  MONITORING_EMAIL_FETCH_MAX: process.env.MONITORING_EMAIL_FETCH_MAX,
-  MONITORING_EVENT_RETENTION_DAYS: process.env.MONITORING_EVENT_RETENTION_DAYS,
   MONITORING_WHATSAPP_ENABLED: process.env.MONITORING_WHATSAPP_ENABLED,
   MONITORING_WHATSAPP_PROVIDER: process.env.MONITORING_WHATSAPP_PROVIDER,
   MONITORING_WHATSAPP_TIMEOUT_MS: process.env.MONITORING_WHATSAPP_TIMEOUT_MS,
@@ -578,17 +543,7 @@ export const serverEnv = {
   openaiApiKey: parsed.data.OPENAI_API_KEY || undefined,
   cronSecret: parsed.data.CRON_SECRET || undefined,
   monitoringSecretKey: parsed.data.MONITORING_SECRET_KEY || undefined,
-  monitoringWebhookSecret: parsed.data.MONITORING_WEBHOOK_SECRET || undefined,
-  monitoringComprasGovCloudEnabled: parsed.data.MONITORING_COMPRASGOV_CLOUD_ENABLED,
-  monitoringComprasGovCloudRestBaseUrl:
-    parsed.data.MONITORING_COMPRASGOV_CLOUD_REST_BASE_URL,
-  monitoringComprasGovCloudToken:
-    parsed.data.MONITORING_COMPRASGOV_CLOUD_TOKEN || undefined,
-  monitoringComprasGovProxyList:
-    parsed.data.MONITORING_COMPRASGOV_PROXY_LIST || undefined,
   monitoringCaptchaApiKey: parsed.data.MONITORING_CAPTCHA_API_KEY || undefined,
-  monitoringComprasGovCloudSessionTtlMs:
-    parsed.data.MONITORING_COMPRASGOV_CLOUD_SESSION_TTL_MS,
   monitoringWhatsappProvider: parsed.data.MONITORING_WHATSAPP_PROVIDER,
   monitoringWhatsappTimeoutMs: parsed.data.MONITORING_WHATSAPP_TIMEOUT_MS,
   monitoringWhatsappRecipients: parsed.data.MONITORING_WHATSAPP_RECIPIENTS,
@@ -827,31 +782,6 @@ function collectRuntimeGuardIssues(env: ParsedServerEnv) {
     issues.push(
       "DOCUMENT_VALIDITY_ALERT_WHATSAPP_ENABLED=true requires MONITORING_WHATSAPP_ENABLED=true."
     );
-  }
-
-  if (env.MONITORING_V2_ENABLED) {
-    if (isBlank(env.MONITORING_SECRET_KEY)) {
-      issues.push("MONITORING_SECRET_KEY is recommended to encrypt monitoring credentials.");
-    }
-
-    if (isBlank(env.MONITORING_WEBHOOK_SECRET)) {
-      issues.push(
-        "MONITORING_WEBHOOK_SECRET is required when MONITORING_V2_ENABLED=true to authenticate webhook calls."
-      );
-    }
-
-    if (
-      env.MONITORING_COMPRASGOV_CLOUD_ENABLED &&
-      isBlank(env.MONITORING_COMPRASGOV_CLOUD_TOKEN)
-    ) {
-      issues.push(
-        "MONITORING_COMPRASGOV_CLOUD_TOKEN is required when MONITORING_COMPRASGOV_CLOUD_ENABLED=true."
-      );
-    }
-
-    if (env.MONITORING_WHATSAPP_ENABLED && env.MONITORING_WHATSAPP_PROVIDER !== "baileys") {
-      issues.push("MONITORING_WHATSAPP_PROVIDER must be baileys.");
-    }
   }
 
   return issues;

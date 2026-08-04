@@ -705,17 +705,28 @@ export function RadarOpportunityDetailPage({
 
     startMonitoringTransition(async () => {
       try {
-        const response = await fetch("/api/monitoring-v2/items", {
+        const detectResponse = await fetch("/api/monitoring/portals");
+        const detectData = detectResponse.ok ? await detectResponse.json() : { providers: [] };
+
+        let detectedProvider = "COMPRASGOV";
+        const urlLower = sourceUrl.toLowerCase();
+        if (urlLower.includes("bll.org.br")) detectedProvider = "BLL";
+        else if (urlLower.includes("bnc.gov.br")) detectedProvider = "BNC";
+        else if (urlLower.includes("compras.mg.gov.br")) detectedProvider = "COMPRASMG";
+        else if (urlLower.includes("portalcompraspublicas.com.br")) detectedProvider = "PORTALCOMPRASPUBLICAS";
+        else if (urlLower.includes("licitanet.com.br")) detectedProvider = "LICITANET";
+        else if (urlLower.includes("licitardigital.com.br")) detectedProvider = "LICITARDIGITAL";
+
+        const response = await fetch("/api/monitoring", {
           method: "POST",
           headers: {
             "Content-Type": "application/json"
           },
           body: JSON.stringify({
-            sourceUrl,
-            priority: resolveMonitoringPriority(item),
+            provider: detectedProvider,
+            url: sourceUrl,
             title: formatRadarObjectTitle(item),
-            description: getOpportunityObjectDisplay(item).clean,
-            matchKeywords: extractKeywords(item).slice(0, 8)
+            description: getOpportunityObjectDisplay(item).clean
           })
         });
 
