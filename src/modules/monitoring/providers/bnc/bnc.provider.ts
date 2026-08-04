@@ -7,9 +7,9 @@ import type {
 
 export class BNCProvider implements IMonitorProvider {
   readonly id = "BNC" as const;
-  readonly name = "BNC (Banco de Nocoes de Contratos)";
+  readonly name = "BNC Compras";
   readonly domain = "bnc.gov.br";
-  readonly logoUrl = "/portals/bnc.svg";
+  readonly logoUrl = "/portals/bnc.png";
   readonly brandColor = "#0EA5E9";
 
   supports(url: string): boolean {

@@ -7,9 +7,9 @@ import type {
 
 export class BLLProvider implements IMonitorProvider {
   readonly id = "BLL" as const;
-  readonly name = "BLL (Bulletim de Licitacoes e Licitacoes)";
+  readonly name = "BLL Compras";
   readonly domain = "bll.org.br";
-  readonly logoUrl = "/portals/bll.svg";
+  readonly logoUrl = "/portals/bll.png";
   readonly brandColor = "#2563EB";
 
   supports(url: string): boolean {

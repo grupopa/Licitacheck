@@ -9,7 +9,7 @@ export class ComprasMGProvider implements IMonitorProvider {
   readonly id = "COMPRASMG" as const;
   readonly name = "Compras MG";
   readonly domain = "compras.mg.gov.br";
-  readonly logoUrl = "/portals/comprasmg.svg";
+  readonly logoUrl = "/portals/comprasmg.png";
   readonly brandColor = "#166534";
 
   supports(url: string): boolean {

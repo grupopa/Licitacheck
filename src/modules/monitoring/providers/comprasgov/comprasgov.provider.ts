@@ -221,9 +221,9 @@ function inferEventType(record: ChatRecord): "NEW_DOCUMENT" | "STATUS_CHANGED" |
 
 export class ComprasGovProvider implements IMonitorProvider {
   readonly id = "COMPRASGOV" as const;
-  readonly name = "Compras.gov.br";
+  readonly name = "Compras.gov";
   readonly domain = "compras.gov.br";
-  readonly logoUrl = "/portals/comprasgov.svg";
+  readonly logoUrl = "/portals/comprasgov.png";
   readonly brandColor = "#0F766E";
 
   supports(url: string): boolean {
