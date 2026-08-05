@@ -152,6 +152,7 @@ export class InstarConnector implements TenderSourceConnector {
     const seen = new Set<string>();
     const maxResults = params.maxResults;
 
+    let processed = 0;
     for (const cliente of filtered) {
       if (maxResults && results.length >= maxResults) break;
 
@@ -186,6 +187,12 @@ export class InstarConnector implements TenderSourceConnector {
           seen.add(mapped.fingerprint);
           results.push(mapped);
         }
+      }
+
+      // Checkpoint every 10 clients
+      processed++;
+      if (processed % 10 === 0) {
+        log.info("Instar progress", { processed, total: filtered.length, found: results.length });
       }
     }
 
