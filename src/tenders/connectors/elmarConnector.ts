@@ -257,8 +257,8 @@ async function fetchGridPage(ecode: number, year: number, page = 1): Promise<Elm
       if (getResp.ok) {
         const setCookie = getResp.headers.get("set-cookie");
         if (setCookie) {
-          // Extract just the cookie name=value (ignore path, expires, etc.)
-          const match = setCookie.match(/([^=]+=[^;]+);/);
+          // Extract just the cookie name=value pair (ignore path=, HttpOnly, expires=, etc.)
+          const match = setCookie.match(/^([^=]+=[^=]+)/);
           if (match) sessionCookies.set(ecode, match[1]);
         }
       }
