@@ -16,6 +16,7 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  TrendingUp,
   TriangleAlert,
   WalletCards
 } from "lucide-react";
@@ -157,8 +158,8 @@ export const AppSidebar = memo(function AppSidebar({
     },
     {
       href: "/settings",
-      label: "Configurações",
-      icon: Settings,
+      label: "Financeiro",
+      icon: TrendingUp,
       shortcut: "G C",
       match: (value: string) => value === "/settings" || value.startsWith("/settings/")
     },
