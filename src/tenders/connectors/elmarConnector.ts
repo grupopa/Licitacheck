@@ -223,10 +223,50 @@ async function discoverClientes(): Promise<EcodeInfo[]> {
 }
 
 // ---------------------------------------------------------------------------
+// Session cookie manager (ASP.NET requires SessionId cookie)
+// ---------------------------------------------------------------------------
+
+const sessionCookies = new Map<number, string>(); // ecode → ASP.NET_SessionId
+
+function getSessionHeaders(ecode: number, referer: string): Record<string, string> {
+  const cookie = sessionCookies.get(ecode);
+  return {
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36",
+    "Content-Type": "application/x-www-form-urlencoded",
+    "X-Requested-With": "XMLHttpRequest",
+    "Referer": referer,
+    "Accept": "text/html,application/xhtml+xml",
+    ...(cookie ? { Cookie: cookie } : {})
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Grid scraping
 // ---------------------------------------------------------------------------
 
 async function fetchGridPage(ecode: number, year: number, page = 1): Promise<ElmarGridRow[]> {
+  const referer = `${BASE_URL}/Licitacao?e=${ecode}&ctx=${ecode}`;
+
+  // Step 1: GET to establish ASP.NET session (if not cached)
+  if (!sessionCookies.has(ecode)) {
+    try {
+      const getResp = await fetch(referer, {
+        headers: { "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36", "Accept-Language": "pt-BR" },
+        signal: AbortSignal.timeout(10000)
+      });
+      if (getResp.ok) {
+        const setCookie = getResp.headers.get("set-cookie");
+        if (setCookie) {
+          // Extract just the cookie name=value (ignore path, expires, etc.)
+          const match = setCookie.match(/([^=]+=[^;]+);/);
+          if (match) sessionCookies.set(ecode, match[1]);
+        }
+      }
+    } catch {
+      // Continue without session cookie
+    }
+  }
+
   const formData = new URLSearchParams({
     CallbackRoute: "Custom",
     isCallBack: "True",
@@ -267,13 +307,7 @@ async function fetchGridPage(ecode: number, year: number, page = 1): Promise<Elm
 
   const resp = await fetch(`${BASE_URL}/DevHelper/GridViewPartial`, {
     method: "POST",
-    headers: {
-      "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36",
-      "Content-Type": "application/x-www-form-urlencoded",
-      "X-Requested-With": "XMLHttpRequest",
-      "Referer": `${BASE_URL}/Licitacao?e=${ecode}&ctx=${ecode}`,
-      "Accept": "text/html,application/xhtml+xml"
-    },
+    headers: getSessionHeaders(ecode, referer),
     body: formData.toString(),
     signal: AbortSignal.timeout(30000)
   });
