@@ -61,7 +61,8 @@ export function loadTenderConfig(): TenderConfig {
       "pb",
       "am",
       "rs",
-      "instar"
+      "instar",
+      "elmar"
     ]),
     storageDir: process.env.TENDERS_STORAGE_DIR || "./storage/tenders"
   };
