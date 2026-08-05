@@ -459,7 +459,7 @@ export async function searchRadarOpportunitiesFromIndex(
   // "hidrogeologia" returns 0 keyword matches but has semantically similar
   // opportunities (poço artesiano, aquífero, água subterrânea) — vector search
   // catches these. Falls back gracefully if pgvector is unavailable.
-  let semanticPositionByControl: Map<string, number> = new Map();
+  const semanticPositionByControl: Map<string, number> = new Map();
   const hasKeywordQuery = queryGroups.length > 0;
 
   // Item search: find opportunities by item description (CATMAT/CATSER)

@@ -1045,7 +1045,7 @@ function parsePrefeitoFromCsv(csvContent: string, cityCode: number): string | nu
   if (lines.length < 2) return null;
 
   // Header pode estar em UTF-8 (sem aspas) ou latin-1 (com aspas)
-  let header = lines[0];
+  const header = lines[0];
   const separator = header.includes(";") ? ";" : ",";
 
   // Tentar parse com aspas primeiro (formato UTF-8 entre aspas)
