@@ -21,6 +21,7 @@ import { pbCentralComprasConnector } from "./connectors/pbCentralComprasConnecto
 import { amEComprasConnector } from "./connectors/amEComprasConnector";
 import { rsCelicConnector } from "./connectors/rsCelicConnector";
 import { licitarDigitalConnector } from "./connectors/licitarDigitalConnector";
+import { instarConnector } from "./connectors/instarConnector";
 
 const log = tenderLogger.child({ module: "registry" });
 
@@ -64,6 +65,7 @@ const ALL_CONNECTORS: TenderSourceConnector[] = [
   amEComprasConnector,
   rsCelicConnector,
   licitarDigitalConnector,
+  instarConnector,
 
   // Stub connectors for remaining states
   new StubConnector("ac", "Portal de Licitações do Acre", "AC", "hybrid", "https://licitacao.ac.gov.br/"),
