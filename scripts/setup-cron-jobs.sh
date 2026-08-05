@@ -42,8 +42,10 @@ cat <<TABLE
 │ WhatsApp Notifications             │ */10 * * * *        │ $APP_URL/api/cron/whatsapp-notifications                         │
 │ Catalogo Sync CATMAT               │ 0 2 * * *           │ $APP_URL/api/catalogo/sync?type=CATMAt&maxPages=10               │
 │ Catalogo Sync CATSER              │ 0 3 * * *           │ $APP_URL/api/catalogo/sync?type=CATSER&maxPages=5                │
-t│ Pre-carga PNCP                    │ 0 5 */3 * * *         │ $APP_URL/api/cron/precarga-pncp                                 │
+│ Pre-carga PNCP                    │ 0 5 */3 * * *         │ $APP_URL/api/cron/precarga-pncp                                 │
 │ Digest Semanal                    │ 0 18 * * 0          │ $APP_URL/api/radar/digest?restate=true                            │
+│ Instar Sync (Prefeituras)         │ 0 6 * * 1,4         │ $APP_URL/api/cron/instar-sync                                    │
+│ Elmar Sync (Elmar Tecnologia)      │ 0 7 * * 1,4         │ $APP_URL/api/cron/elmar-sync                                      │
 └─────────────────────────────────────┴─────────────────────┴──────────────────────────────────────────────────────────────────────────────────┘
 TABLE
 
