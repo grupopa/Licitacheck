@@ -116,3 +116,4 @@ tmp_pncp_*.json
 .playwright-mcp/
 server/services/agents/contract-agent.ts.disabled
 scripts/backfill-radar-ai-lab.ts.disabled
+github-deploy-key*
