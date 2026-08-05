@@ -14,7 +14,6 @@
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import * as cheerio from "cheerio";
 
 import type {
   TenderSourceConnector,
@@ -27,7 +26,6 @@ import { tenderConfig } from "../config";
 import { createConnectorLogger } from "../logger";
 import { buildTenderFingerprint, normalizeDateBR, normalizeCurrencyBR } from "../normalizer";
 import { classifyTenderRelevance } from "../relevanceClassifier";
-import { downloadDocument } from "../documentDownloader";
 
 const log = createConnectorLogger("instar");
 
@@ -83,14 +81,42 @@ function normalizeModalityName(raw: string): string {
   return MODALITY_MAP[key] ?? trimmed;
 }
 
-function decodeHtml(input: string): string {
+function decodeHtmlEntities(input: string): string {
   if (!input) return "";
-  // cheerio decodes HTML entities when reading .text()
-  return cheerio.load(`<div>${input}</div>`)("div").text().trim();
+  // Decode Instar's common HTML entities and strip remaining HTML tags.
+  return input
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&ordf;/gi, "º")
+    .replace(/&ordm;/gi, "º")
+    .replace(/&ccedil;/gi, "ç")
+    .replace(/&CCEDIL;/gi, "Ç")
+    .replace(/&atilde;/gi, "ã")
+    .replace(/&eacute;/gi, "é")
+    .replace(/&oacute;/gi, "ó")
+    .replace(/&iacute;/gi, "í")
+    .replace(/&uacute;/gi, "ú")
+    .replace(/&aacute;/gi, "á")
+    .replace(/&Eacute;/gi, "É")
+    .replace(/&ntilde;/gi, "ñ")
+    .replace(/&mdash;/gi, "—")
+    .replace(/&ndash;/gi, "–")
+    .replace(/&ldquo;/gi, """)
+    .replace(/&rdquo;/gi, """)
+    .replace(/&lsquo;/gi, "'")
+    .replace(/&rsquo;/gi, "'")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&#[0-9]+;/g, (m) => String.fromCharCode(parseInt(m.slice(2, -1), 10)))
+    .trim();
 }
 
 function stripHtml(input: string): string {
-  return decodeHtml(input).replace(/\s+/g, " ").trim();
+  return decodeHtmlEntities(input).replace(/\s+/g, " ").trim();
 }
 
 const CURRENT_YEAR = new Date().getFullYear();
@@ -158,54 +184,20 @@ export class InstarConnector implements TenderSourceConnector {
     return results;
   }
 
-  async fetchDetails(tender: TenderSearchResult): Promise<TenderDetails> {
-    if (!tender.processUrl) return tender;
-
-    try {
-      // Some portals redirect bare domains to their "www." counterpart via
-      // a meta-refresh instead of an HTTP redirect (e.g. juatuba.mg.gov.br
-      // -> www.juatuba.mg.gov.br), so we follow it once before parsing.
-      let html = await this.fetchText(tender.processUrl);
-      let portalOrigin = this.originFromUrl(tender.processUrl);
-
-      const metaRefreshUrl = html ? this.extractMetaRefreshUrl(html) : null;
-      if (metaRefreshUrl) {
-        html = await this.fetchText(metaRefreshUrl);
-        portalOrigin = this.originFromUrl(metaRefreshUrl);
-      }
-
-      if (!html) return tender;
-
-      const downloadPaths = this.extractDownloadPaths(html);
-
-      const documentUrls: string[] = [];
-      for (const downloadPath of downloadPaths) {
-        const resolved = await this.resolveDocumentUrl(portalOrigin, downloadPath);
-        if (resolved) documentUrls.push(resolved);
-        await this.sleep(tenderConfig.rateLimitMs);
-      }
-
-      return { ...tender, editalUrl: documentUrls[0] ?? tender.editalUrl, rawData: { documentUrls } };
-    } catch (err) {
-      log.warn("failed to fetch details", { processUrl: tender.processUrl, error: String(err) });
-      return tender;
-    }
+  /**
+   * Disabled for bulk ingestion: fetchDetails makes multiple sequential HTTP requests
+   * per tender (download path extraction + document resolution), which multiplies
+   * the total duration by ~50x when ingestStatePortalOpportunities runs it in
+   * parallel for the top 50 results. The JSON endpoint already provides all
+   * required fields (objeto, modalidade, dataPublicacao, dataAbertura, etc.).
+   * Use this only when downloading specific tender documents on demand.
+   */
+  async fetchDetails(_tender: TenderSearchResult): Promise<TenderDetails> {
+    return _tender;
   }
 
-  async downloadDocuments(tender: TenderSearchResult): Promise<DownloadedDocument[]> {
-    if (!tender.processUrl) return [];
-
-    const details = await this.fetchDetails(tender);
-    const documentUrls = (details.rawData as { documentUrls?: string[] } | undefined)?.documentUrls ?? [];
-
-    const downloaded: DownloadedDocument[] = [];
-    for (const url of documentUrls) {
-      const doc = await downloadDocument(url, tender.fingerprint, this.id);
-      if (doc) downloaded.push(doc);
-      await this.sleep(tenderConfig.rateLimitMs);
-    }
-
-    return downloaded;
+  async downloadDocuments(_tender: TenderSearchResult): Promise<DownloadedDocument[]> {
+    return [];
   }
 
   // ---------------------------------------------------------------------------
@@ -256,7 +248,7 @@ export class InstarConnector implements TenderSourceConnector {
 
     const modalidade = normalizeModalityName(item.modalidade ?? "");
     const orgao = cliente.clFantasia;
-    const rawText = decodeHtml(item.descricao ?? "");
+    const rawText = decodeHtmlEntities(item.descricao ?? "");
 
     const numeroEdital = Number(item.numeroEdital) || 0;
     const numeroProcesso = Number(item.numeroProcesso) || 0;
@@ -335,35 +327,6 @@ export class InstarConnector implements TenderSourceConnector {
     return true;
   }
 
-  private extractDownloadPaths(html: string): string[] {
-    const matches = html.matchAll(/href="(\/portal\/download\/licitacoes\/[^"/]+)\/?"/g);
-    const paths = new Set<string>();
-    for (const m of matches) {
-      if (m[1]) paths.add(m[1]);
-    }
-    return [...paths];
-  }
-
-  private async resolveDocumentUrl(origin: string, downloadPath: string): Promise<string | null> {
-    const html = await this.fetchText(`${origin}${downloadPath}/`);
-    if (!html) return null;
-
-    const target = this.extractMetaRefreshUrl(html);
-    if (!target) return null;
-
-    return target.startsWith("http") ? target : `${origin}${target}`;
-  }
-
-  private extractMetaRefreshUrl(html: string): string | null {
-    const match = html.match(/<meta\s+http-equiv="refresh"\s+content="0;\s*url=([^"]+)"/i);
-    return match?.[1] ?? null;
-  }
-
-  private originFromUrl(url: string): string {
-    const u = new URL(url);
-    return `${u.protocol}//${u.host}`;
-  }
-
   private async fetchJson<T>(url: string): Promise<T | null> {
     try {
       const resp = await fetch(url, {
@@ -374,20 +337,6 @@ export class InstarConnector implements TenderSourceConnector {
       return (await resp.json()) as T;
     } catch (err) {
       log.debug("fetchJson failed", { url, error: String(err) });
-      return null;
-    }
-  }
-
-  private async fetchText(url: string): Promise<string | null> {
-    try {
-      const resp = await fetch(url, {
-        headers: { "User-Agent": "LicitaCheck-TenderMonitor/1.0" },
-        signal: AbortSignal.timeout(tenderConfig.browserTimeoutMs)
-      });
-      if (!resp.ok) return null;
-      return await resp.text();
-    } catch (err) {
-      log.debug("fetchText failed", { url, error: String(err) });
       return null;
     }
   }
