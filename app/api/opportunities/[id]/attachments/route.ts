@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
-import { requireCurrentUser } from "@/server/auth/session";
+import { requireCurrentUserForApi, handleApiRouteError } from "@/server/auth/session";
 import { prisma } from "@/server/infra/database/db";
 import { fileStorage } from "@/server/services/storage/file-storage";
+import { assertUploadBufferAllowed, resolveAllowedUploadMimeType } from "@/server/services/storage/upload-security";
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const user = await requireCurrentUser();
+    const user = await requireCurrentUserForApi(request);
     const { id } = await params;
 
     const analysis = await prisma.analysis.findFirst({
@@ -34,8 +35,7 @@ export async function GET(
 
     return NextResponse.json({ attachments });
   } catch (error) {
-    console.error("[API] Erro ao buscar anexos:", error);
-    return NextResponse.json({ error: "Erro interno" }, { status: 500 });
+    return handleApiRouteError(error);
   }
 }
 
@@ -44,7 +44,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const user = await requireCurrentUser();
+    const user = await requireCurrentUserForApi(request);
     const { id } = await params;
 
     const analysis = await prisma.analysis.findFirst({
@@ -62,42 +62,29 @@ export async function POST(
       return NextResponse.json({ error: "Arquivo não fornecido" }, { status: 400 });
     }
 
-    // Upload do arquivo
+    const mimeType = resolveAllowedUploadMimeType(file);
     const buffer = Buffer.from(await file.arrayBuffer());
+    assertUploadBufferAllowed(file.name, mimeType, buffer);
+
     const { storagePath } = await fileStorage.save({
       analysisId: id,
       originalName: file.name,
       buffer
     });
 
-    // Criar UploadedDocument primeiro
-    const uploadedDoc = await prisma.uploadedDocument.create({
-      data: {
-        analysisId: id,
-        originalName: file.name,
-        storagePath: storagePath,
-        mimeType: file.type,
-        fileSizeBytes: file.size,
-        bucket: "EDITAL"
-      }
-    });
-
-    // Criar EditalFile vinculado
     const attachment = await prisma.editalFile.create({
       data: {
         analysisId: id,
-        uploadedDocumentId: uploadedDoc.id,
         originalName: file.name,
-        storagePath: storagePath,
-        mimeType: file.type,
+        storagePath,
+        mimeType,
         fileSizeBytes: file.size
       }
     });
 
-    return NextResponse.json({ attachment });
+    return NextResponse.json({ attachment }, { status: 201 });
   } catch (error) {
-    console.error("[API] Erro ao enviar anexo:", error);
-    return NextResponse.json({ error: "Erro interno" }, { status: 500 });
+    return handleApiRouteError(error);
   }
 }
 
@@ -106,30 +93,29 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const user = await requireCurrentUser();
+    const user = await requireCurrentUserForApi(request);
     const { id } = await params;
     const { searchParams } = new URL(request.url);
     const attachmentId = searchParams.get("attachmentId");
 
     if (!attachmentId) {
-      return NextResponse.json({ error: "ID do anexo não fornecido" }, { status: 400 });
+      return NextResponse.json({ error: "attachmentId é obrigatório" }, { status: 400 });
     }
 
-    const analysis = await prisma.analysis.findFirst({
-      where: { id, userId: user.id }
+    const attachment = await prisma.editalFile.findFirst({
+      where: { id: attachmentId, analysisId: id },
+      select: { id: true, storagePath: true }
     });
 
-    if (!analysis) {
-      return NextResponse.json({ error: "Análise não encontrada" }, { status: 404 });
+    if (!attachment) {
+      return NextResponse.json({ error: "Anexo não encontrado" }, { status: 404 });
     }
 
-    await prisma.editalFile.delete({
-      where: { id: attachmentId }
-    });
+    await fileStorage.remove(attachment.storagePath);
+    await prisma.editalFile.delete({ where: { id: attachment.id } });
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("[API] Erro ao deletar anexo:", error);
-    return NextResponse.json({ error: "Erro interno" }, { status: 500 });
+    return handleApiRouteError(error);
   }
 }
