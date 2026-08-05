@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatDistanceToNow, differenceInHours } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { useDeadlineTick } from "@/components/shared/use-deadline-tick";
 import {
   Copy,
   ExternalLink,
@@ -96,17 +97,9 @@ function isUpdatedRecently(lastProcessedAt: string | null, publishedAt: string |
 
 function useDeadlineCountdown(closingAt: string | null, openingAt: string | null): string | null {
   const dateValue = closingAt ?? openingAt ?? null;
-  const [label, setLabel] = useState<string | null>(() => buildCountdownLabel(dateValue));
-
-  useEffect(() => {
-    if (!dateValue) return;
-    const interval = setInterval(() => {
-      setLabel(buildCountdownLabel(dateValue));
-    }, 60_000);
-    return () => clearInterval(interval);
-  }, [dateValue]);
-
-  return label;
+  // Use shared global tick instead of per-card interval
+  useDeadlineTick();
+  return buildCountdownLabel(dateValue);
 }
 
 function buildCountdownLabel(dateValue: string | null): string | null {
@@ -301,7 +294,9 @@ export const OpportunityCard = memo(function OpportunityCard({
         ? "border-slate-400/30 bg-slate-500/15 text-slate-700"
         : card.decisionLabel === "Monitorar"
           ? "border-sky-300/40 bg-sky-500/15 text-sky-700"
-          : "border-amber-400/50 bg-amber-500/15 text-amber-800";
+          : card.decisionLabel === "Sem perfil cadastrado"
+            ? "border-neutral-300/40 bg-neutral-500/10 text-neutral-500"
+            : "border-amber-400/50 bg-amber-500/15 text-amber-800";
   const scoreCircleColor =
     card.decisionLabel === "Alta prioridade"
       ? "bg-emerald-500/20 text-emerald-800 border-emerald-500/40"
@@ -309,7 +304,9 @@ export const OpportunityCard = memo(function OpportunityCard({
         ? "bg-slate-500/20 text-slate-700 border-slate-500/40"
         : card.decisionLabel === "Monitorar"
           ? "bg-sky-500/20 text-sky-700 border-sky-500/40"
-          : "bg-amber-500/20 text-amber-800 border-amber-500/40";
+          : card.decisionLabel === "Sem perfil cadastrado"
+            ? "bg-neutral-500/10 text-neutral-500 border-neutral-500/30"
+            : "bg-amber-500/20 text-amber-800 border-amber-500/40";
   const confidenceTone =
     card.scoreConfidence === "high"
       ? "text-emerald-700"

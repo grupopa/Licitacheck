@@ -61,7 +61,7 @@ export type RadarOpportunityFitResult = {
   matchedKeywords: string[];
 };
 
-export type RadarOpportunityDecisionAction = "PRIORIZAR" | "ANALISAR" | "MONITORAR";
+export type RadarOpportunityDecisionAction = "PRIORIZAR" | "ANALISAR" | "MONITORAR" | "SEM_PERFIL";
 
 export type RadarOpportunityDecisionResult = {
   confidence: number;
@@ -522,21 +522,39 @@ export function buildRadarOpportunityDecision(input: {
       ? clamp(input.historyScore, 0, 1)
       : null;
 
-  const baselineLayer = input.hasProfileSignals ? 0 : 0.18;
-  const fitLayer = input.hasProfileSignals ? (normalizedFit ?? 0) * 0.48 : 0;
-  const aiLayer =
-    normalizedAi != null
-      ? normalizedAi * 0.24
-      : input.hasProfileSignals
-        ? 0.04
-        : 0.08;
+  // Sem CNPJ/perfil comercial cadastrado, não há base real para calcular
+  // aderência. Não aplicar baseline/IA/distância/tempo como se fossem sinais
+  // de compatibilidade — isso gerava "aderência média" artificial para
+  // qualquer usuário sem perfil configurado.
+  if (!input.hasProfileSignals) {
+    return {
+      confidence: 0,
+      action: "SEM_PERFIL",
+      reasons: ["Cadastre um CNPJ no seu perfil para receber análise de aderência."],
+      audit: {
+        model: "decision-layer-v3",
+        layers: { baseline: 0, fit: 0, ai: 0, history: 0, distance: 0, timing: 0 },
+        inputs: {
+          fitScore: null,
+          aiRelevanceScore: null,
+          historyScore: null,
+          distanceFromReferenceKm: null,
+          openingAt: null,
+          hasProfileSignals: false
+        }
+      }
+    };
+  }
+
+  const fitLayer = (normalizedFit ?? 0) * 0.48;
+  const aiLayer = normalizedAi != null ? normalizedAi * 0.24 : 0.04;
   const historyLayer = normalizedHistory != null ? normalizedHistory * 0.18 : 0;
 
   const distanceSignal = resolveDistanceConfidenceSignal(input.distanceFromReferenceKm);
   const openingSignal = resolveOpeningConfidenceSignal(input.openingAt, now);
   const distanceLayer = distanceSignal.bonus;
   const timingLayer = openingSignal.bonus;
-  const confidence = baselineLayer + fitLayer + aiLayer + historyLayer + distanceLayer + timingLayer;
+  const confidence = fitLayer + aiLayer + historyLayer + distanceLayer + timingLayer;
 
   const normalizedConfidence = toNormalizedConfidence(confidence);
   const action = resolveDecisionAction(normalizedConfidence);
@@ -553,11 +571,7 @@ export function buildRadarOpportunityDecision(input: {
   pushDecisionReason(reasons, distanceSignal.reason);
 
   if (reasons.length === 0) {
-    if (!input.hasProfileSignals) {
-      reasons.push("Sem sinais de perfil suficientes; revisar manualmente antes de decidir.");
-    } else {
-      reasons.push("Sinais limitados para decisao automatica; manter acompanhamento.");
-    }
+    reasons.push("Sinais limitados para decisao automatica; manter acompanhamento.");
   }
 
   return {
@@ -567,7 +581,7 @@ export function buildRadarOpportunityDecision(input: {
     audit: {
       model: "decision-layer-v3",
       layers: {
-        baseline: toNormalizedConfidence(baselineLayer),
+        baseline: 0,
         fit: toNormalizedConfidence(fitLayer),
         ai: toNormalizedConfidence(aiLayer),
         history: toNormalizedConfidence(historyLayer),

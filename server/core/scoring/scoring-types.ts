@@ -2,13 +2,15 @@ export type OpportunityRecommendationBucket =
   | "high_priority"
   | "review_restrictions"
   | "out_of_profile"
-  | "monitor";
+  | "monitor"
+  | "no_profile";
 export type OpportunityRecommendationLevel = OpportunityRecommendationBucket;
 export type OpportunityRecommendationLabel =
   | "Alta prioridade"
   | "Avaliar restrições"
   | "Fora do perfil"
-  | "Monitorar";
+  | "Monitorar"
+  | "Sem perfil cadastrado";
 export type OpportunityScoreConfidence = "high" | "medium" | "low";
 export type OpportunityRiskTolerance = "low" | "medium" | "high";
 export type OpportunityScoreSource = "pncp" | "analysis" | "pending" | "user_profile";

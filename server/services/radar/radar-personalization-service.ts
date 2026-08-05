@@ -67,6 +67,8 @@ export type RadarPersonalizationContext = {
   fitContext: RadarOpportunityFitContext;
   historyContext: RadarDecisionHistoryContext;
   cnaeProfile: CnaeProfile | null;
+  /** True apenas quando o usuário tem CNPJ cadastrado no perfil de negócio. */
+  hasBusinessProfile: boolean;
   daysBack: number;
 };
 
@@ -144,7 +146,7 @@ export type RadarDashboardOpportunity = {
   historySignalScore: number | null;
   historySignalReasons: string[];
   decisionConfidence: number;
-  decisionAction: "PRIORIZAR" | "ANALISAR" | "MONITORAR";
+  decisionAction: "PRIORIZAR" | "ANALISAR" | "MONITORAR" | "SEM_PERFIL";
   decisionReasons: string[];
   detailUrl: string;
 };
@@ -606,6 +608,7 @@ export async function resolveRadarPersonalizationContext(
     fitContext,
     historyContext,
     cnaeProfile,
+    hasBusinessProfile: Boolean(businessHints?.cnpj),
     daysBack
   };
 }
@@ -634,7 +637,9 @@ export function applyRadarPersonalizationToOpportunities<
 ): Array<TItem & RadarPersonalizedOpportunityFields> {
   return items.map((item) => {
     const distance = resolveOpportunityDistanceKm(item, context.referencePoint);
-    const fit = context.fitContext.hasSignals
+    // Análise de aderência ao perfil só faz sentido com CNPJ cadastrado.
+    // Preferências de busca (keywords/UF) não são perfil de negócio.
+    const fit = context.hasBusinessProfile && context.fitContext.hasSignals
       ? evaluateRadarOpportunityFit(
           {
             caseName: item.caseName,

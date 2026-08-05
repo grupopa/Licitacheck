@@ -85,6 +85,7 @@ function getMatchReasonLabel(item: RadarOpportunity): string | null {
   if (item.catalogMatchSource === "CATMAT") return "Encontrado por CATMAT";
   if (item.catalogMatchSource === "CATSER") return "Encontrado por CATSER";
   if (
+    item.decisionAction !== "SEM_PERFIL" &&
     typeof item.profileFitScore === "number" &&
     item.profileFitScore >= 0.5
   ) {
@@ -100,6 +101,9 @@ function getAdherenceLabel(item: RadarOpportunity): {
   label: string;
   color: string;
 } | null {
+  if (item.decisionAction === "SEM_PERFIL") {
+    return { label: "Sem perfil cadastrado", color: "text-neutral-400" };
+  }
   if (item.decisionAction === "PRIORIZAR")
     return { label: "Alta aderencia", color: "text-emerald-600" };
   if (item.decisionAction === "ANALISAR")

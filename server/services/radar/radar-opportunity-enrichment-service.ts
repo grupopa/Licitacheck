@@ -9,7 +9,7 @@ export type RadarOpportunityEnrichmentInput = {
   openingAt: string | null;
   closingAt: string | null;
   status: string | null;
-  decisionAction?: "PRIORIZAR" | "ANALISAR" | "MONITORAR" | null;
+  decisionAction?: "PRIORIZAR" | "ANALISAR" | "MONITORAR" | "SEM_PERFIL" | null;
   decisionConfidence?: number | null;
   decisionReasons?: string[] | null;
   aiRelevanceScore?: number | null;
@@ -23,7 +23,7 @@ export type RadarOpportunityEnrichmentOutput = {
   sourceTag: string;
   tags: string[];
   estimatedRelevance: number | null;
-  internalStatus: "PRIORIZAR" | "ANALISAR" | "MONITORAR";
+  internalStatus: "PRIORIZAR" | "ANALISAR" | "MONITORAR" | "SEM_PERFIL";
   confidenceScore: number | null;
   aiSummaryCache: string | null;
 };

@@ -489,6 +489,8 @@ function formatDigestScore(value: number): string {
 
 function formatDigestDecision(action: RadarOpportunityDecisionAction): string {
   if (action === "PRIORIZAR") return "Priorizar";
+  if (action === "MONITORAR") return "Monitorar";
+  if (action === "SEM_PERFIL") return "Acompanhar";
   return "Analisar";
 }
 

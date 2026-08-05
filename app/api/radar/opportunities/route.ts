@@ -893,7 +893,8 @@ function summarizeRadarDecisionSignals(
   const actionDistribution: Record<RadarOpportunityDecisionAction, number> = {
     PRIORIZAR: 0,
     ANALISAR: 0,
-    MONITORAR: 0
+    MONITORAR: 0,
+    SEM_PERFIL: 0
   };
 
   for (const item of items) {
@@ -1438,8 +1439,10 @@ export async function GET(request: Request) {
         historyReasons: readOptionalStringArrayField(item, "historySignalReasons"),
         distanceFromReferenceKm: item.distanceFromReferenceKm ?? null,
         openingAt: item.openingAt,
+        // Apenas um CNPJ cadastrado habilita análise real de aderência.
+        // Preferências de busca (keywords/UF) não são perfil de negócio.
         hasProfileSignals:
-          (personalizationContext?.fitContext.hasSignals ?? false) || vectorFitScore !== null
+          (personalizationContext?.hasBusinessProfile ?? false) || vectorFitScore !== null
       });
       const enrichment = enrichRadarOpportunity({
         agency: item.agency,
