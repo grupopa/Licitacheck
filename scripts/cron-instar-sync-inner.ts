@@ -13,7 +13,8 @@ const log = logger.child({ scope: "cron-instar-sync-inner" });
 const dryRun = process.argv.includes("--dry-run");
 
 async function main() {
-  const startedAt = Date.now();
+  const startedAt = new Date();
+  const startedMs = startedAt.getTime();
 
   log.info("Instar sync inner started", { dryRun });
 
@@ -24,7 +25,7 @@ async function main() {
       dryRun,
     });
 
-    const duration = ((Date.now() - startedAt) / 1000).toFixed(0);
+    const duration = ((Date.now() - startedMs) / 1000).toFixed(0);
 
     log.info("Instar sync inner completed", {
       found: summary.found,
