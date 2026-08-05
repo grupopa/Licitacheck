@@ -138,10 +138,12 @@ export async function ingestStatePortalOpportunities(
       }
 
       // Ingest each result
+      let processedCount = 0;
       for (const result of enrichedResults) {
         const candidate = mapResultToCandidate(result, connector.name);
 
         if (!candidate.objectSummary || candidate.objectSummary.length < 10) {
+          portalLogger.debug("Skipping result (no object)", { sourceId: connector.id, object: result.objeto?.slice(0, 20) });
           continue; // Skip entries with no meaningful object text
         }
 
@@ -151,6 +153,7 @@ export async function ingestStatePortalOpportunities(
 
         if (duplicate.kind === "STRONG") {
           summary.skipped += 1;
+          portalLogger.debug("Skipping (STRONG duplicate)", { sourceId: connector.id, fingerprint: candidate.id });
           continue;
         }
 
@@ -161,8 +164,10 @@ export async function ingestStatePortalOpportunities(
         if (!dryRun) {
           await persistPortalOpportunity(candidate, duplicate);
         }
-        summary.inserted += 1;
+        processedCount += 1;
       }
+      portalLogger.info(`Connector ${connector.id}: processed=${processedCount}, skipped=${summary.skipped}`, {});
+      summary.inserted += processedCount;
     } catch (err) {
       summary.errors += 1;
       summary.errorDetails.push({
