@@ -184,6 +184,9 @@ export class InstarConnector implements TenderSourceConnector {
             if (!acceptedStatuses.some((s) => lowerStatus.includes(s))) continue;
           }
 
+          // Must have at least a value OR an opening date to be meaningful
+          if (!mapped.valorEstimado && !mapped.dataAbertura) continue;
+
           seen.add(mapped.fingerprint);
           results.push(mapped);
         }
@@ -279,12 +282,13 @@ export class InstarConnector implements TenderSourceConnector {
 
     const dataPublicacao =
       normalizeDateBR(item.dataPostagem ?? "") ?? normalizeDateBR(item.dataAtualizacao ?? "") ?? undefined;
-    const dataAbertura = normalizeDateBR(item.dataRealizacao ?? "") ?? undefined;
+    const dataAbertura =
+      normalizeDateBR(item.dataRealizacao ?? "") || undefined;
 
     const valorEstimado =
       typeof item.valorEstimado === "number"
         ? item.valorEstimado
-        : normalizeCurrencyBR(String(item.valorEstimado ?? "")) ?? undefined;
+        : normalizeCurrencyBR(String(item.valorEstimado ?? "")) || undefined;
 
     if (item.valorHomologado) {
       log.debug("valorHomologado present, not mapped", { orgao, numeroProcesso });

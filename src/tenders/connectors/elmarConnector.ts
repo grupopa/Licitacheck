@@ -437,6 +437,9 @@ export class ElmarConnector implements TenderSourceConnector {
             !activeStatuses.some((s) => mapped.status!.toLowerCase().includes(s))
           ) continue;
 
+          // Must have at least a value OR an opening date to be meaningful
+          if (!mapped.valorEstimado && !mapped.dataAbertura) continue;
+
           seen.add(mapped.fingerprint);
           results.push(mapped);
         }
