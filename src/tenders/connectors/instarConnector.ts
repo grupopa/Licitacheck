@@ -186,9 +186,6 @@ export class InstarConnector implements TenderSourceConnector {
             if (!acceptedStatuses.some((s) => lowerStatus.includes(s))) continue;
           }
 
-          // Must have at least a value OR an opening date to be meaningful
-          if (!mapped.valorEstimado && !mapped.dataAbertura) continue;
-
           seen.add(mapped.fingerprint);
           results.push(mapped);
         }
