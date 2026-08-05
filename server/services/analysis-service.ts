@@ -1055,6 +1055,11 @@ export async function listOpportunityAnalyses(userId: string) {
           contentSnapshot: true
         },
         take: 1
+      },
+      _count: {
+        select: {
+          editalFiles: true
+        }
       }
     }
   });

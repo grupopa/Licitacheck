@@ -11,10 +11,12 @@ import {
   Compass,
   FileText,
   FolderOpen,
+  HardDrive,
   Home,
   Search,
   Settings,
   ShieldCheck,
+  TrendingUp,
   TriangleAlert,
   WalletCards
 } from "lucide-react";
@@ -146,6 +148,20 @@ export const AppSidebar = memo(function AppSidebar({
       icon: Search,
       shortcut: "G I",
       match: (value: string) => value === "/analyses" || value.startsWith("/analyses/")
+    },
+    {
+      href: "/drive",
+      label: "Drive",
+      icon: HardDrive,
+      shortcut: "G V",
+      match: (value: string) => value === "/drive" || value.startsWith("/drive/")
+    },
+    {
+      href: "/settings",
+      label: "Financeiro",
+      icon: TrendingUp,
+      shortcut: "G C",
+      match: (value: string) => value === "/settings" || value.startsWith("/settings/")
     },
     {
       href: "/ferramentas",

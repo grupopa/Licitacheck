@@ -45,7 +45,7 @@ const radarLogger = logger.child({
 
 let radarIndexSyncPromise: Promise<void> | null = null;
 let lastRadarIndexStatusCacheAt = 0;
-let lastRadarIndexSyncTriggerAt = 0;
+const lastRadarIndexSyncTriggerAt = 0;
 let pncpRateLimitCooldownUntil = 0;
 let lastRadarIndexStatusCache:
   | {
