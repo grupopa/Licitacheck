@@ -19,7 +19,7 @@ export async function GET(
     const { buffer, originalName, mimeType } = await getDriveFileForDownload(user.id, id, source);
 
     const encodedName = encodeURIComponent(originalName);
-    const disposition = `attachment; filename="${encodedName}"; filename*=UTF-8''${encodedName}`;
+    const disposition = `inline; filename="${encodedName}"; filename*=UTF-8''${encodedName}`;
 
     return new NextResponse(new Uint8Array(buffer), {
       headers: {
