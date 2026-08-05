@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { requireCurrentUserForApi, handleApiRouteError } from "@/server/auth/session";
+import { requireCurrentUserForApi } from "@/server/auth/session";
+import { handleApiRouteError } from "@/server/http/api-response";
 import { prisma } from "@/server/infra/database/db";
 import { fileStorage } from "@/server/services/storage/file-storage";
 import { assertUploadBufferAllowed, resolveAllowedUploadMimeType } from "@/server/services/storage/upload-security";
@@ -66,15 +67,35 @@ export async function POST(
     const buffer = Buffer.from(await file.arrayBuffer());
     assertUploadBufferAllowed(file.name, mimeType, buffer);
 
+    const uploadedDoc = await prisma.uploadedDocument.create({
+      data: {
+        analysisId: id,
+        originalName: file.name,
+        storagePath: "",
+        mimeType,
+        bucket: "EDITAL",
+        category: "UNKNOWN",
+        extractionStatus: "PENDING",
+        classificationConfidence: 0,
+        fileSizeBytes: file.size
+      }
+    });
+
     const { storagePath } = await fileStorage.save({
       analysisId: id,
       originalName: file.name,
       buffer
     });
 
+    await prisma.uploadedDocument.update({
+      where: { id: uploadedDoc.id },
+      data: { storagePath }
+    });
+
     const attachment = await prisma.editalFile.create({
       data: {
         analysisId: id,
+        uploadedDocumentId: uploadedDoc.id,
         originalName: file.name,
         storagePath,
         mimeType,
