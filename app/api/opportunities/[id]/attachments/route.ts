@@ -36,7 +36,7 @@ export async function GET(
 
     return NextResponse.json({ attachments });
   } catch (error) {
-    return handleApiRouteError(error);
+    return handleApiRouteError({ error, route: "GET /api/opportunities/[id]/attachments", fallbackMessage: "Erro ao buscar anexos" });
   }
 }
 
@@ -105,7 +105,7 @@ export async function POST(
 
     return NextResponse.json({ attachment }, { status: 201 });
   } catch (error) {
-    return handleApiRouteError(error);
+    return handleApiRouteError({ error, route: "POST /api/opportunities/[id]/attachments", fallbackMessage: "Erro ao enviar anexo" });
   }
 }
 
@@ -137,6 +137,6 @@ export async function DELETE(
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    return handleApiRouteError(error);
+    return handleApiRouteError({ error, route: "DELETE /api/opportunities/[id]/attachments", fallbackMessage: "Erro ao deletar anexo" });
   }
 }
