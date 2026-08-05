@@ -202,7 +202,8 @@ const CRON_PROTECTED_API_PATHS = new Set([
   "/api/radar/sync",
   "/api/cron/radar-sync",
   "/api/cron/radar-sync-health",
-  "/api/cron/precarga-pncp"
+  "/api/cron/precarga-pncp",
+  "/api/cron/instar-sync"
 ]);
 
 function isCronProtectedApiPath(pathname: string) {
