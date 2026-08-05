@@ -292,6 +292,10 @@ const decisionTones: Record<string, { border: string; bg: string }> = {
     border: "border-sky-200",
     bg: "bg-sky-50",
   },
+  "Sem perfil cadastrado": {
+    border: "border-neutral-200",
+    bg: "bg-neutral-100",
+  },
 };
 
 const scoreTones: Record<string, string> = {
@@ -300,6 +304,8 @@ const scoreTones: Record<string, string> = {
   "Fora do perfil":
     "bg-neutral-100 text-neutral-500 border-slate-500/30",
   Monitorar: "bg-sky-500/20 text-sky-700 border-sky-500/30",
+  "Sem perfil cadastrado":
+    "bg-neutral-100 text-neutral-500 border-neutral-300",
 };
 
 // ── Main Component ──

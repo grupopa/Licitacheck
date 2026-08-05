@@ -187,7 +187,8 @@ export function buildOpportunityQuickScore(
     qualificationRiskScore,
     deadlineFeasibilityScore,
     missingInfoCount: missingFields.length + (opportunity.editalAvailable === false ? 1 : 0),
-    editalAnalyzed: opportunity.analysisStatus === "ANALYZED"
+    editalAnalyzed: opportunity.analysisStatus === "ANALYZED",
+    hasProfile
   });
   const recommendationLabel = resolveRecommendationLabel(recommendationLevel);
   const positiveSignals = uniqueSignals([

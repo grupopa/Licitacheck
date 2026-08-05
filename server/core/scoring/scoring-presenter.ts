@@ -52,5 +52,6 @@ function toneForRecommendation(level: OpportunityRecommendationLevel) {
   if (level === "high_priority") return "success";
   if (level === "monitor") return "monitor";
   if (level === "out_of_profile") return "neutral";
+  if (level === "no_profile") return "neutral";
   return "warning";
 }

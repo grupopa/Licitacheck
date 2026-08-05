@@ -12,6 +12,7 @@ export function resolveRecommendationLabel(level: OpportunityRecommendationLevel
   if (level === "high_priority") return "Alta prioridade";
   if (level === "out_of_profile") return "Fora do perfil";
   if (level === "monitor") return "Monitorar";
+  if (level === "no_profile") return "Sem perfil cadastrado";
   return "Avaliar restrições";
 }
 
@@ -28,7 +29,15 @@ export function resolveRecommendationLevel(input: {
   deadlineFeasibilityScore: number;
   missingInfoCount: number;
   editalAnalyzed: boolean;
+  hasProfile: boolean;
 }): OpportunityRecommendationBucket {
+  // Sem CNPJ/perfil comercial cadastrado: não há base real para dizer se a
+  // oportunidade é "aderente" ou "fora do perfil". Evita classificar com
+  // fallback neutro (score 50) como se fosse uma avaliação real.
+  if (!input.hasProfile) {
+    return "no_profile";
+  }
+
   if (input.hardBlockReason === "Fora do foco configurado") {
     return "out_of_profile";
   }
@@ -85,6 +94,10 @@ export function buildRecommendationReason(input: {
   missingInfo: string[];
   redFlagCount: number;
 }) {
+  if (input.level === "no_profile") {
+    return "Cadastre um CNPJ no seu perfil para receber análise de aderência.";
+  }
+
   const adherence = `${input.breakdown.commercialFitScore}% de aderência ao objeto`;
 
   if (input.hardBlockReason) {
@@ -120,6 +133,9 @@ export function buildShortWarning(input: {
   confidence: OpportunityScoreConfidence;
   level: OpportunityRecommendationLevel;
 }) {
+  if (input.level === "no_profile") {
+    return "Cadastre um CNPJ para receber análise de aderência ao perfil.";
+  }
   if (input.hardBlockReason) return input.hardBlockReason;
   if (input.attentionSignals.length > 0) return input.attentionSignals[0];
   if (input.confidence === "low") return "Dados pendentes: confirmar no PNCP ou no edital.";

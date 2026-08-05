@@ -231,6 +231,7 @@ export function RadarOpportunitiesPanel() {
   const [bgFetchProgress, setBgFetchProgress] = useState<{ loaded: number; total: number } | null>(null);
   const bgFetchAbortRef = useRef<AbortController | null>(null);
   const filterDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingFetchRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const urlInitializedRef = useRef(false);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
@@ -317,9 +318,28 @@ export function RadarOpportunitiesPanel() {
     });
   }, [businessProfile, preferences]);
 
+  const hasValidCnpj = useMemo(
+    () => Boolean(businessProfile?.cnpj?.replace(/\D/g, "").length === 14),
+    [businessProfile?.cnpj]
+  );
+  // Sem CNPJ cadastrado, não há perfil de negócio real: passa null para os cards
+  // não mostrarem badges de aderência/score baseado em perfil.
+  const effectiveScoreProfile = useMemo(
+    () => (hasValidCnpj ? quickScoreProfile : null),
+    [hasValidCnpj, quickScoreProfile]
+  );
+
   useEffect(() => {
     setScoreProfile(quickScoreProfile);
   }, [quickScoreProfile, setScoreProfile]);
+
+  // Cleanup pending fetch timeouts on unmount
+  useEffect(() => {
+    return () => {
+      if (pendingFetchRef.current) clearTimeout(pendingFetchRef.current);
+      if (filterDebounceRef.current) clearTimeout(filterDebounceRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -356,7 +376,7 @@ export function RadarOpportunitiesPanel() {
       // Skip "critical" preset filter when server already filtered by closingSoon
       if (quickPreset === "critical" && closingSoonFilter) {
         // Server already filtered by closingSoon, skip client-side filter
-      } else if (!matchQuickPreset(item, quickPreset, quickScoreProfile)) {
+      } else if (!matchQuickPreset(item, quickPreset, effectiveScoreProfile)) {
         return false;
       }
       const v = item.estimatedValue;
@@ -369,7 +389,7 @@ export function RadarOpportunitiesPanel() {
       }
       return true;
     });
-  }, [quickPreset, quickScoreProfile, portalFilteredItems, parsedMinValue, parsedMaxValue, closingSoonFilter, sevenDaysFromNow]);
+  }, [quickPreset, effectiveScoreProfile, portalFilteredItems, parsedMinValue, parsedMaxValue, closingSoonFilter, sevenDaysFromNow]);
   const allItemsTotal =
     filterMode === "favoritos" ? savedItems.length : isTop50Mode ? allItems.length : response.total;
   const visibleTotal =
@@ -445,14 +465,14 @@ export function RadarOpportunitiesPanel() {
       if (matchQuickPreset(item, "critical")) counts.critical++;
       if (matchQuickPreset(item, "high_value")) counts.high_value++;
       if (matchQuickPreset(item, "without_value")) counts.without_value++;
-      if (matchQuickPreset(item, "prioritize_ai", quickScoreProfile)) counts.prioritize_ai++;
-      if (matchQuickPreset(item, "analyze_ai", quickScoreProfile)) counts.analyze_ai++;
-      if (matchQuickPreset(item, "risk_ai", quickScoreProfile)) counts.risk_ai++;
-      if (matchQuickPreset(item, "monitor_ai", quickScoreProfile)) counts.monitor_ai++;
-      if (matchQuickPreset(item, "high_confidence_ai", quickScoreProfile)) counts.high_confidence_ai++;
+      if (matchQuickPreset(item, "prioritize_ai", effectiveScoreProfile)) counts.prioritize_ai++;
+      if (matchQuickPreset(item, "analyze_ai", effectiveScoreProfile)) counts.analyze_ai++;
+      if (matchQuickPreset(item, "risk_ai", effectiveScoreProfile)) counts.risk_ai++;
+      if (matchQuickPreset(item, "monitor_ai", effectiveScoreProfile)) counts.monitor_ai++;
+      if (matchQuickPreset(item, "high_confidence_ai", effectiveScoreProfile)) counts.high_confidence_ai++;
     }
         return counts;
-  }, [quickScoreProfile, portalFilteredItems]);
+  }, [effectiveScoreProfile, portalFilteredItems]);
 
 
   const canPaginateResults =
@@ -857,7 +877,7 @@ export function RadarOpportunitiesPanel() {
       "Decisão IA", "Score", "Confiança", "Fonte", "Status Edital", "Link"
     ];
     const rows = renderItems.map((item) => {
-      const card = buildRadarOpportunityCardPresentation(item, quickScoreProfile);
+      const card = buildRadarOpportunityCardPresentation(item, effectiveScoreProfile);
       return [
         item.numeroControlePncp,
         item.objectSummary || item.caseName || "",
@@ -1067,6 +1087,7 @@ export function RadarOpportunitiesPanel() {
         if (!result.ok || bgController.signal.aborted) return;
 
         const payload = await result.json() as RadarSearchResponse;
+        if (bgController.signal.aborted) return;
         setResponse(payload);
         setAllFetchedItems(dedupeRadarOpportunities(payload.items));
         persistRadarSearchResponse(mode, snapshot, currentPage, payload);
@@ -1342,7 +1363,11 @@ export function RadarOpportunitiesPanel() {
           page: nextPage,
         }));
         // Fix: update allFetchedItems so refine search and filters work on all loaded pages
-        setAllFetchedItems((prev) => dedupeRadarOpportunities([...prev, ...payload.items]));
+        setAllFetchedItems((prev) => {
+          const merged = dedupeRadarOpportunities([...prev, ...payload.items]);
+          // Cap at 500 items to prevent unbounded memory growth
+          return merged.length > 500 ? merged.slice(0, 500) : merged;
+        });
       })
       .catch(() => {
         toast.error("Erro de conexão ao carregar mais resultados.");
@@ -1632,7 +1657,7 @@ export function RadarOpportunitiesPanel() {
     };
 
     for (const item of portalFilteredItems) {
-      const status = resolveOpportunityCardStatus(item, quickScoreProfile);
+      const status = resolveOpportunityCardStatus(item, effectiveScoreProfile);
 
       if (status.label === "Alta prioridade") {
         counts.good += 1;
@@ -1646,7 +1671,7 @@ export function RadarOpportunitiesPanel() {
     }
 
         return counts;
-  }, [quickScoreProfile, portalFilteredItems]);
+  }, [effectiveScoreProfile, portalFilteredItems]);
 
 
   const potentialCount = statusCounts.good + statusCounts.analyze;
@@ -1857,7 +1882,8 @@ export function RadarOpportunitiesPanel() {
                 setCity(cityName);
                 setFilterMode("cidade");
                 setPage(1);
-                setTimeout(() => fetchRadarData(1, { filterMode: "cidade", uf, city: cityName }), 0);
+                if (pendingFetchRef.current) clearTimeout(pendingFetchRef.current);
+                pendingFetchRef.current = setTimeout(() => fetchRadarData(1, { filterMode: "cidade", uf, city: cityName }), 0);
               }}
             />
             <div className="flex sm:hidden items-center gap-2">
@@ -1888,7 +1914,8 @@ export function RadarOpportunitiesPanel() {
             setRefineQuery("");
             setPage(1);
             // Trigger immediate search without debounce for better UX
-            setTimeout(() => fetchRadarData(), 0);
+            if (pendingFetchRef.current) clearTimeout(pendingFetchRef.current);
+            pendingFetchRef.current = setTimeout(() => fetchRadarData(), 0);
             requestAnimationFrame(() => {
               document.getElementById("radar-results-start")?.scrollIntoView({ behavior: "smooth", block: "start" });
             });
@@ -1896,7 +1923,8 @@ export function RadarOpportunitiesPanel() {
           onHighConfidence={() => {
             setQuickPreset("high_confidence_ai");
             setResultScope("all");
-            setTimeout(() => fetchRadarData(), 0);
+            if (pendingFetchRef.current) clearTimeout(pendingFetchRef.current);
+            pendingFetchRef.current = setTimeout(() => fetchRadarData(), 0);
             requestAnimationFrame(() => {
               document.getElementById("radar-results-start")?.scrollIntoView({ behavior: "smooth", block: "start" });
             });
@@ -1904,7 +1932,8 @@ export function RadarOpportunitiesPanel() {
           onHighValue={() => {
             setQuickPreset("high_value");
             setResultScope("all");
-            setTimeout(() => fetchRadarData(), 0);
+            if (pendingFetchRef.current) clearTimeout(pendingFetchRef.current);
+            pendingFetchRef.current = setTimeout(() => fetchRadarData(), 0);
             requestAnimationFrame(() => {
               document.getElementById("radar-results-start")?.scrollIntoView({ behavior: "smooth", block: "start" });
             });
@@ -2227,7 +2256,7 @@ export function RadarOpportunitiesPanel() {
                 {renderItems.length > 0 && (
                   <RadarPdfExport
                     items={renderItems}
-                    userProfile={quickScoreProfile}
+                    userProfile={effectiveScoreProfile}
                     searchQuery={query}
                   />
                 )}
@@ -2419,7 +2448,7 @@ export function RadarOpportunitiesPanel() {
                           isFavorite={isFavorite(item.numeroControlePncp)}
                           isRejected={isRejected(item.numeroControlePncp)}
                           isStartingAnalysis={Boolean(importingControls[item.numeroControlePncp])}
-                          userProfile={quickScoreProfile}
+                    userProfile={effectiveScoreProfile}
                           viewMode="grid"
                           searchQuery={query}
                           selection={{
@@ -2597,7 +2626,7 @@ export function RadarOpportunitiesPanel() {
               {compareItems.map((controlId) => {
                 const item = renderItems.find((i) => i.numeroControlePncp === controlId);
                 if (!item) return null;
-                const card = buildRadarOpportunityCardPresentation(item, quickScoreProfile);
+      const card = buildRadarOpportunityCardPresentation(item, effectiveScoreProfile);
                 return (
                   <div key={controlId} className="rounded-2xl border border-neutral-200 bg-white/[0.04] p-4 space-y-3">
                     <div className="flex items-start justify-between gap-2">

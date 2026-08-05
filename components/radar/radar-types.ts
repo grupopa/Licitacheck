@@ -28,7 +28,7 @@ export type RadarOpportunity = {
   historySignalScore?: number | null;
   historySignalReasons?: string[] | null;
   decisionConfidence?: number | null;
-  decisionAction?: "PRIORIZAR" | "ANALISAR" | "MONITORAR" | null;
+  decisionAction?: "PRIORIZAR" | "ANALISAR" | "MONITORAR" | "SEM_PERFIL" | null;
   decisionReasons?: string[] | null;
   decisionAudit?: {
     model: "decision-layer-v3";
