@@ -6,7 +6,7 @@
  * ECODE (range 201001–201301).
  *
  * Base URL: https://transparencia.elmartecnologia.com.br
- * Discovery: enumerate ECODEs, validate by HTTP response
+ * Discovery: enumerate ECODEs, validate by HTTP HEAD + content-length
  * List: POST /DevHelper/GridViewPartial with gridName=Licitaes{ANO}
  * Detail: GET /Licitacao/LicitacaoView?Lic_Num={}&Lic_Tipo={}&ECODE={}
  */
@@ -26,13 +26,12 @@ import { tenderConfig } from "../config";
 import { createConnectorLogger } from "../logger";
 import { buildTenderFingerprint, normalizeDateBR, normalizeCurrencyBR } from "../normalizer";
 import { classifyTenderRelevance } from "../relevanceClassifier";
-import { downloadDocument } from "../documentDownloader";
 
 const log = createConnectorLogger("elmar");
 const BASE_URL = "https://transparencia.elmartecnologia.com.br";
 const DISCOVERY_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 const ECODE_RANGE = { min: 201001, max: 201301 };
-const RATE_LIMIT_MS = 2500; // Conservative: IIS 8.5 / ASP.NET (slow server)
+const RATE_LIMIT_MS = 2500; // Conservative: IIS 8.5 / ASP.NET
 
 const MODALITY_MAP: Record<string, string> = {
   "pregao": "Pregão Presencial",
@@ -89,10 +88,10 @@ type EcodeInfo = {
 };
 
 type ElmarGridRow = {
-  numero: string;      // e.g. "00042/2026"
-  modalidade: string;  // e.g. "DISPENSA ELETRÔNICA"
-  processo: string;    // e.g. "000062026"
-  tipo: string;        // e.g. "16" (Lic_Tipo)
+  numero: string;
+  modalidade: string;
+  processo: string;
+  tipo: string;
   objeto: string;
   dataAbertura: string | null;
   horaAbertura: string | null;
@@ -104,24 +103,18 @@ type ElmarGridRow = {
   orgao: string;
 };
 
-const UF_MAP: Record<string, string> = {
-  // Known mappings from ECODE range analysis
-  // PB range 201020-201060 roughly, we'll infer from orgao name
-};
-
 function inferUfFromOrgao(orgao: string): string {
-  // Try to extract UF from the org name
-  const match = orgao.match(/\b(PB|PE|AL|BA|CE|RN|PI|MA|SE|AL|PARA[ÍI]BA|PERNAMBUCO|ALAGOAS|CEARÁ|RIO\s*GRANDE\s*DO\s*NORTE|MARANHÃO|PIAUI|SERGIPE)\b/i);
-  if (match) {
-    const uf = match[1].toUpperCase();
-    const map: Record<string, string> = {
-      "PARAÍBA": "PB", "PERNAMBUCO": "PE", "ALAGOAS": "AL",
-      "CEARÁ": "CE", "RIO GRANDE DO NORTE": "RN", "MARANHÃO": "MA",
-      "PIAUI": "PI", "Sergipe": "SE"
-    };
-    return map[uf] ?? uf.slice(0, 2);
-  }
-  return "";
+  const match = orgao.match(
+    /\b(PB|PE|AL|BA|CE|RN|PI|MA|SE|PARAÍBA|PERNAMBUCO|ALAGOAS|CEARÁ|RIO\s*GRANDE\s*DO\s*NORTE|MARANHÃO|PIAUI|SERGIPE)\b/i
+  );
+  if (!match) return "";
+  const uf = match[1].toUpperCase();
+  const map: Record<string, string> = {
+    "PARAÍBA": "PB", "PERNAMBUCO": "PE", "ALAGOAS": "AL",
+    "CEARÁ": "CE", "RIO GRANDE DO NORTE": "RN", "MARANHÃO": "MA",
+    "PIAUI": "PI", "SERGIPE": "SE"
+  };
+  return map[uf] ?? uf.slice(0, 2);
 }
 
 // ---------------------------------------------------------------------------
@@ -149,38 +142,55 @@ async function discoverClientes(): Promise<EcodeInfo[]> {
 
   log.info("Discovering Elmar ECODEs (201001-201301)...", {});
 
-  // Batch discovery: probe ECODEs in parallel batches of 20
-  // A valid ECODE returns ~300KB, invalid returns <5KB or 404
   const found: EcodeInfo[] = [];
-  const batchSize = 20;
-  const delayBetweenBatches = RATE_LIMIT_MS;
+  const batchSize = 100;
+  const discoveryTimeout = 4000;
 
   for (let start = ECODE_RANGE.min; start <= ECODE_RANGE.max; start += batchSize) {
-    const batch = Array.from({ length: Math.min(batchSize, ECODE_RANGE.max - start + 1) }, (_, i) => start + i);
+    const batch = Array.from(
+      { length: Math.min(batchSize, ECODE_RANGE.max - start + 1) },
+      (_, i) => start + i
+    );
 
     const results = await Promise.all(
       batch.map(async (ecode) => {
         try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), discoveryTimeout);
+
           const resp = await fetch(
             `${BASE_URL}/Licitacao?e=${ecode}&ctx=${ecode}`,
             {
+              method: "HEAD",
               headers: {
-                "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (compatible; LicitaCheckBot/1.0)",
+                "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36",
                 "Accept-Language": "pt-BR"
               },
-              signal: AbortSignal.timeout(10000)
+              signal: controller.signal
             }
           );
+          clearTimeout(timer);
           if (!resp.ok) return null;
-          const text = await resp.text();
-          // Valid page has the grid table (~300KB) and contains "Licitaes"
-          if (text.length > 100_000 && text.includes("Licitaes")) {
-            // Extract org name
-            const orgaoMatch = text.match(/PREFEITURA\s+MUNICIPAL\s+DE\s+([^<\"]{3,50})/i) ||
-                               text.match(/CÂMARA\s+MUNICIPAL\s+DE\s+([^<\"]{3,50})/i) ||
-                               text.match(/MUNICÍPIO\s+DE\s+([^<\"]{3,50})/i);
-            const orgao = orgaoMatch ? orgaoMatch[0].trim().slice(0, 100) : `ECODE ${ecode}`;
-            return { ecode, orgao } as EcodeInfo;
+
+          const contentLength = parseInt(resp.headers.get("content-length") ?? "0", 10);
+          if (contentLength > 100_000) {
+            const detailResp = await fetch(
+              `${BASE_URL}/Licitacao?e=${ecode}&ctx=${ecode}`,
+              {
+                headers: { "User-Agent": "Mozilla/5.0", "Accept-Language": "pt-BR" },
+                signal: AbortSignal.timeout(5000)
+              }
+            );
+            if (!detailResp.ok) return null;
+            const text = await detailResp.text();
+            const orgaoMatch =
+              text.match(/PREFEITURA\s+MUNICIPAL\s+DE\s+([^<"]{3,60})/i) ||
+              text.match(/CÂMARA\s+MUNICIPAL\s+DE\s+([^<"]{3,60})/i) ||
+              text.match(/MUNICÍPIO\s+DE\s+([^<"]{3,60})/i);
+            const orgao = orgaoMatch
+              ? orgaoMatch[1].trim().slice(0, 100)
+              : `ECODE ${ecode}`;
+            return { ecode, orgao, uf: "" } as EcodeInfo;
           }
           return null;
         } catch {
@@ -196,18 +206,16 @@ async function discoverClientes(): Promise<EcodeInfo[]> {
         log.debug("Found ECODE", { ecode: r.ecode, orgao: r.orgao });
       }
     }
-
-    if (start + batchSize <= ECODE_RANGE.max) {
-      await sleep(delayBetweenBatches);
-    }
   }
 
   log.info("ECODE discovery complete", { found: found.length });
 
-  // Persist cache
   if (found.length > 0) {
     mkdirSync(cacheDir, { recursive: true });
-    writeFileSync(cachePath, JSON.stringify({ clientes: found, fetchedAt: new Date().toISOString() }, null, 2));
+    writeFileSync(
+      cachePath,
+      JSON.stringify({ clientes: found, fetchedAt: new Date().toISOString() }, null, 2)
+    );
     log.info("ECODE cache saved", { path: cachePath, count: found.length });
   }
 
@@ -272,7 +280,6 @@ async function fetchGridPage(ecode: number, year: number, page = 1): Promise<Elm
 
   if (!resp.ok) return [];
   const html = await resp.text();
-
   if (!html.includes("dxgvDataRow")) return [];
 
   return parseGridHtml(html, ecode);
@@ -281,12 +288,6 @@ async function fetchGridPage(ecode: number, year: number, page = 1): Promise<Elm
 function parseGridHtml(html: string, ecode: number): ElmarGridRow[] {
   const $ = cheerio.load(html);
   const rows: ElmarGridRow[] = [];
-
-  // Each data row has 19 cells based on observed structure:
-  // 0: icon placeholder, 1: docs link, 2: edital link, 3: numero, 4: modalidade,
-  // 5: processo (Lic_Num), 6: objeto, 7: dataAbertura, 8: horaAbertura,
-  // 9: ECODE, 10: orgao, 11: portal ref, 12: valorEstimado, 13: valorHomologado,
-  // 14: dataEncerramento, 15: status, 16: tipoCompra, 17: detail link, 18: detail link2, 19+: extra
 
   $("tr[class*='dxgvDataRow']").each((_, tr) => {
     const cells = $(tr).find("> td");
@@ -298,18 +299,19 @@ function parseGridHtml(html: string, ecode: number): ElmarGridRow[] {
       return decodeHtmlEntities($(cell).text().trim());
     };
 
-    const getLink = (idx: number): string => {
-      const cell = cells[idx];
-      if (!cell) return "";
-      const link = $(cell).find("a[href]").first();
-      return link.attr("href") ?? "";
+    const getLinkTipo = (): string => {
+      for (let i = 0; i < cells.length; i++) {
+        const href = $(cells[i]).find("a[href]").first().attr("href") ?? "";
+        const match = href.match(/Lic_Tipo=(\d+)/);
+        if (match) return match[1];
+      }
+      return "";
     };
 
-    const numero = getText(3);           // "00042/2026"
-    const modalidade = getText(4);         // "DISPENSA ELETRÔNICA"
-    const processo = getText(5);           // "000062026"
-    const tipoMatch = getLink(3).match(/Lic_Tipo=(\d+)/) ?? getLink(5).match(/Lic_Tipo=(\d+)/);
-    const tipo = tipoMatch?.[1] ?? "";
+    const numero = getText(3);
+    const modalidade = getText(4);
+    const processo = getText(5);
+    const tipo = getLinkTipo();
     const objeto = getText(6);
     const dataAbertura = getText(7) || null;
     const horaAbertura = getText(8) || null;
@@ -321,9 +323,6 @@ function parseGridHtml(html: string, ecode: number): ElmarGridRow[] {
 
     if (!numero || !objeto) return;
 
-    const valorEstimado = normalizeCurrencyBR(valorEstimadoRaw) ?? null;
-    const valorHomologado = normalizeCurrencyBR(valorHomologadoRaw) ?? null;
-
     rows.push({
       numero,
       modalidade,
@@ -332,8 +331,8 @@ function parseGridHtml(html: string, ecode: number): ElmarGridRow[] {
       objeto,
       dataAbertura,
       horaAbertura,
-      valorEstimado,
-      valorHomologado,
+      valorEstimado: normalizeCurrencyBR(valorEstimadoRaw) ?? null,
+      valorHomologado: normalizeCurrencyBR(valorHomologadoRaw) ?? null,
       status,
       dataEncerramento,
       ecode,
@@ -368,7 +367,6 @@ export class ElmarConnector implements TenderSourceConnector {
     const seen = new Set<string>();
     const maxResults = params.maxResults;
 
-    // Filter by UF if requested
     const filteredClientes = clientes.filter((c) => {
       if (params.uf && c.uf !== params.uf.toUpperCase()) return false;
       return true;
@@ -391,7 +389,6 @@ export class ElmarConnector implements TenderSourceConnector {
           const mapped = this.mapRow(row, String(year));
           if (!mapped) continue;
           if (seen.has(mapped.fingerprint)) continue;
-
           if (!this.withinDateRange(mapped, params)) continue;
 
           seen.add(mapped.fingerprint);
@@ -401,7 +398,6 @@ export class ElmarConnector implements TenderSourceConnector {
     }
 
     log.info("Elmar search completed", { results: results.length });
-
     return results;
   }
 
@@ -413,7 +409,7 @@ export class ElmarConnector implements TenderSourceConnector {
       const rows = await fetchGridPage(cliente.ecode, year, page);
       if (rows.length === 0) break;
       allRows.push(...rows);
-      if (rows.length < 30) break; // last page
+      if (rows.length < 30) break;
       page++;
       await sleep(RATE_LIMIT_MS);
     }
@@ -427,15 +423,16 @@ export class ElmarConnector implements TenderSourceConnector {
 
     const modality = normalizeModality(row.modalidade);
     const dataAbertura = row.dataAbertura
-      ? normalizeDateBR(row.dataAbertura) ? normalizeDateBR(row.dataAbertura)! + (row.horaAbertura ? "T" + row.horaAbertura : "") : undefined
+      ? (normalizeDateBR(row.dataAbertura) ?? "") + (row.horaAbertura ? "T" + row.horaAbertura : "")
       : undefined;
-    const dataPublicacao = row.dataEncerramento ? normalizeDateBR(row.dataEncerramento) ?? undefined : undefined;
+    const dataPublicacao = row.dataEncerramento
+      ? normalizeDateBR(row.dataEncerramento) ?? undefined
+      : undefined;
 
     const uf = inferUfFromOrgao(row.orgao) || undefined;
-
     const classification = classifyTenderRelevance(objeto);
-
     const [numeroBase] = row.numero.split("/");
+
     const fingerprint = buildTenderFingerprint({
       sourceId: this.id,
       uf: uf ?? "BR",
@@ -444,7 +441,7 @@ export class ElmarConnector implements TenderSourceConnector {
       numero: `${row.processo}-${numeroBase}`,
       ano,
       objeto,
-      dataAbertura: dataAbertura ?? undefined
+      dataAbertura
     });
 
     return {
@@ -453,20 +450,16 @@ export class ElmarConnector implements TenderSourceConnector {
       uf,
       portalUrl: `${BASE_URL}/Licitacao?e=${row.ecode}&ctx=${row.ecode}`,
       processUrl: `${BASE_URL}/Licitacao/LicitacaoView?Lic_Num=${row.processo}&Lic_Tipo=${row.tipo}&ECODE=${row.ecode}&isPartial=true`,
-
       orgao: row.orgao,
       modalidade: modality || undefined,
       numero: numeroBase || undefined,
       processo: row.processo || undefined,
       ano,
-
       objeto,
       dataPublicacao,
       dataAbertura,
       valorEstimado: row.valorEstimado ?? undefined,
-
       status: row.status || undefined,
-
       detectedKeywords: classification.matchedKeywords,
       relevanceScore: classification.score,
       fingerprint
