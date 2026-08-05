@@ -478,19 +478,37 @@ export function OpportunityPipelineBoard({
 
         {/* Board View */}
         {viewMode === "board" ? (
-          <div className="grid grid-cols-6 gap-3">
-            {DECISION_STAGES.map((stage) => (
-              <BoardColumn
-                key={stage.id}
-                stage={stage}
-                items={groupedItems[stage.id]}
-                draggingId={draggingId}
-                updatingStageId={updatingStageId}
-                onDragStart={setDraggingId}
-                onDrop={(droppedId) => handleDropOnStage(stage.id, droppedId)}
-                onCardClick={openDrawer}
-              />
-            ))}
+          <div className="space-y-3">
+            {/* Primeira fileira: EM_ANALISE, VAMOS_PARTICIPAR, PROPOSTA_ENVIADA */}
+            <div className="grid grid-cols-3 gap-4">
+              {DECISION_STAGES.slice(0, 3).map((stage) => (
+                <BoardColumn
+                  key={stage.id}
+                  stage={stage}
+                  items={groupedItems[stage.id]}
+                  draggingId={draggingId}
+                  updatingStageId={updatingStageId}
+                  onDragStart={setDraggingId}
+                  onDrop={(droppedId) => handleDropOnStage(stage.id, droppedId)}
+                  onCardClick={openDrawer}
+                />
+              ))}
+            </div>
+            {/* Segunda fileira: AGUARDANDO_RESULTADO, GANHA, EM_EXECUCAO */}
+            <div className="grid grid-cols-3 gap-4">
+              {DECISION_STAGES.slice(3, 6).map((stage) => (
+                <BoardColumn
+                  key={stage.id}
+                  stage={stage}
+                  items={groupedItems[stage.id]}
+                  draggingId={draggingId}
+                  updatingStageId={updatingStageId}
+                  onDragStart={setDraggingId}
+                  onDrop={(droppedId) => handleDropOnStage(stage.id, droppedId)}
+                  onCardClick={openDrawer}
+                />
+              ))}
+            </div>
           </div>
         ) : (
           /* List View */
