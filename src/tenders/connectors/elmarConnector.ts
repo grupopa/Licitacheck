@@ -409,6 +409,7 @@ export class ElmarConnector implements TenderSourceConnector {
 
     log.info("Elmar search starting", { clientes: filteredClientes.length, years });
 
+    let processed = 0;
     for (const cliente of filteredClientes) {
       if (maxResults && results.length >= maxResults) break;
 
@@ -429,6 +430,12 @@ export class ElmarConnector implements TenderSourceConnector {
           seen.add(mapped.fingerprint);
           results.push(mapped);
         }
+      }
+
+      // Checkpoint every 10 clients
+      processed++;
+      if (processed % 10 === 0) {
+        log.info("Elmar progress", { processed, total: filteredClientes.length, found: results.length });
       }
     }
 
