@@ -203,7 +203,7 @@ function createPersistentRedisConnection(reconnectAttempts = 0): RedisConnection
   return conn;
 }
 
-let redisConnPromise: Promise<RedisConnection | null> | null = null;
+const redisConnPromise: Promise<RedisConnection | null> | null = null;
 
 function getOrCreateRedisConnection(): RedisConnection | null {
   if (!redisUrlEnabled) return null;

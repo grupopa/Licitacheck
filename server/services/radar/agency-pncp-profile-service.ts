@@ -292,7 +292,7 @@ export async function fetchAgencyPncpProfile(
   const search = await fetchSearch(cnpj);
 
   // Filtra itens que pertencem ao CNPJ do órgão.
-  let searchItems = (search?.items ?? []).filter((i) => i.orgao_cnpj === cnpj);
+  const searchItems = (search?.items ?? []).filter((i) => i.orgao_cnpj === cnpj);
   const totalPorCnpj = searchItems.length;
   const totalGeral = search?.total ?? totalPorCnpj;
 
