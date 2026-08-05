@@ -45,6 +45,7 @@ cat <<TABLE
 │ Pre-carga PNCP                    │ 0 5 */3 * * *         │ $APP_URL/api/cron/precarga-pncp                                 │
 │ Digest Semanal                    │ 0 18 * * 0          │ $APP_URL/api/radar/digest?restate=true                            │
 │ Instar Sync (Prefeituras)         │ 0 6 * * 1,4         │ $APP_URL/api/cron/instar-sync                                    │
+│ Elmar Sync (Elmar Tecnologia)      │ 0 7 * * 1,4         │ $APP_URL/api/cron/elmar-sync                                      │
 └─────────────────────────────────────┴─────────────────────┴──────────────────────────────────────────────────────────────────────────────────┘
 TABLE
 
