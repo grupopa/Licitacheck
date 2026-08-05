@@ -22,6 +22,7 @@ import { amEComprasConnector } from "./connectors/amEComprasConnector";
 import { rsCelicConnector } from "./connectors/rsCelicConnector";
 import { licitarDigitalConnector } from "./connectors/licitarDigitalConnector";
 import { instarConnector } from "./connectors/instarConnector";
+import { elmarConnector } from "./connectors/elmarConnector";
 
 const log = tenderLogger.child({ module: "registry" });
 
@@ -66,6 +67,7 @@ const ALL_CONNECTORS: TenderSourceConnector[] = [
   rsCelicConnector,
   licitarDigitalConnector,
   instarConnector,
+  elmarConnector,
 
   // Stub connectors for remaining states
   new StubConnector("ac", "Portal de Licitações do Acre", "AC", "hybrid", "https://licitacao.ac.gov.br/"),
