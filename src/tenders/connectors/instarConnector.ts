@@ -171,10 +171,12 @@ export class InstarConnector implements TenderSourceConnector {
 
           if (!this.withinDateRange(mapped, params)) continue;
 
-          // Filter out tenders with past opening dates
-          if (mapped.dataAbertura) {
-            const openingDate = new Date(mapped.dataAbertura);
-            if (openingDate < new Date()) continue;
+          // Filter out tenders with publication date in the past (more than 30 days)
+          if (mapped.dataPublicacao) {
+            const pubDate = new Date(mapped.dataPublicacao);
+            const cutoff = new Date();
+            cutoff.setDate(cutoff.getDate() - 30);
+            if (pubDate < cutoff) continue;
           }
 
           // Filter by status - only accept active/receiving statuses
