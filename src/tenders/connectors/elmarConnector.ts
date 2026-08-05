@@ -427,6 +427,16 @@ export class ElmarConnector implements TenderSourceConnector {
           if (seen.has(mapped.fingerprint)) continue;
           if (!this.withinDateRange(mapped, params)) continue;
 
+          // Filter out results with past opening dates
+          if (mapped.dataAbertura && new Date(mapped.dataAbertura) < new Date()) continue;
+
+          // Filter out results with inactive status
+          const activeStatuses = ["aberto", "publicado", "ativo", "em andamento", "recebendo", "disputa"];
+          if (
+            mapped.status &&
+            !activeStatuses.some((s) => mapped.status!.toLowerCase().includes(s))
+          ) continue;
+
           seen.add(mapped.fingerprint);
           results.push(mapped);
         }

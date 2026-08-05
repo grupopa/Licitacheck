@@ -777,6 +777,8 @@ export async function searchRadarOpportunitiesFromIndex(
       orderBy: hasSemanticResults
         ? { dataPublicacaoPncp: "desc" }
         : [
+            // Priorizar os que têm valor de referência (não-NULL) primeiro
+            { valorTotalEstimado: { sort: "desc", nulls: "last" } },
             { dataPublicacaoPncp: "desc" },
             { dataAberturaProposta: "asc" },
             { createdAt: "desc" }
