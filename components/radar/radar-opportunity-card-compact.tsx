@@ -235,7 +235,7 @@ export const OpportunityCardCompact = memo(function OpportunityCardCompact({
       <button
         type="button"
         onClick={handleOpenDetail}
-        className="mb-2.5 block w-full text-left text-sm font-semibold leading-snug text-neutral-900 line-clamp-6 transition hover:text-primary"
+        className="mb-2.5 block w-full text-left text-sm font-semibold leading-snug text-neutral-900 line-clamp-8 transition hover:text-primary"
       >
         {highlightText(card.displayTitle || card.shortObject || item.caseName, searchQuery)}
       </button>

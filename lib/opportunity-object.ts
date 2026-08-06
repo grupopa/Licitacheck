@@ -48,7 +48,7 @@ type ObjectClassification = {
   subtype?: string;
 };
 
-const maxSummaryLength = 160;
+const maxSummaryLength = 500;
 
 export function normalizeOpportunityObject(
   input: string | null | undefined,
@@ -264,9 +264,6 @@ function buildObjectSummary(value: string, classification: ObjectClassification)
 function stripGenericProcurementPreamble(value: string) {
   return value
     .replace(/^\s*(?:objeto\s*[:\-–—]\s*)/i, "")
-    .replace(/^\s*contrata[cç][aã]o\s+de\s+empresa\s+especializada\s+(?:para\s+)?(?:a\s+)?/i, "")
-    .replace(/^\s*contrata[cç][aã]o\s+(?:de\s+empresa\s+)?(?:para\s+)?(?:a\s+)?/i, "")
-    .replace(/^\s*(?:eventual\s+e\s+futura\s+|futura\s+e\s+eventual\s+|eventual\s+)?/i, "")
     .replace(/\s+/g, " ")
     .trim();
 }

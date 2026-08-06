@@ -522,98 +522,13 @@ function buildCandidateObjectDisplay(input: {
 }
 
 function buildSemanticObjectDisplay(
-  value: string,
-  categoryHint?: string | null
+  _value: string,
+  _categoryHint?: string | null
 ): Omit<OpportunityObjectDisplay, "isWeakObjectTitle" | "originalObject"> | null {
-  const normalized = normalizeObjectRuleText(value);
-  if (!normalized) return null;
-
-  if (genericObjectTerms.has(normalized)) {
-    return {
-      displayTitle: "Aquisição de materiais diversos",
-      displaySubtitle: "Objeto genérico informado no portal",
-      normalizedObjectCategory: "materiais_diversos"
-    };
-  }
-
-  const category = classifyObjectCategory(value, categoryHint);
-  if (!category) return null;
-
-  const conciseSource = isConciseObjectCandidate(value);
-  if (!conciseSource && category !== "software_licenciamento" && category !== "infraestrutura_ti") {
-    return null;
-  }
-
-  const productName = formatCommercialItemName(value);
-  const subtitle = "Item identificado no portal";
-
-  if (category === "material_consumo") {
-    return {
-      displayTitle: `Material de consumo — ${productName || "item identificado"}`,
-      displaySubtitle: subtitle,
-      normalizedObjectCategory: category
-    };
-  }
-
-  if (category === "material_higiene") {
-    return {
-      displayTitle: `Material de higiene — ${productName || "item identificado"}`,
-      displaySubtitle: subtitle,
-      normalizedObjectCategory: category
-    };
-  }
-
-  if (category === "material_expediente") {
-    return {
-      displayTitle: `Material de expediente — ${productName || "item identificado"}`,
-      displaySubtitle: subtitle,
-      normalizedObjectCategory: category
-    };
-  }
-
-  if (category === "material_escolar") {
-    return {
-      displayTitle: `Material escolar — ${productName || "item identificado"}`,
-      displaySubtitle: subtitle,
-      normalizedObjectCategory: category
-    };
-  }
-
-  if (category === "pneus_automotivo") {
-    const title = /caminhonete|suv/i.test(normalized)
-      ? "Pneu para caminhonete/SUV"
-      : "Pneus e itens automotivos";
-    return {
-      displayTitle: title,
-      displaySubtitle: subtitle,
-      normalizedObjectCategory: category
-    };
-  }
-
-  if (category === "material_eletrico") {
-    return {
-      displayTitle: `Material elétrico — ${productName || "item identificado"}`,
-      displaySubtitle: subtitle,
-      normalizedObjectCategory: category
-    };
-  }
-
-  if (category === "software_licenciamento") {
-    return {
-      displayTitle: productName ? `Software/licenciamento — ${productName}` : "Software e licenciamento",
-      displaySubtitle: subtitle,
-      normalizedObjectCategory: category
-    };
-  }
-
-  if (category === "infraestrutura_ti") {
-    return {
-      displayTitle: productName ? `Infraestrutura de TI — ${productName}` : "Infraestrutura de TI",
-      displaySubtitle: subtitle,
-      normalizedObjectCategory: category
-    };
-  }
-
+  // DESATIVADO: as substituições semânticas trocavam o objeto real do edital
+  // por rótulos genéricos ("Material de consumo — item identificado"), perdendo
+  // informações importantes (quantidades, marcas, serviços associados).
+  // Agora preservamos o texto original do objeto em todos os casos.
   return null;
 }
 
@@ -715,53 +630,10 @@ function classifyObjectCategory(
   return null;
 }
 
-function buildLicenseObjectTitle(value: string) {
-  const cleaned = stripProcurementPreamble(value);
-  const normalized = normalizeTextForMatch(cleaned);
-  if (!/\blicen[cç]as?\b|\bsoftware\b|\bplataforma\b|\bsaas\b/.test(normalized)) {
-    return null;
-  }
-
-  const period = cleaned.match(/(?:por|pelo per[ií]odo de)\s+(\d{1,2})\s+mes(?:es)?/i)?.[1];
-  const licenseSubject = cleaned.match(
-    /licen[cç]as?\s+(?:de\s+uso\s+)?(?:da\s+plataforma\s+|do\s+software\s+)?([A-Za-z0-9+_.-]{2,}(?:\s+[A-Za-z0-9+_.-]{2,}){0,2})/i
-  );
-
-  if (licenseSubject) {
-    const subject = normalizeSoftwareSubject(licenseSubject[1]);
-    const suffix = normalized.includes("saas") ? " — SaaS" : " — software";
-    return period ? `Licenças ${subject}${suffix} por ${period} meses` : `Licenças ${subject}${suffix}`;
-  }
-
-  if (isConciseObjectCandidate(cleaned)) {
-    const subject = formatCommercialItemName(cleaned);
-    return subject ? `Software/licenciamento — ${subject}` : "Software e licenciamento";
-  }
-
+function buildLicenseObjectTitle(_value: string) {
+  // DESATIVADO: essa substituição trocava o objeto real por rótulos genéricos
+  // ("Licenças X por N meses"), perdendo detalhes do texto original do edital.
   return null;
-}
-
-function normalizeSoftwareSubject(value: string) {
-  return value
-    .replace(/[,.].*$/g, "")
-    .replace(/\b(em|por|para|pelo|pela)$/i, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .split(/\s+/)
-    .map((part) => {
-      if (/^(saas|ti|erp|crm)$/i.test(part)) return part.toUpperCase();
-      if (part === part.toUpperCase() && part.length <= 5) return part;
-      return part.charAt(0).toUpperCase() + part.slice(1);
-    })
-    .join(" ");
-}
-
-function isConciseObjectCandidate(value: string) {
-  const stripped = stripProcurementPreamble(value);
-  const normalized = normalizeObjectRuleText(stripped);
-  if (!normalized) return false;
-  if (stripped.length > 80) return false;
-  return !/\b(contratacao|contratacoes|registro de preco|registro de precos|prestacao|fornecimento continuado)\b/.test(normalized);
 }
 
 function isInvalidPrimaryObjectTitle(value: string) {
@@ -830,38 +702,6 @@ function pickFirstObjectText(values: Array<string | null | undefined>) {
   return values
     .map((value) => normalizeObjectDisplayText(value))
     .find((value) => value.length > 0) ?? null;
-}
-
-function formatCommercialItemName(value: string) {
-  const normalized = stripProcurementPreamble(value)
-    .toLowerCase()
-    .replace(/\s*[-–—]\s*(smcc|srp|registro de pre[cç]os?|item\s*\d+)\s*$/i, "")
-    .replace(/\bcor\s+(azul|preta|vermelha|verde|amarela)\b/gi, "$1")
-    .replace(/\bcom\s+v[aá]rias\s+cores\b/gi, "")
-    .replace(/\bradial\b/gi, "")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  return restoreCommonPortugueseAccents(normalized)
-    .replace(/\bsuv\b/gi, "SUV")
-    .replace(/\bti\b/gi, "TI")
-    .replace(/\bsaas\b/gi, "SaaS")
-    .trim();
-}
-
-function restoreCommonPortugueseAccents(value: string) {
-  return value
-    .replace(/\balcool\b/g, "álcool")
-    .replace(/\batoxico\b/g, "atóxico")
-    .replace(/\bfusao\b/g, "fusão")
-    .replace(/\beletrico\b/g, "elétrico")
-    .replace(/\bhigienico\b/g, "higiênico")
-    .replace(/\blapis\b/g, "lápis")
-    .replace(/\blicencas\b/g, "licenças")
-    .replace(/\blicenca\b/g, "licença")
-    .replace(/\baquisicao\b/g, "aquisição")
-    .replace(/\bservicos\b/g, "serviços")
-    .replace(/\bservico\b/g, "serviço");
 }
 
 function extractPortalObjectDisplayInput(portalRawMetadata: unknown): Partial<OpportunityObjectDisplayInput> {
@@ -1030,7 +870,7 @@ function buildOpportunityObjectDisplay(item: RadarOpportunity) {
   const objectClean = item.objectClean ?? normalizeOpportunityObjectData(objectRaw).clean;
 
   const result = normalizeOpportunityObject({
-    shortObjectEnriched: item.objectSummary || buildLicenseObjectTitle(objectClean),
+    shortObjectEnriched: item.objectSummary || undefined,
     rawObject: objectClean,
     fullObject: objectRaw,
     itemDescription: portalFields.itemDescription,

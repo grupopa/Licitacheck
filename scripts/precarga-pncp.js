@@ -169,6 +169,7 @@ function mapearItem(raw) {
             tipo_documento: 'edital',
             orgao_nome: String(raw.orgaoEntidade?.razaoSocial || raw.nomeOrgao || '').trim(),
             situacao_compra_nome: String(raw.situacaoCompraNome || raw.situacaoNome || '').trim(),
+            valor_total_estimado: extrairNumero(raw.valorTotalEstimado ?? raw.valor_total_estimado),
             valor_total_homologado: extrairNumero(raw.valorTotalHomologado ?? raw.valor_total_homologado),
             data_publicacao_pncp: String(raw.dataPublicacaoPncp || '').trim(),
             origem_api: 'OFICIAL'
@@ -453,11 +454,16 @@ function mapItemParaCron(item) {
         const m = item.detalhes.meta;
         if (m.dataEncerramentoProposta) dataEncerramentoProposta = m.dataEncerramentoProposta;
         if (m.dataAberturaProposta) dataAberturaProposta = m.dataAberturaProposta;
-        if (m.valorTotalEstimado != null) valorTotalEstimado = m.valorTotalEstimado;
+        if (m.valorTotalEstimado != null && Number.isFinite(m.valorTotalEstimado)) valorTotalEstimado = m.valorTotalEstimado;
         if (m.srp != null) srp = m.srp;
     }
 
-    // fallback: searchMeta
+    // fallback 1: usar valor_total_estimado copiado da listagem PNCP
+    if (valorTotalEstimado == null && Number.isFinite(item.searchMeta?.valor_total_estimado)) {
+        valorTotalEstimado = item.searchMeta.valor_total_estimado;
+    }
+
+    // fallback 2: usar valor_total_homologado quando estimado não foi retornado
     if (valorTotalEstimado == null && item.searchMeta?.valor_total_homologado != null) {
         valorTotalEstimado = item.searchMeta.valor_total_homologado;
     }

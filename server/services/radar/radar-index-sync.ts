@@ -198,7 +198,7 @@ async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages
   // Sincronização PARALELA por UF em batches para popular muito mais rápido.
   // Cada UF executa seu loop de páginas e modalidades independente; resultados
   // são upsertados imediatamente.
-  const UF_BATCH_SIZE = 6;
+  const UF_BATCH_SIZE = 3;
 
   const syncOneUf = async (uf: string) => {
     let ufItems = 0;
@@ -215,7 +215,7 @@ async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages
             return response.data ?? [];
           } catch (error) {
             if (isRadarRateLimitError(error)) {
-              pncpRateLimitCooldownUntil = Date.now() + 30 * 60 * 1000;
+              pncpRateLimitCooldownUntil = Date.now() + 5 * 60 * 1000;
               radarLogger.warn("PNCP rate limit hit during per-UF sync.", {
                 uf, modalityId, page,
                 cooldownUntil: new Date(pncpRateLimitCooldownUntil).toISOString()
