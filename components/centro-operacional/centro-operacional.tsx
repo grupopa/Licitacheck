@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatCurrencyBRL } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
@@ -117,9 +118,11 @@ const INSIGHT_ICONS: Record<string, string> = {
   "Atrasados": "◆",
 };
 
+const TERMINAL_STAGES = new Set(["GANHA", "DESCARTADA", "PERDIDA", "FAILED", "RESULTADO_LICITACAO", "FINALIZADA", "HOMOLOGADA", "CONTRATADA"]);
+
 function resolveDecisionStage(item: PipelineItem): DecisionStageId {
-  if (item.stage === "GANHA") return "FINALIZADAS";
-  if (item.stage === "ACOMPANHAMENTO") return "PARTICIPANDO";
+  if (TERMINAL_STAGES.has(item.stage)) return "FINALIZADAS";
+  if (item.stage === "ACOMPANHAMENTO" || item.stage === "PROPOSTA_ENVIADA" || item.stage === "EM_ENTREGA") return "PARTICIPANDO";
   if (item.stage === "APROVADA" || item.opportunityAssessment?.executiveStatus === "PRIORIZAR") return "DECIDIR";
   return "EM_ANALISE";
 }
@@ -190,7 +193,7 @@ function isPublicSession(type: string | null | undefined) {
 export function CentroOperacional({ pipelineItems }: Props) {
   const calendarRef = useRef<FullCalendar>(null);
   const [agendaItems, setAgendaItems] = useState<AgendaItem[]>([]);
-  const [pipeline] = useState<PipelineItem[]>(() => mapInitialPipelineItems(pipelineItems));
+  const [pipeline, setPipeline] = useState<PipelineItem[]>(() => mapInitialPipelineItems(pipelineItems));
   const [agendaLoading, setAgendaLoading] = useState(true);
   const [selectedEvent, setSelectedEvent] = useState<AgendaItem | null>(null);
   const [analyzingId, setAnalyzingId] = useState<string | null>(null);
@@ -211,9 +214,74 @@ export function CentroOperacional({ pipelineItems }: Props) {
     setAgendaLoading(false);
   }, []);
 
+  const loadPipeline = useCallback(async () => {
+    const response = await fetch(`/api/opportunities`, {
+      credentials: "include",
+      cache: "no-store",
+    });
+    const payload = (await response.json().catch(() => null)) as { items?: OpportunityPipelineBoardItem[]; error?: string } | null;
+    if (response.ok && payload?.items) setPipeline(mapInitialPipelineItems(payload.items));
+  }, []);
+
   useEffect(() => {
     void loadAgenda();
-  }, [loadAgenda]);
+    void loadPipeline();
+    const id = setInterval(() => {
+      void loadAgenda();
+      void loadPipeline();
+    }, 30_000);
+    return () => clearInterval(id);
+  }, [loadAgenda, loadPipeline]);
+
+  const pastSessionItems = useMemo(() => {
+    const now = new Date();
+    return pipeline.filter(
+      (item) =>
+        new Date(item.sessionDate) < now &&
+        (resolveDecisionStage(item) === "DECIDIR" || resolveDecisionStage(item) === "EM_ANALISE")
+    );
+  }, [pipeline]);
+
+  const [resolvedIds, setResolvedIds] = useState<Set<string>>(new Set());
+  const [resolvingId, setResolvingId] = useState<string | null>(null);
+  const [showPostEventModal, setShowPostEventModal] = useState(false);
+
+  const unresolvedPastItems = useMemo(
+    () => pastSessionItems.filter((item) => !resolvedIds.has(item.id)),
+    [pastSessionItems, resolvedIds]
+  );
+
+  const resolveOutcome = useCallback(async (itemId: string, stage: "GANHA" | "PERDIDA" | "DESCARTADA") => {
+    setResolvingId(itemId);
+    try {
+      await fetch(`/api/opportunities/${itemId}/pipeline-stage`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ stage }),
+      });
+      setResolvedIds((prev) => new Set(prev).add(itemId));
+      void loadPipeline();
+    } finally {
+      setResolvingId(null);
+    }
+  }, [loadPipeline]);
+
+  const dismissAllPastSessions = useCallback(async () => {
+    for (const item of unresolvedPastItems) {
+      await resolveOutcome(item.id, "DESCARTADA");
+    }
+    setShowPostEventModal(false);
+  }, [unresolvedPastItems, resolveOutcome]);
+
+  // Auto-open modal when past sessions are found on load
+  const hasOpenedModal = useRef(false);
+  useEffect(() => {
+    if (unresolvedPastItems.length > 0 && !hasOpenedModal.current && !agendaLoading) {
+      hasOpenedModal.current = true;
+      setShowPostEventModal(true);
+    }
+  }, [unresolvedPastItems, agendaLoading]);
 
   const events = useMemo(() => toCalendarEvents(agendaItems), [agendaItems]);
 
@@ -235,7 +303,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
     const weekEnd = new Date(todayStart.getTime() + 7 * 86400000);
 
     const openItems = agendaItems
-      .filter((item) => item.status !== "DONE" && item.status !== "DISMISSED")
+      .filter((item) => item.status !== "DONE" && item.status !== "DISMISSED" && !resolvedIds.has(item.opportunityId))
       .sort((a, b) => new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime());
 
     return {
@@ -253,7 +321,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
       }),
       overdue: openItems.filter((item) => new Date(item.eventDate) < todayStart)
     };
-  }, [agendaItems]);
+  }, [agendaItems, resolvedIds]);
 
   const insights = useMemo(() => {
     const today = new Date();
@@ -375,6 +443,72 @@ export function CentroOperacional({ pipelineItems }: Props) {
           </Link>
         </div>
       </header>
+
+      {/* ── Post-event decision modal ── */}
+      <Dialog open={showPostEventModal} onOpenChange={setShowPostEventModal}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Licitações com sessão encerrada</DialogTitle>
+            <DialogDescription>
+              {unresolvedPastItems.length === 1
+                ? "1 licitação teve a sessão encerrada. O que aconteceu?"
+                : `${unresolvedPastItems.length} licitações tiveram a sessão encerrada. O que aconteceu com elas?`}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[50vh] space-y-2 overflow-y-auto">
+            {unresolvedPastItems.map((item) => (
+              <div key={item.id} className="rounded-lg border border-neutral-200 p-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-neutral-900">{item.caseName}</p>
+                    <p className="text-xs text-neutral-500">{item.agency}</p>
+                  </div>
+                  <div className="flex gap-1.5">
+                    <button
+                      type="button"
+                      disabled={resolvingId === item.id}
+                      onClick={() => void resolveOutcome(item.id, "GANHA")}
+                      className="inline-flex h-7 items-center gap-1 rounded-lg bg-emerald-100 px-2.5 text-xs font-medium text-emerald-700 hover:bg-emerald-200 active:scale-[0.97] disabled:opacity-50"
+                    >
+                      Ganhou
+                    </button>
+                    <button
+                      type="button"
+                      disabled={resolvingId === item.id}
+                      onClick={() => void resolveOutcome(item.id, "PERDIDA")}
+                      className="inline-flex h-7 items-center gap-1 rounded-lg bg-rose-100 px-2.5 text-xs font-medium text-rose-700 hover:bg-rose-200 active:scale-[0.97] disabled:opacity-50"
+                    >
+                      Perdeu
+                    </button>
+                    <button
+                      type="button"
+                      disabled={resolvingId === item.id}
+                      onClick={() => void resolveOutcome(item.id, "DESCARTADA")}
+                      className="inline-flex h-7 items-center gap-1 rounded-lg bg-neutral-100 px-2.5 text-xs font-medium text-neutral-600 hover:bg-neutral-200 active:scale-[0.97] disabled:opacity-50"
+                    >
+                      Descartar
+                    </button>
+                  </div>
+                </div>
+                <div className="mt-2 space-y-1 text-xs text-neutral-500">
+                  {item.procurementObject && (
+                    <p>{item.procurementObject}</p>
+                  )}
+                  <div className="flex flex-wrap gap-x-4 gap-y-1">
+                    <span>Sessão: {item.sessionDate ? new Date(item.sessionDate).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—"}</span>
+                    <span>{item.pncpControlNumber ? `PNCP: ${item.pncpControlNumber}` : item.editalNumber ? `Edital: ${item.editalNumber}` : ""}</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => void dismissAllPastSessions()}>
+              Marcar todas como descartadas
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* ── Quick insights ── */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
