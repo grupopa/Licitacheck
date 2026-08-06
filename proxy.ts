@@ -381,11 +381,21 @@ export function proxy(request: NextRequest) {
     "/api/agent/messages",
   ]);
 
+  // Endpoints called by the Sniper Comprasnet browser extension (no browser
+  // Origin header; requests carry X-API-Key and are validated by requireApiKey).
+  // They must be reachable cross-origin, so they bypass the origin gate.
+  const sniperExtensionPaths = [
+    "/api/v1/sniper/presets",
+    "/api/v1/sniper/report",
+    "/api/v1/sniper/heartbeat",
+  ];
+
   const isTrustedServerRequest =
     pathname === "/api/billing/stripe/webhook" ||
     pathname === "/api/billing/asaas/webhook" ||
     pathname === "/api/auth/validate-desktop" ||
     pathname === "/api/tools/break-captcha" ||
+    sniperExtensionPaths.includes(pathname) ||
     nativeAgentEndpoints.has(pathname) ||
     isCronProtectedApiPath(pathname);
 

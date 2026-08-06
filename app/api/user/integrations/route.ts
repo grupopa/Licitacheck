@@ -10,7 +10,7 @@
 import { NextResponse } from "next/server";
 import { requireCurrentUser } from "@/server/auth/session";
 import { prisma as prismaClient } from "@/server/infra/database/db";
-import { createApiKey, listUserApiKeys, revokeApiKey } from "@/server/services/api-keys";
+import { createApiKey, listApiKeys, revokeApiKey } from "@/server/services/api-keys";
 
 // Cast para any até que o model seja adicionado ao Prisma schema
 const prisma = prismaClient as any;
@@ -27,7 +27,7 @@ export async function GET() {
       where: { userId: user.id, isActive: true },
     });
 
-    const apiKeys = await listUserApiKeys(user.id);
+    const apiKeys = await listApiKeys(user.id);
 
     const whatsappEnabled = user.whatsappOptIn && user.whatsappNumber;
 
@@ -41,8 +41,7 @@ export async function GET() {
       apiKeys: apiKeys.map((k) => ({
         id: k.id,
         name: k.name,
-        permissions: k.permissions,
-        rateLimit: k.rateLimit,
+        scopes: k.scopes,
         createdAt: k.createdAt,
         isActive: k.isActive,
       })),
