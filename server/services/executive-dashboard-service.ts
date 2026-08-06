@@ -156,7 +156,7 @@ async function computeExecutiveDashboardSnapshot(
           indexedAt: "desc"
         }
       ],
-      take: 6,
+      take: 16,
       select: {
         numeroControlePncp: true,
         objetoCompra: true,
@@ -206,7 +206,7 @@ async function computeExecutiveDashboardSnapshot(
     agendaItems: agendaResult.items,
     qualificationDocuments: qualification?.documents ?? []
   });
-  const recommendedOpportunities = recommendedRadarRows.map((item) => ({
+  const recommendedOpportunities = shuffle(recommendedRadarRows).slice(0, 6).map((item) => ({
     id: item.numeroControlePncp,
     title: truncate(item.objetoCompra ?? item.queryTextNormalized ?? "Objeto não informado", 118),
     agency: item.agency ?? "Órgão não informado",
@@ -597,4 +597,13 @@ function isWithinWindow(date: Date, start: Date, end: Date) {
 function truncate(value: string, maxLength: number) {
   const normalized = value.replace(/\s+/g, " ").trim();
   return normalized.length <= maxLength ? normalized : `${normalized.slice(0, maxLength - 1)}...`;
+}
+
+function shuffle<T>(array: T[]): T[] {
+  const copy = [...array];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
 }
