@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { spawn } from "node:child_process";
 import { readFileSync, existsSync } from "node:fs";
+import path from "node:path";
 
 import { handleApiRouteError } from "@/server/http/api-response";
 import { logger } from "@/server/infra/logging/logger";
@@ -14,9 +15,10 @@ const routeLogger = logger.child({ scope: "api", route: "POST /api/cron/precarga
 const CACHE_PATH = process.env.PRECARGA_CACHE_PATH || "/tmp/pncp-cache.json";
 
 function getScriptPath(): string {
-  // Configurar PRECARGA_SCRIPT_PATH no ambiente (systemd/.env)
-  // VPS: scripts/precarga-pncp.js (relativo a cwd=/opt/licitacheck)
-  return process.env.PRECARGA_SCRIPT_PATH!;
+  // Fallback: relativo ao cwd (VPS roda com cwd=/opt/licitacheck)
+  return process.env.PRECARGA_SCRIPT_PATH
+    ? path.resolve(process.env.PRECARGA_SCRIPT_PATH)
+    : path.join(process.cwd(), "scripts", "precarga-pncp.js");
 }
 
 export async function POST(request: NextRequest) {
