@@ -256,19 +256,46 @@ export function mapPersistedAttachmentToPncpFileReference(
   };
 }
 
+const pncpItemsCache = new Map<string, { expiresAt: number; items: PncpPurchaseItem[] }>();
+const pncpItemsCacheTtlMs = 5 * 60 * 1000; // 5 minutes
+const pncpItemsCacheMaxEntries = 200;
+
+function prunePncpItemsCache() {
+  if (pncpItemsCache.size <= pncpItemsCacheMaxEntries) return;
+  const now = Date.now();
+  for (const [key, entry] of pncpItemsCache) {
+    if (entry.expiresAt <= now) pncpItemsCache.delete(key);
+  }
+  if (pncpItemsCache.size > pncpItemsCacheMaxEntries) {
+    const keys = Array.from(pncpItemsCache.keys());
+    for (let i = 0; i < keys.length - pncpItemsCacheMaxEntries; i++) {
+      pncpItemsCache.delete(keys[i]);
+    }
+  }
+}
+
 export async function fetchPncpPurchaseItems(parsedControl: {
   cnpj: string;
   sequencial: string | number;
   ano: string | number;
 }) {
+  const cacheKey = `${parsedControl.cnpj}:${parsedControl.ano}:${parsedControl.sequencial}`;
+  const cached = pncpItemsCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.items;
+  }
+
   try {
-    return await fetchJson<PncpPurchaseItem[]>(
+    const items = await fetchJson<PncpPurchaseItem[]>(
       `https://pncp.gov.br/api/pncp/v1/orgaos/${parsedControl.cnpj}/compras/${parsedControl.ano}/${parsedControl.sequencial}/itens`,
       {
         provider: "pncp-radar-items",
         timeoutMs: 10_000
       }
     );
+    pncpItemsCache.set(cacheKey, { expiresAt: Date.now() + pncpItemsCacheTtlMs, items });
+    prunePncpItemsCache();
+    return items;
   } catch (error) {
     radarLogger.warn("PNCP items endpoint failed for radar detail page.", {
       parsedControl,
@@ -422,6 +449,26 @@ export async function getRadarOpportunityByControl(
       sequencial: String(indexed.sequencialCompra ?? "")
     };
     detail = mapIndexedOpportunityToPurchaseDetail(indexed, effectiveParsedControl);
+
+    // Backfill de valor estimado (sigiloso na listagem mas presente no detalhe).
+    // Quando o índice está null e o PNCP devolveu um valor real no detalhe,
+    // usamos o valor do detalhe e o persistimos de volta ao índice para próximas
+    // listagens não precisarem refazer essa busca.
+    if (detailFromApi && detail) {
+      const apiValue = typeof detailFromApi.valorTotalEstimado === "number"
+        && Number.isFinite(detailFromApi.valorTotalEstimado)
+          ? detailFromApi.valorTotalEstimado
+          : null;
+
+      if (apiValue != null && detail.valorTotalEstimado == null) {
+        detail.valorTotalEstimado = apiValue;
+      }
+
+      // Backfill de encerramento caso o índice esteja null
+      if (detailFromApi.dataEncerramentoProposta && detail.dataEncerramentoProposta == null) {
+        detail.dataEncerramentoProposta = detailFromApi.dataEncerramentoProposta;
+      }
+    }
   }
 
   // Only hit the PNCP API if the index has nothing.
@@ -645,6 +692,28 @@ export async function getRadarOpportunityByControl(
     writeRadarDetailCache(control, result);
   }).catch(() => undefined);
 
+  // Backfill do índice com o valor estimado descoberto no detalhe PNCP,
+  // para que futuras listagens não fiquem penduradas em "Valor sigiloso".
+  const backfillUpdate: {
+    valorTotalEstimado?: number;
+    dataEncerramentoProposta?: Date;
+  } = {};
+  if (
+    detail?.valorTotalEstimado != null
+    && indexed?.valorTotalEstimado == null
+    && typeof detail.valorTotalEstimado === "number"
+    && Number.isFinite(detail.valorTotalEstimado)
+  ) {
+    backfillUpdate.valorTotalEstimado = detail.valorTotalEstimado;
+  }
+  if (
+    detail?.dataEncerramentoProposta
+    && indexed?.dataEncerramentoProposta == null
+    && !Number.isNaN(new Date(detail.dataEncerramentoProposta).getTime())
+  ) {
+    backfillUpdate.dataEncerramentoProposta = new Date(detail.dataEncerramentoProposta);
+  }
+
   void prisma.radarOpportunityIndex
     .update({
       where: {
@@ -662,7 +731,8 @@ export async function getRadarOpportunityByControl(
         duplicateCandidate: false,
         duplicateReason: null,
         duplicateScore: null,
-        lastProcessedAt: new Date()
+        lastProcessedAt: new Date(),
+        ...(Object.keys(backfillUpdate).length > 0 ? backfillUpdate : {})
       }
     })
     .catch(() => undefined);
@@ -908,7 +978,7 @@ export function mapPurchaseDetailToRadarOpportunity(
   const summaryLimit =
     Number.isFinite(Number(options?.objectSummaryLimit)) && Number(options?.objectSummaryLimit) > 0
       ? Math.trunc(Number(options?.objectSummaryLimit))
-      : 420;
+      : 500;
   const normalizedObject = normalizeOpportunityObject(detail.objetoCompra ?? "", {
     modality: detail.modalidadeNome,
     publicBiddingLabel: detail.numeroCompra ?? null
@@ -1111,7 +1181,11 @@ async function inferRadarCatalogCodeForItem(item: RadarOpportunityDetailItem) {
     selectionPromise = (async () => {
       const suggestions = await searchCatalogSuggestions(query, 6);
       return normalizeCatalogInferenceSelection(suggestions, determinePreferredCatalogType(item));
-    })();
+    })().catch((error) => {
+      // Remove from cache on rejection so future calls can retry
+      radarCatalogInferenceCache.delete(cacheKey);
+      throw error;
+    });
     radarCatalogInferenceCache.set(cacheKey, selectionPromise);
   }
 

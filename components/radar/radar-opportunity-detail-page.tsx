@@ -656,7 +656,7 @@ export function RadarOpportunityDetailPage({
     const startedAt = Date.now();
     const interval = setInterval(() => {
       setPollingElapsedSeconds(Math.floor((Date.now() - startedAt) / 1000));
-    }, 1000);
+    }, 5000);
     return () => clearInterval(interval);
   }, [analysisState.status, analysisPollingGeneration]);
 
@@ -946,7 +946,7 @@ export function RadarOpportunityDetailPage({
           
           <CardTitle className={cn(
             "leading-snug tracking-tight text-neutral-900 break-words w-full",
-            embedded ? "text-base" : "text-sm sm:text-xl max-h-[4.5rem] line-clamp-2"
+            embedded ? "text-base" : "text-sm sm:text-xl max-h-[7rem] line-clamp-4"
           )}>
             {item ? (getOpportunityObjectDisplay(item).clean || getOpportunityObjectDisplay(item).summary || item.caseName) : "Detalhe da licitação"}
           </CardTitle>
@@ -2782,11 +2782,11 @@ function normalizeComparableText(value: string | null | undefined) {
 function summarizeObjectText(value: string) {
   const clean = stripHtmlToText(value).replace(/\s+/g, " ").trim();
 
-  if (clean.length <= 360) {
+  if (clean.length <= 1000) {
     return clean;
   }
 
-  return `${clean.slice(0, 357).trim()}...`;
+  return `${clean.slice(0, 997).trim()}...`;
 }
 
 function detectObjectCategory(normalizedText: string) {
