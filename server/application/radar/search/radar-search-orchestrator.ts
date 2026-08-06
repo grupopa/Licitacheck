@@ -992,7 +992,7 @@ export function resolveModalityIdsFromText(text: string | null | undefined): num
 }
 
 function resolveRadarOnlyOpenFlag(input: RadarSearchInput) {
-  return input.somenteAbertas !== false;
+  return input.somenteAbertas === true;
 }
 
 function resolveRadarRequestModalityScopes(
