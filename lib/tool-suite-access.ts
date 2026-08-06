@@ -48,10 +48,9 @@ export const TOOL_SUITE_FEATURE_CATALOG = [
   },
   {
     key: "BID_AUTOMATION",
-    label: "Automacao de disputa (em breve)",
-    shortLabel: "Em breve",
-    requiredPlanKey: "ENTERPRISE",
-    comingSoon: true
+    label: "Automacao de disputa (Sniper Comprasnet)",
+    shortLabel: "Disputa",
+    requiredPlanKey: "ENTERPRISE"
   }
 ] as const satisfies readonly ToolSuiteFeatureDefinition[];
 

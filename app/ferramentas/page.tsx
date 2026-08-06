@@ -122,13 +122,12 @@ const toolCards: ToolCard[] = [
     icon: Bot,
     title: "Automação de Disputa",
     description:
-      "Módulo em estabilização. Recurso será liberado em breve.",
-    href: "/ferramentas",
+      "Gerencie licenças da extensão Sniper Comprasnet: gere, copie e revogue chaves de API que liberam o robô de lances.",
+    href: "/ferramentas/lances",
     category: "execution",
     gradient: "from-slate-50 to-gray-50",
     iconBg: "bg-slate-100",
-    iconColor: "text-slate-400",
-    comingSoon: true
+    iconColor: "text-slate-600"
   }
 ];
 

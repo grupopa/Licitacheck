@@ -8,7 +8,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/server/infra/database/db";
 import { logger } from "@/server/infra/logging/logger";
-import { createApiKey, validateApiKey } from "@/server/services/api-keys";
+import { validateApiKey } from "@/server/services/api-keys";
 import { buildSectorQuery, getAllSectors } from "@/server/services/radar/sector-templates";
 
 const apiLogger = logger.child({ scope: "public-api" });
@@ -21,7 +21,8 @@ export async function GET(request: NextRequest) {
   try {
     // Valida API Key
     const apiKey = request.headers.get("X-API-Key") || request.nextUrl.searchParams.get("api_key");
-    if (!apiKey || !validateApiKey(apiKey)) {
+    const { valid } = await validateApiKey(apiKey);
+    if (!apiKey || !valid) {
       return NextResponse.json(
         { error: "API key inválida ou não fornecida" },
         { status: 401 }

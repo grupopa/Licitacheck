@@ -23,6 +23,7 @@ const publicRoutes = [
   "/ferramentas/certidoes-tcu",
   "/ferramentas/propostas",
   "/ferramentas/recebimento",
+  "/ferramentas/lances",
   "/monitoring",
   "/analyses",
   "/opportunities",
