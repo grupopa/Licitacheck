@@ -425,8 +425,32 @@ export function proxy(request: NextRequest) {
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", buildContentSecurityPolicy(isProduction, nonce));
 
+  // CORS para as rotas do Sniper (content script na origem do Comprasnet)
+  if (pathname.startsWith("/api/v1/sniper/")) {
+    if (request.method === "OPTIONS") {
+      return applySecurityHeaders(
+        new NextResponse(null, {
+          status: 204,
+          headers: {
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+            "Access-Control-Allow-Headers": "content-type, x-api-key, authorization",
+            "Access-Control-Max-Age": "86400",
+          },
+        }),
+        nonce
+      );
+    }
+  }
+
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set(REQUEST_ID_HEADER, requestId);
+  if (pathname.startsWith("/api/v1/sniper/")) {
+    response.headers.set("Access-Control-Allow-Origin", "*");
+    response.headers.set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
+    response.headers.set("Access-Control-Allow-Headers", "content-type, x-api-key, authorization");
+    response.headers.set("Access-Control-Max-Age", "86400");
+  }
   return applySecurityHeaders(response, nonce);
 }
 
