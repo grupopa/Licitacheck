@@ -12,7 +12,7 @@ VPS_DIR="/opt/licitacheck"
 LOCAL_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 HEALTH_URL="${HEALTH_URL:-https://app.licitacheck.com.br/api/health}"
 HEALTH_TIMEOUT=30
-MAX_HEALTH_RETRIES=3
+MAX_HEALTH_RETRIES=8
 DEPLOY_ID=$(date +%Y%m%d_%H%M%S)
 
 log() {
@@ -77,7 +77,7 @@ log "Prisma migrations done."
 # STEP 4: Build
 # =============================================================================
 log "[4/7] Building..."
-ssh "$VPS_HOST" "cd $VPS_DIR && npm run build 2>&1 | tail -10" || {
+ssh "$VPS_HOST" "cd $VPS_DIR && rm -rf .next && npm run build 2>&1 | tail -10" || {
   log "ERRO: Build falhou."
   exit 1
 }
