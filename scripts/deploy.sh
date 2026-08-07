@@ -77,7 +77,7 @@ log "Prisma migrations done."
 # STEP 4: Build
 # =============================================================================
 log "[4/7] Building..."
-ssh "$VPS_HOST" "cd $VPS_DIR && rm -rf .next && npm run build 2>&1 | tail -10" || {
+ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=10 "$VPS_HOST" "cd $VPS_DIR && rm -rf .next && npm run build 2>&1 | tail -10" || {
   log "ERRO: Build falhou."
   exit 1
 }
