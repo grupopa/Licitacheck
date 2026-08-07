@@ -726,15 +726,13 @@ export async function searchRadarOpportunitiesFromIndex(
     uf: { not: null }
   });
 
-  // onlyOpen filter: exclude licitações with encerramento definitively past
-  if (onlyOpen) {
-    whereClauses.push({
-      OR: [
-        { dataEncerramentoProposta: { gte: now } },
-        { dataEncerramentoProposta: null }
-      ]
-    });
-  }
+  // Always exclude expired: encerramento in the past means closed
+  whereClauses.push({
+    OR: [
+      { dataEncerramentoProposta: { gte: now } },
+      { dataEncerramentoProposta: null }
+    ]
+  });
 
   // Closing soon filter: dataEncerramentoProposta <= now + 48h AND > now
   if (input.closingSoon) {
