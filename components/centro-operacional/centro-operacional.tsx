@@ -241,7 +241,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
     const nowSP = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
     return pipeline.filter(
       (item) =>
-        new Date(item.sessionDate) < nowSP &&
+        new Date(item.effectiveEventDate ?? item.sessionDate) < nowSP &&
         (resolveDecisionStage(item) === "DECIDIR" || resolveDecisionStage(item) === "EM_ANALISE" || resolveDecisionStage(item) === "PARTICIPANDO")
     );
   }, [pipeline]);
@@ -317,7 +317,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
     ) as Record<DecisionStageId, PipelineItem[]>;
     for (const item of pipeline) {
       if (TERMINAL_STAGES.has(item.stage)) {
-        const effectiveDate = agendaDateByOppId.get(item.pncpControlNumber ?? "") ?? item.sessionDate;
+        const effectiveDate = item.effectiveEventDate ?? agendaDateByOppId.get(item.pncpControlNumber ?? "") ?? item.sessionDate;
         if (effectiveDate && new Date(effectiveDate) >= todayStart) continue;
       }
       columns[resolveDecisionStage(item)].push(item);

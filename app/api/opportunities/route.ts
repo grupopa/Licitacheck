@@ -8,6 +8,7 @@ import {
   formatPublicBiddingDisplay,
   resolvePublicBiddingIdentityFromAnalysis,
 } from "@/server/domain/bidding/resolve-bidding-identity";
+import { resolveEffectiveEventDate } from "@/lib/opportunity-date-display";
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
 import { createOpportunityAnalysis, listOpportunityAnalyses } from "@/server/services/analysis-service";
@@ -34,6 +35,7 @@ export async function GET(request: Request) {
         agency: analysis.agency,
         procurementObject: analysis.opportunityAssessment?.procurementObject ?? null,
         sessionDate: analysis.sessionDate.toISOString(),
+        effectiveEventDate: resolveEffectiveEventDate(analysis).toISOString(),
         displaySessionDate: resolveOpportunityDisplaySessionDate(analysis),
         status: analysis.status,
         overallRisk: analysis.overallRisk,

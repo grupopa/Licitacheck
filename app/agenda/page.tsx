@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
 import { CentroOperacionalLazy } from "@/components/agenda/centro-operacional-lazy";
 import { sanitizeOpportunityDisplayName } from "@/lib/opportunity-display";
-import { resolveOpportunityDisplaySessionDate } from "@/lib/opportunity-date-display";
+import { resolveOpportunityDisplaySessionDate, resolveEffectiveEventDate } from "@/lib/opportunity-date-display";
 import {
   formatPublicBiddingDisplay,
   resolvePublicBiddingIdentityFromAnalysis,
@@ -36,6 +36,7 @@ export default async function AgendaPage() {
       agency: analysis.agency,
       procurementObject: analysis.opportunityAssessment?.procurementObject ?? null,
       sessionDate: analysis.sessionDate.toISOString(),
+      effectiveEventDate: resolveEffectiveEventDate(analysis).toISOString(),
       displaySessionDate: resolveOpportunityDisplaySessionDate(analysis),
       status: analysis.status,
       overallRisk: analysis.overallRisk,
