@@ -442,6 +442,7 @@ export function OpportunityPipelineBoard({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Buscar licitações..."
+                aria-label="Buscar licitações"
                 className="h-9 w-[240px] rounded-xl border border-neutral-200 bg-white pl-9 pr-3 text-sm outline-none placeholder:text-neutral-400 transition-all focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
               />
               {query && (

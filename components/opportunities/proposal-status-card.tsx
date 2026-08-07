@@ -89,6 +89,7 @@ export function ProposalStatusCard({
 }: ProposalStatusCardProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [sendError, setSendError] = useState(false);
 
   if (!proposal) {
     return (
@@ -105,7 +106,7 @@ export function ProposalStatusCard({
           <div>
             <p className="text-sm font-semibold text-neutral-900">Proposta</p>
             <p className="text-xs text-neutral-500">
-              Nenhum rascunhoCriado. A proposta será gerada ao decidir PARTICIPAR.
+              Nenhum rascunho criado. A proposta será gerada ao decidir PARTICIPAR.
             </p>
           </div>
         </div>
@@ -120,6 +121,7 @@ export function ProposalStatusCard({
 
   const handleSendProposal = async () => {
     setLoading(true);
+    setSendError(false);
     try {
       const res = await fetch(
         `/api/opportunities/${opportunityId}/pipeline-stage`,
@@ -131,7 +133,11 @@ export function ProposalStatusCard({
       );
       if (res.ok) {
         router.refresh();
+      } else {
+        setSendError(true);
       }
+    } catch {
+      setSendError(true);
     } finally {
       setLoading(false);
     }
@@ -242,6 +248,10 @@ export function ProposalStatusCard({
             Marcar como enviada
           </Button>
         </div>
+      )}
+
+      {sendError && (
+        <p className="mt-2 text-right text-xs text-rose-600">Falha ao enviar. Tente novamente.</p>
       )}
     </div>
   );

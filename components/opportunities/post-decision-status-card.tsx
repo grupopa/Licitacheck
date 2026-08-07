@@ -50,7 +50,7 @@ const STAGE_CONFIG: Record<
   EM_TRIAGEM: { label: "Triagem", description: "", nextStep: "", icon: Target, color: "text-amber-600", bgColor: "bg-amber-50", borderColor: "border-amber-500/20", progressPercent: 5 },
   EM_ANALISE: { label: "Análise", description: "", nextStep: "", icon: Target, color: "text-purple-400", bgColor: "bg-purple-500/10", borderColor: "border-purple-500/20", progressPercent: 10 },
   APROVADA: { label: "Aprovada", description: "", nextStep: "", icon: Target, color: "text-emerald-600", bgColor: "bg-emerald-50", borderColor: "border-emerald-500/20", progressPercent: 20 },
-  DESCARTADA: { label: "Descartada", description: "", nextStep: "", icon: XCircle, color: "text-neutral-500", bgColor: "bg-neutral-100-foreground/10", borderColor: "border-slate-500/20", progressPercent: 0 },
+  DESCARTADA: { label: "Descartada", description: "", nextStep: "", icon: XCircle, color: "text-neutral-500", bgColor: "bg-neutral-100", borderColor: "border-slate-500/20", progressPercent: 0 },
   ACOMPANHAMENTO: { label: "Acompanhamento", description: "", nextStep: "", icon: Target, color: "text-cyan-400", bgColor: "bg-cyan-500/10", borderColor: "border-cyan-500/20", progressPercent: 15 },
   GANHA: { label: "Ganha", description: "Venceu a licitação", nextStep: "Registrar contrato", icon: CheckCircle2, color: "text-emerald-600", bgColor: "bg-emerald-50", borderColor: "border-emerald-500/20", progressPercent: 50 },
   FAILED: { label: "Falhou", description: "", nextStep: "", icon: XCircle, color: "text-red-600", bgColor: "bg-red-50", borderColor: "border-red-500/20", progressPercent: 0 },
@@ -110,7 +110,7 @@ const STAGE_CONFIG: Record<
     nextStep: "Nenhuma ação pendente",
     icon: CheckCircle2,
     color: "text-neutral-500",
-    bgColor: "bg-neutral-100-foreground/10",
+    bgColor: "bg-neutral-100",
     borderColor: "border-slate-500/20",
     progressPercent: 100,
   },
@@ -141,6 +141,7 @@ export function PostDecisionStatusCard({
 }: PostDecisionStatusCardProps) {
   const router = useRouter();
   const [advancing, setAdvancing] = useState(false);
+  const [advanceError, setAdvanceError] = useState(false);
   const config = STAGE_CONFIG[stage];
 
   if (!STAGE_ORDER.includes(stage) && stage !== "GANHA" && stage !== "PERDIDA" && stage !== "FINALIZADA") {
@@ -153,6 +154,7 @@ export function PostDecisionStatusCard({
   const handleAdvance = async () => {
     if (!nextStage) return;
     setAdvancing(true);
+    setAdvanceError(false);
     try {
       const res = await fetch(`/api/opportunities/${opportunityId}/pipeline-stage`, {
         method: "PATCH",
@@ -161,7 +163,11 @@ export function PostDecisionStatusCard({
       });
       if (res.ok) {
         router.refresh();
+      } else {
+        setAdvanceError(true);
       }
+    } catch {
+      setAdvanceError(true);
     } finally {
       setAdvancing(false);
     }
@@ -199,6 +205,10 @@ export function PostDecisionStatusCard({
           />
         </div>
       </div>
+
+      {advanceError && (
+        <p className="mt-2 text-xs text-rose-600">Falha ao avançar etapa. Tente novamente.</p>
+      )}
 
       {/* Next step */}
       <div className="mt-3 flex items-center justify-between gap-2">
