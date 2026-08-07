@@ -61,10 +61,19 @@ const radarItemResultsCache = new Map<
   string,
   { expiresAt: number; results: PncpPurchaseItemResult[] }
 >();
+const RADAR_CATALOG_INFERENCE_CACHE_MAX_ENTRIES = 1000;
 const radarCatalogInferenceCache = new Map<
   string,
   Promise<{ type: "CATMAT" | "CATSER"; code: number; score: number } | null>
 >();
+
+function pruneRadarCatalogInferenceCache() {
+  while (radarCatalogInferenceCache.size > RADAR_CATALOG_INFERENCE_CACHE_MAX_ENTRIES) {
+    const oldestKey = radarCatalogInferenceCache.keys().next().value as string | undefined;
+    if (!oldestKey) break;
+    radarCatalogInferenceCache.delete(oldestKey);
+  }
+}
 const radarCatalogInferenceLimit = 12;
 const radarCatalogInferenceMinScore = 72;
 
@@ -207,12 +216,19 @@ export function normalizeTextOrNull(value: unknown) {
 
 export function withTimeout<T>(promise: Promise<T>, timeoutMs: number, fallback: T): Promise<T> {
   return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(fallback), timeoutMs);
+    const timer = setTimeout(() => {
+      resolve(fallback);
+    }, timeoutMs);
 
     promise
-      .then((value) => resolve(value))
-      .catch(() => resolve(fallback))
-      .finally(() => clearTimeout(timer));
+      .then((value) => {
+        clearTimeout(timer);
+        resolve(value);
+      })
+      .catch(() => {
+        clearTimeout(timer);
+        resolve(fallback);
+      });
   });
 }
 
@@ -452,49 +468,17 @@ export async function getRadarOpportunityByControl(
 
   // Fallback: try to construct a minimal detail from the index data that may
   // have been persisted by the AI Lab search route in the background.
-  if (!detail) {
-    try {
-      const fallbackIndexed = await prisma.radarOpportunityIndex.findUnique({
-        where: { numeroControlePncp: control },
-        select: {
-          numeroControlePncp: true,
-          anoCompra: true,
-          sequencialCompra: true,
-          procurementNumber: true,
-          processo: true,
-          objetoCompra: true,
-          modalidadeNome: true,
-          valorTotalEstimado: true,
-          dataPublicacaoPncp: true,
-          dataAberturaProposta: true,
-          dataEncerramentoProposta: true,
-          situacaoCompraNome: true,
-          linkSistemaOrigem: true,
-          linkProcessoEletronico: true,
-          cnpj: true,
-          agency: true,
-          uf: true,
-          city: true
-        }
-      });
-      if (fallbackIndexed) {
-        const effectiveParsedControl = parsedControl ?? {
-          cnpj: fallbackIndexed.cnpj ?? control,
-          ano: String(fallbackIndexed.anoCompra ?? ""),
-          sequencial: String(fallbackIndexed.sequencialCompra ?? "")
-        };
-        detail = mapIndexedOpportunityToPurchaseDetail(fallbackIndexed, effectiveParsedControl);
-        warnings.push("Detalhes construidos a partir do indice local. Fontes externas indisponiveis no momento.");
-        radarLogger.info("Detail recovered from index fallback.", {
-          numeroControlePncp: control
-        });
-      }
-    } catch (fallbackIndexError) {
-      radarLogger.warn("Index fallback also failed.", {
-        numeroControlePncp: control,
-        fallbackIndexError
-      });
-    }
+  if (!detail && indexed) {
+    const effectiveParsedControl = parsedControl ?? {
+      cnpj: indexed.cnpj ?? control,
+      ano: String(indexed.anoCompra ?? ""),
+      sequencial: String(indexed.sequencialCompra ?? "")
+    };
+    detail = mapIndexedOpportunityToPurchaseDetail(indexed, effectiveParsedControl);
+    warnings.push("Detalhes construidos a partir do indice local. Fontes externas indisponiveis no momento.");
+    radarLogger.info("Detail recovered from index fallback.", {
+      numeroControlePncp: control
+    });
   }
 
   if (!detail) {
@@ -635,12 +619,11 @@ export async function getRadarOpportunityByControl(
     result.portalItemSummary = buildRadarDetailSummary(result.portalItems);
   }
 
-  void inferRadarCatalogCodes(result.items).then((enrichedItems) => {
+  void Promise.all([
+    inferRadarCatalogCodes(result.items),
+    inferRadarCatalogCodes(result.portalItems)
+  ]).then(([enrichedItems, enrichedPortalItems]) => {
     result.items = enrichedItems;
-    writeRadarDetailCache(control, result);
-  }).catch(() => undefined);
-
-  void inferRadarCatalogCodes(result.portalItems).then((enrichedPortalItems) => {
     result.portalItems = enrichedPortalItems;
     writeRadarDetailCache(control, result);
   }).catch(() => undefined);
@@ -1112,7 +1095,9 @@ async function inferRadarCatalogCodeForItem(item: RadarOpportunityDetailItem) {
       const suggestions = await searchCatalogSuggestions(query, 6);
       return normalizeCatalogInferenceSelection(suggestions, determinePreferredCatalogType(item));
     })();
+    radarCatalogInferenceCache.delete(cacheKey);
     radarCatalogInferenceCache.set(cacheKey, selectionPromise);
+    pruneRadarCatalogInferenceCache();
   }
 
   const selection = await selectionPromise;

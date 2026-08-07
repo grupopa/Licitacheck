@@ -116,49 +116,35 @@ async function persistPreliminaryPncpAnalysis(input: {
 }) {
   const preliminary = buildPreliminaryOpportunityDecision(input);
 
+  const upsertData = {
+    procurementObject: preliminary.procurementObject,
+    procurementContext: preliminary.procurementContext,
+    competitionLevel: preliminary.competitionLevel,
+    competitionSummary: preliminary.competitionSummary,
+    executiveStatus: preliminary.executiveStatus,
+    commercialScore: preliminary.commercialScore,
+    commercialRecommendation: preliminary.commercialRecommendation,
+    pricingPositioningSummary: preliminary.pricingPositioningSummary,
+    marketSourceSummary: preliminary.marketSourceSummary,
+    estimatedTotalValueCents: preliminary.estimatedTotalValueCents,
+    itemsSnapshot: preliminary.itemsSnapshot as unknown as Prisma.InputJsonValue,
+    pricingInsights: preliminary.pricingInsights as unknown as Prisma.InputJsonValue,
+    clarificationPoints: preliminary.clarificationPoints as unknown as Prisma.InputJsonValue,
+    impugnationPoints: preliminary.impugnationPoints as unknown as Prisma.InputJsonValue,
+    strategyActions: preliminary.strategyActions as unknown as Prisma.InputJsonValue,
+    requiredDocumentHighlights: preliminary.requiredDocumentHighlights as unknown as Prisma.InputJsonValue,
+    technicalQualificationNote: preliminary.technicalQualificationNote
+  };
+
   await prisma.opportunityAssessment.upsert({
     where: {
       analysisId: input.analysisId
     },
     create: {
       analysisId: input.analysisId,
-      procurementObject: preliminary.procurementObject,
-      procurementContext: preliminary.procurementContext,
-      competitionLevel: preliminary.competitionLevel,
-      competitionSummary: preliminary.competitionSummary,
-      executiveStatus: preliminary.executiveStatus,
-      commercialScore: preliminary.commercialScore,
-      commercialRecommendation: preliminary.commercialRecommendation,
-      pricingPositioningSummary: preliminary.pricingPositioningSummary,
-      marketSourceSummary: preliminary.marketSourceSummary,
-      estimatedTotalValueCents: preliminary.estimatedTotalValueCents,
-      itemsSnapshot: preliminary.itemsSnapshot as unknown as Prisma.InputJsonValue,
-      pricingInsights: preliminary.pricingInsights as unknown as Prisma.InputJsonValue,
-      clarificationPoints: preliminary.clarificationPoints as unknown as Prisma.InputJsonValue,
-      impugnationPoints: preliminary.impugnationPoints as unknown as Prisma.InputJsonValue,
-      strategyActions: preliminary.strategyActions as unknown as Prisma.InputJsonValue,
-      requiredDocumentHighlights: preliminary.requiredDocumentHighlights as unknown as Prisma.InputJsonValue,
-      technicalQualificationNote: preliminary.technicalQualificationNote
+      ...upsertData
     },
-    update: {
-      procurementObject: preliminary.procurementObject,
-      procurementContext: preliminary.procurementContext,
-      competitionLevel: preliminary.competitionLevel,
-      competitionSummary: preliminary.competitionSummary,
-      executiveStatus: preliminary.executiveStatus,
-      commercialScore: preliminary.commercialScore,
-      commercialRecommendation: preliminary.commercialRecommendation,
-      pricingPositioningSummary: preliminary.pricingPositioningSummary,
-      marketSourceSummary: preliminary.marketSourceSummary,
-      estimatedTotalValueCents: preliminary.estimatedTotalValueCents,
-      itemsSnapshot: preliminary.itemsSnapshot as unknown as Prisma.InputJsonValue,
-      pricingInsights: preliminary.pricingInsights as unknown as Prisma.InputJsonValue,
-      clarificationPoints: preliminary.clarificationPoints as unknown as Prisma.InputJsonValue,
-      impugnationPoints: preliminary.impugnationPoints as unknown as Prisma.InputJsonValue,
-      strategyActions: preliminary.strategyActions as unknown as Prisma.InputJsonValue,
-      requiredDocumentHighlights: preliminary.requiredDocumentHighlights as unknown as Prisma.InputJsonValue,
-      technicalQualificationNote: preliminary.technicalQualificationNote
-    }
+    update: upsertData
   });
 
   await prisma.analysis.update({
@@ -282,7 +268,10 @@ async function primeRadarOpportunityInBackground(input: {
       sessionDate: input.sessionDate
     });
 
-    // Fire-and-forget: DeepSeek preliminary AI analysis (CNPJ + CNAEs context)
+    // Fire-and-forget: DeepSeek preliminary AI analysis (CNPJ + CNAEs context).
+    // Intentionally non-blocking — the result is not awaited because the analysis
+    // can be enriched asynchronously. Errors are logged but do not affect the
+    // main pipeline response.
     void generatePreliminaryAiAnalysis({
       analysisId: input.analysisId,
       userId: input.userId,
@@ -616,9 +605,12 @@ export async function startRadarOpportunityAnalysis(input: {
   const promise = startRadarOpportunityAnalysisUnchecked(input).finally(() => {
     radarAnalysisStartInFlight.delete(inFlightKey);
   });
-  radarAnalysisStartInFlight.set(inFlightKey, promise);
 
-  return promise;
+  if (!radarAnalysisStartInFlight.has(inFlightKey)) {
+    radarAnalysisStartInFlight.set(inFlightKey, promise);
+  }
+
+  return radarAnalysisStartInFlight.get(inFlightKey) ?? promise;
 }
 
 export async function resolveRadarAnalysisStatesForControls(input: {
@@ -1065,10 +1057,21 @@ async function startRadarOpportunityAnalysisUnchecked(input: {
     }
 
     const rerunTimeoutMs = 5 * 60 * 1000; // 5 minutos — limite duro para evitar hang infinito
+    let timedOut = false;
     const rerunTimeoutPromise = new Promise<never>((_, reject) => {
-      setTimeout(() => reject(new Error("Radar reanalysis timed out after 5 minutes")), rerunTimeoutMs);
+      setTimeout(() => {
+        timedOut = true;
+        reject(new Error("Radar reanalysis timed out after 5 minutes"));
+      }, rerunTimeoutMs);
     });
     Promise.race([getAnalysisPort().rerunAnalysis({ userId: input.userId, analysisId: existing.id }), rerunTimeoutPromise]).catch(async (error) => {
+      if (timedOut) {
+        radarLogger.warn("Radar reanalysis timed out; ignoring FAILED mark to let background task succeed.", {
+          analysisId: existing.id,
+          numeroControlePncp: control
+        });
+        return;
+      }
       const reason = error instanceof Error ? error.message : String(error);
       radarLogger.error("Radar reanalysis failed after explicit start request.", {
         analysisId: existing.id,

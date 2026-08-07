@@ -163,6 +163,21 @@ const historyContextCache = new Map<
   }
 >();
 const historyContextInflight = new Map<string, Promise<RadarDecisionHistoryContext>>();
+const historyContextFailureCooldown = new Map<string, number>(); // key → cooldownUntil timestamp
+const HISTORY_CONTEXT_FAILURE_COOLDOWN_MS = 30_000;
+
+const EMPTY_HISTORY_CONTEXT: RadarDecisionHistoryContext = {
+  topUfs: [],
+  topCities: [],
+  topModalities: [],
+  topAgencies: [],
+  topicTokens: [],
+  positiveTopicTokens: [],
+  negativeTopicTokens: [],
+  positiveEngagementRate: null,
+  sampleSize: 0,
+  hasSignals: false,
+};
 
 function pruneHistoryContextCache() {
   const now = Date.now();
@@ -261,6 +276,12 @@ async function resolveRadarDecisionHistoryContext(userId: string): Promise<Radar
   const inflight = historyContextInflight.get(cacheKey);
   if (inflight) {
     return inflight;
+  }
+
+  // Reject requests during failure cooldown to prevent thundering herd on DB.
+  const cooldownUntil = historyContextFailureCooldown.get(cacheKey) ?? 0;
+  if (now < cooldownUntil) {
+    return EMPTY_HISTORY_CONTEXT; // return empty context during cooldown
   }
 
   const promise = (async () => {
@@ -416,8 +437,14 @@ async function resolveRadarDecisionHistoryContext(userId: string): Promise<Radar
     });
     pruneHistoryContextCache();
 
+    historyContextFailureCooldown.delete(cacheKey);
     return resolved;
   })()
+    .catch((err) => {
+      // On failure, start cooldown to prevent repeated failing DB queries.
+      historyContextFailureCooldown.set(cacheKey, Date.now() + HISTORY_CONTEXT_FAILURE_COOLDOWN_MS);
+      throw err;
+    })
     .finally(() => {
       historyContextInflight.delete(cacheKey);
     });

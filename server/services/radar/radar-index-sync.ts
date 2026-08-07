@@ -65,9 +65,15 @@ export async function syncRadarOpportunityIndex(options?: {
   maxPages?: number;
   force?: boolean;
   incremental?: boolean;
-}) {
+}): Promise<void> {
   if (radarIndexSyncPromise) {
-    return radarIndexSyncPromise;
+    // Don't let callers wait on a rejected/timed-out promise forever —
+    // if the in-flight promise is still running, return it; otherwise clear and re-enter.
+    return radarIndexSyncPromise.catch(() => {
+      // Previous sync failed/timed out; let this caller trigger a fresh sync.
+      radarIndexSyncPromise = null;
+      return syncRadarOpportunityIndex(options);
+    }) as Promise<void>;
   }
 
   const shouldForce = options?.force === true;
@@ -153,7 +159,7 @@ async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages
   startDateReference.setDate(startDateReference.getDate() - resolveRadarSyncRecentDays());
   const startDate = formatPncpDate(startDateReference);
   const sourceKind = "proposta-open";
-  let successfulPages = 0;
+  let successfulUfs = 0;
   let failedPages = 0;
   let totalItems = 0;
   const ufsProcessed: string[] = [];
@@ -253,7 +259,7 @@ async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages
   // Processar UFs em batches paralelos
   for (let i = 0; i < allBrazilianUfs.length; i += UF_BATCH_SIZE) {
     if (Date.now() < pncpRateLimitCooldownUntil) {
-      radarLogger.info("Rate limit cooldown active, stopping per-UF sync.", { remainingUfs: allBrazilianUfs.length - i, successfulPages, totalItems });
+      radarLogger.info("Rate limit cooldown active, stopping per-UF sync.", { remainingUfs: allBrazilianUfs.length - i, successfulUfs, totalItems });
       break;
     }
 
@@ -263,14 +269,14 @@ async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages
     for (const r of results) {
       ufsProcessed.push(r.uf);
       totalItems += r.items;
-      successfulPages += 1;
+      successfulUfs += 1;
       failedPages += r.failedPages;
       radarLogger.info("UF sync done.", { uf: r.uf, items: r.items, totalSoFar: totalItems });
     }
   }
 
   const completedAt = new Date();
-  const hasSuccessfulSync = successfulPages > 0;
+  const hasSuccessfulSync = successfulUfs > 0;
   const syncStatus = failedPages === 0 ? "READY" : "PARTIAL";
 
   // NÃO deleta registros antigos — oportunidades com dataPublicacaoPncp antiga
@@ -280,7 +286,7 @@ async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages
   const finalCount = await prisma.radarOpportunityIndex.count();
   const syncMessage =
     `Sync por UF concluida. UFs=${ufsProcessed.length}/${allBrazilianUfs.length}` +
-    ` paginasOK=${successfulPages} paginasErro=${failedPages}` +
+    ` paginasOK=${successfulUfs} paginasErro=${failedPages}` +
     ` totalItens=${totalItems} inicio=${startedAtIso} maxPaginasPorUf=${maxPagesPerUf}`;
 
   await prisma.$transaction([
@@ -332,18 +338,18 @@ export async function upsertRadarOpportunityIndexBatch(
       chunk.map((item) => {
         const mapped = mapPncpItemToRadarIndexRecord(item, options);
         const updateData: Record<string, unknown> = { ...mapped.data };
-        delete updateData.portalStatus;
-        delete updateData.portalSourceName;
-        delete updateData.portalSourceUrl;
-        delete updateData.portalRawMetadata;
-        delete updateData.portalEnrichedAt;
-        delete updateData.enrichmentCandidate;
-        delete updateData.enrichmentError;
-        delete updateData.processingStage;
-        delete updateData.lastProcessedAt;
-        delete updateData.enrichmentAttemptCount;
-        delete updateData.nextEnrichmentAttemptAt;
-        delete updateData.lastEnrichmentDurationMs;
+        updateData.portalStatus = null;
+        updateData.portalSourceName = null;
+        updateData.portalSourceUrl = null;
+        updateData.portalRawMetadata = null;
+        updateData.portalEnrichedAt = null;
+        updateData.enrichmentCandidate = null;
+        updateData.enrichmentError = null;
+        updateData.processingStage = null;
+        updateData.lastProcessedAt = null;
+        updateData.enrichmentAttemptCount = null;
+        updateData.nextEnrichmentAttemptAt = null;
+        updateData.lastEnrichmentDurationMs = null;
         return prisma.radarOpportunityIndex.upsert({
           where: {
             numeroControlePncp: mapped.numeroControlePncp

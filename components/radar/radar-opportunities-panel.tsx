@@ -1102,7 +1102,7 @@ export function RadarOpportunitiesPanel() {
 
   function fetchRadarData(
     customPage?: number,
-    overrides?: Partial<RadarSearchSnapshot> & { filterMode?: FilterMode }
+    overrides?: Partial<RadarSearchSnapshot> & { filterMode?: FilterMode; closingSoonFilter?: boolean }
   ) {
     setError(null);
     setNotice(null);
@@ -1123,7 +1123,7 @@ export function RadarOpportunitiesPanel() {
     }
 
     // Closing soon: enviar quando filtro ativo
-    if (closingSoonFilter) {
+    if (overrides?.closingSoonFilter ?? closingSoonFilter) {
       params.set("closingSoon", "true");
     }
 
@@ -1822,7 +1822,7 @@ export function RadarOpportunitiesPanel() {
             businessProfileUf={businessProfile?.locationUf}
             preferencesUfs={preferences.ufs}
             preferencesCity={preferences.city}
-            distanceFromReferenceKm={response.personalization?.distanceEnabled ? undefined : undefined}
+            distanceFromReferenceKm={undefined}
             onClearLocation={() => {
               setPreferences((prev) => ({ ...prev, ufs: [], city: "" }));
               persistPreferencesLocally({ ...preferences, ufs: [], city: "" });
@@ -2065,14 +2065,13 @@ export function RadarOpportunitiesPanel() {
               <button
                 type="button"
                 onClick={() => {
-                  setClosingSoonFilter((v) => {
-                    const next = !v;
-                    // Trigger search with the new filter value
-                    setTimeout(() => {
-                      setPage(1);
-                    }, 0);
-                    return next;
-                  });
+                  const next = !closingSoonFilter;
+                  setClosingSoonFilter(next);
+                  setPage(1);
+                  if (filterDebounceRef.current) clearTimeout(filterDebounceRef.current);
+                  filterDebounceRef.current = setTimeout(() => {
+                    fetchRadarData(1, { closingSoonFilter: next });
+                  }, 350);
                 }}
                 className={cn(
                   "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition",

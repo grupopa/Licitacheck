@@ -108,8 +108,8 @@ export function RadarStatsBar({
     const confidenceValues = visibleItems
       .map((i) => i.decisionConfidence)
       .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
-    const avgConfidence = visibleItems.length > 0
-      ? Math.round(confidenceValues.reduce((sum, v) => sum + v, 0) / visibleItems.length)
+    const avgConfidence = confidenceValues.length > 0
+      ? Math.round(confidenceValues.reduce((sum, v) => sum + v, 0) / confidenceValues.length)
       : 0;
 
     const prioritizeCount = visibleItems.filter((i) => i.decisionAction === "PRIORIZAR").length;
