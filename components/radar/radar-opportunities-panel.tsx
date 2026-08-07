@@ -370,7 +370,7 @@ export function RadarOpportunitiesPanel() {
   }, []);
   const parsedMinValue = minValue.replace(/\D/g, "") ? Number(minValue.replace(/\D/g, "")) : null;
   const parsedMaxValue = maxValue.replace(/\D/g, "") ? Number(maxValue.replace(/\D/g, "")) : null;
-  const sevenDaysFromNow = useMemo(() => Date.now() + 7 * 24 * 60 * 60 * 1000, []);
+  const fortyEightHoursFromNow = useMemo(() => Date.now() + 2 * 24 * 60 * 60 * 1000, []);
   const quickFilteredItems = useMemo(() => {
     return portalFilteredItems.filter((item) => {
       // Skip "critical" preset filter when server already filtered by closingSoon
@@ -385,11 +385,11 @@ export function RadarOpportunitiesPanel() {
       if (closingSoonFilter && quickPreset !== "critical") {
         if (!item.closingAt) return false;
         const t = new Date(item.closingAt).getTime();
-        if (t <= Date.now() || t > sevenDaysFromNow) return false;
+        if (t <= Date.now() || t > fortyEightHoursFromNow) return false;
       }
       return true;
     });
-  }, [quickPreset, effectiveScoreProfile, portalFilteredItems, parsedMinValue, parsedMaxValue, closingSoonFilter, sevenDaysFromNow]);
+  }, [quickPreset, effectiveScoreProfile, portalFilteredItems, parsedMinValue, parsedMaxValue, closingSoonFilter, fortyEightHoursFromNow]);
   const allItemsTotal =
     filterMode === "favoritos" ? savedItems.length : isTop50Mode ? allItems.length : response.total;
   const visibleTotal =

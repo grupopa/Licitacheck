@@ -43,7 +43,7 @@ export function RadarAdvancedFilters({
             }`}
             onClick={() => onClosingSoonFilterChange(!closingSoonFilter)}
           >
-            {closingSoonFilter ? "Até 7 dias ✓" : "Até 7 dias"}
+            {closingSoonFilter ? "Até 48h ✓" : "Até 48h"}
           </button>
         </div>
       </label>
