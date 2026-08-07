@@ -596,7 +596,7 @@ function isWithinWindow(date: Date, start: Date, end: Date) {
 
 function truncate(value: string, maxLength: number) {
   const normalized = value.replace(/\s+/g, " ").trim();
-  return normalized.length <= maxLength ? normalized : `${normalized.slice(0, maxLength - 1)}...`;
+  return normalized.length <= maxLength ? normalized : `${normalized.slice(0, maxLength - 3)}...`;
 }
 
 function shuffle<T>(array: T[]): T[] {

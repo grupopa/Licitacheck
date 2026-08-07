@@ -12,6 +12,7 @@ type ApplyMagicPreferencesOptions = {
   silent?: boolean;
   keepCurrentMode?: boolean;
   onSuccess?: () => void;
+  onError?: () => void;
 };
 
 export function useRadarOnboarding(
@@ -70,7 +71,7 @@ export function useRadarOnboarding(
 
         options?.onSuccess?.();
       } catch {
-        options?.onSuccess?.();
+        options?.onError?.();
       } finally {
         setIsApplyingMagic(false);
       }

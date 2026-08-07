@@ -8,6 +8,7 @@ import {
 import { requireCurrentUser } from "@/server/auth/session";
 import { getInternalContent } from "@/server/admin/internal-content-service";
 import { prisma } from "@/server/infra/database/db";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,11 @@ export default async function OnboardingPage() {
   const user = await requireCurrentUser();
   const internalContent = await getInternalContent();
   const onboardingCopy = internalContent.onboarding;
+
+  if (!onboardingCopy.showActivation) {
+    redirect("/inicio");
+  }
+
   const [businessProfile, radarPreference] = await Promise.all([
     prisma.userBusinessProfile.findUnique({
       where: {
@@ -52,40 +58,38 @@ export default async function OnboardingPage() {
         description={onboardingCopy.advancedDescription}
       />
 
-      {onboardingCopy.showActivation ? (
-        <SectionCard
-          title={onboardingCopy.activationAdvancedTitle}
-          subtitle={onboardingCopy.activationAdvancedSubtitle}
-        >
-          <RadarTimeToValueWizard
-            states={BRAZIL_STATES}
-            initialBusinessProfile={
-              businessProfile
-                ? {
-                    cnpj: businessProfile.cnpj,
-                    companyName: businessProfile.companyName,
-                    tradeName: businessProfile.tradeName,
-                    primaryCnaeCode: businessProfile.primaryCnaeCode,
-                    primaryCnaeDescription: businessProfile.primaryCnaeDescription,
-                    secondaryCnaeDescriptions: businessProfile.secondaryCnaeDescriptions,
-                    keywordHints: businessProfile.keywordHints
-                  }
-                : null
-            }
-            initialPreferences={
-              radarPreference
-                ? {
-                    keywords: radarPreference.keywords ?? "",
-                    ufs: radarPreference.ufs,
-                    modalities: radarPreference.modalities,
-                    city: radarPreference.city ?? "",
-                    daysBack: radarPreference.daysBack
-                  }
-                : null
-            }
-          />
-        </SectionCard>
-      ) : null}
+      <SectionCard
+        title={onboardingCopy.activationAdvancedTitle}
+        subtitle={onboardingCopy.activationAdvancedSubtitle}
+      >
+        <RadarTimeToValueWizard
+          states={BRAZIL_STATES}
+          initialBusinessProfile={
+            businessProfile
+              ? {
+                  cnpj: businessProfile.cnpj,
+                  companyName: businessProfile.companyName,
+                  tradeName: businessProfile.tradeName,
+                  primaryCnaeCode: businessProfile.primaryCnaeCode,
+                  primaryCnaeDescription: businessProfile.primaryCnaeDescription,
+                  secondaryCnaeDescriptions: businessProfile.secondaryCnaeDescriptions,
+                  keywordHints: businessProfile.keywordHints
+                }
+              : null
+          }
+          initialPreferences={
+            radarPreference
+              ? {
+                  keywords: radarPreference.keywords ?? "",
+                  ufs: radarPreference.ufs,
+                  modalities: radarPreference.modalities,
+                  city: radarPreference.city ?? "",
+                  daysBack: radarPreference.daysBack
+                }
+              : null
+          }
+        />
+      </SectionCard>
     </WorkspacePage>
   );
 }

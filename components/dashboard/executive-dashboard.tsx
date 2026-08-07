@@ -30,7 +30,11 @@ import type {
 } from "@/server/services/executive-dashboard-service";
 
 function getGreeting(): string {
-  const hourBRT = (new Date().getUTCHours() - 3 + 24) % 24;
+  const now = new Date();
+  const hourBRT = parseInt(
+    new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: "America/Sao_Paulo" }).format(now),
+    10
+  );
   if (hourBRT >= 5 && hourBRT < 12) return "Bom dia";
   if (hourBRT >= 12 && hourBRT < 18) return "Boa tarde";
   return "Boa noite";
@@ -324,7 +328,7 @@ function RecommendedOpportunityCard({
           <dd className="mt-1 truncate font-bold text-neutral-900 tabular-nums">
             {opportunity.estimatedValue == null
               ? "N/I"
-              : formatCurrencyBRL(Math.round(opportunity.estimatedValue * 100))}
+              : formatCurrencyBRL(Math.round(opportunity.estimatedValue))}
           </dd>
         </div>
         <div className="rounded-lg bg-neutral-50 p-3">
