@@ -33,7 +33,6 @@ import {
 } from "@/lib/opportunity-pipeline";
 import {
   type OpportunityPipelineBoardItem,
-  type OpportunityPipelineCardState,
 } from "@/components/opportunities/opportunity-pipeline-board";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -111,20 +110,29 @@ const DECISION_STAGE_BADGE: Record<DecisionStageId, string> = {
   FINALIZADAS: "bg-slate-400/10 text-neutral-500",
 };
 
-const INSIGHT_ICONS: Record<string, string> = {
-  "Compromissos hoje": "●",
-  "Esta semana": "○",
-  "Pendentes": "◇",
-  "Atrasados": "◆",
-};
-
 const TERMINAL_STAGES = new Set(["GANHA", "DESCARTADA", "PERDIDA", "FAILED", "RESULTADO_LICITACAO", "FINALIZADA", "HOMOLOGADA", "CONTRATADA"]);
+
+function getTodayStartSaoPaulo(): Date {
+  const now = new Date();
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  const [y, m, d] = formatter.format(now).split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
 
 function resolveDecisionStage(item: PipelineItem): DecisionStageId {
   if (TERMINAL_STAGES.has(item.stage)) return "FINALIZADAS";
   if (item.stage === "ACOMPANHAMENTO" || item.stage === "PROPOSTA_ENVIADA" || item.stage === "EM_ENTREGA") return "PARTICIPANDO";
   if (item.stage === "APROVADA" || item.opportunityAssessment?.executiveStatus === "PRIORIZAR") return "DECIDIR";
   return "EM_ANALISE";
+}
+
+function isTerminalWithFutureDate(item: PipelineItem, todayStart: Date): boolean {
+  return TERMINAL_STAGES.has(item.stage) && new Date(item.sessionDate) >= todayStart;
 }
 
 function mapInitialPipelineItems(initialItems: OpportunityPipelineBoardItem[]): PipelineItem[] {
@@ -234,15 +242,16 @@ export function CentroOperacional({ pipelineItems }: Props) {
   }, [loadAgenda, loadPipeline]);
 
   const pastSessionItems = useMemo(() => {
-    const now = new Date();
+    const nowSP = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
     return pipeline.filter(
       (item) =>
-        new Date(item.sessionDate) < now &&
-        (resolveDecisionStage(item) === "DECIDIR" || resolveDecisionStage(item) === "EM_ANALISE")
+        new Date(item.sessionDate) < nowSP &&
+        (resolveDecisionStage(item) === "DECIDIR" || resolveDecisionStage(item) === "EM_ANALISE" || resolveDecisionStage(item) === "PARTICIPANDO")
     );
   }, [pipeline]);
 
   const [resolvedIds, setResolvedIds] = useState<Set<string>>(new Set());
+  const [resolvedOpportunityIds, setResolvedOpportunityIds] = useState<Set<string>>(new Set());
   const [resolvingId, setResolvingId] = useState<string | null>(null);
   const [showPostEventModal, setShowPostEventModal] = useState(false);
 
@@ -254,56 +263,70 @@ export function CentroOperacional({ pipelineItems }: Props) {
   const resolveOutcome = useCallback(async (itemId: string, stage: "GANHA" | "PERDIDA" | "DESCARTADA") => {
     setResolvingId(itemId);
     try {
-      await fetch(`/api/opportunities/${itemId}/pipeline-stage`, {
+      const response = await fetch(`/api/opportunities/${itemId}/pipeline-stage`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({ stage }),
       });
+      if (!response.ok) throw new Error("Falha ao atualizar estágio.");
       setResolvedIds((prev) => new Set(prev).add(itemId));
+      const resolved = pipeline.find((p) => p.id === itemId);
+      if (resolved?.pncpControlNumber) {
+        setResolvedOpportunityIds((prev) => new Set(prev).add(resolved.pncpControlNumber));
+      }
       void loadPipeline();
     } finally {
       setResolvingId(null);
     }
-  }, [loadPipeline]);
+  }, [loadPipeline, pipeline]);
 
   const dismissAllPastSessions = useCallback(async () => {
     for (const item of unresolvedPastItems) {
-      await resolveOutcome(item.id, "DESCARTADA");
+      try {
+        await resolveOutcome(item.id, "DESCARTADA");
+      } catch {
+        // continue with next item
+      }
     }
     setShowPostEventModal(false);
   }, [unresolvedPastItems, resolveOutcome]);
 
   // Auto-open modal when past sessions are found on load
   const hasOpenedModal = useRef(false);
+  const prevPastCount = useRef(0);
   useEffect(() => {
-    if (unresolvedPastItems.length > 0 && !hasOpenedModal.current && !agendaLoading) {
-      hasOpenedModal.current = true;
-      setShowPostEventModal(true);
+    if (unresolvedPastItems.length > 0 && !agendaLoading) {
+      if (unresolvedPastItems.length > prevPastCount.current || !hasOpenedModal.current) {
+        hasOpenedModal.current = true;
+        setShowPostEventModal(true);
+      }
     }
+    prevPastCount.current = unresolvedPastItems.length;
   }, [unresolvedPastItems, agendaLoading]);
 
   const events = useMemo(() => toCalendarEvents(agendaItems), [agendaItems]);
 
   const pipelineColumns = useMemo(() => {
+    const todayStart = getTodayStartSaoPaulo();
     const columns = Object.fromEntries(
       (["EM_ANALISE", "DECIDIR", "PARTICIPANDO", "FINALIZADAS"] as DecisionStageId[]).map((id) => [id, [] as PipelineItem[]])
     ) as Record<DecisionStageId, PipelineItem[]>;
     for (const item of pipeline) {
+      if (isTerminalWithFutureDate(item, todayStart)) continue;
       columns[resolveDecisionStage(item)].push(item);
     }
     return columns;
   }, [pipeline]);
 
   const criticalDeadlineGroups = useMemo(() => {
-    const today = new Date();
-    const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const todayStart = getTodayStartSaoPaulo();
     const tomorrowStart = new Date(todayStart.getTime() + 86400000);
     const dayAfterTomorrowStart = new Date(tomorrowStart.getTime() + 86400000);
     const weekEnd = new Date(todayStart.getTime() + 7 * 86400000);
 
     const openItems = agendaItems
-      .filter((item) => item.status !== "DONE" && item.status !== "DISMISSED" && !resolvedIds.has(item.opportunityId))
+      .filter((item) => item.status !== "DONE" && item.status !== "DISMISSED" && item.status !== "POSTPONED" && item.status !== "SUSPENDED" && !resolvedOpportunityIds.has(item.opportunityId))
       .sort((a, b) => new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime());
 
     return {
@@ -321,11 +344,10 @@ export function CentroOperacional({ pipelineItems }: Props) {
       }),
       overdue: openItems.filter((item) => new Date(item.eventDate) < todayStart)
     };
-  }, [agendaItems, resolvedIds]);
+  }, [agendaItems, resolvedOpportunityIds]);
 
   const insights = useMemo(() => {
-    const today = new Date();
-    const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const todayStart = getTodayStartSaoPaulo();
     const todayEnd = new Date(todayStart.getTime() + 86400000);
     const weekEnd = new Date(todayStart.getTime() + 7 * 86400000);
 
@@ -341,7 +363,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
 
     const atrasados = agendaItems.filter((i) => {
       const d = new Date(i.eventDate);
-      return d < todayStart && i.status !== "DONE" && i.status !== "DISMISSED";
+      return d < todayStart && i.status !== "DONE" && i.status !== "DISMISSED" && i.status !== "POSTPONED" && i.status !== "SUSPENDED";
     }).length;
 
     const pendentes = pipeline.filter(
@@ -392,17 +414,35 @@ export function CentroOperacional({ pipelineItems }: Props) {
   }
 
   function handleExportIcs() {
+    const escapeIcs = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,");
+    const fmtSp = (d: Date) => {
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/Sao_Paulo",
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", second: "2-digit",
+        hour12: false,
+      }).formatToParts(d);
+      const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "00";
+      return `${get("year")}${get("month")}${get("day")}T${get("hour")}${get("minute")}${get("second")}`;
+    };
+    const activeItems = agendaItems.filter(
+      (i) => i.status !== "DONE" && i.status !== "DISMISSED" && i.status !== "POSTPONED" && i.status !== "SUSPENDED"
+    );
     const lines = [
       "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//LicitaCheck//Centro//PT-BR",
       "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+      "BEGIN:VTIMEZONE", "TZID:America/Sao_Paulo", "BEGIN:STANDARD", "DTSTART:19700101T000000", "TZOFFSETFROM:-0300", "TZOFFSETTO:-0300", "TZNAME:BRT", "END:STANDARD", "END:VTIMEZONE",
     ];
-    for (const item of agendaItems) {
+    for (const item of activeItems) {
       const start = new Date(item.eventDate);
       const end = new Date(start.getTime() + 3600000);
-      const fmt = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
       lines.push(
-        "BEGIN:VEVENT", `DTSTART:${fmt(start)}`, `DTEND:${fmt(end)}`,
-        `SUMMARY:${item.title}`, `UID:${item.id}`, "END:VEVENT"
+        "BEGIN:VEVENT",
+        `DTSTART;TZID=America/Sao_Paulo:${fmtSp(start)}`,
+        `DTEND;TZID=America/Sao_Paulo:${fmtSp(end)}`,
+        `SUMMARY:${escapeIcs(item.title)}`,
+        `UID:${item.id}`,
+        "END:VEVENT"
       );
     }
     lines.push("END:VCALENDAR");
@@ -769,11 +809,17 @@ export function CentroOperacional({ pipelineItems }: Props) {
 
       {/* ── Event detail modal ── */}
       {selectedEvent ? (
-        <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="event-detail-title"
+          onKeyDown={(e) => { if (e.key === "Escape") setSelectedEvent(null); }}
+        >
           <div className="absolute inset-0 bg-black/50" onClick={() => setSelectedEvent(null)} />
           <div className="relative mx-4 mb-4 w-full max-w-md overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xl sm:mb-0">
             <div className="flex items-start justify-between gap-3 border-b border-neutral-200 px-5 py-4">
-              <h2 className="text-base font-bold leading-snug text-neutral-900 line-clamp-2">{selectedEvent.title}</h2>
+              <h2 id="event-detail-title" className="text-base font-bold leading-snug text-neutral-900 line-clamp-2">{selectedEvent.title}</h2>
               <button
                 type="button"
                 onClick={() => setSelectedEvent(null)}
