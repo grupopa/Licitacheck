@@ -917,7 +917,7 @@ export function RadarTimeToValueWizard({
               <Button
                 type="button"
                 onClick={() => setStepIndex(stepIndex + 1)}
-                disabled={stepIndex === 0 || isGenerating || isSearching}
+                disabled={isGenerating || isSearching}
               >
                 Próximo →
               </Button>
@@ -962,7 +962,7 @@ export function RadarTimeToValueWizard({
                 </Button>
               </>
             )}
-            {stepIndex === 3 && previewItems.length > 0 && (
+            {stepIndex === 3 && (
               <Button
                 type="button"
                 variant={alertCreated ? "outline" : "default"}
