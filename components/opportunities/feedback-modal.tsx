@@ -109,7 +109,7 @@ export function FeedbackModal({
             type="button"
             disabled={!selected || submitting}
             onClick={handleSubmit}
-            className="h-10 flex-1 rounded-xl bg-blue-600 text-sm font-semibold text-neutral-900 hover:bg-blue-500 disabled:opacity-50"
+            className="h-10 flex-1 rounded-xl bg-blue-600 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
           >
             {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
             Registrar resultado

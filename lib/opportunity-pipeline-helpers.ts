@@ -104,28 +104,28 @@ export const FEEDBACK_OPTIONS: Array<{
     label: "Ganhamos",
     description: "Fomos declarados vencedores",
     accent: "border-emerald-400/30",
-    activeClass: "border-emerald-400 bg-emerald-500/15 text-emerald-100"
+    activeClass: "border-emerald-500 bg-emerald-50 text-emerald-700"
   },
   {
     result: "PERDEU",
     label: "Perdemos",
     description: "Outro fornecedor venceu",
     accent: "border-rose-400/30",
-    activeClass: "border-rose-400 bg-rose-500/15 text-rose-100"
+    activeClass: "border-rose-500 bg-rose-50 text-rose-700"
   },
   {
     result: "SEM_RESULTADO",
     label: "Sem resultado",
     description: "Disputa encerrada sem decisão",
     accent: "border-amber-400/30",
-    activeClass: "border-amber-400 bg-amber-500/15 text-amber-100"
+    activeClass: "border-amber-500 bg-amber-50 text-amber-700"
   },
   {
     result: "NAO_PARTICIPOU",
     label: "Não participamos",
     description: "Optamos por não enviar proposta",
     accent: "border-slate-400/20",
-    activeClass: "border-slate-400 bg-slate-500/15 text-slate-100"
+    activeClass: "border-slate-500 bg-slate-50 text-slate-700"
   }
 ];
 
@@ -170,6 +170,9 @@ export function resolveUrgency(sessionDate: string) {
 
   if (!Number.isFinite(diffHours)) {
     return { label: "Prazo indefinido", helper: "Sem data consolidada", tone: "warning" as const, pulse: false, score: 28 };
+  }
+  if (diffHours < 0) {
+    return { label: "Prazo expirado", helper: "Sessão já realizada", tone: "danger" as const, pulse: false, score: 0 };
   }
   if (diffHours <= 24) {
     return { label: "Menos de 24h", helper: "Janela crítica para decidir", tone: "danger" as const, pulse: true, score: 100 };
@@ -313,15 +316,15 @@ export function buildPerformanceRows(items: CardState[], stages: Array<{ id: Dec
   return stages.map((stage) => {
     const count = items.filter((item) => resolveDecisionStage(item) === stage.id).length;
     const colorMap: Record<DecisionStageId, string> = {
-      EM_ANALISE: "text-amber-500",
-      VAMOS_PARTICIPAR: "text-emerald-400",
-      PROPOSTA_PENDENTE: "text-blue-400",
-      PARTICIPANDO: "text-violet-400",
-      MONITORAMENTO: "text-cyan-400",
-      PROPOSTA_ENVIADA: "text-blue-500",
-      RESULTADO: "text-amber-500",
-      ENTREGA: "text-orange-400",
-      FINALIZADAS: "text-teal-400",
+      EM_ANALISE: "#f59e0b",
+      VAMOS_PARTICIPAR: "#34d399",
+      PROPOSTA_PENDENTE: "#60a5fa",
+      PARTICIPANDO: "#a78bfa",
+      MONITORAMENTO: "#22d3ee",
+      PROPOSTA_ENVIADA: "#3b82f6",
+      RESULTADO: "#f59e0b",
+      ENTREGA: "#fb923c",
+      FINALIZADAS: "#2dd4bf",
     };
     return { id: stage.id, label: stage.title, count, percentage: Math.round((count / total) * 100), color: colorMap[stage.id] };
   });
