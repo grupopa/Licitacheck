@@ -70,11 +70,13 @@ export function ScorePanel({ opportunityId, className }: ScorePanelProps) {
     return null;
   }
 
+  const confidence = Math.min(95, 50 + data.topFatores.length * 8);
+
   return (
     <ScoreExplanationCard
       decision={riscoToDecision(data.risco)}
       score={data.score}
-      confidence={85}
+      confidence={confidence}
       reasons={data.topFatores.map(factorToReason)}
       className={className}
     />

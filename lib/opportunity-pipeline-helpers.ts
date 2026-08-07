@@ -403,12 +403,11 @@ export function buildCompetitorInsights(records: HistoricalPriceResult[]): Compe
     if (!existing) {
       const frequency = new Map<string, number>();
       if (agency) frequency.set(agency, 1);
-      grouped.set(key, { key, name, cnpj, appearances: 1, wins: 1, lastDateMs: dateMs, lastDateLabel: dateLabel, lastSourceUrl: record.sourceUrl, agencyFrequency: frequency });
+      grouped.set(key, { key, name, cnpj, appearances: 1, wins: 0, lastDateMs: dateMs, lastDateLabel: dateLabel, lastSourceUrl: record.sourceUrl, agencyFrequency: frequency });
       continue;
     }
 
     existing.appearances += 1;
-    existing.wins += 1;
     if (agency) existing.agencyFrequency.set(agency, (existing.agencyFrequency.get(agency) ?? 0) + 1);
     if (dateMs && (!existing.lastDateMs || dateMs > existing.lastDateMs)) {
       existing.lastDateMs = dateMs;
