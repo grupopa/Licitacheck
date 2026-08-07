@@ -273,7 +273,8 @@ export function CentroOperacional({ pipelineItems }: Props) {
       setResolvedIds((prev) => new Set(prev).add(itemId));
       const resolved = pipeline.find((p) => p.id === itemId);
       if (resolved?.pncpControlNumber) {
-        setResolvedOpportunityIds((prev) => new Set(prev).add(resolved.pncpControlNumber));
+        const pncp = resolved.pncpControlNumber;
+        setResolvedOpportunityIds((prev) => new Set(prev).add(pncp));
       }
       void loadPipeline();
     } finally {
