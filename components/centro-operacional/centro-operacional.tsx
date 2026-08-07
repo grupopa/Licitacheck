@@ -131,10 +131,6 @@ function resolveDecisionStage(item: PipelineItem): DecisionStageId {
   return "EM_ANALISE";
 }
 
-function isTerminalWithFutureDate(item: PipelineItem, todayStart: Date): boolean {
-  return TERMINAL_STAGES.has(item.stage) && new Date(item.sessionDate) >= todayStart;
-}
-
 function mapInitialPipelineItems(initialItems: OpportunityPipelineBoardItem[]): PipelineItem[] {
   return initialItems.map((item) => ({
     ...item,
@@ -308,17 +304,26 @@ export function CentroOperacional({ pipelineItems }: Props) {
 
   const events = useMemo(() => toCalendarEvents(agendaItems), [agendaItems]);
 
+  const agendaDateByOppId = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const item of agendaItems) map.set(item.opportunityId, item.eventDate);
+    return map;
+  }, [agendaItems]);
+
   const pipelineColumns = useMemo(() => {
     const todayStart = getTodayStartSaoPaulo();
     const columns = Object.fromEntries(
       (["EM_ANALISE", "DECIDIR", "PARTICIPANDO", "FINALIZADAS"] as DecisionStageId[]).map((id) => [id, [] as PipelineItem[]])
     ) as Record<DecisionStageId, PipelineItem[]>;
     for (const item of pipeline) {
-      if (isTerminalWithFutureDate(item, todayStart)) continue;
+      if (TERMINAL_STAGES.has(item.stage)) {
+        const effectiveDate = agendaDateByOppId.get(item.pncpControlNumber ?? "") ?? item.sessionDate;
+        if (effectiveDate && new Date(effectiveDate) >= todayStart) continue;
+      }
       columns[resolveDecisionStage(item)].push(item);
     }
     return columns;
-  }, [pipeline]);
+  }, [pipeline, agendaDateByOppId]);
 
   const criticalDeadlineGroups = useMemo(() => {
     const todayStart = getTodayStartSaoPaulo();
