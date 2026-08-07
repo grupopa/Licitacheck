@@ -2,10 +2,65 @@ import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 
 import { newOpportunityAnalysisSchema } from "@/lib/validators";
+import { sanitizeOpportunityDisplayName } from "@/lib/opportunity-display";
+import { resolveOpportunityDisplaySessionDate } from "@/lib/opportunity-date-display";
+import {
+  formatPublicBiddingDisplay,
+  resolvePublicBiddingIdentityFromAnalysis,
+} from "@/server/domain/bidding/resolve-bidding-identity";
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
-import { createOpportunityAnalysis } from "@/server/services/analysis-service";
+import { createOpportunityAnalysis, listOpportunityAnalyses } from "@/server/services/analysis-service";
 import { createUserNotification } from "@/server/services/notifications/user-notification-service";
+
+export async function GET(request: Request) {
+  try {
+    const user = await requireCurrentUserForApi(request);
+    const analyses = await listOpportunityAnalyses(user.id);
+
+    const items = analyses.map((analysis) => {
+      const publicIdentity = resolvePublicBiddingIdentityFromAnalysis(analysis);
+
+      return {
+        id: analysis.id,
+        caseName: sanitizeOpportunityDisplayName({
+          caseName: analysis.caseName,
+          editalNumber: formatPublicBiddingDisplay(publicIdentity),
+          procurementObject: analysis.opportunityAssessment?.procurementObject,
+          agency: analysis.agency,
+        }),
+        editalNumber: formatPublicBiddingDisplay(publicIdentity),
+        pncpControlNumber: analysis.pncpControlNumber,
+        agency: analysis.agency,
+        procurementObject: analysis.opportunityAssessment?.procurementObject ?? null,
+        sessionDate: analysis.sessionDate.toISOString(),
+        displaySessionDate: resolveOpportunityDisplaySessionDate(analysis),
+        status: analysis.status,
+        overallRisk: analysis.overallRisk,
+        opportunityPipelineStage: analysis.opportunityPipelineStage,
+        hasPendingProposal: analysis.proposals.length > 0,
+        hasActiveBidAutomation: Boolean(analysis.bidProfile?.isEnabled),
+        opportunityAssessment: {
+          commercialScore: analysis.opportunityAssessment?.commercialScore ?? null,
+          estimatedTotalValueCents: analysis.opportunityAssessment?.estimatedTotalValueCents ?? null,
+          executiveStatus: analysis.opportunityAssessment?.executiveStatus ?? null,
+          submissionMethod: analysis.opportunityAssessment?.submissionMethod ?? "UNKNOWN",
+          submissionUrl: analysis.opportunityAssessment?.submissionUrl ?? null,
+          submissionEmail: analysis.opportunityAssessment?.submissionEmail ?? null,
+          submissionInstructions: analysis.opportunityAssessment?.submissionInstructions ?? null,
+        },
+      };
+    });
+
+    return NextResponse.json({ items });
+  } catch (error) {
+    return handleApiRouteError({
+      error,
+      route: "GET /api/opportunities",
+      fallbackMessage: "Falha ao listar licitações."
+    });
+  }
+}
 
 export async function POST(request: Request) {
   try {
