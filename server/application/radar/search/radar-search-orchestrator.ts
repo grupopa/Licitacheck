@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { searchItemsByKeyword } from "@/server/services/radar/item-enrichment-service";
 /**
  * Radar Search Orchestrator — Search execution and result aggregation.
@@ -670,19 +671,6 @@ export async function searchRadarOpportunitiesFromIndex(
     });
   }
 
-  // UF filter
-  if (selectedUfs.length > 0) {
-    whereClauses.push({
-      uf: {
-        in: selectedUfs
-      }
-    });
-  } else if (input.uf) {
-    whereClauses.push({
-      uf: input.uf.trim().toUpperCase()
-    });
-  }
-
   // Modality filter DISABLED for now
   // Most state portal opportunities have modalidadeId: null
   // and modalidadeNormalized has inconsistent casing, causing filter to exclude valid results
@@ -868,13 +856,7 @@ export async function searchRadarOpportunitiesFromIndex(
 }
 
 function simpleHash(str: string): string {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) {
-    const char = str.charCodeAt(i);
-    hash = ((hash << 5) - hash) + char;
-    hash = hash & hash;
-  }
-  return Math.abs(hash).toString(36);
+  return crypto.createHash("sha256").update(str).digest("hex").slice(0, 12);
 }
 
 function pruneRadarSearchCache() {
@@ -1004,6 +986,10 @@ function resolveRadarRequestModalityScopes(
     Boolean((input.modality ?? "").trim()) ||
     Boolean(input.modalities?.some((value) => value.trim().length > 0));
 
+  // Trade-off: returning [null] (all modalities) when only somenteAbertas is set
+  // without an explicit modality filter broadens the result set. This matches
+  // user intent ("show me everything that's open") but may return more results
+  // than a filtered search. Downstream code maps null to "_ALL_".
   if (somenteAbertas && !hasExplicitModalityFilter) {
     return [null];
   }
@@ -1131,6 +1117,9 @@ async function fetchRadarSearchSupplement(input: {
 
   // Processar páginas em batches de CONCURRENCY_LIMIT
   for (let i = 0; i < pageRequests.length; i += CONCURRENCY_LIMIT) {
+    if (i > 0) {
+      await delay(1500);
+    }
     const batch = pageRequests.slice(i, i + CONCURRENCY_LIMIT);
     
     const batchResults = await Promise.allSettled(
@@ -1187,13 +1176,16 @@ async function fetchRadarSearchSupplement(input: {
 
     // OTIMIZAÇÃO: Buscar páginas publicadas em paralelo também
     for (let i = 0; i < pageRequests.length; i += CONCURRENCY_LIMIT) {
-      const batch = pageRequests.slice(i, i + CONCURRENCY_LIMIT);
-      
-      const batchResults = await Promise.allSettled(
-        batch.map((page) =>
-          fetchRadarIntegratedSearchPage({
-            query: input.query,
-            somenteAbertas: false,
+      if (i > 0) {
+      await delay(1500);
+    }
+    const batch = pageRequests.slice(i, i + CONCURRENCY_LIMIT);
+    
+    const batchResults = await Promise.allSettled(
+      batch.map((page) =>
+        fetchRadarIntegratedSearchPage({
+          query: input.query,
+          somenteAbertas: false,
             selectedUfs: input.selectedUfs,
             selectedModalityIds: input.selectedModalityIds,
             page,

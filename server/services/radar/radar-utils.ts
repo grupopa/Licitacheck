@@ -41,7 +41,7 @@ export function parsePncpDateTime(value: string | null | undefined): Date | null
     // Ajustar de horário do servidor para BRT (UTC-3)
     const serverOffset = d.getTimezoneOffset(); // em minutos, negativo para leste
     const brtOffset = 180; // UTC-3 = +180 minutos
-    const diff = serverOffset + brtOffset; // diferença entre servidor e BRT
+    const diff = brtOffset - serverOffset; // diferença entre BRT e servidor
     d.setTime(d.getTime() + diff * 60 * 1000);
   }
   return d;
@@ -112,9 +112,9 @@ export function parseNumeroControlePncp(value: string): {
   sequencial: string;
 } | null {
   const clean = value.trim();
-  let match = clean.match(/^(\d+)-(\d+)-(\d+)$/);
+  let match = clean.match(/^(\d{14})-(\d+)-(\d{4})$/);
   if (match) {
-    return { cnpj: match[1], ano: match[2], sequencial: match[3] };
+    return { cnpj: match[1], ano: match[3], sequencial: match[2] };
   }
   match = clean.match(/^(\d{14})-\d+-(\d+)\/(\d{4})$/);
   if (match) {

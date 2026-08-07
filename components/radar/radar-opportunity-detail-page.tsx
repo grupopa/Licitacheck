@@ -706,7 +706,10 @@ export function RadarOpportunityDetailPage({
     startMonitoringTransition(async () => {
       try {
         const detectResponse = await fetch("/api/monitoring/portals");
-        const detectData = detectResponse.ok ? await detectResponse.json() : { providers: [] };
+        if (!detectResponse.ok) {
+          showToast("Erro ao verificar portais de monitoramento.");
+          return;
+        }
 
         let detectedProvider = "COMPRASGOV";
         const urlLower = sourceUrl.toLowerCase();

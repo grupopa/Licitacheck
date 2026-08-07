@@ -409,7 +409,6 @@ async function searchPncpHistoricalPrices(
 
         pageSucceeded = true;
         if (items.length < 50) break;
-        break;
       } catch (error) {
         piLogger.warn("PNCP historical price search page failed.", { page, attempt, error });
 
@@ -482,13 +481,13 @@ async function enrichHistoricalRecordFromPncpItems(
   const matchedItem = bestMatch && bestMatch.score >= 0.08 ? bestMatch.item : null;
 
   const numericUnitValues = items
-    .map((item) => parseFloatLike(item.valorUnitarioEstimado))
+    .map((item) => parsePositiveFloatLike(item.valorUnitarioEstimado))
     .filter((value): value is number => typeof value === "number" && value > 0);
   const numericTotals = items
-    .map((item) => parseFloatLike(item.valorTotal))
+    .map((item) => parsePositiveFloatLike(item.valorTotal))
     .filter((value): value is number => typeof value === "number" && value > 0);
   const numericQuantities = items
-    .map((item) => parseFloatLike(item.quantidade))
+    .map((item) => parsePositiveFloatLike(item.quantidade))
     .filter((value): value is number => typeof value === "number" && value > 0);
 
   const aggregateUnit = numericUnitValues.length > 0
@@ -507,9 +506,9 @@ async function enrichHistoricalRecordFromPncpItems(
     return record;
   }
 
-  const quantity = parseFloatLike(chosenItem?.quantidade);
-  const estimatedUnit = parseFloatLike(chosenItem?.valorUnitarioEstimado);
-  const totalValue = parseFloatLike(chosenItem?.valorTotal);
+  const quantity = parsePositiveFloatLike(chosenItem?.quantidade);
+  const estimatedUnit = parsePositiveFloatLike(chosenItem?.valorUnitarioEstimado);
+  const totalValue = parsePositiveFloatLike(chosenItem?.valorTotal);
 
   const normalizedQuantity = quantity && quantity > 0 ? quantity : aggregateQuantity;
   const normalizedEstimatedUnit = estimatedUnit && estimatedUnit > 0 ? estimatedUnit : aggregateUnit;
@@ -524,7 +523,7 @@ async function enrichHistoricalRecordFromPncpItems(
   let resolvedSupplierCnpj = record.supplierCnpj;
 
   if (!resolvedSupplierName || !resolvedSupplierCnpj) {
-    const itemNumberRaw = parseFloatLike(chosenItem?.numeroItem ?? null);
+    const itemNumberRaw = parsePositiveFloatLike(chosenItem?.numeroItem ?? null);
     const itemNumber =
       itemNumberRaw != null && Number.isFinite(itemNumberRaw) && itemNumberRaw > 0
         ? Math.trunc(itemNumberRaw)
@@ -713,7 +712,7 @@ function mapPncpIntegratedItemToHistoricalResult(
   const controlNumber = String(item.numero_controle_pncp ?? "").trim();
   if (!controlNumber) return null;
 
-  const value = parseFloatLike(item.valor_global);
+  const value = parsePositiveFloatLike(item.valor_global);
 
   const similarity = calculateSimilarity(
     item.description ?? "",
@@ -1411,7 +1410,7 @@ async function persistHistoricalPriceRecords(records: HistoricalPriceResult[], s
   }
 }
 
-function parseFloatLike(value: unknown) {
+function parsePositiveFloatLike(value: unknown) {
   if (typeof value === "number" && Number.isFinite(value) && value > 0) {
     return value;
   }

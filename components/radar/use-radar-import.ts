@@ -80,7 +80,7 @@ export function useRadarImport(options: {
             | null;
           const message = formatStartAnalysisError(payload);
           setImportError(message);
-          toast.success(message);
+          toast.error(message);
           setImportExperience((current) =>
             current?.control === control ? { ...current, stage: "error" } : current
           );
@@ -110,7 +110,7 @@ export function useRadarImport(options: {
       } catch {
         const message = "Falha de comunicação ao enviar edital para análise.";
         setImportError(message);
-        toast.success(message);
+        toast.error(message);
         setImportExperience((current) =>
           current?.control === control ? { ...current, stage: "error" } : current
         );

@@ -46,6 +46,10 @@ const opportunityCardRenderStyle = {
 
 // ── Utilities ──
 
+function escapeRegex(s: string) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 function HighlightText({ text, query }: { text: string; query: string }) {
   if (!query.trim() || !text) return <>{text}</>;
 
@@ -53,13 +57,13 @@ function HighlightText({ text, query }: { text: string; query: string }) {
   const tokens = extractHighlightTokens(query);
   if (tokens.length === 0) return <>{text}</>;
 
-  const pattern = new RegExp(`(${tokens.join("|")})`, "gi");
+  const pattern = new RegExp(`(${tokens.map(escapeRegex).join("|")})`, "gi");
   const parts = text.split(pattern);
 
   return (
     <>
       {parts.map((part, i) =>
-        tokens.some((w) => new RegExp(`^${w}$`, "i").test(part)) ? (
+        tokens.some((w) => new RegExp(`^${escapeRegex(w)}$`, "i").test(part)) ? (
           <mark
             key={i}
             className="rounded px-0.5 not-italic font-semibold bg-blue-100 text-blue-900"
@@ -345,12 +349,12 @@ export const OpportunityCard = memo(function OpportunityCard({
         onOpenDetail();
       }
     },
-    [item, onOpenDetail]
+    [onOpenDetail]
   );
 
   const openDetail = useCallback(() => {
     onOpenDetail?.();
-  }, [item, onOpenDetail]);
+  }, [onOpenDetail]);
 
   const handleShareWhatsApp = useCallback(() => {
     const text = encodeURIComponent(

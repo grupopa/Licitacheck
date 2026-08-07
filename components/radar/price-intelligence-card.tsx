@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import {
   TrendingUp,
   AlertCircle,
@@ -33,14 +33,14 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
   const [result, setResult] = useState<PriceIntelligenceResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchPriceIntelligence = useCallback(async () => {
+  const fetchPriceIntelligence = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     setError(null);
 
     try {
       const response = await fetch(
         `/api/radar/opportunity/price-intelligence?numeroControlePncp=${encodeURIComponent(numeroControlePncp)}`,
-        { credentials: "include" }
+        { credentials: "include", signal }
       );
 
       if (!response.ok) {
@@ -51,6 +51,7 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
       const data: PriceIntelligenceResult = await response.json();
       setResult(data);
     } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
       setError(err instanceof Error ? err.message : "Erro ao estimar orcamento.");
     } finally {
       setLoading(false);
@@ -58,7 +59,9 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
   }, [numeroControlePncp]);
 
   useEffect(() => {
-    fetchPriceIntelligence();
+    const controller = new AbortController();
+    fetchPriceIntelligence(controller.signal);
+    return () => controller.abort();
   }, [fetchPriceIntelligence]);
 
   if (loading) {
@@ -319,7 +322,8 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
   const [columnSize, setColumnSize] = useState<"compacto" | "normal" | "amplo" | "inspecao">("normal");
   const [wrapText, setWrapText] = useState(false);
   const displayRecords = records.filter(hasDisplayableValue);
-  const presetColumnWidths = {
+
+  const presetColumnWidths = useMemo(() => ({
     compacto: {
       agency: 150,
       item: 190,
@@ -344,7 +348,7 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
       supplier: 420,
       reason: 420
     }
-  };
+  }), []);
 
   type ResizableColumnKey = keyof typeof presetColumnWidths.normal;
 
@@ -352,7 +356,7 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
 
   useEffect(() => {
     setManualWidths(presetColumnWidths[columnSize]);
-  }, [columnSize]);
+  }, [columnSize, presetColumnWidths]);
 
   const formatBRL = (value: number | null) => {
     if (value == null) return "-";

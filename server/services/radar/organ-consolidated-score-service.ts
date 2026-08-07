@@ -105,8 +105,17 @@ interface CacheEntry {
 }
 const cache = new Map<string, CacheEntry>();
 
-// Cache separado para dados TSE (24h) — persistente entre chamadas
+// Cache separado para dados TSE (24h) — LRU com cap de 500 entradas
+const TSE_CACHE_MAX_ENTRIES = 500;
 const tseCache = new Map<string, { parties: string[]; fetched: number }>();
+
+function pruneTseCache() {
+  while (tseCache.size > TSE_CACHE_MAX_ENTRIES) {
+    const oldestKey = tseCache.keys().next().value as string | undefined;
+    if (!oldestKey) break;
+    tseCache.delete(oldestKey);
+  }
+}
 
 // ─── Utilitários SICONFI ────────────────────────────────────────────────────────
 
@@ -198,13 +207,6 @@ export async function resolveCityCodeByName(municipio: string, uf: string): Prom
   } catch {
     return null;
   }
-}
-
-/**
- * Determina se um ente é estado (esfera E) ou município (esfera M).
- */
-function esferaFromUf(uf: string): "E" | "M" {
-  return uf.length === 2 ? "E" : "M";
 }
 
 /**
@@ -946,7 +948,7 @@ function buildLitigiosSignal(total: number): OrganScoreSignal {
     : "red";
 
   const formatted = total >= 1000
-    ? `${(total / 1000).toFixed(1).replace(".", ",")}k`
+    ? `${(total / 1000).toFixed(1).replace(".", ",")}M`
     : String(total);
 
   return {
@@ -973,21 +975,24 @@ async function fetchEstabilidadePolitica(cityCode: number, uf: string): Promise<
     }
 
     const ANOS = [2024, 2020, 2016];
-    const partiesByYear: string[] = [];
 
-    for (const ano of ANOS) {
-      await sleep(500); // gentil com o CDN do TSE
-      const party = await fetchPrefeitoPartido(cityCode, uf, ano);
-      if (party) partiesByYear.push(party);
-    }
+    const results = await Promise.allSettled(
+      ANOS.map((ano) => fetchPrefeitoPartido(cityCode, uf, ano))
+    );
+
+    const partiesByYear = results
+      .filter((r): r is PromiseFulfilledResult<string> => r.status === "fulfilled" && r.value != null)
+      .map((r) => r.value);
 
     if (partiesByYear.length < 2) return null;
 
-    // Cache o resultado
+    // Cache o resultado (com LRU eviction)
+    tseCache.delete(`${cityCode}_${uf}`);
     tseCache.set(`${cityCode}_${uf}`, {
       parties: partiesByYear,
       fetched: now,
     });
+    pruneTseCache();
 
     return buildEstabilidadeSignal(partiesByYear);
   } catch (error) {
@@ -1266,7 +1271,7 @@ export async function calculateOrganConsolidatedScore(
 
   const rationale = generateRationale(fiscalSignals, operationalSignals, fiscalScore, operationalScore, hasFiscalData);
   const badges = buildBadges(signals, fiscalScore, operationalScore);
-  const trend = buildTrend(fiscalScore, operationalScore);
+  const trend = buildTrend(fiscalScore, operationalScore, hasFiscalData);
 
   const result: OrganConsolidatedScore = {
     fiscalScore,
@@ -1312,24 +1317,19 @@ async function parallelFetchFiscal(
   OrganScoreSignal | null,
   OrganScoreSignal | null,
 ]> {
-  // SICONFI tem rate limit de 1 req/s. Agrupamos em lotes.
-  // Lote 1: CAPAG e IFGF (ambos chamam SICONFI em paralelo internamente)
-  const batch1 = await Promise.all([
-    fetchCapag(cityCode, uf),
-    fetchIfgfScore(cityCode, uf),
-  ]);
+  // SICONFI tem rate limit de 1 req/s. Executamos sequencialmente.
+  const capag = await fetchCapag(cityCode, uf);
+  await sleep(1_100);
+  const ifgf = await fetchIfgfScore(cityCode, uf);
+  await sleep(1_100);
+  const gastoPessoal = await fetchGastoPessoal(cityCode, uf);
+  await sleep(1_100);
+  const dependencia = await fetchDependenciaRepasses(cityCode, uf);
   await sleep(1_100);
 
-  // Lote 2: GastoPessoal e Dependencia (paralelos entre si, seq. ao lote 1)
-  const batch2 = await Promise.all([
-    fetchGastoPessoal(cityCode, uf),
-    fetchDependenciaRepasses(cityCode, uf),
-  ]);
-
-  // Transparência: Portal da Transparência (sem rate limit com SICONFI)
   const transparencia = await fetchTransparencia(cityCode, uf);
 
-  return [batch1[0], batch1[1], batch2[0], batch2[1], transparencia];
+  return [capag, ifgf, gastoPessoal, dependencia, transparencia];
 }
 
 function buildBadges(
@@ -1366,7 +1366,8 @@ function buildBadges(
   return badges;
 }
 
-function buildTrend(fiscalScore: number, operationalScore: number): OrganScoreTrendItem[] {
+function buildTrend(fiscalScore: number, operationalScore: number, hasFiscalData: boolean): OrganScoreTrendItem[] {
+  if (!hasFiscalData) return [];
   const overall = Math.round(fiscalScore * 0.55 + operationalScore * 0.45);
   const year = new Date().getFullYear();
   return [

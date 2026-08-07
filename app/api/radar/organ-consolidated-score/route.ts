@@ -38,6 +38,9 @@ export async function GET(request: NextRequest) {
     }
 
     let cityCode: number | null = cityCodeParam ? parseInt(cityCodeParam, 10) : null;
+    if (cityCode !== null && Number.isNaN(cityCode)) {
+      cityCode = null;
+    }
 
     // Se cityCode não fornecido mas cnpj existe, tenta resolver via banco
     if (!cityCode && cnpj) {
@@ -53,7 +56,10 @@ export async function GET(request: NextRequest) {
           if (oportunidade?.codigoIbge) {
             const ibge = oportunidade.codigoIbge.replace(/\D/g, "");
             if (ibge.length === 7) {
-              cityCode = parseInt(ibge, 10);
+              const parsedIbge = parseInt(ibge, 10);
+              if (!Number.isNaN(parsedIbge)) {
+                cityCode = parsedIbge;
+              }
             }
           }
         } catch {

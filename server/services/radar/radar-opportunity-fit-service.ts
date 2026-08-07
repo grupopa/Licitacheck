@@ -547,7 +547,7 @@ export function buildRadarOpportunityDecision(input: {
   }
 
   const fitLayer = (normalizedFit ?? 0) * 0.48;
-  const aiLayer = normalizedAi != null ? normalizedAi * 0.24 : 0.04;
+  const aiLayer = normalizedAi != null ? normalizedAi * 0.24 : 0;
   const historyLayer = normalizedHistory != null ? normalizedHistory * 0.18 : 0;
 
   const distanceSignal = resolveDistanceConfidenceSignal(input.distanceFromReferenceKm);

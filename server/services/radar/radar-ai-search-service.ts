@@ -23,12 +23,14 @@ const radarAiLogger = logger.child({
 });
 
 const radarOpenAiCooldownMs = 90_000;
+const radarDeepseekCooldownMs = 90_000;
 const radarGroqCooldownMs = 120_000;
 const radarGeminiCooldownMs = 180_000;
 const radarOllamaCooldownMs = 120_000;
 const radarAiInterpretationCacheTtlSeconds = 180;
 const radarAiRerankCacheTtlSeconds = 180;
 let radarOpenAiCooldownUntil = 0;
+let radarDeepseekCooldownUntil = 0;
 let radarGroqCooldownUntil = 0;
 let radarGeminiCooldownUntil = 0;
 let radarOllamaCooldownUntil = 0;
@@ -370,8 +372,12 @@ function buildRadarProviderOrder(activeProvider: RuntimeAiProvider) {
 function getRadarProviderCooldownRemainingMs(provider: RuntimeAiProvider) {
   const now = Date.now();
 
-  if (provider === "openai" || provider === "deepseek") {
+  if (provider === "openai") {
     return Math.max(0, radarOpenAiCooldownUntil - now);
+  }
+
+  if (provider === "deepseek") {
+    return Math.max(0, radarDeepseekCooldownUntil - now);
   }
 
   if (provider === "groq") {
@@ -386,8 +392,13 @@ function getRadarProviderCooldownRemainingMs(provider: RuntimeAiProvider) {
 }
 
 function clearRadarProviderCooldown(provider: RuntimeAiProvider) {
-  if (provider === "openai" || provider === "deepseek") {
+  if (provider === "openai") {
     radarOpenAiCooldownUntil = 0;
+    return;
+  }
+
+  if (provider === "deepseek") {
+    radarDeepseekCooldownUntil = 0;
     return;
   }
 
@@ -405,7 +416,7 @@ function clearRadarProviderCooldown(provider: RuntimeAiProvider) {
 }
 
 function registerRadarProviderCooldown(provider: RuntimeAiProvider, error: unknown) {
-  if (provider === "openai" || provider === "deepseek") {
+  if (provider === "openai") {
     if (!(error instanceof OpenAIRequestError)) {
       return;
     }
@@ -419,6 +430,24 @@ function registerRadarProviderCooldown(provider: RuntimeAiProvider, error: unkno
       radarOpenAiCooldownUntil =
         Date.now() +
         (error.retryAfterMs && error.retryAfterMs > 0 ? error.retryAfterMs : radarOpenAiCooldownMs);
+    }
+    return;
+  }
+
+  if (provider === "deepseek") {
+    if (!(error instanceof OpenAIRequestError)) {
+      return;
+    }
+
+    if (error.code === "OPENAI_TIMEOUT" || error.code === "OPENAI_UNREACHABLE") {
+      radarDeepseekCooldownUntil = Date.now() + radarDeepseekCooldownMs;
+      return;
+    }
+
+    if (error.code === "OPENAI_RATE_LIMIT") {
+      radarDeepseekCooldownUntil =
+        Date.now() +
+        (error.retryAfterMs && error.retryAfterMs > 0 ? error.retryAfterMs : radarDeepseekCooldownMs);
     }
     return;
   }
@@ -501,10 +530,15 @@ async function runRadarAiWithProviderFallback<T>(input: {
   const activeAiProvider = input.activeProvider ?? (await getRuntimeAiProvider());
   const providerOrder = buildRadarProviderOrder(activeAiProvider);
 
+  let shortestCooldownMs = Infinity;
+
   for (const provider of providerOrder) {
     const cooldownRemainingMs = getRadarProviderCooldownRemainingMs(provider);
 
     if (cooldownRemainingMs > 0) {
+      if (cooldownRemainingMs < shortestCooldownMs) {
+        shortestCooldownMs = cooldownRemainingMs;
+      }
       radarAiLogger.info("Skipping radar AI provider in cooldown.", {
         operation: input.operation,
         provider,
@@ -530,6 +564,14 @@ async function runRadarAiWithProviderFallback<T>(input: {
         error
       });
     }
+  }
+
+  if (shortestCooldownMs < Infinity && shortestCooldownMs <= 5_000) {
+    radarAiLogger.info("All radar AI providers in cooldown; waiting for shortest cooldown before giving up.", {
+      operation: input.operation,
+      shortestCooldownMs
+    });
+    await new Promise((resolve) => setTimeout(resolve, Math.min(shortestCooldownMs, 2_000)));
   }
 
   return null;
