@@ -1,0 +1,16 @@
+
+> trading-bot@1.0.0 start
+> node bot.js
+
+◇ injected env (7) from .env // tip: ⌘ override existing { override: true }
+🤖 Bot Simplificado Iniciado!
+📊 Par: BTCUSDT
+💰 Capital: $8
+📏 Spacing: 1.5%
+
+📈 Preço atual: $64315.79
+
+🔄 Criando ordem de compra...
+   Preço: $63351.05
+   Quantidade: 0.00013 BTC
+❌ Erro ao criar ordem: Account has insufficient balance for requested action.

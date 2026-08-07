@@ -50,6 +50,7 @@ export type OpportunityPipelineBoardItem = {
   agency: string;
   procurementObject: string | null;
   sessionDate: string;
+  effectiveEventDate?: string;
   displaySessionDate: string;
   status: "OPEN" | "PENDING_REVIEW" | "COMPLETED";
   overallRisk: "LOW" | "MEDIUM" | "HIGH";

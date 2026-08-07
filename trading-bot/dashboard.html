@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bot Trading - Painel ao Vivo</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', sans-serif; background: #0a0a1a; color: #fff; }
+    .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+    .header { text-align: center; padding: 20px 0; }
+    .header h1 { font-size: 2.5em; color: #00ff88; }
+    .header .status { font-size: 1.2em; margin-top: 10px; }
+    .status.running { color: #00ff88; }
+    .status.stopped { color: #ff4444; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; margin: 20px 0; }
+    .card { background: #1a1a2e; border-radius: 15px; padding: 25px; border: 1px solid #333; }
+    .card h3 { color: #888; font-size: 0.9em; text-transform: uppercase; margin-bottom: 10px; }
+    .card .value { font-size: 2.5em; font-weight: bold; }
+    .card .value.positive { color: #00ff88; }
+    .card .value.negative { color: #ff4444; }
+    .card .value.neutral { color: #ffaa00; }
+    .price-card { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); }
+    .score-meter { width: 100%; height: 30px; background: #333; border-radius: 15px; overflow: hidden; margin: 10px 0; position: relative; }
+    .score-fill { height: 100%; transition: width 0.5s ease; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+    .score-fill.buy { background: linear-gradient(90deg, #00cc66, #00ff88); }
+    .score-fill.sell { background: linear-gradient(90deg, #ff4444, #ff6666); }
+    .score-fill.wait { background: linear-gradient(90deg, #ffaa00, #ffcc00); }
+    .indicators { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .indicator { background: #0a0a1a; padding: 15px; border-radius: 10px; text-align: center; }
+    .indicator .label { color: #888; font-size: 0.8em; }
+    .indicator .val { font-size: 1.5em; font-weight: bold; margin: 5px 0; }
+    .indicator .signal { font-size: 0.8em; padding: 3px 8px; border-radius: 5px; }
+    .signal.bull { background: #00ff8822; color: #00ff88; }
+    .signal.bear { background: #ff444422; color: #ff4444; }
+    .signal.neut { background: #ffaa0022; color: #ffaa00; }
+    .log-container { background: #0a0a1a; border-radius: 10px; padding: 15px; max-height: 300px; overflow-y: auto; margin-top: 20px; }
+    .log-entry { padding: 8px 0; border-bottom: 1px solid #222; font-family: monospace; font-size: 0.9em; }
+    .log-entry.buy { color: #00ff88; }
+    .log-entry.sell { color: #ff4444; }
+    .log-entry.info { color: #ffaa00; }
+    .position-box { text-align: center; padding: 20px; border-radius: 10px; margin: 10px 0; }
+    .position-box.holding { background: #00ff8811; border: 1px solid #00ff88; }
+    .position-box.waiting { background: #ffaa0011; border: 1px solid #ffaa00; }
+    .position-box.empty { background: #33333311; border: 1px solid #444; }
+    .chart { width: 100%; height: 200px; background: #0a0a1a; border-radius: 10px; position: relative; overflow: hidden; }
+    .chart-line { position: absolute; bottom: 0; left: 0; right: 0; height: 100%; }
+    .update-time { text-align: center; color: #666; font-size: 0.8em; margin-top: 20px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🤖 BOT TRADING AO VIVO</h1>
+      <div class="status running" id="status">● CONECTADO</div>
+    </div>
+
+    <div class="grid">
+      <div class="card price-card">
+        <h3>Preço BTC</h3>
+        <div class="value" id="btcPrice">Carregando...</div>
+        <div id="priceChange" style="font-size: 0.9em; margin-top: 5px;"></div>
+      </div>
+
+      <div class="card">
+        <h3>Capital</h3>
+        <div class="value neutral" id="capital">$29.00</div>
+      </div>
+
+      <div class="card">
+        <h3>Lucro/Prejuízo</h3>
+        <div class="value" id="profit">0.00%</div>
+      </div>
+
+      <div class="card">
+        <h3>Posição</h3>
+        <div class="position-box empty" id="positionBox">
+          <div class="value" id="position" style="font-size: 1.5em;">AGUARDANDO</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>PONTUAÇÃO DO BOT</h3>
+      <div style="display: flex; align-items: center; gap: 20px;">
+        <div style="flex: 1;">
+          <div class="score-meter">
+            <div class="score-fill wait" id="scoreBar" style="width: 50%;">
+              <span id="scoreText">0</span>
+            </div>
+          </div>
+          <div style="display: flex; justify-content: space-between; font-size: 0.8em; color: #888;">
+            <span>-12 VENDA</span>
+            <span>0 NEUTRO</span>
+            <span>+12 COMPRA</span>
+          </div>
+        </div>
+        <div style="text-align: center;">
+          <div style="font-size: 0.9em; color: #888;">DECISÃO</div>
+          <div class="value" id="decision" style="font-size: 1.5em;">AGUARDAR</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>INDICADORES TÉCNICOS</h3>
+      <div class="indicators">
+        <div class="indicator">
+          <div class="label">RSI (14)</div>
+          <div class="val" id="rsi">--</div>
+          <div class="signal neut" id="rsiSignal">NEUTRO</div>
+        </div>
+        <div class="indicator">
+          <div class="label">RSI (15min)</div>
+          <div class="val" id="rsi15m">--</div>
+          <div class="signal neut" id="rsi15mSignal">NEUTRO</div>
+        </div>
+        <div class="indicator">
+          <div class="label">MACD</div>
+          <div class="val" id="macd">--</div>
+          <div class="signal neut" id="macdSignal">NEUTRO</div>
+        </div>
+        <div class="indicator">
+          <div class="label">Bollinger</div>
+          <div class="val" id="bollinger">--</div>
+          <div class="signal neut" id="bollingerSignal">NEUTRO</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>LOG DE OPERAÇÕES</h3>
+      <div class="log-container" id="logContainer">
+        <div class="log-entry info">Sistema iniciado...</div>
+      </div>
+    </div>
+
+    <div class="update-time">
+      Última atualização: <span id="lastUpdate">--</span>
+    </div>
+  </div>
+
+  <script>
+    var ws = null;
+    var priceHistory = [];
+
+    function connect() {
+      ws = new WebSocket('ws://77.37.68.189:8080');
+
+      ws.onopen = function() {
+        document.getElementById('status').textContent = '● CONECTADO';
+        document.getElementById('status').className = 'status running';
+        addLog('info', 'Conectado ao servidor!');
+      };
+
+      ws.onmessage = function(event) {
+        var data = JSON.parse(event.data);
+        updateDashboard(data);
+      };
+
+      ws.onclose = function() {
+        document.getElementById('status').textContent = '● DESCONECTADO';
+        document.getElementById('status').className = 'status stopped';
+        addLog('info', 'Desconectado... reconectando em 5s');
+        setTimeout(connect, 5000);
+      };
+
+      ws.onerror = function() {
+        addLog('info', 'Erro de conexão...');
+      };
+    }
+
+    function updateDashboard(data) {
+      if (data.price) {
+        document.getElementById('btcPrice').textContent = '$' + data.price.toFixed(2);
+        priceHistory.push(data.price);
+        if (priceHistory.length > 50) priceHistory.shift();
+      }
+
+      if (data.score !== undefined) {
+        var scoreBar = document.getElementById('scoreBar');
+        var scorePercent = ((data.score + 12) / 24) * 100;
+        scoreBar.style.width = scorePercent + '%';
+        document.getElementById('scoreText').textContent = data.score;
+
+        if (data.score >= 4) {
+          scoreBar.className = 'score-fill buy';
+          document.getElementById('decision').textContent = 'COMPRAR';
+          document.getElementById('decision').style.color = '#00ff88';
+        } else if (data.score <= -4) {
+          scoreBar.className = 'score-fill sell';
+          document.getElementById('decision').textContent = 'VENDER';
+          document.getElementById('decision').style.color = '#ff4444';
+        } else {
+          scoreBar.className = 'score-fill wait';
+          document.getElementById('decision').textContent = 'AGUARDAR';
+          document.getElementById('decision').style.color = '#ffaa00';
+        }
+      }
+
+      if (data.rsi !== undefined) {
+        document.getElementById('rsi').textContent = data.rsi.toFixed(1);
+        var rsiSignal = document.getElementById('rsiSignal');
+        if (data.rsi < 30) { rsiSignal.textContent = 'SOBREVENDIDO'; rsiSignal.className = 'signal bull'; }
+        else if (data.rsi > 70) { rsiSignal.textContent = 'SOBRECOMPRADO'; rsiSignal.className = 'signal bear'; }
+        else { rsiSignal.textContent = 'NEUTRO'; rsiSignal.className = 'signal neut'; }
+      }
+
+      if (data.rsi15m !== undefined) {
+        document.getElementById('rsi15m').textContent = data.rsi15m.toFixed(1);
+        var rsi15Signal = document.getElementById('rsi15mSignal');
+        if (data.rsi15m < 35) { rsi15Signal.textContent = 'BAIXO'; rsi15Signal.className = 'signal bull'; }
+        else if (data.rsi15m > 65) { rsi15Signal.textContent = 'ALTO'; rsi15Signal.className = 'signal bear'; }
+        else { rsi15Signal.textContent = 'NEUTRO'; rsi15Signal.className = 'signal neut'; }
+      }
+
+      if (data.macd !== undefined) {
+        document.getElementById('macd').textContent = data.macd.toFixed(0);
+        var macdSignal = document.getElementById('macdSignal');
+        if (data.macd > 0) { macdSignal.textContent = 'BULLISH'; macdSignal.className = 'signal bull'; }
+        else { macdSignal.textContent = 'BEARISH'; macdSignal.className = 'signal bear'; }
+      }
+
+      if (data.position) {
+        var posBox = document.getElementById('positionBox');
+        var posText = document.getElementById('position');
+
+        if (data.position === 'HOLDING') {
+          posBox.className = 'position-box holding';
+          posText.textContent = 'MANTENDO BTC';
+          posText.style.color = '#00ff88';
+        } else if (data.position === 'WAITING_BUY') {
+          posBox.className = 'position-box waiting';
+          posText.textContent = 'AGUARDANDO COMPRA';
+          posText.style.color = '#ffaa00';
+        } else if (data.position === 'WAITING_SELL') {
+          posBox.className = 'position-box waiting';
+          posText.textContent = 'AGUARDANDO VENDA';
+          posText.style.color = '#ffaa00';
+        } else {
+          posBox.className = 'position-box empty';
+          posText.textContent = 'SEM POSIÇÃO';
+          posText.style.color = '#888';
+        }
+      }
+
+      if (data.profit !== undefined) {
+        var profitEl = document.getElementById('profit');
+        profitEl.textContent = (data.profit >= 0 ? '+' : '') + data.profit.toFixed(2) + '%';
+        profitEl.className = 'value ' + (data.profit >= 0 ? 'positive' : 'negative');
+      }
+
+      if (data.log) {
+        addLog(data.logType || 'info', data.log);
+      }
+
+      document.getElementById('lastUpdate').textContent = new Date().toLocaleTimeString('pt-BR');
+    }
+
+    function addLog(type, message) {
+      var container = document.getElementById('logContainer');
+      var entry = document.createElement('div');
+      entry.className = 'log-entry ' + type;
+      entry.textContent = new Date().toLocaleTimeString('pt-BR') + ' - ' + message;
+      container.insertBefore(entry, container.firstChild);
+
+      if (container.children.length > 50) {
+        container.removeChild(container.lastChild);
+      }
+    }
+
+    connect();
+  </script>
+</body>
+</html>

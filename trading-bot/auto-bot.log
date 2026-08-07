@@ -1,0 +1,39 @@
+◇ injected env (7) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+🤖 Auto Bot 24h Iniciado!
+═══════════════════════════════
+₿ BTC: 0.00000000
+💵 USDT: 0.08390606
+
+⚠️ Aguardando ordem anterior...
+📋 Ordem ativa: 65214378615 (BUY)
+❌ Erro check: request to https://api.binance.com/api/v3/order?symbol=BTCUSDT&orderId=65214378615&timestamp=1786067926909&signature=227f93573eb994518c17242e4a7bd2a7963ef73f805f151d5031401cb4f22c42 failed, reason: read ETIMEDOUT
+❌ Erro check: request to https://api.binance.com/api/v3/order?symbol=BTCUSDT&orderId=65214378615&timestamp=1786069003631&signature=e88e061fcc9b4fa7b7dda2ec19535ea9baf61bc2d0d510356138236502955fb4 failed, reason: read ETIMEDOUT
+❌ Erro check: request to https://api.binance.com/api/v3/order?symbol=BTCUSDT&orderId=65214378615&timestamp=1786070015315&signature=2f7b83f1fadd73fe5dc4b78dbaef8450b60e2ead171662015d63fabb5f7c388b failed, reason: read ETIMEDOUT
+❌ Erro check: request to https://api.binance.com/api/v3/order?symbol=BTCUSDT&orderId=65214378615&timestamp=1786071076991&signature=876a4ab724f487987f2359b0c67ade7168a13ad71285393f5c93528e7a89dd93 failed, reason: read ETIMEDOUT
+❌ Erro check: request to https://api.binance.com/api/v3/order?symbol=BTCUSDT&orderId=65214378615&timestamp=1786071672569&signature=f3836eea50bbdb0adc553b04b590e9639b55bc73ef0a9a9faa5416075a59e8c5 failed, reason: read ETIMEDOUT
+❌ Erro check: request to https://api.binance.com/api/v3/order?symbol=BTCUSDT&orderId=65214378615&timestamp=1786072570265&signature=200bde96a7e0077c46b62519c8c511db08849b5957901056ced40a4fb0ba1e35 failed, reason: read ETIMEDOUT
+❌ Erro check: request to https://api.binance.com/api/v3/order?symbol=BTCUSDT&orderId=65214378615&timestamp=1786072630290&signature=91a4707838041e764b8c2f6884358f4149c98d74970897a686b5e12142ba4a81 failed, reason: read ETIMEDOUT
+❌ Erro check: request to https://api.binance.com/api/v3/order?symbol=BTCUSDT&orderId=65214378615&timestamp=1786074543661&signature=a9bc23c20f00509be578ea318eea31f158f56d17a7d086fbb2be4a9831f7b4c9 failed, reason: read ETIMEDOUT
+❌ Erro check: request to https://api.binance.com/api/v3/order?symbol=BTCUSDT&orderId=65214378615&timestamp=1786075590758&signature=c2f802455f75240bb08002768bbf18433730c3baa707f03131fcbe2b99a5240a failed, reason: read ETIMEDOUT
+❌ Erro check: request to https://api.binance.com/api/v3/order?symbol=BTCUSDT&orderId=65214378615&timestamp=1786076553638&signature=fff73f8f14dc49ba020b9f865325978b6b2148b510382ec3fe2189d4e20151de failed, reason: read ETIMEDOUT
+❌ Erro check: request to https://api.binance.com/api/v3/order?symbol=BTCUSDT&orderId=65214378615&timestamp=1786077496345&signature=6c66f2cc2474f177824b2e9af11cc49d494c290c8b17c5f36628f4a7867a5536 failed, reason: read ETIMEDOUT
+❌ Erro check: request to https://api.binance.com/api/v3/order?symbol=BTCUSDT&orderId=65214378615&timestamp=1786078081176&signature=8d0c9b6c51829d7a63ff4df5ef1f7c115dc928f30926804db8f9d074f155ef95 failed, reason: read ETIMEDOUT
+❌ Erro check: request to https://api.binance.com/api/v3/order?symbol=BTCUSDT&orderId=65214378615&timestamp=1786079024793&signature=c6f69c968849ccbbd270a6c14d437faa5835589765205e03b97fbeebfce7c767 failed, reason: read ETIMEDOUT
+❌ Erro check: request to https://api.binance.com/api/v3/order?symbol=BTCUSDT&orderId=65214378615&timestamp=1786079973378&signature=de335bc635cedbc65d59ae0eedb236c216b691f1c1342a2dd3911272e6559afb failed, reason: read ETIMEDOUT
+❌ Erro check: request to https://api.binance.com/api/v3/order?symbol=BTCUSDT&orderId=65214378615&timestamp=1786080931415&signature=227bbf3d446879be2aba8983e3c72bfba9e5f1ac345342dafa6000c20c376161 failed, reason: read ETIMEDOUT
+❌ Erro check: request to https://api.binance.com/api/v3/order?symbol=BTCUSDT&orderId=65214378615&timestamp=1786081900091&signature=75da58ebb04af819301de94b71bdbfee23bd88b69fd17cd2ca6ac14eeb44b0e6 failed, reason: read ETIMEDOUT
+❌ Erro check: request to https://api.binance.com/api/v3/order?symbol=BTCUSDT&orderId=65214378615&timestamp=1786082853730&signature=1afcefa98681f50119b3e25dd270f3baedf87ef11f8f00f889daea54651612a8 failed, reason: read ETIMEDOUT
+❌ Erro check: request to https://api.binance.com/api/v3/order?symbol=BTCUSDT&orderId=65214378615&timestamp=1786083912123&signature=7f80ad47ded9e7f2f5c07dce78da1fe3e8e1ea2024b76d84e55029f20df80866 failed, reason: read ETIMEDOUT
+❌ Erro check: request to https://api.binance.com/api/v3/order?symbol=BTCUSDT&orderId=65214378615&timestamp=1786084860428&signature=8966fafe8602a7a2de1162292152bb4849866b90657a2653873079d50a5bfbbd failed, reason: read ETIMEDOUT
+❌ Erro check: request to https://api.binance.com/api/v3/order?symbol=BTCUSDT&orderId=65214378615&timestamp=1786085813568&signature=41662d3f458239da960be9e139eab3da124d668ffe4fa40c4d51b8f0cb8ce968 failed, reason: read ETIMEDOUT
+❌ Erro check: request to https://api.binance.com/api/v3/order?symbol=BTCUSDT&orderId=65214378615&timestamp=1786085858590&signature=b0aae65ab424580966384224ae6275e2f1b7cc787c47249072a83162268e93eb failed, reason: read ETIMEDOUT
+❌ Erro check: request to https://api.binance.com/api/v3/order?symbol=BTCUSDT&orderId=65214378615&timestamp=1786087721229&signature=995bf58f93105c57251f8f703e68442ebfbe0b6251e84ad72ec47a030161f593 failed, reason: read ETIMEDOUT
+❌ Erro check: request to https://api.binance.com/api/v3/order?symbol=BTCUSDT&orderId=65214378615&timestamp=1786088669838&signature=b21b30d586986ed31ec500af77c28577069298b02d479dfa4fc0bf500b9b0f05 failed, reason: read ETIMEDOUT
+❌ Erro check: request to https://api.binance.com/api/v3/order?symbol=BTCUSDT&orderId=65214378615&timestamp=1786089613413&signature=e80a80f82ed17d08896e5fe1330cf5a8003705cb24af1410933426ffb425684e failed, reason: read ETIMEDOUT
+❌ Erro check: request to https://api.binance.com/api/v3/order?symbol=BTCUSDT&orderId=65214378615&timestamp=1786089658435&signature=103e48b035ccd7df7bdfd0bcb72520949afee5630cf23af1b0e37e376a6b9992 failed, reason: read ETIMEDOUT
+❌ Erro check: request to https://api.binance.com/api/v3/order?symbol=BTCUSDT&orderId=65214378615&timestamp=1786091520139&signature=d31a1849978340025c366c91fa5ecc629ecdd66709a6cc23ebd29d5a353340d5 failed, reason: read ETIMEDOUT
+❌ Erro check: request to https://api.binance.com/api/v3/order?symbol=BTCUSDT&orderId=65214378615&timestamp=1786092472922&signature=9395241f14c17c36ef317645a8045d40320aeea00ba0ce60d77c2832ef95d887 failed, reason: read ETIMEDOUT
+❌ Erro check: request to https://api.binance.com/api/v3/order?symbol=BTCUSDT&orderId=65214378615&timestamp=1786093421520&signature=7b8c6cbec3d31a080c8804410c2dd6039c2fc99393528efa9719712c4a8bc0e7 failed, reason: read ETIMEDOUT
+❌ Erro check: request to https://api.binance.com/api/v3/order?symbol=BTCUSDT&orderId=65214378615&timestamp=1786094975713&signature=c9335270fc36ffec3abe89a1d69bb4a706ded78b920e96a040b13bb4489c9de4 failed, reason: read ETIMEDOUT
+❌ Erro check: request to https://api.binance.com/api/v3/order?symbol=BTCUSDT&orderId=65214378615&timestamp=1786096545660&signature=fa530a9a2d30a616f4970d1c341487c1d8c78383580fdb93439d5268a2e231e0 failed, reason: read ETIMEDOUT
+❌ Erro check: request to https://api.binance.com/api/v3/order?symbol=BTCUSDT&orderId=65214378615&timestamp=1786097391849&signature=f165e588b7632ca90744af17bafe460350d2fcb8ff793f2481c1b0a7e80238eb failed, reason: read ETIMEDOUT
