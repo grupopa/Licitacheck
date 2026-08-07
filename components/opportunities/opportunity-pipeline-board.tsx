@@ -3,7 +3,7 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   ArrowRight,
@@ -229,13 +229,22 @@ export function OpportunityPipelineBoard({
     setItems(mapInitialPipelineItems(initialItems));
   }, [initialItems]);
 
+  const toastTimerRef = useRef<NodeJS.Timeout | null>(null);
+
   const showToast = useCallback(
     (message: string, type: "success" | "error" | "info" = "info") => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       setToast({ message, type });
-      setTimeout(() => setToast(null), 3000);
+      toastTimerRef.current = setTimeout(() => setToast(null), 3000);
     },
     []
   );
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   const activeItems = useMemo(
     () =>
