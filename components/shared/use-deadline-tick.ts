@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 let globalTick = 0;
-let globalListeners = new Set<() => void>();
+const globalListeners = new Set<() => void>();
 let globalInterval: ReturnType<typeof setInterval> | null = null;
 
 function startGlobalTimer() {
