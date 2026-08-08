@@ -113,16 +113,16 @@ export async function POST(request: Request) {
     drawText("DADOS DA LICITAÇÃO", margin, y, 10, bold, rgb(0.04, 0.07, 0.12));
     y -= 20;
 
-    drawWrapped(`Licitação: ${data.recipient}`, margin, y, width - margin * 2, 9, regular);
+    y = drawWrapped(`Licitação: ${data.recipient}`, margin, y, width - margin * 2, 9, regular);
+    y -= 4;
+    y = drawWrapped(`Edital/Pregão: ${data.editalNumber}`, margin, y, width - margin * 2, 9, regular);
+    y -= 4;
+    y = drawWrapped(`Processo: ${data.processNumber}`, margin, y, width - margin * 2, 9, regular);
+    y -= 4;
+    y = drawWrapped(`Modalidade: ${data.modality}`, margin, y, width - margin * 2, 9, regular);
+    y -= 4;
+    y = drawWrapped(`Objeto: ${data.object}`, margin, y, width - margin * 2, 9, regular);
     y -= 12;
-    drawWrapped(`Edital/Pregão: ${data.editalNumber}`, margin, y, width - margin * 2, 9, regular);
-    y -= 12;
-    drawWrapped(`Processo: ${data.processNumber}`, margin, y, width - margin * 2, 9, regular);
-    y -= 12;
-    drawWrapped(`Modalidade: ${data.modality}`, margin, y, width - margin * 2, 9, regular);
-    y -= 12;
-    drawWrapped(`Objeto: ${data.object}`, margin, y, width - margin * 2, 9, regular);
-    y -= 20;
 
     // Seção 2: Itens
     drawText("ITENS DA PROPOSTA", margin, y, 10, bold, rgb(0.04, 0.07, 0.12));
@@ -175,15 +175,15 @@ export async function POST(request: Request) {
     drawText("CONDIÇÕES COMERCIAIS", margin, y, 10, bold, rgb(0.04, 0.07, 0.12));
     y -= 20;
 
-    drawWrapped(`Validade: ${data.validityDays} dias`, margin, y, width - margin * 2, 9, regular);
-    y -= 12;
-    drawWrapped(`Prazo de entrega: ${data.deliveryTerm}`, margin, y, width - margin * 2, 9, regular);
-    y -= 12;
-    drawWrapped(`Pagamento: ${data.paymentTerms}`, margin, y, width - margin * 2, 9, regular);
-    y -= 12;
-    drawWrapped(`Garantia: ${data.warranty}`, margin, y, width - margin * 2, 9, regular);
-    y -= 12;
-    drawWrapped(`Frete: ${data.freightTerms}`, margin, y, width - margin * 2, 9, regular);
+    y = drawWrapped(`Validade: ${data.validityDays} dias`, margin, y, width - margin * 2, 9, regular);
+    y -= 4;
+    y = drawWrapped(`Prazo de entrega: ${data.deliveryTerm}`, margin, y, width - margin * 2, 9, regular);
+    y -= 4;
+    y = drawWrapped(`Pagamento: ${data.paymentTerms}`, margin, y, width - margin * 2, 9, regular);
+    y -= 4;
+    y = drawWrapped(`Garantia: ${data.warranty}`, margin, y, width - margin * 2, 9, regular);
+    y -= 4;
+    y = drawWrapped(`Frete: ${data.freightTerms}`, margin, y, width - margin * 2, 9, regular);
     y -= 20;
 
     // Seção 4: Declarações

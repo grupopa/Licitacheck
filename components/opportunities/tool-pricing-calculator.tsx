@@ -830,7 +830,22 @@ function parseMoney(value: string) {
     return 0;
   }
 
-  const normalized = clean.includes(",") ? clean.replace(/\./g, "").replace(",", ".") : clean;
+  let normalized: string;
+  if (clean.includes(",") && clean.includes(".")) {
+    const lastComma = clean.lastIndexOf(",");
+    const lastDot = clean.lastIndexOf(".");
+    if (lastComma > lastDot) {
+      normalized = clean.replace(/\./g, "").replace(",", ".");
+    } else {
+      normalized = clean.replace(/,/g, "");
+    }
+  } else if (clean.includes(",")) {
+    normalized = clean.replace(",", ".");
+  } else {
+    const parts = clean.split(".");
+    normalized = parts.length > 2 ? clean.replace(/\./g, "") : clean;
+  }
+
   const parsed = Number(normalized);
   return Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
 }

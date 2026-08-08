@@ -29,7 +29,10 @@ export function PostSaleBiPanel() {
 
   useEffect(() => {
     fetch("/api/post-sale-bi")
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error("Failed to fetch");
+        return r.json();
+      })
       .then(setData)
       .catch(() => {})
       .finally(() => setLoading(false));

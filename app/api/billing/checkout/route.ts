@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     const user = await requireCurrentUserForApi(request);
     const payload = checkoutPayloadSchema.parse(await request.json());
 
-    if (user.subscription.plan.key === payload.planKey) {
+    if (user.subscription?.plan?.key === payload.planKey) {
       throw new AppError({
         message: "Você já está neste plano.",
         code: "PLAN_ALREADY_ACTIVE",

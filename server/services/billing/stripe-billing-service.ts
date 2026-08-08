@@ -429,6 +429,13 @@ async function handleInvoicePaid(eventObject: Record<string, unknown>): Promise<
     };
   }
 
+  if (session.status === "CANCELED") {
+    return {
+      processed: false,
+      reason: "session_canceled"
+    };
+  }
+
   await syncUserPlanWithStripeSession({
     session,
     stripeSubscriptionId
