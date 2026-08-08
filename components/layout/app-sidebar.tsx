@@ -293,16 +293,6 @@ export const AppSidebar = memo(function AppSidebar({
       {/* Plan card + user */}
       {!desktopCollapsed && (
         <div className="border-t border-neutral-200 px-4 py-4 space-y-3">
-          {copy.showFooter && (
-            <div className="rounded-xl bg-neutral-50 px-4 py-3">
-              <p className="text-xs font-semibold uppercase tracking-widest text-neutral-500">
-                {copy.footerTitle}
-              </p>
-              <p className="mt-1.5 text-xs leading-5 text-neutral-500">
-                {copy.footerText}
-              </p>
-            </div>
-          )}
           <div className="flex items-center gap-3 rounded-xl px-2 py-2">
             <Avatar className="h-8 w-8 ring-1 ring-border">
               <AvatarFallback className="text-xs bg-neutral-100 text-neutral-900">
