@@ -22,6 +22,7 @@ export function SettingsPage() {
   const [profile, setProfile] = useState<CostProfileOutput | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const [freight, setFreight] = useState("0");
   const [tax, setTax] = useState("0");
@@ -55,16 +56,28 @@ export function SettingsPage() {
 
   const handleSave = async () => {
     setSaving(true);
+    setSaveError(null);
     try {
+      const freightNum = parseFloat(freight);
+      const taxNum = parseFloat(tax);
+      const operationalNum = parseFloat(operational);
+      const minMarginNum = parseFloat(minMargin);
+      const targetMarginNum = parseFloat(targetMargin);
+
+      if ([freightNum, taxNum, operationalNum, minMarginNum, targetMarginNum].some((v) => !Number.isFinite(v))) {
+        setSaveError("Preencha todos os campos numéricos corretamente.");
+        return;
+      }
+
       const res = await fetch("/api/pricing/cost-profile", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          defaultFreightCents: Math.round(parseFloat(freight) * 100),
-          defaultTaxPercent: parseFloat(tax),
-          defaultOperationalPercent: parseFloat(operational),
-          minimumMarginPercent: parseFloat(minMargin),
-          targetMarginPercent: parseFloat(targetMargin),
+          defaultFreightCents: Math.round(freightNum * 100),
+          defaultTaxPercent: taxNum,
+          defaultOperationalPercent: operationalNum,
+          minimumMarginPercent: minMarginNum,
+          targetMarginPercent: targetMarginNum,
           preferredSourceGroup: sourceGroup || null
         })
       });
@@ -72,7 +85,11 @@ export function SettingsPage() {
       if (res.ok) {
         const data = await res.json();
         setProfile(data.profile);
+      } else {
+        setSaveError("Falha ao salvar. Tente novamente.");
       }
+    } catch {
+      setSaveError("Erro de conexão. Tente novamente.");
     } finally {
       setSaving(false);
     }

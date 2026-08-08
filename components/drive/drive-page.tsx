@@ -46,14 +46,14 @@ export function DrivePage() {
   const [previewItem, setPreviewItem] = useState<DriveFileItem | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  const fetchFiles = useCallback((tab: TabValue, searchVal: string, category: string) => {
+  const fetchFiles = useCallback((tab: TabValue, searchVal: string, category: string, signal?: AbortSignal) => {
     setLoading(true);
     const params = new URLSearchParams();
     if (tab !== "ALL") params.set("bucket", tab);
     if (searchVal) params.set("search", searchVal);
     if (category !== "ALL") params.set("category", category);
 
-    fetch(`/api/drive/files?${params}`)
+    fetch(`/api/drive/files?${params}`, { signal })
       .then((r) => r.json())
       .then((data) => {
         setItems(data.items ?? []);
@@ -63,7 +63,9 @@ export function DrivePage() {
   }, []);
 
   useEffect(() => {
-    fetchFiles(activeTab, search, categoryFilter);
+    const controller = new AbortController();
+    fetchFiles(activeTab, search, categoryFilter, controller.signal);
+    return () => controller.abort();
   }, [activeTab, search, categoryFilter, fetchFiles]);
 
   const handleTabChange = (tab: TabValue) => {
@@ -73,8 +75,14 @@ export function DrivePage() {
   const handleDelete = (item: DriveFileItem) => {
     if (!confirm(`Excluir "${item.originalName}"?`)) return;
     startTransition(async () => {
-      await fetch(`/api/drive/files/${item.id}?source=${item.source}`, { method: "DELETE" });
-      setItems((prev) => prev.filter((i) => i.id !== item.id));
+      try {
+        const res = await fetch(`/api/drive/files/${item.id}?source=${item.source}`, { method: "DELETE" });
+        if (res.ok) {
+          setItems((prev) => prev.filter((i) => i.id !== item.id));
+        }
+      } catch {
+        // keep item in UI on network error
+      }
     });
   };
 

@@ -51,7 +51,7 @@ export function FactualAnalysisScreen({
       opportunityNumber: a.editalNumber || a.publicBiddingNumber || undefined,
       agency: a.agency || "Órgão Público",
       cnpj: a.pncpControlNumber?.split("-")[0] || "",
-      uf: a.sessionDate ? "BR" : "",
+      uf: a.uf || a.state || "",
       modality: a.publicBiddingModality || "Pregão",
       decision,
       decisionLabel: a.status || "Analisando",
