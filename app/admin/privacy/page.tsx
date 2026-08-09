@@ -1,4 +1,5 @@
 import { PrivacyAdminConsole } from "@/components/admin/privacy-admin-console";
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
 import { requireAdminPortalPageAccess } from "@/server/auth/admin-portal";
 import {

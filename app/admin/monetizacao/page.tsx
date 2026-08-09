@@ -1,4 +1,5 @@
 import { AdminMetricCard } from "@/components/workspace/ops-components";
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 import { formatCurrencyBRL } from "@/lib/format";
 import { getAdminMonetizationSnapshot } from "@/server/admin/admin-control-query-service";
 import { requireAdminPortalPageAccess } from "@/server/auth/admin-portal";
@@ -11,6 +12,13 @@ export default async function AdminMonetizationPage() {
 
   return (
     <section className="admin-page">
+            <Breadcrumb
+        items={[
+          { label: "Admin", href: "/admin" },
+          { label: "Monetização" }
+        ]}
+        className="mb-3"
+      />
       <div className="admin-header-panel">
         <p className="panel-label">Revenue control</p>
         <h1 className="mt-2 text-2xl font-semibold text-foreground">Monetização SaaS</h1>

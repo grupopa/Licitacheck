@@ -1,3 +1,4 @@
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 import { formatDateTime } from "@/lib/format";
 import { listAdminAuditLogs } from "@/server/admin/admin-audit-query-service";
 import { requireAdminPortalPageAccess } from "@/server/auth/admin-portal";
@@ -12,6 +13,13 @@ export default async function AdminLogsPage() {
 
   return (
     <section className="admin-page">
+            <Breadcrumb
+        items={[
+          { label: "Admin", href: "/admin" },
+          { label: "Logs" }
+        ]}
+        className="mb-3"
+      />
       <div className="admin-header-panel">
         <p className="panel-label">Segurança operacional</p>
         <h1 className="mt-2 text-2xl font-semibold text-foreground">Logs e auditoria</h1>
