@@ -153,7 +153,7 @@ export function ContractPanel({ opportunityId, stage, className }: ContractPanel
       <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
         <div>
           <span className="text-muted-foreground">Valor</span>
-          <p className="font-medium">{formatCents(contract.contractValueCents)}</p>
+          <p className="font-medium tabular-nums">{formatCents(contract.contractValueCents)}</p>
         </div>
         <div>
           <span className="text-muted-foreground">Vigência</span>

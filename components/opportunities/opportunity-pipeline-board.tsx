@@ -740,7 +740,7 @@ function BoardCard({
       <div className="flex items-center justify-between gap-3 pt-2 border-t border-border">
         <div className="flex items-center gap-2">
           {value ? (
-            <span className="text-sm font-bold text-blue-600">
+            <span className="text-sm font-bold text-blue-600 tabular-nums">
               {formatCurrencyBRL(value)}
             </span>
           ) : (
