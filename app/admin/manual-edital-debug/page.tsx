@@ -1,3 +1,4 @@
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 import dynamicImport from "next/dynamic";
 
 import { requireAdminPortalPageAccess } from "@/server/auth/admin-portal";
@@ -16,6 +17,13 @@ export default async function ManualEditalDebugPage() {
 
   return (
     <section className="admin-page">
+            <Breadcrumb
+        items={[
+          { label: "Admin", href: "/admin" },
+          { label: "Debug Edital" }
+        ]}
+        className="mb-3"
+      />
       <div className="admin-header-panel">
         <p className="panel-label">Diagnóstico interno</p>
         <h1 className="mt-2 text-2xl font-semibold text-foreground">

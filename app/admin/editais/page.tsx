@@ -1,3 +1,4 @@
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 import type { Route } from "next";
 import Link from "next/link";
 
@@ -13,6 +14,13 @@ export default async function AdminEditaisPage() {
 
   return (
     <section className="admin-page">
+            <Breadcrumb
+        items={[
+          { label: "Admin", href: "/admin" },
+          { label: "Editais" }
+        ]}
+        className="mb-3"
+      />
       <div className="admin-header-panel">
         <p className="panel-label">Operação de editais</p>
         <h1 className="mt-2 text-2xl font-semibold text-foreground">Saúde do pipeline de editais</h1>

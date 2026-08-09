@@ -1,4 +1,5 @@
 import { AdminFinanceOperationsManager } from "@/components/admin/admin-finance-operations-manager";
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 import { AdminMetricCard } from "@/components/workspace/ops-components";
 import { formatCurrencyBRL } from "@/lib/format";
 import { getAdminBillingOverview } from "@/server/admin/admin-service";
@@ -33,6 +34,13 @@ export default async function AdminFinanceiroPage() {
 
   return (
     <section className="admin-page">
+      <Breadcrumb
+        items={[
+          { label: "Admin", href: "/admin" },
+          { label: "Financeiro" }
+        ]}
+        className="mb-3"
+      />
       <div className="admin-header-panel">
         <p className="panel-label">Receita e cobrança</p>
         <h1 className="mt-2 text-2xl font-semibold text-foreground">Financeiro</h1>
