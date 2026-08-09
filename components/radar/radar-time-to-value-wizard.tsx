@@ -659,7 +659,7 @@ export function RadarTimeToValueWizard({
                     type="button"
                     onMouseEnter={() => setShowTooltip("cnpj")}
                     onMouseLeave={() => setShowTooltip(null)}
-                    className="rounded-md p-1 text-gray-400 hover:bg-neutral-100 hover:text-gray-600"
+                    className="rounded-md p-1 text-gray-400 hover:bg-muted hover:text-gray-600"
                   >
                     <Info className="h-4 w-4" />
                   </button>

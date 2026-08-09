@@ -74,7 +74,7 @@ function RequirementCard({
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-3">
             <StatusBadge status={requirement.requirementMatch?.status ?? "MANUAL_REVIEW"} />
-            <span className="rounded-full bg-neutral-100 px-3 py-1 text-xs font-semibold text-muted-foreground">
+            <span className="rounded-full bg-muted px-3 py-1 text-xs font-semibold text-muted-foreground">
               {REQUIREMENT_CATEGORY_LABELS[requirement.category]}
             </span>
             {requirement.manualEdited ? (
@@ -102,7 +102,7 @@ function RequirementCard({
         </div>
 
         <form
-          className="space-y-4 rounded-[28px] border border-border/70 bg-neutral-100/25 p-5"
+          className="space-y-4 rounded-[28px] border border-border/70 bg-muted/25 p-5"
           onSubmit={(event) => {
             event.preventDefault();
             const formData = new FormData(event.currentTarget);

@@ -58,7 +58,7 @@ export default async function PricingToolPage({
           <Button
             asChild
             variant="outline"
-            className="border-neutral-200"
+            className="border-border"
           >
             <Link href={"/ferramentas" as Route} className="gap-2">
               <ArrowLeft className="h-4 w-4" />
@@ -169,16 +169,16 @@ function readPricingInsights(value: unknown): PricingInsightOption[] {
 
 function LockedToolState({ requiredPlanLabel }: { requiredPlanLabel: string }) {
   return (
-    <div className="rounded-xl border border-dashed border-neutral-200 bg-neutral-50 px-5 py-5">
+    <div className="rounded-xl border border-dashed border-border bg-muted px-5 py-5">
       <div className="flex items-start gap-3">
-        <span className="rounded-lg border border-neutral-200 bg-white p-2 text-neutral-500">
+        <span className="rounded-lg border border-border bg-white p-2 text-muted-foreground">
           <Lock className="h-4 w-4" />
         </span>
         <div>
-          <p className="text-sm font-semibold text-neutral-900">
+          <p className="text-sm font-semibold text-foreground">
             Recurso bloqueado no plano atual
           </p>
-          <p className="mt-1 text-sm text-neutral-500">
+          <p className="mt-1 text-sm text-muted-foreground">
             Esta ferramenta fica disponivel a partir do plano {requiredPlanLabel}.
           </p>
           <Button asChild size="sm" className="mt-3 bg-primary text-primary-foreground hover:bg-primary/95">

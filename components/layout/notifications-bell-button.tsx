@@ -436,7 +436,7 @@ export function NotificationsBellButton() {
             ) : panelPayload.items.length === 0 ? (
               <div className="flex min-h-[220px] items-center justify-center px-6 text-center">
                 <div>
-                  <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-border bg-neutral-100/60">
+                  <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-border bg-muted/60">
                     <BellRing className="h-5 w-5 text-muted-foreground" />
                   </div>
                   <h3 className="mt-3 text-sm font-semibold text-foreground">Nenhuma notificação</h3>
@@ -459,7 +459,7 @@ export function NotificationsBellButton() {
                       <span
                         className={cn(
                           "mt-1.5 h-2 w-2 shrink-0 rounded-full",
-                          item.readAt ? "bg-neutral-100-foreground/60" : "bg-primary"
+                          item.readAt ? "bg-muted-foreground/60" : "bg-primary"
                         )}
                       />
                       <div className="min-w-0 flex-1 space-y-1.5">

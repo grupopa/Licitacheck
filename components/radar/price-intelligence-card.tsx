@@ -293,7 +293,7 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
         {(result.records.length > 0 || result.recordCount > 0) && (
           <button
             onClick={() => setExpanded(!expanded)}
-            className="mt-3 w-full flex items-center justify-center gap-1.5 text-sm text-primary hover:text-primary py-2 rounded-lg hover:bg-neutral-100 transition-colors"
+            className="mt-3 w-full flex items-center justify-center gap-1.5 text-sm text-primary hover:text-primary py-2 rounded-lg hover:bg-muted transition-colors"
           >
             {expanded ? (
               <>

@@ -154,7 +154,7 @@ export function ItemCatmatSelector({
           "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-colors",
           hasSelection
             ? "bg-blue-400/15 text-primary border border-blue-400/30 hover:bg-blue-400/25"
-            : "bg-muted text-muted-foreground border border-border/60 hover:bg-neutral-100"
+            : "bg-muted text-muted-foreground border border-border/60 hover:bg-muted"
         )}
       >
         {codeLabel ? (
@@ -175,7 +175,7 @@ export function ItemCatmatSelector({
       {open && (
         <div className="absolute right-0 top-8 z-50 w-80 rounded-xl border border-border bg-background shadow-xl">
           <div className="p-3 border-b border-border">
-            <div className="flex items-center gap-2 bg-neutral-100 rounded-lg px-3 py-2">
+            <div className="flex items-center gap-2 bg-muted rounded-lg px-3 py-2">
               <Search className="w-4 h-4 text-muted-foreground shrink-0" />
               <input
                 type="text"

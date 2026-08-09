@@ -220,7 +220,7 @@ function MonitoresTab() {
                   <td className="p-3 font-medium">{m.name}</td>
                   <td className="p-3 max-w-[200px] truncate" title={(m.terms as any).join(", ")}>{(m.terms as any).slice(0, 3).join(", ")}{(m.terms as any).length > 3 ? "..." : ""}</td>
                   <td className="p-3">
-                    <span className={cn("text-xs px-2 py-0.5 rounded-full", m.isActive ? "bg-emerald-50 text-emerald-700" : "bg-neutral-100 text-muted-foreground")}>
+                    <span className={cn("text-xs px-2 py-0.5 rounded-full", m.isActive ? "bg-emerald-50 text-emerald-700" : "bg-muted text-muted-foreground")}>
                       {m.isActive ? "Ativo" : "Inativo"}
                     </span>
                   </td>
@@ -294,7 +294,7 @@ function AlertasTab() {
   const statusColor: Record<string, string> = {
     NEW: "bg-blue-50 text-blue-700",
     SEEN: "bg-emerald-50 text-emerald-700",
-    DISMISSED: "bg-neutral-100 text-muted-foreground"
+    DISMISSED: "bg-muted text-muted-foreground"
   };
 
   const statusLabel: Record<string, string> = { NEW: "Novo", SEEN: "Visto", DISMISSED: "Descartado" };
@@ -318,7 +318,7 @@ function AlertasTab() {
             <option value="SUSPENSION">Suspensão</option>
             <option value="OTHER">Outro</option>
           </select>
-          <button onClick={markAllSeen} className="px-3 py-1.5 text-sm border rounded hover:bg-neutral-100">Marcar todos como vistos</button>
+          <button onClick={markAllSeen} className="px-3 py-1.5 text-sm border rounded hover:bg-muted">Marcar todos como vistos</button>
         </div>
       </div>
 
@@ -540,7 +540,7 @@ function BuscaManualTab() {
             Salvar publicações encontradas no clipping
           </label>
           {saveMode && <span className="text-xs text-amber-600 bg-amber-50 px-2 py-0.5 rounded">Salvando no banco</span>}
-          {!saveMode && <span className="text-xs text-muted-foreground bg-neutral-100 px-2 py-0.5 rounded">Pré-visualizar sem salvar</span>}
+          {!saveMode && <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded">Pré-visualizar sem salvar</span>}
         </div>
         <button onClick={handleSearch} disabled={loading || (!query && !terms)} className="px-4 py-2 bg-blue-600 text-foreground rounded-lg text-sm disabled:opacity-50 flex items-center gap-2">
           {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}

@@ -196,10 +196,10 @@ export function GoldenPathBanner({
                   {cfg.label}
                 </span>
               </div>
-              <p className="mt-1.5 text-sm font-semibold text-neutral-100">
+              <p className="mt-1.5 text-sm font-semibold text-foreground">
                 {nextAction.label}
               </p>
-              <p className="mt-0.5 text-xs text-neutral-400">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 {nextAction.description}
               </p>
             </div>

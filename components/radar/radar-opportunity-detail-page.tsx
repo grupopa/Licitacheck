@@ -2105,7 +2105,7 @@ function FilesPanel({
                   href={document.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 rounded-md border border-border bg-muted px-2 py-1 text-xs font-medium text-foreground hover:bg-neutral-100/60"
+                  className="inline-flex items-center gap-1 rounded-md border border-border bg-muted px-2 py-1 text-xs font-medium text-foreground hover:bg-muted/60"
                 >
                   <Eye className="h-3 w-3" />
                   Abrir
@@ -2115,14 +2115,14 @@ function FilesPanel({
                   target="_blank"
                   rel="noreferrer"
                   download
-                  className="inline-flex items-center gap-1 rounded-md border border-border bg-muted px-2 py-1 text-xs font-medium text-foreground hover:bg-neutral-100/60"
+                  className="inline-flex items-center gap-1 rounded-md border border-border bg-muted px-2 py-1 text-xs font-medium text-foreground hover:bg-muted/60"
                 >
                   <Download className="h-3 w-3" />
                   Baixar
                 </a>
                 <button
                   type="button"
-                  className="inline-flex items-center gap-1 rounded-md border border-border bg-muted px-2 py-1 text-xs font-medium text-foreground hover:bg-neutral-100/60 disabled:opacity-55"
+                  className="inline-flex items-center gap-1 rounded-md border border-border bg-muted px-2 py-1 text-xs font-medium text-foreground hover:bg-muted/60 disabled:opacity-55"
                   disabled={isImporting}
                   onClick={() => onAnalyzeDocument(document)}
                 >
@@ -2138,7 +2138,7 @@ function FilesPanel({
             <button
               type="button"
               onClick={() => setShowAllDocs(!showAllDocs)}
-              className="w-full text-center text-xs text-primary hover:text-primary py-1.5 rounded-lg hover:bg-neutral-100 transition-colors"
+              className="w-full text-center text-xs text-primary hover:text-primary py-1.5 rounded-lg hover:bg-muted transition-colors"
             >
               {showAllDocs ? "Mostrar menos" : `Mostrar mais ${item.documents.length - 3} documentos`}
             </button>

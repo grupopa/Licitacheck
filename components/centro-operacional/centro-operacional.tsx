@@ -475,7 +475,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
           <button
             type="button"
             onClick={handleExportIcs}
-            className="inline-flex h-9 items-center gap-2 rounded-xl border border-border bg-background px-3.5 text-xs font-medium text-muted-foreground transition-all hover:bg-neutral-100 hover:text-foreground active:scale-[0.98]"
+            className="inline-flex h-9 items-center gap-2 rounded-xl border border-border bg-background px-3.5 text-xs font-medium text-muted-foreground transition-all hover:bg-muted hover:text-foreground active:scale-[0.98]"
           >
             <Calendar className="h-3.5 w-3.5" />
             Exportar .ics
@@ -530,7 +530,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
                       type="button"
                       disabled={resolvingId === item.id}
                       onClick={() => void resolveOutcome(item.id, "DESCARTADA")}
-                      className="inline-flex h-7 items-center gap-1 rounded-lg bg-neutral-100 px-2.5 text-xs font-medium text-neutral-600 hover:bg-neutral-200 active:scale-[0.97] disabled:opacity-50"
+                      className="inline-flex h-7 items-center gap-1 rounded-lg bg-muted px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted active:scale-[0.97] disabled:opacity-50"
                     >
                       Descartar
                     </button>
@@ -587,7 +587,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
               "flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition-all duration-200",
               activeTab === tab
                 ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:bg-neutral-100/50 hover:text-foreground"
+                : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
             )}
           >
             {tab === "agenda" ? "Agenda" : tab === "pipeline" ? "Licitações" : "Prazos"}
@@ -616,7 +616,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
               <button
                 type="button"
                 onClick={() => calendarRef.current?.getApi().today()}
-                className="rounded-lg px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-neutral-100 hover:text-foreground"
+                className="rounded-lg px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
                 Hoje
               </button>
@@ -688,7 +688,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
                           <Link
                             key={item.id}
                             href={`/opportunities/${item.id}` as Route}
-                            className="group flex items-center justify-between gap-3 rounded-xl border border-border bg-muted px-3.5 py-3 transition-all hover:border-border hover:bg-neutral-100/50"
+                            className="group flex items-center justify-between gap-3 rounded-xl border border-border bg-muted px-3.5 py-3 transition-all hover:border-border hover:bg-muted/50"
                           >
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-sm font-medium leading-snug text-foreground">
@@ -796,7 +796,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
                                   "shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
                                   group.urgent
                                     ? "bg-rose-500/10 text-rose-700 hover:bg-rose-500/20"
-                                    : "bg-neutral-100 text-muted-foreground hover:bg-neutral-100/80 hover:text-foreground"
+                                    : "bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground"
                                 )}
                               >
                                 Abrir
@@ -829,7 +829,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
               <button
                 type="button"
                 onClick={() => setSelectedEvent(null)}
-                className="shrink-0 rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-neutral-100 hover:text-foreground"
+                className="shrink-0 rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -862,7 +862,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
                     href={selectedEvent.radarUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex h-9 items-center gap-2 rounded-xl border border-border bg-background px-3.5 text-xs font-medium text-muted-foreground transition-all hover:bg-neutral-100 hover:text-foreground"
+                    className="inline-flex h-9 items-center gap-2 rounded-xl border border-border bg-background px-3.5 text-xs font-medium text-muted-foreground transition-all hover:bg-muted hover:text-foreground"
                   >
                     <ExternalLink className="h-3.5 w-3.5" /> Abrir
                   </a>
@@ -872,7 +872,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
                     href={selectedEvent.officialUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex h-9 items-center gap-2 rounded-xl border border-border bg-background px-3.5 text-xs font-medium text-muted-foreground transition-all hover:bg-neutral-100 hover:text-foreground"
+                    className="inline-flex h-9 items-center gap-2 rounded-xl border border-border bg-background px-3.5 text-xs font-medium text-muted-foreground transition-all hover:bg-muted hover:text-foreground"
                   >
                     <ExternalLink className="h-3.5 w-3.5" /> Portal oficial
                   </a>

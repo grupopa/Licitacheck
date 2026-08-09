@@ -102,7 +102,7 @@ function getAdherenceLabel(item: RadarOpportunity): {
   color: string;
 } | null {
   if (item.decisionAction === "SEM_PERFIL") {
-    return { label: "Sem perfil cadastrado", color: "text-neutral-400" };
+    return { label: "Sem perfil cadastrado", color: "text-muted-foreground" };
   }
   if (item.decisionAction === "PRIORIZAR")
     return { label: "Alta aderencia", color: "text-emerald-600" };

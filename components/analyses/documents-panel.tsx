@@ -97,8 +97,8 @@ export function DocumentsPanel({ analysis }: { analysis: AnalysisDetailView }) {
           ) : (
             <div className="overflow-hidden rounded-2xl border border-border/80 bg-background">
               <Table>
-                <TableHeader className="bg-neutral-100/55">
-                  <TableRow className="hover:bg-neutral-100/55">
+                <TableHeader className="bg-muted/55">
+                  <TableRow className="hover:bg-muted/55">
                     <TableHead>Arquivo</TableHead>
                     <TableHead>Categoria</TableHead>
                     <TableHead>Leitura</TableHead>

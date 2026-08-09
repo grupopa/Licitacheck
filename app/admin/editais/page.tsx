@@ -15,8 +15,8 @@ export default async function AdminEditaisPage() {
     <section className="admin-page">
       <div className="admin-header-panel">
         <p className="panel-label">Operação de editais</p>
-        <h1 className="mt-2 text-2xl font-semibold text-neutral-900">Saúde do pipeline de editais</h1>
-        <p className="mt-2 text-sm text-neutral-500">
+        <h1 className="mt-2 text-2xl font-semibold text-foreground">Saúde do pipeline de editais</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
           Painel operacional sem exposição de dados de clientes: volume, status de processamento e qualidade da extração.
         </p>
       </div>
@@ -33,7 +33,7 @@ export default async function AdminEditaisPage() {
 
       <div className="grid gap-4 xl:grid-cols-2">
         <div className="admin-panel">
-          <h2 className="text-lg font-semibold text-neutral-900">Extração de documentos</h2>
+          <h2 className="text-lg font-semibold text-foreground">Extração de documentos</h2>
           <div className="mt-3 grid gap-3 md:grid-cols-2">
             <AdminMetricCard label="Documentos" value={String(snapshot.documents.docsTotal)} />
             <AdminMetricCard label="Pendentes" value={String(snapshot.documents.docsPending)} />
@@ -45,15 +45,15 @@ export default async function AdminEditaisPage() {
         </div>
 
         <div className="admin-panel">
-          <h2 className="text-lg font-semibold text-neutral-900">Distribuição por etapa</h2>
+          <h2 className="text-lg font-semibold text-foreground">Distribuição por etapa</h2>
           <div className="mt-3 space-y-2">
             {snapshot.stageCounts.length === 0 ? (
-              <p className="text-sm text-neutral-500">Sem dados de etapa no momento.</p>
+              <p className="text-sm text-muted-foreground">Sem dados de etapa no momento.</p>
             ) : (
               snapshot.stageCounts.map((item) => (
-                <div key={item.stage} className="flex items-center justify-between rounded-xl border border-neutral-200/70 bg-white px-3 py-2 text-sm">
-                  <span className="font-medium text-neutral-900">{item.stage}</span>
-                  <span className="text-neutral-500">{item.count}</span>
+                <div key={item.stage} className="flex items-center justify-between rounded-xl border border-border/70 bg-white px-3 py-2 text-sm">
+                  <span className="font-medium text-foreground">{item.stage}</span>
+                  <span className="text-muted-foreground">{item.count}</span>
                 </div>
               ))
             )}
@@ -73,7 +73,7 @@ function QuickLink({ href, label }: { href: string; label: string }) {
   return (
     <Link
       href={href as Route}
-      className="inline-flex rounded-xl border border-neutral-200/80 bg-white px-4 py-2 text-sm font-medium text-neutral-900 shadow-sm transition hover:border-primary/35 hover:text-primary"
+      className="inline-flex rounded-xl border border-border/80 bg-white px-4 py-2 text-sm font-medium text-foreground shadow-sm transition hover:border-primary/35 hover:text-primary"
     >
       {label}
     </Link>

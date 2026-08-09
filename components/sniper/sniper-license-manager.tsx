@@ -270,7 +270,7 @@ function LicenseExplainer() {
 function EmptyKeys() {
   return (
     <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-muted px-5 py-8 text-center">
-      <KeyRound className="h-6 w-6 text-neutral-400" />
+      <KeyRound className="h-6 w-6 text-muted-foreground" />
       <p className="text-sm font-medium text-foreground">Nenhuma chave ativa</p>
       <p className="text-sm text-muted-foreground">Gere uma licença acima para liberar a extensão.</p>
     </div>
@@ -307,7 +307,7 @@ function KeyRow({
           {row.scopes.map((scope) => (
             <span
               key={scope}
-              className="inline-flex items-center rounded-md bg-neutral-100 px-2 py-0.5 font-mono text-[11px] text-neutral-600"
+              className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground"
             >
               {scope}
             </span>
@@ -319,7 +319,7 @@ function KeyRow({
         size="sm"
         onClick={onRevoke}
         disabled={revoking}
-        className={cn("shrink-0 gap-1.5 border-border text-neutral-600 hover:text-destructive", revoking && "opacity-60")}
+        className={cn("shrink-0 gap-1.5 border-border text-muted-foreground hover:text-destructive", revoking && "opacity-60")}
       >
         {revoking ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
         Revogar

@@ -2,11 +2,11 @@
 
 export default function OfflinePage() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-neutral-50 px-4 text-center">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-muted px-4 text-center">
       <div className="max-w-md space-y-4">
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-neutral-100">
           <svg
-            className="h-8 w-8 text-neutral-500"
+            className="h-8 w-8 text-muted-foreground"
             fill="none"
             viewBox="0 0 24 24"
             strokeWidth={1.5}
@@ -19,10 +19,10 @@ export default function OfflinePage() {
             />
           </svg>
         </div>
-        <h1 className="text-2xl font-bold text-neutral-900">
+        <h1 className="text-2xl font-bold text-foreground">
           Você está offline
         </h1>
-        <p className="text-neutral-500">
+        <p className="text-muted-foreground">
           Sem conexão com a internet. Verifique sua rede e tente novamente.
         </p>
         <button

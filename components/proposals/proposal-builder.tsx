@@ -574,7 +574,7 @@ function CompanyStep({ profile, saving, loadingSaved, fileInputRef, onChange, on
             {loadingSaved ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
             Usar dados salvos
           </Button>
-          <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} className="rounded-xl border-border bg-muted/[0.03] text-muted-foreground hover:bg-neutral-100/60">
+          <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} className="rounded-xl border-border bg-muted/[0.03] text-muted-foreground hover:bg-muted/60">
             <Upload className="mr-2 h-4 w-4" />
             Logo
           </Button>
@@ -884,11 +884,11 @@ function PdfStep({ proposalNumber, pdfReady, saving, validation, onGenerate, onD
             {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
             Gerar PDF
           </Button>
-          {pdfReady ? <Button type="button" variant="outline" className="rounded-xl border-border bg-muted/[0.03] text-muted-foreground hover:bg-neutral-100/60" onClick={onDownloadPdf}><Download className="mr-2 h-4 w-4" />Baixar PDF</Button> : null}
-          {pdfReady ? <Button type="button" variant="outline" className="rounded-xl border-border bg-muted/[0.03] text-muted-foreground hover:bg-neutral-100/60" onClick={onDownloadPdf}><Download className="mr-2 h-4 w-4" />Baixar para assinar no Adobe</Button> : null}
-          {pdfReady ? <Button asChild variant="outline" className="rounded-xl border-border bg-muted/[0.03] text-muted-foreground hover:bg-neutral-100/60"><a href="https://assinador.iti.br/" target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Assinar no Gov.br</a></Button> : null}
-          <Button type="button" variant="outline" className="rounded-xl border-border bg-muted/[0.03] text-muted-foreground hover:bg-neutral-100/60" onClick={onCopyText}><Copy className="mr-2 h-4 w-4" />Copiar texto</Button>
-          <Button type="button" variant="outline" className="rounded-xl border-border bg-muted/[0.03] text-muted-foreground hover:bg-neutral-100/60" onClick={onDownloadTxt}><FileDown className="mr-2 h-4 w-4" />Baixar TXT</Button>
+          {pdfReady ? <Button type="button" variant="outline" className="rounded-xl border-border bg-muted/[0.03] text-muted-foreground hover:bg-muted/60" onClick={onDownloadPdf}><Download className="mr-2 h-4 w-4" />Baixar PDF</Button> : null}
+          {pdfReady ? <Button type="button" variant="outline" className="rounded-xl border-border bg-muted/[0.03] text-muted-foreground hover:bg-muted/60" onClick={onDownloadPdf}><Download className="mr-2 h-4 w-4" />Baixar para assinar no Adobe</Button> : null}
+          {pdfReady ? <Button asChild variant="outline" className="rounded-xl border-border bg-muted/[0.03] text-muted-foreground hover:bg-muted/60"><a href="https://assinador.iti.br/" target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Assinar no Gov.br</a></Button> : null}
+          <Button type="button" variant="outline" className="rounded-xl border-border bg-muted/[0.03] text-muted-foreground hover:bg-muted/60" onClick={onCopyText}><Copy className="mr-2 h-4 w-4" />Copiar texto</Button>
+          <Button type="button" variant="outline" className="rounded-xl border-border bg-muted/[0.03] text-muted-foreground hover:bg-muted/60" onClick={onDownloadTxt}><FileDown className="mr-2 h-4 w-4" />Baixar TXT</Button>
         </div>
       </div>
     </section>

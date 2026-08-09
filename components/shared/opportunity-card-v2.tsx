@@ -120,7 +120,7 @@ function CardMenu({
   return (
     <details className="group relative shrink-0">
       <summary
-        className="inline-flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition hover:bg-neutral-100"
+        className="inline-flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition hover:bg-muted"
         aria-label="Mais ações"
       >
         <MoreHorizontal className="h-4 w-4" />
@@ -131,7 +131,7 @@ function CardMenu({
             href={pncpUrl}
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground transition hover:bg-neutral-100"
+            className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground transition hover:bg-muted"
           >
             <ExternalLink className="h-3.5 w-3.5" />
             Portal oficial
@@ -142,7 +142,7 @@ function CardMenu({
             href={processUrl}
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground transition hover:bg-neutral-100"
+            className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground transition hover:bg-muted"
           >
             <ExternalLink className="h-3.5 w-3.5" />
             Processo
@@ -151,7 +151,7 @@ function CardMenu({
         <div className="my-1 h-px bg-muted/10" />
         <button
           type="button"
-          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
           onClick={(e) => {
             e.preventDefault();
             onToggleFavorite();
@@ -164,7 +164,7 @@ function CardMenu({
         </button>
         <button
           type="button"
-          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition hover:bg-neutral-100"
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition hover:bg-muted"
           onClick={(e) => {
             e.preventDefault();
             onToggleReject();
@@ -177,7 +177,7 @@ function CardMenu({
         <div className="my-1 h-px bg-muted/10" />
         <button
           type="button"
-          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition hover:bg-neutral-100"
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition hover:bg-muted"
           onClick={(e) => {
             e.preventDefault();
             onShareWhatsApp();
@@ -189,7 +189,7 @@ function CardMenu({
         </button>
         <button
           type="button"
-          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition hover:bg-neutral-100"
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition hover:bg-muted"
           onClick={(e) => {
             e.preventDefault();
             onCopyLink();
@@ -294,7 +294,7 @@ const decisionTones: Record<string, { border: string; bg: string }> = {
   },
   "Sem perfil cadastrado": {
     border: "border-border",
-    bg: "bg-neutral-100",
+    bg: "bg-muted",
   },
 };
 
@@ -302,10 +302,10 @@ const scoreTones: Record<string, string> = {
   "Alta prioridade":
     "bg-emerald-500/20 text-emerald-700 border-emerald-200",
   "Fora do perfil":
-    "bg-neutral-100 text-muted-foreground border-slate-500/30",
+    "bg-muted text-muted-foreground border-slate-500/30",
   Monitorar: "bg-sky-500/20 text-sky-700 border-sky-500/30",
   "Sem perfil cadastrado":
-    "bg-neutral-100 text-muted-foreground border-neutral-300",
+    "bg-muted text-muted-foreground border-border",
 };
 
 // ── Main Component ──
@@ -443,7 +443,7 @@ export function OpportunityCardV2({
               "flex h-8 w-8 items-center justify-center rounded-xl border border-border transition",
               isFavorite
                 ? "bg-amber-300/15 text-amber-700"
-                : "text-muted-foreground hover:bg-neutral-100 hover:text-foreground"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground"
             )}
           >
             <Star className={cn("h-4 w-4", isFavorite && "fill-amber-300")} />
@@ -591,7 +591,7 @@ export function OpportunityCardV2({
         <Button
           asChild
           variant="ghost"
-          className="h-9 rounded-xl px-3 text-muted-foreground hover:bg-neutral-100 hover:text-foreground"
+          className="h-9 rounded-xl px-3 text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           <Link href={detailHref}>Detalhes</Link>
         </Button>

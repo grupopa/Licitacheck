@@ -27,7 +27,7 @@ export function ErrorState({
       <h1 className="mt-3 text-3xl font-semibold">{title}</h1>
       <p className="mt-3 text-sm leading-6 text-muted-foreground">{description}</p>
       {details ? (
-        <pre className="mt-4 overflow-x-auto rounded-[24px] border border-border/70 bg-neutral-100/45 px-4 py-3 text-left text-xs text-muted-foreground">
+        <pre className="mt-4 overflow-x-auto rounded-[24px] border border-border/70 bg-muted/45 px-4 py-3 text-left text-xs text-muted-foreground">
           {details}
         </pre>
       ) : null}

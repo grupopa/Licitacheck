@@ -38,7 +38,7 @@ export function AuthPageShell({ children, title, subtitle }: AuthPageShellProps)
       {/* Full-screen split layout */}
       <div className="flex min-h-screen">
         {/* Left Panel — Hero branding */}
-        <section className="relative hidden w-[55%] overflow-hidden bg-neutral-950 lg:flex lg:flex-col lg:justify-between">
+        <section className="relative hidden w-[55%] overflow-hidden bg-foreground lg:flex lg:flex-col lg:justify-between">
           {/* Dot pattern */}
           <div className="absolute inset-0 opacity-[0.03]" aria-hidden="true">
             <div className="h-full w-full bg-[radial-gradient(circle,_white_1px,_transparent_1px)] bg-[size:32px_32px]"></div>
@@ -60,7 +60,7 @@ export function AuthPageShell({ children, title, subtitle }: AuthPageShellProps)
               <h1 className="text-3xl font-bold tracking-tight text-white xl:text-4xl">
                 Inteligência para vencer licitações com confiança.
               </h1>
-              <p className="mt-4 text-base leading-7 text-neutral-300/70">
+              <p className="mt-4 text-base leading-7 text-muted-foreground/70">
                 Descubra oportunidades, analise editais com IA e tome decisões estratégicas em minutos.
               </p>
             </div>
@@ -81,7 +81,7 @@ export function AuthPageShell({ children, title, subtitle }: AuthPageShellProps)
                       <span className="block text-sm font-semibold text-white">
                         {item.label}
                       </span>
-                      <span className="mt-0.5 block text-sm leading-6 text-neutral-300/60">
+                      <span className="mt-0.5 block text-sm leading-6 text-muted-foreground/60">
                         {item.text}
                       </span>
                     </span>
@@ -93,7 +93,7 @@ export function AuthPageShell({ children, title, subtitle }: AuthPageShellProps)
 
           {/* Bottom stats */}
           <div className="relative border-t border-white/10 px-12 py-6 xl:px-16">
-            <div className="flex items-center gap-8 text-sm text-neutral-300/60">
+            <div className="flex items-center gap-8 text-sm text-muted-foreground/60">
               <span>+500 empresas ativas</span>
               <span>•</span>
               <span>R$ 4,2B em oportunidades</span>

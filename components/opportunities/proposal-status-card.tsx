@@ -95,7 +95,7 @@ export function ProposalStatusCard({
     return (
       <div
         className={cn(
-          "rounded-xl border border-dashed border-border bg-neutral-100/20 p-4",
+          "rounded-xl border border-dashed border-border bg-muted/20 p-4",
           className
         )}
       >
