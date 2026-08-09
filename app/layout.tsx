@@ -10,6 +10,7 @@ import { WhatsAppFloatingButton } from "@/components/public/whatsapp-floating-bu
 import { Toaster } from "@/components/ui/sonner";
 import { APP_NAME } from "@/lib/constants";
 import { SITE_DESCRIPTION, SITE_OG_IMAGE_PATH, SITE_URL } from "@/lib/site-metadata";
+import { ServiceWorkerRegistration } from "@/components/providers/service-worker-registration";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -28,6 +29,7 @@ const sora = Sora({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   applicationName: APP_NAME,
+  manifest: "/manifest.json",
   title: {
     default: APP_NAME,
     template: `%s | ${APP_NAME}`
@@ -112,6 +114,7 @@ export default async function RootLayout({
       </head>
       <body className={`${inter.variable} ${sora.variable} bg-neutral-50 text-neutral-900 antialiased`}>
           <PostHogProvider nonce={nonce}>
+            <ServiceWorkerRegistration />
             <AppShell>{children}</AppShell>
             <CookieConsentBanner />
             <WhatsAppFloatingButton />
