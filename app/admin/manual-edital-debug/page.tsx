@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 const ManualEditalDebugConsole = dynamicImport(
   () => import("@/components/admin/manual-edital-debug-console").then((mod) => mod.ManualEditalDebugConsole),
   {
-    loading: () => <div className="h-72 animate-pulse rounded-2xl border border-neutral-200 bg-white" />
+    loading: () => <div className="h-72 animate-pulse rounded-2xl border border-border bg-white" />
   }
 );
 
@@ -18,10 +18,10 @@ export default async function ManualEditalDebugPage() {
     <section className="admin-page">
       <div className="admin-header-panel">
         <p className="panel-label">Diagnóstico interno</p>
-        <h1 className="mt-2 text-2xl font-semibold text-neutral-900">
+        <h1 className="mt-2 text-2xl font-semibold text-foreground">
           Inspeção Manual de Edital
         </h1>
-        <p className="mt-2 text-sm text-neutral-500">
+        <p className="mt-2 text-sm text-muted-foreground">
           Fluxo técnico real com comparação entre extraído, estruturado, decidido, persistido e renderizado.
         </p>
       </div>

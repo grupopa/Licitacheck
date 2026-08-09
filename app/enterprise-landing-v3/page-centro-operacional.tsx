@@ -251,7 +251,7 @@ export default async function EnterpriseLandingPageV3() {
 
   if (managedPageHtml) {
     return (
-      <div className="min-h-screen bg-neutral-50 text-neutral-500">
+      <div className="min-h-screen bg-muted text-muted-foreground">
         <EnterpriseHeader />
         <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
           <ManagedHtmlContent html={managedPageHtml} />
@@ -262,7 +262,7 @@ export default async function EnterpriseLandingPageV3() {
   }
 
   return (
-    <div className="min-h-screen bg-white text-neutral-900 overflow-x-hidden">
+    <div className="min-h-screen bg-white text-foreground overflow-x-hidden">
       <EnterpriseHeader />
 
       <main>
@@ -345,7 +345,7 @@ export default async function EnterpriseLandingPageV3() {
         </section>
 
         {/* ── PORTAIS RASTREADOS ── */}
-        <section className="border-t border-neutral-100 bg-neutral-50 px-4 py-14 sm:px-6 lg:px-8">
+        <section className="border-t border-neutral-100 bg-muted px-4 py-14 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-7xl text-center">
             <p className="text-xs font-medium uppercase tracking-[0.12em] text-neutral-400 mb-8">Fontes de dados monitoradas em tempo real</p>
             <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-5 text-neutral-400">
@@ -353,7 +353,7 @@ export default async function EnterpriseLandingPageV3() {
                 <div key={name} className="flex items-center gap-4">
                   {i > 0 && <span className="h-8 w-px bg-neutral-200 hidden sm:block"></span>}
                   <div className="flex flex-col items-center gap-0.5">
-                    <span className="text-sm font-semibold text-neutral-700">{name}</span>
+                    <span className="text-sm font-semibold text-foreground">{name}</span>
                     <span className="text-[10px] text-neutral-400 tracking-wide">{desc}</span>
                   </div>
                 </div>
@@ -368,7 +368,7 @@ export default async function EnterpriseLandingPageV3() {
           <div className="mx-auto max-w-7xl">
             <div className="mb-16 max-w-2xl">
               <p className="text-sm font-medium text-neutral-400 mb-3 tracking-wide">Módulos da Plataforma</p>
-              <h2 className="text-3xl sm:text-4xl font-bold text-neutral-900 tracking-tight">
+              <h2 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight">
                 Tudo que sua operação precisa em um só lugar.
               </h2>
             </div>
@@ -377,11 +377,11 @@ export default async function EnterpriseLandingPageV3() {
               {capabilities.map((cap) => (
                 <div key={cap.title} className="grid sm:grid-cols-[280px_1fr] gap-6 sm:gap-16 py-10 first:pt-0 last:pb-0">
                   <div>
-                    <h3 className="text-base font-semibold text-neutral-900">{cap.title}</h3>
+                    <h3 className="text-base font-semibold text-foreground">{cap.title}</h3>
                   </div>
                   <div>
                     <p className="text-[15px] text-neutral-600 leading-relaxed">{cap.description}</p>
-                    <div className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-neutral-900">
+                    <div className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-foreground">
                       <span className="h-3 w-3 rounded-full bg-neutral-900"></span>
                       {cap.highlight}
                     </div>
@@ -435,11 +435,11 @@ export default async function EnterpriseLandingPageV3() {
             </div>
           </div>
         </section>{/* ── DEPOIMENTOS ── */}
-        <section id="depoimentos" className="px-4 py-28 sm:px-6 lg:px-8 bg-neutral-50">
+        <section id="depoimentos" className="px-4 py-28 sm:px-6 lg:px-8 bg-muted">
           <div className="mx-auto max-w-7xl">
             <div className="max-w-2xl mb-16">
               <p className="text-sm font-medium text-neutral-400 mb-3 tracking-wide">Resultados comprovados</p>
-              <h2 className="text-3xl sm:text-4xl font-bold text-neutral-900 tracking-tight">
+              <h2 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight">
                 Quem usa, ganha mais.
               </h2>
               <p className="mt-4 text-base text-neutral-600 leading-relaxed">
@@ -455,7 +455,7 @@ export default async function EnterpriseLandingPageV3() {
                 return (
                 <blockquote
                   key={t.name}
-                  className="bg-white rounded-xl border border-neutral-200 p-6 flex flex-col"
+                  className="bg-white rounded-xl border border-border p-6 flex flex-col"
                 >
                   <div className="flex items-start justify-between mb-4">
                     <Quote className="h-5 w-5 text-brand-300 shrink-0" />
@@ -464,7 +464,7 @@ export default async function EnterpriseLandingPageV3() {
                       {t.metric}
                     </span>
                   </div>
-                  <p className="text-neutral-700 leading-relaxed text-[15px] flex-1">
+                  <p className="text-foreground leading-relaxed text-[15px] flex-1">
                     &ldquo;{t.content}&rdquo;
                   </p>
                   <footer className="mt-5 pt-4 border-t border-neutral-100 flex items-center gap-3">
@@ -472,8 +472,8 @@ export default async function EnterpriseLandingPageV3() {
                       {initials}
                     </div>
                     <div>
-                      <p className="text-sm font-medium text-neutral-900">{t.name}</p>
-                      <p className="text-xs text-neutral-500">{t.role}, {t.company}</p>
+                      <p className="text-sm font-medium text-foreground">{t.name}</p>
+                      <p className="text-xs text-muted-foreground">{t.role}, {t.company}</p>
                     </div>
                   </footer>
                 </blockquote>
@@ -487,8 +487,8 @@ export default async function EnterpriseLandingPageV3() {
         <section id="precos" className="px-4 py-20 sm:px-6 lg:px-8 bg-white">
           <div className="mx-auto max-w-7xl">
             <div className="max-w-2xl mb-12">
-              <p className="text-sm font-medium text-neutral-500 mb-2">Planos e preços</p>
-              <h2 className="text-3xl sm:text-4xl font-bold text-neutral-900 tracking-tight">
+              <p className="text-sm font-medium text-muted-foreground mb-2">Planos e preços</p>
+              <h2 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight">
         Invista menos do que custa perder uma licitação.
               </h2>
               <p className="mt-3 text-base text-neutral-600">
@@ -508,8 +508,8 @@ export default async function EnterpriseLandingPageV3() {
                     className={cn(
                       "relative rounded-xl border p-6",
                       isPro
-                        ? "border-neutral-900 bg-neutral-50 ring-1 ring-neutral-200"
-                        : "border-neutral-200 bg-white"
+                        ? "border-neutral-900 bg-muted ring-1 ring-neutral-200"
+                        : "border-border bg-white"
                     )}
                   >
                     {isPro && (
@@ -518,40 +518,40 @@ export default async function EnterpriseLandingPageV3() {
                       </span>
                     )}
 
-                    <h3 className="text-lg font-semibold text-neutral-900 mb-1">{plan.name}</h3>
-                    <p className="text-sm text-neutral-500 mb-5 min-h-[40px]">{plan.description}</p>
+                    <h3 className="text-lg font-semibold text-foreground mb-1">{plan.name}</h3>
+                    <p className="text-sm text-muted-foreground mb-5 min-h-[40px]">{plan.description}</p>
 
                     <div className="mb-5">
                       <div className="flex items-baseline gap-1">
-                        <span className="text-3xl font-bold text-neutral-900">
+                        <span className="text-3xl font-bold text-foreground">
                           {isEnterprise ? "Custom" : isFree ? "R$ 0" : formatCurrencyBRL(plan.priceMonthlyCents)}
                         </span>
                         {!isEnterprise && !isFree && (
-                          <span className="text-sm text-neutral-500">/mês</span>
+                          <span className="text-sm text-muted-foreground">/mês</span>
                         )}
                       </div>
-                      {isFree && <p className="text-sm text-neutral-500 mt-1">por 7 dias</p>}
+                      {isFree && <p className="text-sm text-muted-foreground mt-1">por 7 dias</p>}
                     </div>
 
                     <ul className="space-y-2.5 mb-6">
                       {plan.analysesPerMonth && plan.analysesPerMonth > 0 && (
-                        <li className="flex items-center gap-2 text-sm text-neutral-700">
+                        <li className="flex items-center gap-2 text-sm text-foreground">
                           <CheckCircle2 className="h-4 w-4 text-neutral-400 shrink-0" />
                           {plan.analysesPerMonth} análises/mês
                         </li>
                       )}
-                      <li className="flex items-center gap-2 text-sm text-neutral-700">
+                      <li className="flex items-center gap-2 text-sm text-foreground">
                         <CheckCircle2 className="h-4 w-4 text-neutral-400 shrink-0" />
                         Radar de oportunidades
                       </li>
                       {plan.aiEnabled && (
-                        <li className="flex items-center gap-2 text-sm text-neutral-700">
+                        <li className="flex items-center gap-2 text-sm text-foreground">
                           <CheckCircle2 className="h-4 w-4 text-neutral-400 shrink-0" />
                           Análise com IA
                         </li>
                       )}
                       {plan.teamSeats && plan.teamSeats > 1 && (
-                        <li className="flex items-center gap-2 text-sm text-neutral-700">
+                        <li className="flex items-center gap-2 text-sm text-foreground">
                           <CheckCircle2 className="h-4 w-4 text-neutral-400 shrink-0" />
                           {plan.teamSeats} usuários
                         </li>
@@ -566,7 +566,7 @@ export default async function EnterpriseLandingPageV3() {
                           ? "bg-neutral-900 hover:bg-neutral-700 text-white"
                           : isFree
                           ? "bg-neutral-900 hover:bg-neutral-800 text-white"
-                          : "border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-900"
+                          : "border border-neutral-300 bg-white hover:bg-muted text-foreground"
                       )}
                     >
                       <Link href={isFree ? "/register" : `/pricing#${plan.key}`}>
@@ -579,22 +579,22 @@ export default async function EnterpriseLandingPageV3() {
             </div>
 
             {pricingFootnote && (
-              <p className="mt-6 text-center text-sm text-neutral-500">{pricingFootnote}</p>
+              <p className="mt-6 text-center text-sm text-muted-foreground">{pricingFootnote}</p>
             )}
           </div>
         </section>
 
         {/* ── SEGURANÇA ── */}
-        <section id="seguranca" className="px-4 py-28 sm:px-6 lg:px-8 bg-neutral-50">
+        <section id="seguranca" className="px-4 py-28 sm:px-6 lg:px-8 bg-muted">
           <div className="mx-auto max-w-7xl">
             <div className="max-w-2xl mb-16">
               <p className="text-sm font-medium text-neutral-400 mb-3 tracking-wide">Segurança e Compliance</p>
-              <h2 className="text-3xl sm:text-4xl font-bold text-neutral-900 tracking-tight">
+              <h2 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight">
                 Seus dados protegidos com rigor.
               </h2>
             </div>
 
-            <div className="grid sm:grid-cols-4 gap-px bg-neutral-200 rounded-xl overflow-hidden border border-neutral-200">
+            <div className="grid sm:grid-cols-4 gap-px bg-neutral-200 rounded-xl overflow-hidden border border-border">
               {[
                 { icon: Lock, title: "LGPD", desc: "Dados tratados conforme a legislação brasileira" },
                 { icon: Shield, title: "Criptografia", desc: "Comunicação e dados criptografados" },
@@ -602,9 +602,9 @@ export default async function EnterpriseLandingPageV3() {
                 { icon: Headphones, title: "Suporte Direto", desc: "Time dedicado via WhatsApp e email" },
               ].map((item) => (
                 <div key={item.title} className="bg-white p-7">
-                  <item.icon className="h-5 w-5 text-neutral-700 mb-4" />
-                  <h3 className="text-sm font-semibold text-neutral-900 mb-1.5">{item.title}</h3>
-                  <p className="text-sm text-neutral-500 leading-relaxed">{item.desc}</p>
+                  <item.icon className="h-5 w-5 text-foreground mb-4" />
+                  <h3 className="text-sm font-semibold text-foreground mb-1.5">{item.title}</h3>
+                  <p className="text-sm text-muted-foreground leading-relaxed">{item.desc}</p>
                 </div>
               ))}
             </div>
@@ -615,19 +615,19 @@ export default async function EnterpriseLandingPageV3() {
         <section className="px-4 py-20 sm:px-6 lg:px-8 bg-white">
           <div className="mx-auto max-w-3xl">
             <div className="mb-12">
-              <p className="text-sm font-medium text-neutral-500 mb-2">FAQ</p>
-              <h2 className="text-3xl sm:text-4xl font-bold text-neutral-900 tracking-tight">
+              <p className="text-sm font-medium text-muted-foreground mb-2">FAQ</p>
+              <h2 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight">
                 Perguntas frequentes
               </h2>
             </div>
 
-            <div className="divide-y divide-neutral-200 border-t border-neutral-200">
+            <div className="divide-y divide-neutral-200 border-t border-border">
               {faqs.map((faq) => (
                 <details
                   key={faq.q}
                   className="group py-5"
                 >
-                  <summary className="flex items-center justify-between cursor-pointer list-none text-[15px] font-medium text-neutral-900 select-none">
+                  <summary className="flex items-center justify-between cursor-pointer list-none text-[15px] font-medium text-foreground select-none">
                     <span>{faq.q}</span>
                     <ChevronRight className="h-4 w-4 text-neutral-400 transition-transform group-open:rotate-90 shrink-0 ml-4" />
                   </summary>

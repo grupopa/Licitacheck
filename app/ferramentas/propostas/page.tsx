@@ -63,10 +63,10 @@ export default async function PropostasListPage() {
       />
 
       {proposals.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-neutral-200 bg-neutral-50 px-6 py-16 text-center">
-          <FileText className="mx-auto h-10 w-10 text-neutral-500/50" />
-          <h3 className="mt-4 text-lg font-semibold text-neutral-900">Nenhuma proposta ainda</h3>
-          <p className="mt-2 text-sm text-neutral-500 max-w-md mx-auto">
+        <div className="rounded-xl border border-dashed border-border bg-muted px-6 py-16 text-center">
+          <FileText className="mx-auto h-10 w-10 text-muted-foreground/50" />
+          <h3 className="mt-4 text-lg font-semibold text-foreground">Nenhuma proposta ainda</h3>
+          <p className="mt-2 text-sm text-muted-foreground max-w-md mx-auto">
             Crie propostas vinculadas a licitações ou independentes para clientes diretos.
           </p>
           <div className="mt-6 flex justify-center gap-2">
@@ -90,11 +90,11 @@ export default async function PropostasListPage() {
             return (
               <article
                 key={p.id}
-                className="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-white p-5 shadow-sm transition hover:border-primary/30 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-4 rounded-xl border border-border bg-white p-5 shadow-sm transition hover:border-primary/30 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-base font-semibold text-neutral-900">
+                    <h3 className="text-base font-semibold text-foreground">
                       {p.proposalNumber}
                     </h3>
                     <Badge variant={p.status === "DRAFT" ? "neutral" : p.status === "GENERATED" ? "success" : "info"}>
@@ -104,17 +104,17 @@ export default async function PropostasListPage() {
                       <Badge variant="outline" className="text-xs">{p.variantName}</Badge>
                     )}
                   </div>
-                  <p className="mt-1 text-sm text-neutral-500">
+                  <p className="mt-1 text-sm text-muted-foreground">
                     {p.opportunity?.caseName ?? "Sem licitação vinculada"}
                     {p.opportunity?.agency ? ` · ${p.opportunity.agency}` : ""}
                   </p>
-                  <div className="mt-2 flex items-center gap-4 text-xs text-neutral-500">
+                  <div className="mt-2 flex items-center gap-4 text-xs text-muted-foreground">
                     <span className="flex items-center gap-1">
                       <FileText className="h-3.5 w-3.5" />
                       {p.items.length} {p.items.length === 1 ? "item" : "itens"}
                     </span>
                     {totalValue > 0 && (
-                      <span className="font-semibold text-neutral-900">
+                      <span className="font-semibold text-foreground">
                         {formatCurrencyBRL(totalValue)}
                       </span>
                     )}

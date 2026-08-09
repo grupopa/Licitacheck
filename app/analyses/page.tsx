@@ -55,14 +55,14 @@ export default async function AnalysesPage() {
         >
           <div className="subtle-card border-dashed px-5 py-5">
             <div className="flex items-start gap-3">
-              <span className="icon-tile border-neutral-200/80 bg-white text-neutral-500">
+              <span className="icon-tile border-border/80 bg-white text-muted-foreground">
                 <Lock className="h-4 w-4" />
               </span>
               <div>
-                <p className="text-sm font-semibold text-neutral-900">
+                <p className="text-sm font-semibold text-foreground">
                   Auditoria de concorrente indisponível no plano atual
                 </p>
-                <p className="mt-1 text-sm text-neutral-500">
+                <p className="mt-1 text-sm text-muted-foreground">
                   Faça upgrade para liberar análise por CNPJ, trilha documental e sinais de risco
                   de concorrentes.
                 </p>
@@ -141,21 +141,21 @@ export default async function AnalysesPage() {
               >
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div className="min-w-0 space-y-2 lg:flex-1">
-                    <h3 className="line-clamp-2 text-base font-semibold text-neutral-900">
+                    <h3 className="line-clamp-2 text-base font-semibold text-foreground">
                       {sanitizeOpportunityDisplayName({
                         caseName: analysis.caseName,
                         editalNumber: analysis.editalNumber,
                         agency: analysis.agency
                       })}
                     </h3>
-                    <p className="text-sm text-neutral-500">
+                    <p className="text-sm text-muted-foreground">
                       {analysis.agency}{analysis.editalNumber ? ` | Edital/Pregão: ${analysis.editalNumber}` : ""}
                     </p>
-                    <p className="text-sm text-neutral-500">
+                    <p className="text-sm text-muted-foreground">
                       {analysis.companyCheck?.companyName ?? "Empresa não identificada"} |{" "}
                       {formatCompanyIdentifier(analysis.competitorCnpj)}
                     </p>
-                    <p className="text-xs text-neutral-500">
+                    <p className="text-xs text-muted-foreground">
                       Sessão {formatOfficialSessionDateTime(analysis.sessionDate)}
                     </p>
                   </div>
@@ -169,7 +169,7 @@ export default async function AnalysesPage() {
                         Consolidada
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-xs font-semibold text-neutral-500">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-border bg-neutral-100 px-2.5 py-1 text-xs font-semibold text-muted-foreground">
                         <ShieldAlert className="h-3.5 w-3.5" />
                         Em andamento
                       </span>
