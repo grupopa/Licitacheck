@@ -68,7 +68,7 @@ function statusClass(status: SubscriptionStatus) {
   if (status === "ACTIVE") return `${base} border-emerald-300/70 bg-emerald-50 text-emerald-700`;
   if (status === "TRIALING") return `${base} border-sky-300/70 bg-sky-50 text-sky-700`;
   if (status === "PAST_DUE") return `${base} border-amber-300/70 bg-amber-50 text-amber-700`;
-  return `${base} border-slate-300/70 bg-slate-50 text-neutral-500`;
+  return `${base} border-border/70 bg-muted text-muted-foreground`;
 }
 
 export function AdminUsersControlConsole({
@@ -283,10 +283,10 @@ export function AdminUsersControlConsole({
         ) : null}
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-2xl border border-border/80 bg-background shadow-sm">
         <Table>
-          <TableHeader className="bg-slate-50/90">
-            <TableRow className="hover:bg-slate-50/90">
+          <TableHeader className="bg-muted/90">
+            <TableRow className="hover:bg-muted/90">
               <TableHead className="w-[44px]">
                 <input
                   type="checkbox"
@@ -309,7 +309,7 @@ export function AdminUsersControlConsole({
           <TableBody>
             {currentRows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center text-neutral-500">Nenhum usuário encontrado.</TableCell>
+                <TableCell colSpan={7} className="text-center text-muted-foreground">Nenhum usuário encontrado.</TableCell>
               </TableRow>
             ) : (
               currentRows.map((user) => {
@@ -332,18 +332,18 @@ export function AdminUsersControlConsole({
                     </TableCell>
                     <TableCell>
                       <p className="text-sm font-semibold text-card-foreground">{user.name}</p>
-                      <p className="text-xs text-neutral-500">{user.email}</p>
-                      <p className="text-xs text-neutral-500">{user.phone ?? "Sem telefone"}</p>
-                      <p className="text-xs text-neutral-500">Criado em {formatDateTime(user.createdAt)}</p>
+                      <p className="text-xs text-muted-foreground">{user.email}</p>
+                      <p className="text-xs text-muted-foreground">{user.phone ?? "Sem telefone"}</p>
+                      <p className="text-xs text-muted-foreground">Criado em {formatDateTime(user.createdAt)}</p>
                     </TableCell>
                     <TableCell>
                       <p className="text-sm text-card-foreground">{user.companyName ?? "-"}</p>
-                      <p className="text-xs text-neutral-500">{maskCompanyIdentifier(user.companyCnpj)}</p>
+                      <p className="text-xs text-muted-foreground">{maskCompanyIdentifier(user.companyCnpj)}</p>
                     </TableCell>
                     <TableCell>
                       <div className="space-y-2">
                         <select
-                          className="h-9 w-full rounded-xl border border-neutral-200 bg-white px-2 text-xs"
+                          className="h-9 w-full rounded-xl border border-border bg-background px-2 text-xs"
                           value={draftPlanById[user.id] ?? "FREE_TRIAL"}
                           onChange={(event) =>
                             setDraftPlanById((current) => ({ ...current, [user.id]: event.target.value as PlanKey }))
@@ -354,7 +354,7 @@ export function AdminUsersControlConsole({
                           ))}
                         </select>
                         <select
-                          className="h-9 w-full rounded-xl border border-neutral-200 bg-white px-2 text-xs"
+                          className="h-9 w-full rounded-xl border border-border bg-background px-2 text-xs"
                           value={draftRoleById[user.id] ?? "CUSTOMER"}
                           onChange={(event) =>
                             setDraftRoleById((current) => ({ ...current, [user.id]: event.target.value as UserRole }))
@@ -370,12 +370,12 @@ export function AdminUsersControlConsole({
                     </TableCell>
                     <TableCell>
                       <p className="text-sm text-card-foreground">{user.analysesCount} análises</p>
-                      <p className="text-xs text-neutral-500">{user.activeSessions} sessão(ões)</p>
-                      <p className="text-xs text-neutral-500">{user.lastSessionAt ? formatDateTime(user.lastSessionAt) : "Sem login"}</p>
+                      <p className="text-xs text-muted-foreground">{user.activeSessions} sessão(ões)</p>
+                      <p className="text-xs text-muted-foreground">{user.lastSessionAt ? formatDateTime(user.lastSessionAt) : "Sem login"}</p>
                     </TableCell>
                     <TableCell>
                       <div className="space-y-1">
-                        {user.plan ? <span className={statusClass(user.plan.status)}>{statusLabel(user.plan.status)}</span> : <span className="inline-flex rounded-full border border-slate-300/70 bg-slate-50 px-2 py-0.5 text-xs text-neutral-500">Sem assinatura</span>}
+                        {user.plan ? <span className={statusClass(user.plan.status)}>{statusLabel(user.plan.status)}</span> : <span className="inline-flex rounded-full border border-border/70 bg-muted px-2 py-0.5 text-xs text-muted-foreground">Sem assinatura</span>}
                         <p className={user.isBlocked ? "text-xs font-semibold text-rose-600" : "text-xs font-semibold text-emerald-600"}>
                           {user.isBlocked ? "Bloqueado" : "Ativo"}
                         </p>
@@ -449,7 +449,7 @@ export function AdminUsersControlConsole({
       </div>
 
       <div className="subtle-card flex items-center justify-between px-4 py-3 text-sm">
-        <span className="text-neutral-500">Página {currentPage}/{totalPages} ({filtered.length} resultados)</span>
+        <span className="text-muted-foreground">Página {currentPage}/{totalPages} ({filtered.length} resultados)</span>
         <div className="flex gap-2">
           <Button size="sm" variant="outline" disabled={currentPage <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>Anterior</Button>
           <Button size="sm" variant="outline" disabled={currentPage >= totalPages} onClick={() => setPage((value) => Math.min(totalPages, value + 1))}>Próxima</Button>

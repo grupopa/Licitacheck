@@ -47,7 +47,7 @@ export function FeedbackModal({
         role="dialog"
         aria-modal="true"
         aria-label="Registrar resultado da licitação"
-        className="w-full max-w-md overflow-hidden rounded-2xl border border-border bg-white shadow-2xl"
+        className="w-full max-w-md overflow-hidden rounded-2xl border border-border bg-background shadow-2xl"
       >
         <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
           <div>
@@ -101,7 +101,7 @@ export function FeedbackModal({
 
           {selected && selected !== "NAO_PARTICIPOU" ? (
             <div className="mt-3">
-              <label className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+              <label className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                 Observação (opcional)
               </label>
               <textarea
@@ -110,7 +110,7 @@ export function FeedbackModal({
                 maxLength={500}
                 rows={2}
                 placeholder="Ex: Perdemos por preço, exigência técnica impediu participação..."
-                className="mt-1.5 w-full resize-none rounded-xl border border-border bg-white px-3 py-2.5 text-xs text-foreground outline-none placeholder:text-slate-600 focus:border-primary"
+                className="mt-1.5 w-full resize-none rounded-xl border border-border bg-background px-3 py-2.5 text-xs text-foreground outline-none placeholder:text-foreground focus:border-primary"
               />
             </div>
           ) : null}

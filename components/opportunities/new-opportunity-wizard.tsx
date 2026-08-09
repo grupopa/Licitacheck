@@ -87,7 +87,7 @@ export function NewOpportunityWizard() {
 
   return (
     <div className="space-y-6">
-      <Card className="overflow-hidden rounded-xl border border-border bg-white shadow-sm">
+      <Card className="overflow-hidden rounded-xl border border-border bg-background shadow-sm">
         <CardHeader className="space-y-4">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="max-w-3xl">
@@ -100,12 +100,12 @@ export function NewOpportunityWizard() {
                 merecem atenção para você decidir mais rápido.
               </p>
             </div>
-            <div className="grid gap-3 rounded-2xl border border-border bg-white/80 p-4 text-sm text-muted-foreground lg:w-[340px]">
-              <div className="flex items-start gap-3 rounded-xl border border-border bg-white px-4 py-3">
+            <div className="grid gap-3 rounded-2xl border border-border bg-background/80 p-4 text-sm text-muted-foreground lg:w-[340px]">
+              <div className="flex items-start gap-3 rounded-xl border border-border bg-background px-4 py-3">
                 <Sparkles className="mt-0.5 h-4 w-4 text-primary" />
                 <span>A análise já abre focada em decisão.</span>
               </div>
-              <div className="flex items-start gap-3 rounded-xl border border-border bg-white px-4 py-3">
+              <div className="flex items-start gap-3 rounded-xl border border-border bg-background px-4 py-3">
                 <FileText className="mt-0.5 h-4 w-4 text-primary" />
                 <span>Campos manuais são opcionais. Use só se quiser ajustar algo.</span>
               </div>
@@ -131,7 +131,7 @@ export function NewOpportunityWizard() {
             />
           </div>
 
-          <div className="rounded-2xl border border-border bg-white/80 p-5">
+          <div className="rounded-2xl border border-border bg-background/80 p-5">
             <button
               type="button"
               className="flex w-full items-center justify-between gap-4 text-left"
@@ -214,7 +214,7 @@ export function NewOpportunityWizard() {
             </div>
           ) : null}
 
-          <div className="flex flex-col gap-3 rounded-2xl border border-border bg-white/80 px-5 py-5 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-col gap-3 rounded-2xl border border-border bg-background/80 px-5 py-5 md:flex-row md:items-center md:justify-between">
             <div>
               <p className="panel-label">Resumo da entrada</p>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">
@@ -263,7 +263,7 @@ function UploadIntakeZone({
       className={`rounded-3xl border-2 border-dashed px-5 py-7 transition-all duration-200 ${
         isDragging
           ? "border-blue-300 bg-blue-50 shadow-[0_22px_70px_-48px_rgba(37,99,235,0.95)]"
-          : "border-border bg-white"
+          : "border-border bg-background"
       }`}
       onDragOver={(event) => {
         event.preventDefault();
@@ -312,13 +312,13 @@ function UploadIntakeZone({
         />
 
         {files.length > 0 ? (
-          <div className="rounded-2xl border border-border bg-white px-4 py-4">
+          <div className="rounded-2xl border border-border bg-background px-4 py-4">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
               Arquivos selecionados
             </p>
             <div className="mt-3 space-y-2 text-sm text-muted-foreground">
               {files.map((file) => (
-                <div key={`${file.name}-${file.size}`} className="rounded-xl border border-border bg-white px-3 py-2">
+                <div key={`${file.name}-${file.size}`} className="rounded-xl border border-border bg-background px-3 py-2">
                   {file.name}
                 </div>
               ))}

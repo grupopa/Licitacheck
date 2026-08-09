@@ -72,7 +72,7 @@ export function AuthPageShell({ children, title, subtitle }: AuthPageShellProps)
                 return (
                   <div
                     key={item.label}
-                    className="flex items-start gap-4 rounded-2xl border border-white/10 bg-white/5 p-4 transition-colors hover:bg-white/10"
+                    className="flex items-start gap-4 rounded-2xl border border-white/10 bg-muted/5 p-4 transition-colors hover:bg-muted/10"
                   >
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/20 text-primary">
                       <Icon className="h-5 w-5" aria-hidden="true" />
@@ -104,7 +104,7 @@ export function AuthPageShell({ children, title, subtitle }: AuthPageShellProps)
         </section>
 
         {/* Right Panel — Form */}
-        <section className="flex w-full flex-col items-center justify-center bg-white px-6 py-10 sm:px-10 lg:w-[45%] lg:px-16 xl:px-20">
+        <section className="flex w-full flex-col items-center justify-center bg-background px-6 py-10 sm:px-10 lg:w-[45%] lg:px-16 xl:px-20">
           {/* Mobile logo */}
           <div className="mb-10 lg:hidden self-start">
             <Link href="/" className="inline-flex items-center">
@@ -117,10 +117,10 @@ export function AuthPageShell({ children, title, subtitle }: AuthPageShellProps)
 
           {/* Form header */}
           <div className="mb-8 w-full max-w-[420px] text-center">
-            <h2 className="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">
+            <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
               {title}
             </h2>
-            <p className="mt-2 text-sm leading-6 text-neutral-500">
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
               {subtitle}
             </p>
           </div>

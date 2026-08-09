@@ -207,8 +207,8 @@ function getDecisionConfig(decision: DecisionType) {
     },
     ANALISE_INSUFICIENTE: {
       label: "ANALISAR",
-      bgClass: "bg-slate-50",
-      borderClass: "border-slate-200/80 shadow-slate-100/50",
+      bgClass: "bg-muted",
+      borderClass: "border-border/80 shadow-slate-100/50",
       badgeClass: "bg-slate-600 text-white",
       icon: FileText,
       description: "Análise em andamento ou dados insuficientes",
@@ -262,7 +262,7 @@ function SectionCard({
       <CardHeader className="pb-3">
         <CardTitle className="text-base flex items-center gap-2.5">
           <div className={cn("p-1.5 rounded-lg", accent ? `bg-${accent}/10` : "bg-neutral-100")}>
-            <Icon className={cn("w-4 h-4", accent || "text-neutral-500")} />
+            <Icon className={cn("w-4 h-4", accent || "text-muted-foreground")} />
           </div>
           {title}
         </CardTitle>
@@ -307,7 +307,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
           variant="outline"
           size="sm"
           onClick={() => window.print()}
-          className="gap-2 text-neutral-500 hover:text-neutral-900"
+          className="gap-2 text-muted-foreground hover:text-foreground"
         >
           <Printer className="w-4 h-4" />
           Imprimir / Salvar PDF
@@ -351,13 +351,13 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
                   {data.score.toFixed(1)}
                 </span>
               </div>
-              <p className="text-[10px] text-neutral-500 uppercase tracking-widest mt-1 font-semibold">Score</p>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-widest mt-1 font-semibold">Score</p>
             </div>
 
             {data.confidence != null && (
               <div className="text-center">
                 <div className="text-3xl font-bold tabular-nums">{Math.round(data.confidence)}%</div>
-                <p className="text-[10px] text-neutral-500 uppercase tracking-widest mt-1 font-semibold">Confiança</p>
+                <p className="text-[10px] text-muted-foreground uppercase tracking-widest mt-1 font-semibold">Confiança</p>
               </div>
             )}
 
@@ -366,7 +366,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
                 <div className={cn("text-3xl font-bold tabular-nums", urgente && "text-red-600 animate-pulse")}>
                   {diasRestantes > 0 ? `${diasRestantes}d` : `${data.horasRestantes ?? 0}h`}
                 </div>
-                <p className="text-[10px] text-neutral-500 uppercase tracking-widest mt-1 font-semibold">Restam</p>
+                <p className="text-[10px] text-muted-foreground uppercase tracking-widest mt-1 font-semibold">Restam</p>
               </div>
             )}
           </div>
@@ -377,7 +377,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
         ) : null}
 
         {data.fraseFinal ? (
-          <div className="relative mt-4 p-4 rounded-xl bg-white/70 backdrop-blur-sm border border-neutral-200/60 shadow-sm">
+          <div className="relative mt-4 p-4 rounded-xl bg-background/70 backdrop-blur-sm border border-border/60 shadow-sm">
             <p className="text-sm font-medium leading-relaxed text-neutral-800">{data.fraseFinal}</p>
           </div>
         ) : null}
@@ -387,7 +387,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
           SNAPSHOT — info cards com cores e ícones preenchidos
       ═══════════════════════════════════════════════════════════════════ */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div className="rounded-xl border bg-white p-4 shadow-sm">
+        <div className="rounded-xl border bg-background p-4 shadow-sm">
           <div className="flex items-center gap-2 mb-2">
             <div className="p-1.5 rounded-lg bg-blue-50">
               <Shield className="w-3.5 h-3.5 text-blue-500" />
@@ -396,7 +396,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
           </div>
           <p className="text-sm font-semibold text-neutral-800 truncate">{data.agency}</p>
         </div>
-        <div className="rounded-xl border bg-white p-4 shadow-sm">
+        <div className="rounded-xl border bg-background p-4 shadow-sm">
           <div className="flex items-center gap-2 mb-2">
             <div className="p-1.5 rounded-lg bg-purple-50">
               <Scale className="w-3.5 h-3.5 text-purple-500" />
@@ -417,7 +417,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
           </div>
         ) : null}
         {data.criterio ? (
-          <div className="rounded-xl border bg-white p-4 shadow-sm">
+          <div className="rounded-xl border bg-background p-4 shadow-sm">
             <div className="flex items-center gap-2 mb-2">
               <div className="p-1.5 rounded-lg bg-indigo-50">
                 <Target className="w-3.5 h-3.5 text-indigo-500" />
@@ -428,7 +428,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
           </div>
         ) : null}
         {data.dataAberturaProposta ? (
-          <div className="rounded-xl border bg-white p-4 shadow-sm">
+          <div className="rounded-xl border bg-background p-4 shadow-sm">
             <div className="flex items-center gap-2 mb-2">
               <div className="p-1.5 rounded-lg bg-sky-50">
                 <Calendar className="w-3.5 h-3.5 text-sky-500" />
@@ -441,7 +441,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
         {data.dataEncerramentoProposta ? (
           <div className={cn(
             "rounded-xl border p-4 shadow-sm",
-            urgente ? "bg-red-50 border-red-200" : "bg-white"
+            urgente ? "bg-red-50 border-red-200" : "bg-background"
           )}>
             <div className="flex items-center gap-2 mb-2">
               <div className={cn("p-1.5 rounded-lg", urgente ? "bg-red-100" : "bg-orange-50")}>
@@ -453,7 +453,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
           </div>
         ) : null}
         {data.dataSessao ? (
-          <div className="rounded-xl border bg-white p-4 shadow-sm">
+          <div className="rounded-xl border bg-background p-4 shadow-sm">
             <div className="flex items-center gap-2 mb-2">
               <div className="p-1.5 rounded-lg bg-violet-50">
                 <Clock className="w-3.5 h-3.5 text-violet-500" />
@@ -464,7 +464,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
           </div>
         ) : null}
         {data.editalClassification ? (
-          <div className="rounded-xl border bg-white p-4 shadow-sm">
+          <div className="rounded-xl border bg-background p-4 shadow-sm">
             <div className="flex items-center gap-2 mb-2">
               <div className="p-1.5 rounded-lg bg-teal-50">
                 <FileText className="w-3.5 h-3.5 text-teal-500" />
@@ -487,7 +487,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
                 </div>
                 Condição mínima para participar
               </p>
-              <p className="text-sm mt-3 leading-relaxed text-neutral-700">{data.condicaoMinima}</p>
+              <p className="text-sm mt-3 leading-relaxed text-foreground">{data.condicaoMinima}</p>
             </div>
           ) : null}
           {data.proximoPasso ? (
@@ -498,7 +498,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
                 </div>
                 Próximo passo recomendado
               </p>
-              <p className="text-sm mt-3 leading-relaxed text-neutral-700">{data.proximoPasso}</p>
+              <p className="text-sm mt-3 leading-relaxed text-foreground">{data.proximoPasso}</p>
             </div>
           ) : null}
         </div>
@@ -507,7 +507,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
       {/* Resumo executivo */}
       {data.executiveSummary ? (
         <SectionCard title="Resumo executivo" icon={Lightbulb} accent="text-amber-500" accentBorder="border-l-amber-400">
-          <p className="text-sm leading-relaxed text-neutral-700">{data.executiveSummary}</p>
+          <p className="text-sm leading-relaxed text-foreground">{data.executiveSummary}</p>
         </SectionCard>
       ) : null}
 
@@ -523,7 +523,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
                   <div className="p-1 rounded-full bg-emerald-100 mt-0.5 shrink-0">
                     <Check className="w-3 h-3 text-emerald-600" />
                   </div>
-                  <span className="text-neutral-700">{f.text}</span>
+                  <span className="text-foreground">{f.text}</span>
                 </div>
               ))
             ) : (
@@ -546,7 +546,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
                     <AlertTriangle className={cn("w-3 h-3", f.severity === "Alto" || f.severity === "Crítico" ? "text-red-600" : "text-amber-600")} />
                   </div>
                   <div>
-                    <p className="text-neutral-700">{f.text}</p>
+                    <p className="text-foreground">{f.text}</p>
                     <Badge variant={severityToBadge(f.severity)} className="mt-1.5 text-[10px] font-semibold">{f.severity}</Badge>
                   </div>
                 </div>
@@ -563,7 +563,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
         <SectionCard title="Matriz de riscos" description="Riscos identificados no edital com plano de mitigação" icon={ShieldAlert} accent="text-red-500" accentBorder="border-l-red-400">
           <div className="space-y-3">
             {data.riskMatrix!.map((m, i) => (
-              <div key={i} className="rounded-xl border bg-white p-4 shadow-sm hover:shadow-md transition-shadow">
+              <div key={i} className="rounded-xl border bg-background p-4 shadow-sm hover:shadow-md transition-shadow">
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <p className="text-sm font-semibold text-neutral-800">{m.risk}</p>
                   <Badge variant={severityToBadge(m.level)} className="text-[10px] font-semibold">{m.level}</Badge>
@@ -615,7 +615,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
         <SectionCard title="Inconsistências do edital" description="Problemas que podem gerar perguntas ao pregoeiro" icon={AlertTriangle} accent="text-amber-500" accentBorder="border-l-orange-400">
           <div className="space-y-3">
             {data.editalInconsistencies!.map((inc, i) => (
-              <div key={i} className="rounded-xl border bg-white p-4 shadow-sm hover:shadow-md transition-shadow">
+              <div key={i} className="rounded-xl border bg-background p-4 shadow-sm hover:shadow-md transition-shadow">
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <p className="text-sm font-semibold text-neutral-800">{inc.problem}</p>
                   <Badge variant={severityToBadge(inc.level)} className="text-[10px] font-semibold">{inc.level}</Badge>
@@ -667,7 +667,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
         <SectionCard title="Análise item a item" description="Recomendações comerciais e técnicas por item" icon={ListOrdered} accent="text-blue-500" accentBorder="border-l-blue-400">
           <div className="space-y-3">
             {data.itemAnalysis!.map((it, i) => (
-              <div key={i} className="rounded-xl border bg-white p-4 shadow-sm hover:shadow-md transition-shadow">
+              <div key={i} className="rounded-xl border bg-background p-4 shadow-sm hover:shadow-md transition-shadow">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <p className="text-sm font-bold text-neutral-800">Item {it.item || i + 1}</p>
                   <div className="flex flex-wrap gap-1.5">
@@ -685,14 +685,14 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
                 </div>
                 <p className="text-sm text-neutral-600 leading-relaxed">{it.description}</p>
                 {it.practicalNote ? (
-                  <div className="text-xs mt-3 p-3 rounded-lg bg-neutral-50 border border-neutral-100">
-                    <span className="font-bold text-neutral-700">Observação:</span>{" "}
+                  <div className="text-xs mt-3 p-3 rounded-lg bg-muted border border-neutral-100">
+                    <span className="font-bold text-foreground">Observação:</span>{" "}
                     <span className="text-neutral-600">{it.practicalNote}</span>
                   </div>
                 ) : null}
                 {it.mandatorySpecs?.length ? (
                   <div className="mt-3">
-                    <p className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest mb-1.5">Especificações obrigatórias</p>
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-1.5">Especificações obrigatórias</p>
                     <ul className="text-xs space-y-1 list-disc pl-4 text-neutral-600">
                       {it.mandatorySpecs.map((s, j) => <li key={j}>{s}</li>)}
                     </ul>
@@ -713,11 +713,11 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
             {data.documentChecklist!.map((c, i) => {
               const statusCfg: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline"; bgClass: string }> = {
                 obter_urgente: { label: "Obter urgente", variant: "destructive", bgClass: "bg-red-50 border-red-100" },
-                obrigatorio: { label: "Obrigatório", variant: "default", bgClass: "bg-white" },
-                recomendado: { label: "Recomendado", variant: "secondary", bgClass: "bg-white" },
-                opcional: { label: "Opcional", variant: "outline", bgClass: "bg-white" },
+                obrigatorio: { label: "Obrigatório", variant: "default", bgClass: "bg-background" },
+                recomendado: { label: "Recomendado", variant: "secondary", bgClass: "bg-background" },
+                opcional: { label: "Opcional", variant: "outline", bgClass: "bg-background" },
               };
-              const cfg = statusCfg[c.suggestedStatus] || { label: c.suggestedStatus, variant: "outline" as const, bgClass: "bg-white" };
+              const cfg = statusCfg[c.suggestedStatus] || { label: c.suggestedStatus, variant: "outline" as const, bgClass: "bg-background" };
               return (
                 <div key={i} className={cn("rounded-xl border p-4 shadow-sm hover:shadow-md transition-shadow", cfg.bgClass)}>
                   <div className="flex items-start justify-between gap-2">
@@ -728,26 +728,26 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
                     <Badge variant={cfg.variant} className="text-[10px] font-semibold">{cfg.label}</Badge>
                   </div>
                   {c.practicalTip ? (
-                    <div className="text-xs mt-3 p-2.5 rounded-lg bg-neutral-50 border border-neutral-100">
-                      <span className="font-bold text-neutral-700">Dica:</span>{" "}
+                    <div className="text-xs mt-3 p-2.5 rounded-lg bg-muted border border-neutral-100">
+                      <span className="font-bold text-foreground">Dica:</span>{" "}
                       <span className="text-neutral-600">{c.practicalTip}</span>
                     </div>
                   ) : null}
                   <div className="grid grid-cols-3 gap-3 mt-3 text-xs">
                     {c.maxDeadline ? (
-                      <div className="p-2 rounded-lg bg-neutral-50 border border-neutral-100">
+                      <div className="p-2 rounded-lg bg-muted border border-neutral-100">
                         <span className="text-neutral-400 block text-[10px] uppercase tracking-wider font-semibold">Prazo</span>
                         <span className="font-semibold text-neutral-800">{c.maxDeadline}</span>
                       </div>
                     ) : null}
                     {c.estimatedCost ? (
-                      <div className="p-2 rounded-lg bg-neutral-50 border border-neutral-100">
+                      <div className="p-2 rounded-lg bg-muted border border-neutral-100">
                         <span className="text-neutral-400 block text-[10px] uppercase tracking-wider font-semibold">Custo</span>
                         <span className="font-semibold text-neutral-800">{c.estimatedCost}</span>
                       </div>
                     ) : null}
                     {c.estimatedTimeToObtain ? (
-                      <div className="p-2 rounded-lg bg-neutral-50 border border-neutral-100">
+                      <div className="p-2 rounded-lg bg-muted border border-neutral-100">
                         <span className="text-neutral-400 block text-[10px] uppercase tracking-wider font-semibold">Tempo</span>
                         <span className="font-semibold text-neutral-800">{c.estimatedTimeToObtain}</span>
                       </div>
@@ -779,7 +779,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
                    req.status === "BLOQUEANTE" ? <XCircle className="w-3.5 h-3.5 text-red-600" /> :
                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />}
                 </div>
-                <span className="flex-1 text-neutral-700">{req.item}</span>
+                <span className="flex-1 text-foreground">{req.item}</span>
                 <Badge variant={req.status === "OK" ? "default" : req.status === "BLOQUEANTE" ? "destructive" : "outline"} className="text-[10px] font-semibold">{req.status}</Badge>
               </div>
             ))}
@@ -794,7 +794,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
         <SectionCard title="Perguntas ao pregoeiro" description="Sugestões de perguntas formais antes do certame" icon={MessageCircleQuestion} accent="text-blue-500" accentBorder="border-l-indigo-400">
           <div className="space-y-3">
             {data.pregoeiroQuestions!.map((p, i) => (
-              <div key={i} className="rounded-xl border bg-white p-4 shadow-sm hover:shadow-md transition-shadow">
+              <div key={i} className="rounded-xl border bg-background p-4 shadow-sm hover:shadow-md transition-shadow">
                 <p className="text-sm font-bold text-neutral-800 mb-2">{p.subject}</p>
                 <div className="p-3 rounded-lg bg-indigo-50 border border-indigo-100 mt-2">
                   <p className="text-sm italic text-indigo-900 leading-relaxed">&quot;{p.question}&quot;</p>
@@ -820,7 +820,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
       {/* Minuta pedido de esclarecimento */}
       {hasClarification ? (
         <SectionCard title="Minuta de pedido de esclarecimento" description="Texto pronto para envio ao pregoeiro" icon={FileText} accent="text-blue-500" accentBorder="border-l-blue-400">
-          <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-5 text-sm leading-relaxed whitespace-pre-wrap text-neutral-700 shadow-inner">
+          <div className="rounded-xl border border-border bg-muted p-5 text-sm leading-relaxed whitespace-pre-wrap text-foreground shadow-inner">
             {data.clarificationDraft}
           </div>
           <Button
@@ -840,7 +840,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
       {hasDisputeStrategy && data.disputeStrategy ? (
         <SectionCard title="Estratégia de disputa" description="O que priorizar e evitar no certame" icon={Target} accent="text-indigo-500" accentBorder="border-l-indigo-400">
           {data.disputeStrategy.generalRecommendation ? (
-            <p className="text-sm mb-4 text-neutral-700 leading-relaxed">{data.disputeStrategy.generalRecommendation}</p>
+            <p className="text-sm mb-4 text-foreground leading-relaxed">{data.disputeStrategy.generalRecommendation}</p>
           ) : null}
           <div className="grid gap-4 md:grid-cols-2">
             {data.disputeStrategy.itemsToPrioritize.length > 0 ? (
@@ -851,7 +851,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
                 </p>
                 <ul className="text-sm space-y-2 list-none">
                   {data.disputeStrategy.itemsToPrioritize.map((x, i) => (
-                    <li key={i} className="flex items-start gap-2 text-neutral-700">
+                    <li key={i} className="flex items-start gap-2 text-foreground">
                       <span className="text-emerald-500 mt-0.5">•</span>{x}
                     </li>
                   ))}
@@ -866,7 +866,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
                 </p>
                 <ul className="text-sm space-y-2 list-none">
                   {data.disputeStrategy.itemsToAvoid.map((x, i) => (
-                    <li key={i} className="flex items-start gap-2 text-neutral-700">
+                    <li key={i} className="flex items-start gap-2 text-foreground">
                       <span className="text-red-500 mt-0.5">•</span>{x}
                     </li>
                   ))}
@@ -899,11 +899,11 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
           {data.priceStrategy.guideline ? (
             <div className="text-sm mb-3 p-3.5 rounded-xl bg-emerald-50 border border-emerald-100">
               <span className="font-bold text-emerald-700">Diretriz:</span>{" "}
-              <span className="text-neutral-700">{data.priceStrategy.guideline}</span>
+              <span className="text-foreground">{data.priceStrategy.guideline}</span>
             </div>
           ) : null}
           {data.priceStrategy.conclusion ? (
-            <p className="text-sm text-neutral-700"><span className="font-bold text-neutral-800">Conclusão:</span> {data.priceStrategy.conclusion}</p>
+            <p className="text-sm text-foreground"><span className="font-bold text-neutral-800">Conclusão:</span> {data.priceStrategy.conclusion}</p>
           ) : null}
         </SectionCard>
       ) : null}
@@ -915,14 +915,14 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
         <SectionCard title="Checklist operacional" description="Ações por fase do certame" icon={ListChecks} accent="text-indigo-500" accentBorder="border-l-indigo-400">
           <div className="grid gap-4 md:grid-cols-3">
             {data.operationalChecklist.beforeProposal.length > 0 ? (
-              <div className="rounded-xl border bg-white p-4 shadow-sm">
-                <p className="text-[10px] font-bold uppercase tracking-widest mb-3 text-neutral-500 flex items-center gap-2">
-                  <div className="p-1 rounded bg-neutral-100"><Clock className="w-3 h-3 text-neutral-500" /></div>
+              <div className="rounded-xl border bg-background p-4 shadow-sm">
+                <p className="text-[10px] font-bold uppercase tracking-widest mb-3 text-muted-foreground flex items-center gap-2">
+                  <div className="p-1 rounded bg-neutral-100"><Clock className="w-3 h-3 text-muted-foreground" /></div>
                   Antes da proposta
                 </p>
                 <ul className="text-sm space-y-2 list-none">
                   {data.operationalChecklist.beforeProposal.map((x, i) => (
-                    <li key={i} className="flex items-start gap-2 text-neutral-700">
+                    <li key={i} className="flex items-start gap-2 text-foreground">
                       <span className="text-neutral-300 mt-0.5">•</span>
                       {typeof x === "string" ? x : x?.item || JSON.stringify(x)}
                     </li>
@@ -938,7 +938,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
                 </p>
                 <ul className="text-sm space-y-2 list-none">
                   {data.operationalChecklist.onDisputeDay.map((x, i) => (
-                    <li key={i} className="flex items-start gap-2 text-neutral-700">
+                    <li key={i} className="flex items-start gap-2 text-foreground">
                       <span className="text-amber-400 mt-0.5">•</span>{x}
                     </li>
                   ))}
@@ -953,7 +953,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
                 </p>
                 <ul className="text-sm space-y-2 list-none">
                   {data.operationalChecklist.ifWin.map((x, i) => (
-                    <li key={i} className="flex items-start gap-2 text-neutral-700">
+                    <li key={i} className="flex items-start gap-2 text-foreground">
                       <span className="text-emerald-400 mt-0.5">•</span>{x}
                     </li>
                   ))}
@@ -969,12 +969,12 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
         <SectionCard title="Timeline de ações" icon={Timer} accent="text-blue-500" accentBorder="border-l-blue-400">
           <div className="space-y-1">
             {data.actionTimeline.map((a, i) => (
-              <div key={i} className="flex items-center gap-4 p-2.5 rounded-xl hover:bg-neutral-50/80 transition-colors">
+              <div key={i} className="flex items-center gap-4 p-2.5 rounded-xl hover:bg-muted/80 transition-colors">
                 <div className={cn(
                   "w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 shadow-sm",
                   a.status === "CONCLUIDO" ? "bg-emerald-500 text-white" :
                   a.status === "EM_ANDAMENTO" ? "bg-amber-500 text-white" :
-                  a.status === "ATRASADO" ? "bg-red-500 text-white" : "bg-neutral-100 text-neutral-400 border border-neutral-200"
+                  a.status === "ATRASADO" ? "bg-red-500 text-white" : "bg-neutral-100 text-neutral-400 border border-border"
                 )}>
                   {a.status === "CONCLUIDO" ? "✓" : i + 1}
                 </div>

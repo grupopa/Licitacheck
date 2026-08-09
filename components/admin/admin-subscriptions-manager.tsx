@@ -167,13 +167,13 @@ export function AdminSubscriptionsManager({
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         placeholder="Buscar por cliente, email ou plano"
-        className="h-11 w-full rounded-xl border border-input/90 bg-white px-3 text-sm"
+        className="h-11 w-full rounded-xl border border-input/90 bg-background px-3 text-sm"
       />
 
-      <div className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-2xl border border-border/80 bg-background shadow-sm">
         <table className="w-full border-collapse">
-          <thead className="bg-slate-50/90">
-            <tr className="text-left text-xs uppercase tracking-[0.14em] text-neutral-500">
+          <thead className="bg-muted/90">
+            <tr className="text-left text-xs uppercase tracking-[0.14em] text-muted-foreground">
               <th className="px-4 py-3">Cliente</th>
               <th className="px-4 py-3">Plano</th>
               <th className="px-4 py-3">Status</th>
@@ -184,16 +184,16 @@ export function AdminSubscriptionsManager({
           <tbody>
             {filteredRows.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-sm text-neutral-500">
+                <td colSpan={5} className="px-4 py-6 text-center text-sm text-muted-foreground">
                   Nenhuma assinatura encontrada.
                 </td>
               </tr>
             ) : (
               filteredRows.map((row) => (
-                <tr key={row.id} className="border-t border-neutral-200">
+                <tr key={row.id} className="border-t border-border">
                   <td className="px-4 py-3">
                     <p className="text-sm font-semibold text-card-foreground">{row.user.name}</p>
-                    <p className="text-xs text-neutral-500">{row.user.email}</p>
+                    <p className="text-xs text-muted-foreground">{row.user.email}</p>
                   </td>
                   <td className="px-4 py-3">
                     {(() => {
@@ -206,7 +206,7 @@ export function AdminSubscriptionsManager({
                       return (
                         <>
                           <select
-                            className="h-9 rounded-xl border border-input/90 bg-white px-2 text-sm"
+                            className="h-9 rounded-xl border border-input/90 bg-background px-2 text-sm"
                             value={draft.planKey}
                             onChange={(event) =>
                               setDraftById((current) => ({
@@ -232,7 +232,7 @@ export function AdminSubscriptionsManager({
                               </option>
                             ))}
                           </select>
-                          <p className="mt-1 text-xs text-neutral-500">
+                          <p className="mt-1 text-xs text-muted-foreground">
                             {selectedPlan?.name ?? row.plan.name} ·{" "}
                             {formatCurrencyBRL(
                               selectedPlan?.priceMonthlyCents ?? row.plan.priceMonthlyCents
@@ -244,7 +244,7 @@ export function AdminSubscriptionsManager({
                   </td>
                   <td className="px-4 py-3">
                     <select
-                      className="h-9 rounded-xl border border-input/90 bg-white px-2 text-sm"
+                      className="h-9 rounded-xl border border-input/90 bg-background px-2 text-sm"
                       value={draftById[row.id]?.status ?? row.status}
                       onChange={(event) =>
                         setDraftById((current) => ({
@@ -269,7 +269,7 @@ export function AdminSubscriptionsManager({
                   <td className="px-4 py-3">
                     <input
                       type="date"
-                      className="h-9 rounded-xl border border-input/90 bg-white px-2 text-sm"
+                      className="h-9 rounded-xl border border-input/90 bg-background px-2 text-sm"
                       value={draftById[row.id]?.currentPeriodEnd ?? row.currentPeriodEnd.slice(0, 10)}
                       onChange={(event) =>
                         setDraftById((current) => ({
@@ -285,7 +285,7 @@ export function AdminSubscriptionsManager({
                         }))
                       }
                     />
-                    <p className="mt-1 text-xs text-neutral-500">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       {formatDateTime(row.currentPeriodStart)} até {formatDateTime(row.currentPeriodEnd)}
                     </p>
                   </td>

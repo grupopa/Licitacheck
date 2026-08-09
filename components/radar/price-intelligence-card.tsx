@@ -66,12 +66,12 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
 
   if (loading) {
     return (
-      <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-5">
+      <div className="rounded-xl border border-border bg-muted p-5">
         <div className="flex items-center gap-3 animate-pulse">
-          <div className="w-10 h-10 rounded-full bg-neutral-50" />
+          <div className="w-10 h-10 rounded-full bg-muted" />
           <div className="space-y-2 flex-1">
-            <div className="h-4 w-44 bg-neutral-50 rounded" />
-            <div className="h-3 w-28 bg-neutral-50 rounded" />
+            <div className="h-4 w-44 bg-muted rounded" />
+            <div className="h-3 w-28 bg-muted rounded" />
           </div>
         </div>
       </div>
@@ -80,8 +80,8 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
 
   if (error && !result) {
     return (
-      <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-5">
-        <div className="flex items-center gap-3 text-neutral-500">
+      <div className="rounded-xl border border-border bg-muted p-5">
+        <div className="flex items-center gap-3 text-muted-foreground">
           <AlertCircle className="w-5 h-5 shrink-0" />
           <p className="text-sm">Nao foi possivel estimar o orcamento provavel neste momento.</p>
         </div>
@@ -118,7 +118,7 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
     ALTA: "text-emerald-700 bg-emerald-50",
     MEDIA: "text-amber-700 bg-amber-50",
     BAIXA: "text-orange-700 bg-orange-400/10",
-    INSUFICIENTE: "text-neutral-500 bg-neutral-50"
+    INSUFICIENTE: "text-muted-foreground bg-muted"
   }[result.confidence];
 
   const statusLabel =
@@ -130,17 +130,17 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
 
   if (result.recordCount < 3 && result.confidence === "INSUFICIENTE") {
     return (
-      <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-5">
+      <div className="rounded-xl border border-border bg-muted p-5">
         <div className="flex items-start gap-3">
           <div className="w-10 h-10 rounded-full bg-amber-300/10 flex items-center justify-center shrink-0">
             <Banknote className="w-5 h-5 text-amber-700" />
           </div>
           <div>
-            <h3 className="font-semibold text-sm text-neutral-900">Orcamento Provavel</h3>
-            <p className="text-sm text-neutral-500 mt-0.5">{statusLabel}</p>
+            <h3 className="font-semibold text-sm text-foreground">Orcamento Provavel</h3>
+            <p className="text-sm text-muted-foreground mt-0.5">{statusLabel}</p>
           </div>
         </div>
-        <p className="text-sm text-neutral-500 mt-3 leading-relaxed">
+        <p className="text-sm text-muted-foreground mt-3 leading-relaxed">
           Nao ha base historica suficiente para estimar o orcamento provavel com seguranca.
         </p>
       </div>
@@ -148,7 +148,7 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
   }
 
   return (
-    <div className="rounded-xl border border-neutral-200 bg-neutral-50 overflow-hidden">
+    <div className="rounded-xl border border-border bg-muted overflow-hidden">
       <div className="p-5">
         <div className="flex items-start justify-between">
           <div className="flex items-start gap-3">
@@ -156,8 +156,8 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
               <TrendingUp className="w-5 h-5 text-primary" />
             </div>
             <div>
-              <h3 className="font-semibold text-sm text-neutral-900">Orcamento Provavel</h3>
-              <p className="text-sm text-neutral-500 mt-0.5">{statusLabel}</p>
+              <h3 className="font-semibold text-sm text-foreground">Orcamento Provavel</h3>
+              <p className="text-sm text-muted-foreground mt-0.5">{statusLabel}</p>
             </div>
           </div>
           <span className={cn("text-sm font-medium px-2.5 py-1 rounded-full", confidenceColor)}>
@@ -167,15 +167,15 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
 
         {result.probableUnitPrice && (
           <div className="mt-4">
-            <p className="text-xs text-neutral-500 mb-2 flex items-center gap-1.5">
+            <p className="text-xs text-muted-foreground mb-2 flex items-center gap-1.5">
               <TrendingUp className="w-3.5 h-3.5" />
               Preco medio por item (referencia)
             </p>
-            <div className="bg-neutral-50 rounded-lg p-3 border border-neutral-200/50">
-              <p className="text-2xl font-bold text-neutral-900">
+            <div className="bg-muted rounded-lg p-3 border border-border/50">
+              <p className="text-2xl font-bold text-foreground">
                 {formatBRL(result.probableUnitPrice)}
               </p>
-              <p className="text-xs text-neutral-500 mt-1">
+              <p className="text-xs text-muted-foreground mt-1">
                 Media de {result.totalRecordsUsed} compras similares
               </p>
             </div>
@@ -183,9 +183,9 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
         )}
 
         {!result.probableUnitPrice && result.probableTotalValue && (
-          <div className="mt-4 bg-neutral-50 rounded-lg p-3">
-            <p className="text-xs text-neutral-500 mb-1">Valor total estimado</p>
-            <p className="text-2xl font-bold text-neutral-900 mt-1">
+          <div className="mt-4 bg-muted rounded-lg p-3">
+            <p className="text-xs text-muted-foreground mb-1">Valor total estimado</p>
+            <p className="text-2xl font-bold text-foreground mt-1">
               {formatBRL(result.probableTotalValue)}
             </p>
           </div>
@@ -201,17 +201,17 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
 
         <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
           <div className="flex items-center gap-2">
-            <BarChart3 className="w-4 h-4 text-neutral-500 shrink-0" />
-            <span className="text-neutral-500">Mediana:</span>
+            <BarChart3 className="w-4 h-4 text-muted-foreground shrink-0" />
+            <span className="text-muted-foreground">Mediana:</span>
             <span className="font-medium">{formatBRL(result.medianPrice)}</span>
           </div>
           <div className="flex items-center gap-2">
-            <Hash className="w-4 h-4 text-neutral-500 shrink-0" />
-            <span className="text-neutral-500">Base:</span>
+            <Hash className="w-4 h-4 text-muted-foreground shrink-0" />
+            <span className="text-muted-foreground">Base:</span>
             <span className="font-medium">
               {result.totalRecordsFound} registros
               {result.hasMixedSources && (
-                <span className="text-sm text-neutral-500 ml-1">
+                <span className="text-sm text-muted-foreground ml-1">
                   ({Object.entries(result.sourceBreakdown).map(([source, stats]) =>
                     `${source}: ${stats.total}`
                   ).join(", ")})
@@ -221,34 +221,34 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
           </div>
           {result.totalRecordsUsed > 0 && (
             <div className="flex items-center gap-2">
-              <span className="text-neutral-500">Usados:</span>
+              <span className="text-muted-foreground">Usados:</span>
               <span className="font-medium text-emerald-600">{result.totalRecordsUsed}</span>
             </div>
           )}
           {result.totalRecordsRejected > 0 && (
             <div className="flex items-center gap-2">
-              <span className="text-neutral-500">Descartados:</span>
+              <span className="text-muted-foreground">Descartados:</span>
               <span className="font-medium text-amber-600">{result.totalRecordsRejected}</span>
             </div>
           )}
           <div className="flex items-center gap-2">
-            <span className="text-neutral-500">Min:</span>
+            <span className="text-muted-foreground">Min:</span>
             <span className="font-medium">{formatBRL(result.minPrice)}</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-neutral-500">Max:</span>
+            <span className="text-muted-foreground">Max:</span>
             <span className="font-medium">{formatBRL(result.maxPrice)}</span>
           </div>
         </div>
 
         {result.lastSimilarPurchase && (
-          <div className="mt-3 pt-3 border-t border-neutral-200">
-            <div className="flex items-center gap-2 text-sm text-neutral-500">
+          <div className="mt-3 pt-3 border-t border-border">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Building2 className="w-4 h-4 shrink-0" />
               <span>Melhor orgao: {result.bestMatchingAgency ?? "-"}</span>
             </div>
             {result.bestSupplier && (
-              <div className="flex items-center gap-2 text-sm text-neutral-500 mt-1">
+              <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
                 <span className="ml-6">Fornecedor: {result.bestSupplier}</span>
               </div>
             )}
@@ -256,30 +256,30 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
         )}
 
         {result.summary && (
-          <p className="mt-3 text-sm text-neutral-500 leading-relaxed border-t border-neutral-200 pt-3">
+          <p className="mt-3 text-sm text-muted-foreground leading-relaxed border-t border-border pt-3">
             {result.summary}
           </p>
         )}
 
         {result.calculationScopeLabel && (
-          <p className="mt-2 text-sm text-neutral-500">
-            Escopo: <span className="font-medium text-neutral-900">{result.calculationScopeLabel}</span>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Escopo: <span className="font-medium text-foreground">{result.calculationScopeLabel}</span>
           </p>
         )}
 
         {scopedRows.length > 0 && (
-          <div className="mt-3 border-t border-neutral-200 pt-3">
-            <p className="text-sm font-semibold uppercase tracking-wide text-neutral-500">
+          <div className="mt-3 border-t border-border pt-3">
+            <p className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
               Base historica por escopo
             </p>
             <div className="mt-2 space-y-2">
               {scopedRows.map((scope) => (
-                <div key={scope.label} className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5">
+                <div key={scope.label} className="rounded-lg border border-border bg-muted px-3 py-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-medium text-neutral-900">{scope.label}</span>
-                    <span className="text-sm text-neutral-500">{scope.recordCount} reg.</span>
+                    <span className="text-sm font-medium text-foreground">{scope.label}</span>
+                    <span className="text-sm text-muted-foreground">{scope.recordCount} reg.</span>
                   </div>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-neutral-500">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
                     <span>Mediana: {formatBRL(scope.medianUnitPrice)}</span>
                     <span>Media: {formatBRL(scope.averageUnitPrice)}</span>
                     <span>Faixa: {formatBRL(scope.minUnitPrice)} a {formatBRL(scope.maxUnitPrice)}</span>
@@ -430,15 +430,15 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
   const predominantState = Object.entries(stateCounts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 
   return (
-    <div className="border-t border-neutral-200 overflow-x-auto">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 bg-neutral-50 px-3 py-2">
-        <div className="inline-flex items-center gap-0.5 rounded-md border border-neutral-200 bg-neutral-50 p-0.5 text-sm">
+    <div className="border-t border-border overflow-x-auto">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted px-3 py-2">
+        <div className="inline-flex items-center gap-0.5 rounded-md border border-border bg-muted p-0.5 text-sm">
           <button
             type="button"
             onClick={() => setColumnSize("compacto")}
             className={cn(
               "rounded px-2 py-1 transition-colors",
-              columnSize === "compacto" ? "bg-blue-600 text-white" : "text-neutral-500 hover:bg-neutral-50"
+              columnSize === "compacto" ? "bg-blue-600 text-white" : "text-muted-foreground hover:bg-muted"
             )}
           >
             Compacto
@@ -448,7 +448,7 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
             onClick={() => setColumnSize("normal")}
             className={cn(
               "rounded px-2 py-1 transition-colors",
-              columnSize === "normal" ? "bg-blue-600 text-white" : "text-neutral-500 hover:bg-neutral-50"
+              columnSize === "normal" ? "bg-blue-600 text-white" : "text-muted-foreground hover:bg-muted"
             )}
           >
             Normal
@@ -458,7 +458,7 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
             onClick={() => setColumnSize("amplo")}
             className={cn(
               "rounded px-2 py-1 transition-colors",
-              columnSize === "amplo" ? "bg-blue-600 text-white" : "text-neutral-500 hover:bg-neutral-50"
+              columnSize === "amplo" ? "bg-blue-600 text-white" : "text-muted-foreground hover:bg-muted"
             )}
           >
             Amplo
@@ -468,49 +468,49 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
             onClick={() => setColumnSize("inspecao")}
             className={cn(
               "rounded px-2 py-1 transition-colors",
-              columnSize === "inspecao" ? "bg-blue-600 text-white" : "text-neutral-500 hover:bg-neutral-50"
+              columnSize === "inspecao" ? "bg-blue-600 text-white" : "text-muted-foreground hover:bg-muted"
             )}
           >
             Inspecao
           </button>
         </div>
 
-        <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-neutral-500">
+        <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
           <input
             type="checkbox"
             checked={wrapText}
             onChange={(event) => setWrapText(event.target.checked)}
-            className="h-4 w-4 rounded border-neutral-200"
+            className="h-4 w-4 rounded border-border"
           />
           Texto completo
         </label>
 
-        <p className="w-full text-sm text-neutral-500 sm:w-auto">
+        <p className="w-full text-sm text-muted-foreground sm:w-auto">
           Inspecao + texto completo para conferir sem truncamento.
         </p>
 
         {predominantState ? (
-          <p className="w-full text-sm text-neutral-500 sm:w-auto">
-            UF predominante: <span className="font-semibold text-neutral-900">{predominantState}</span>
+          <p className="w-full text-sm text-muted-foreground sm:w-auto">
+            UF predominante: <span className="font-semibold text-foreground">{predominantState}</span>
           </p>
         ) : null}
 
-        <p className="w-full text-sm text-neutral-500 sm:w-auto">
+        <p className="w-full text-sm text-muted-foreground sm:w-auto">
           {displayRecords.length} de {records.length} registros com valor.
         </p>
       </div>
 
       {displayRecords.length === 0 ? (
-        <div className="px-4 py-6 text-sm text-neutral-500 text-center">
+        <div className="px-4 py-6 text-sm text-muted-foreground text-center">
           Nenhum registro da base historica possui valor informado.
         </div>
       ) : (
       <table className="w-full text-sm" style={{ minWidth: `${tableMinWidth}px` }}>
         <thead>
-          <tr className="bg-neutral-50 text-left">
-            <th className="p-2.5 font-medium text-neutral-500 whitespace-nowrap">Data</th>
-            <th className="p-2.5 font-medium text-neutral-500">Fonte</th>
-            <th className="relative p-2.5 pr-3 font-medium text-neutral-500 whitespace-nowrap" style={getResizableColumnStyle("agency")}>
+          <tr className="bg-muted text-left">
+            <th className="p-2.5 font-medium text-muted-foreground whitespace-nowrap">Data</th>
+            <th className="p-2.5 font-medium text-muted-foreground">Fonte</th>
+            <th className="relative p-2.5 pr-3 font-medium text-muted-foreground whitespace-nowrap" style={getResizableColumnStyle("agency")}>
               Orgao
               <span
                 role="separator"
@@ -519,8 +519,8 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
                 className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize touch-none select-none"
               />
             </th>
-            <th className="p-2.5 font-medium text-neutral-500 whitespace-nowrap">UF</th>
-            <th className="relative p-2.5 pr-3 font-medium text-neutral-500" style={getResizableColumnStyle("item")}>
+            <th className="p-2.5 font-medium text-muted-foreground whitespace-nowrap">UF</th>
+            <th className="relative p-2.5 pr-3 font-medium text-muted-foreground" style={getResizableColumnStyle("item")}>
               Item
               <span
                 role="separator"
@@ -529,9 +529,9 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
                 className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize touch-none select-none"
               />
             </th>
-            <th className="p-2.5 font-medium text-neutral-500 whitespace-nowrap text-right">Valor unit.</th>
-            <th className="p-2.5 font-medium text-neutral-500 whitespace-nowrap text-right">Valor total</th>
-            <th className="relative p-2.5 pr-3 font-medium text-neutral-500" style={getResizableColumnStyle("supplier")}>
+            <th className="p-2.5 font-medium text-muted-foreground whitespace-nowrap text-right">Valor unit.</th>
+            <th className="p-2.5 font-medium text-muted-foreground whitespace-nowrap text-right">Valor total</th>
+            <th className="relative p-2.5 pr-3 font-medium text-muted-foreground" style={getResizableColumnStyle("supplier")}>
               Fornecedor
               <span
                 role="separator"
@@ -540,8 +540,8 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
                 className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize touch-none select-none"
               />
             </th>
-            <th className="p-2.5 font-medium text-neutral-500 whitespace-nowrap text-center">Usado</th>
-            <th className="relative p-2.5 pr-3 font-medium text-neutral-500" style={getResizableColumnStyle("reason")}>
+            <th className="p-2.5 font-medium text-muted-foreground whitespace-nowrap text-center">Usado</th>
+            <th className="relative p-2.5 pr-3 font-medium text-muted-foreground" style={getResizableColumnStyle("reason")}>
               Motivo
               <span
                 role="separator"
@@ -550,7 +550,7 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
                 className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize touch-none select-none"
               />
             </th>
-            <th className="p-2.5 font-medium text-neutral-500 whitespace-nowrap">Link</th>
+            <th className="p-2.5 font-medium text-muted-foreground whitespace-nowrap">Link</th>
           </tr>
         </thead>
         <tbody>
@@ -558,11 +558,11 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
             <tr
               key={record.id ?? record.pncpControlNumber ?? index}
               className={cn(
-                "border-b border-neutral-200 transition-colors",
-                record.usedInCalculation === false ? "bg-amber-300/5" : "hover:bg-neutral-50"
+                "border-b border-border transition-colors",
+                record.usedInCalculation === false ? "bg-amber-300/5" : "hover:bg-muted"
               )}
             >
-              <td className="p-2.5 whitespace-nowrap text-neutral-500">
+              <td className="p-2.5 whitespace-nowrap text-muted-foreground">
                 {formatDate(record.homologationDate ?? record.publicationDate)}
               </td>
               <td className="p-2.5 whitespace-nowrap">
@@ -570,7 +570,7 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
                   "text-sm font-medium px-1.5 py-0.5 rounded",
                   record.source === "PNCP" ? "text-primary bg-blue-400/10" :
                   record.source === "COMPRAS_GOV" ? "text-emerald-700 bg-emerald-50" :
-                  "text-neutral-500 bg-neutral-50"
+                  "text-muted-foreground bg-muted"
                 )}>
                   {record.source === "COMPRAS_GOV" ? "ComprasGov" : record.source}
                 </span>
@@ -585,7 +585,7 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
                       "inline-flex items-center rounded px-1.5 py-0.5 text-sm font-medium",
                       predominantState && record.state.toUpperCase() !== predominantState
                         ? "bg-amber-300/10 text-amber-700"
-                        : "bg-neutral-50 text-neutral-500"
+                        : "bg-muted text-muted-foreground"
                     )}
                     title={
                       predominantState && record.state.toUpperCase() !== predominantState
@@ -617,10 +617,10 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
                 ) : record.usedInCalculation === false ? (
                   <span className="text-amber-600 text-sm font-medium">Nao</span>
                 ) : (
-                  <span className="text-neutral-500 text-sm">-</span>
+                  <span className="text-muted-foreground text-sm">-</span>
                 )}
               </td>
-              <td className={cn("p-2.5 text-sm text-neutral-500", textBehavior)} style={getResizableColumnStyle("reason")}>
+              <td className={cn("p-2.5 text-sm text-muted-foreground", textBehavior)} style={getResizableColumnStyle("reason")}>
                 {record.rejectionReason ?? "-"}
               </td>
               <td className="p-2.5 whitespace-nowrap">
@@ -634,7 +634,7 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
                     <ExternalLink className="w-4 h-4" />
                   </a>
                 ) : (
-                  <span className="text-neutral-500">-</span>
+                  <span className="text-muted-foreground">-</span>
                 )}
               </td>
             </tr>

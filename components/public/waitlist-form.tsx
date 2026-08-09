@@ -62,7 +62,7 @@ export function WaitlistForm({ variant = "default", showCounter = true }: Waitli
         <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-green-100">
           <CheckCircle2 className="h-8 w-8 text-green-600" />
         </div>
-        <h3 className="text-xl font-bold text-neutral-900">Tudo certo!</h3>
+        <h3 className="text-xl font-bold text-foreground">Tudo certo!</h3>
         <p className="mt-2 text-neutral-600">
           Continue para escolher seu plano e começar o teste grátis.
         </p>
@@ -190,7 +190,7 @@ export function WaitlistForm({ variant = "default", showCounter = true }: Waitli
       )}
 
       {showCounter && (
-        <p className="text-sm text-center text-neutral-500">
+        <p className="text-sm text-center text-muted-foreground">
           Sem compromisso. Você será o primeiro a saber quando lançarmos.
         </p>
       )}

@@ -45,7 +45,7 @@ export function LoadingState({
     return (
       <div className={cn("space-y-3", className)}>
         {Array.from({ length: count }).map((_, i) => (
-          <div key={i} className="flex items-center gap-4 rounded-xl border border-neutral-200 p-4">
+          <div key={i} className="flex items-center gap-4 rounded-xl border border-border p-4">
             <div className="skeleton h-10 w-10 shrink-0 rounded-lg" />
             <div className="min-w-0 flex-1 space-y-2">
               <div className="skeleton h-4 w-3/4 rounded" />
@@ -64,7 +64,7 @@ export function LoadingState({
   return (
     <div className={cn("grid gap-4 sm:grid-cols-2 lg:grid-cols-3", className)}>
       {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="rounded-xl border border-neutral-200 bg-white p-5 space-y-4">
+        <div key={i} className="rounded-xl border border-border bg-background p-5 space-y-4">
           <div className="flex items-start justify-between">
             <div className="skeleton h-10 w-10 rounded-xl" />
             <div className="skeleton h-5 w-12 rounded-full" />

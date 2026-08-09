@@ -41,21 +41,21 @@ function KpiCard({ metric }: { metric: ExecutiveDashboardMetric }) {
   const toneColor = metricToneClasses(metric.tone);
 
   const content = (
-    <article className="group relative overflow-hidden rounded-2xl border border-neutral-200 bg-white px-5 py-5 transition-all duration-200 hover:shadow-md hover:border-neutral-300">
+    <article className="group relative overflow-hidden rounded-2xl border border-border bg-background px-5 py-5 transition-all duration-200 hover:border-muted-foreground/30">
       <div className="flex items-start justify-between gap-3">
-        <span className={cn("flex h-11 w-11 items-center justify-center rounded-xl bg-neutral-100", toneColor)}>
+        <span className={cn("flex h-11 w-11 items-center justify-center rounded-xl bg-muted", toneColor)}>
           <Icon className="h-5 w-5" />
         </span>
-        <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
+        <span className="rounded-full bg-muted px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
           Hoje
         </span>
       </div>
 
-      <p className="mt-4 text-3xl font-bold tracking-tight text-neutral-900 tabular-nums">
+      <p className="mt-4 text-3xl font-bold tracking-tight text-foreground tabular-nums">
         {metric.value}
       </p>
-      <p className="mt-1.5 truncate text-sm font-semibold text-neutral-800">{metric.label}</p>
-      <p className="mt-1 truncate text-xs leading-5 text-neutral-500">{metric.hint}</p>
+      <p className="mt-1.5 truncate text-sm font-semibold text-foreground">{metric.label}</p>
+      <p className="mt-1 truncate text-xs leading-5 text-muted-foreground">{metric.hint}</p>
     </article>
   );
 

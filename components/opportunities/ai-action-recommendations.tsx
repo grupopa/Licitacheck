@@ -233,7 +233,7 @@ export function AiActionRecommendations({
                 Checklist
               </span>
             </div>
-            <span className="text-xs font-medium text-slate-500">
+            <span className="text-xs font-medium text-muted-foreground">
               {completedCount}/{totalCount}
             </span>
           </div>
@@ -264,12 +264,12 @@ export function AiActionRecommendations({
                   {isCompleted ? (
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                   ) : (
-                    <Circle className="mt-0.5 h-4 w-4 shrink-0 text-slate-600" />
+                    <Circle className="mt-0.5 h-4 w-4 shrink-0 text-foreground" />
                   )}
                   <span
                     className={cn(
                       "text-xs leading-relaxed",
-                      isCompleted ? "text-slate-500 line-through" : "text-foreground"
+                      isCompleted ? "text-muted-foreground line-through" : "text-foreground"
                     )}
                   >
                     {action}
@@ -287,7 +287,7 @@ export function AiActionRecommendations({
         size="sm"
         onClick={() => setRefreshKey((k) => k + 1)}
         disabled={isLoading}
-        className="w-full text-xs text-slate-500 hover:text-muted-foreground"
+        className="w-full text-xs text-muted-foreground hover:text-muted-foreground"
       >
         {isLoading ? (
           <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />

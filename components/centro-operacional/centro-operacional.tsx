@@ -107,7 +107,7 @@ const DECISION_STAGE_BADGE: Record<DecisionStageId, string> = {
   EM_ANALISE: "bg-amber-50 text-amber-700",
   DECIDIR: "bg-blue-100 text-blue-900",
   PARTICIPANDO: "bg-emerald-50 text-emerald-700",
-  FINALIZADAS: "bg-slate-400/10 text-neutral-500",
+  FINALIZADAS: "bg-slate-400/10 text-muted-foreground",
 };
 
 const TERMINAL_STAGES = new Set(["GANHA", "DESCARTADA", "PERDIDA", "FAILED", "RESULTADO_LICITACAO", "FINALIZADA", "HOMOLOGADA", "CONTRATADA"]);
@@ -466,8 +466,8 @@ export function CentroOperacional({ pipelineItems }: Props) {
       {/* ── Header ── */}
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight text-neutral-900">Centro Operacional</h1>
-          <p className="mt-1 text-sm leading-relaxed text-neutral-500">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Centro Operacional</h1>
+          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
             Agenda, prazos e licitações em um só lugar
           </p>
         </div>
@@ -475,7 +475,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
           <button
             type="button"
             onClick={handleExportIcs}
-            className="inline-flex h-9 items-center gap-2 rounded-xl border border-neutral-200 bg-white px-3.5 text-xs font-medium text-neutral-500 transition-all hover:bg-neutral-100 hover:text-neutral-900 active:scale-[0.98]"
+            className="inline-flex h-9 items-center gap-2 rounded-xl border border-border bg-background px-3.5 text-xs font-medium text-muted-foreground transition-all hover:bg-neutral-100 hover:text-foreground active:scale-[0.98]"
           >
             <Calendar className="h-3.5 w-3.5" />
             Exportar .ics
@@ -503,11 +503,11 @@ export function CentroOperacional({ pipelineItems }: Props) {
           </DialogHeader>
           <div className="max-h-[50vh] space-y-2 overflow-y-auto">
             {unresolvedPastItems.map((item) => (
-              <div key={item.id} className="rounded-lg border border-neutral-200 p-3">
+              <div key={item.id} className="rounded-lg border border-border p-3">
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-neutral-900">{item.caseName}</p>
-                    <p className="text-xs text-neutral-500">{item.agency}</p>
+                    <p className="truncate text-sm font-medium text-foreground">{item.caseName}</p>
+                    <p className="text-xs text-muted-foreground">{item.agency}</p>
                   </div>
                   <div className="flex gap-1.5">
                     <button
@@ -536,7 +536,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
                     </button>
                   </div>
                 </div>
-                <div className="mt-2 space-y-1 text-xs text-neutral-500">
+                <div className="mt-2 space-y-1 text-xs text-muted-foreground">
                   {item.procurementObject && (
                     <p>{item.procurementObject}</p>
                   )}
@@ -562,22 +562,22 @@ export function CentroOperacional({ pipelineItems }: Props) {
           { label: "Hoje", value: insights.hoje, accent: "via-blue-400", text: "text-blue-700" },
           { label: "Esta semana", value: insights.estaSemana, accent: "via-emerald-400", text: "text-emerald-700" },
           { label: "Pendentes", value: insights.pendentes, accent: "via-amber-400", text: "text-amber-700" },
-          { label: "Atrasados", value: insights.atrasados, accent: "via-rose-400", text: insights.atrasados > 0 ? "text-rose-700" : "text-neutral-500" },
+          { label: "Atrasados", value: insights.atrasados, accent: "via-rose-400", text: insights.atrasados > 0 ? "text-rose-700" : "text-muted-foreground" },
         ] as const).map(({ label, value, accent, text }) => (
           <div
             key={label}
             className={cn(
-              "relative overflow-hidden rounded-xl border border-neutral-200 bg-white px-4 py-3.5 shadow-sm"
+              "relative overflow-hidden rounded-xl border border-border bg-background px-4 py-3.5 shadow-sm"
             )}
           >
-            <p className="text-xs font-medium tracking-wide text-neutral-500">{label}</p>
+            <p className="text-xs font-medium tracking-wide text-muted-foreground">{label}</p>
             <p className={cn("mt-1 text-2xl font-bold tracking-tight", text)}>{value}</p>
           </div>
         ))}
       </div>
 
       {/* ── Mobile tabs ── */}
-      <div className="flex gap-1 rounded-xl border border-neutral-200 bg-neutral-50 p-1 lg:hidden">
+      <div className="flex gap-1 rounded-xl border border-border bg-muted p-1 lg:hidden">
         {(["agenda", "pipeline", "prazos"] as const).map((tab) => (
           <button
             key={tab}
@@ -586,8 +586,8 @@ export function CentroOperacional({ pipelineItems }: Props) {
             className={cn(
               "flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition-all duration-200",
               activeTab === tab
-                ? "bg-white text-neutral-900 shadow-sm"
-                : "text-neutral-500 hover:bg-neutral-100/50 hover:text-neutral-900"
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:bg-neutral-100/50 hover:text-foreground"
             )}
           >
             {tab === "agenda" ? "Agenda" : tab === "pipeline" ? "Licitações" : "Prazos"}
@@ -606,17 +606,17 @@ export function CentroOperacional({ pipelineItems }: Props) {
         {/* Left: Agenda */}
         <div
           className={cn(
-            "flex flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-xl",
+            "flex flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-xl",
             activeTab !== "agenda" && "hidden lg:flex"
           )}
         >
-          <div className="flex items-center justify-between gap-2 border-b border-neutral-200 px-5 py-3">
-            <span className="text-sm font-semibold text-neutral-900">Agenda</span>
+          <div className="flex items-center justify-between gap-2 border-b border-border px-5 py-3">
+            <span className="text-sm font-semibold text-foreground">Agenda</span>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => calendarRef.current?.getApi().today()}
-                className="rounded-lg px-2.5 py-1 text-xs font-medium text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900"
+                className="rounded-lg px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-neutral-100 hover:text-foreground"
               >
                 Hoje
               </button>
@@ -624,7 +624,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
           </div>
           <div className="flex-1 overflow-hidden cop-calendar">
             {agendaLoading ? (
-              <div className="flex items-center justify-center py-20 text-xs text-neutral-500">Carregando agenda...</div>
+              <div className="flex items-center justify-center py-20 text-xs text-muted-foreground">Carregando agenda...</div>
             ) : (
               <FullCalendar
                 ref={calendarRef}
@@ -658,28 +658,28 @@ export function CentroOperacional({ pipelineItems }: Props) {
               <div
                 key={stage}
                 className={cn(
-                  "overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-lg",
+                  "overflow-hidden rounded-2xl border border-border bg-background shadow-lg",
                   DECISION_STAGE_ACCENT[stage],
                   "border-l-2"
                 )}
               >
-                <div className="flex items-center justify-between gap-2 border-b border-neutral-200 px-4 py-3">
+                <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
                   <div className="flex items-center gap-2.5">
                     <span className={cn("rounded-md px-2 py-0.5 text-xs font-semibold", DECISION_STAGE_BADGE[stage])}>
                       {DECISION_STAGE_LABELS[stage]}
                     </span>
-                    <span className="text-xs font-medium text-neutral-500">{total}</span>
+                    <span className="text-xs font-medium text-muted-foreground">{total}</span>
                   </div>
                   <Link
                     href={"/opportunities" as Route}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-neutral-500 transition-colors hover:text-neutral-900"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
                   >
                     ver todos <ChevronRight className="h-3 w-3" />
                   </Link>
                 </div>
                 <div className="px-3 py-2.5">
                   {items.length === 0 ? (
-                    <p className="py-4 text-center text-xs text-neutral-500">Nenhuma licitação neste estágio</p>
+                    <p className="py-4 text-center text-xs text-muted-foreground">Nenhuma licitação neste estágio</p>
                   ) : (
                     <div className="space-y-1.5">
                       {items.map((item) => {
@@ -688,19 +688,19 @@ export function CentroOperacional({ pipelineItems }: Props) {
                           <Link
                             key={item.id}
                             href={`/opportunities/${item.id}` as Route}
-                            className="group flex items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-neutral-50 px-3.5 py-3 transition-all hover:border-neutral-200 hover:bg-neutral-100/50"
+                            className="group flex items-center justify-between gap-3 rounded-xl border border-border bg-muted px-3.5 py-3 transition-all hover:border-border hover:bg-neutral-100/50"
                           >
                             <div className="min-w-0 flex-1">
-                              <p className="truncate text-sm font-medium leading-snug text-neutral-900">
+                              <p className="truncate text-sm font-medium leading-snug text-foreground">
                                 {item.caseName}
                               </p>
-                              <p className="mt-1 flex items-center gap-2 text-xs text-neutral-500">
-                                {value ? <span className="font-medium text-neutral-500">{formatCurrencyBRL(value)}</span> : <span>—</span>}
-                                <span className="text-neutral-500">·</span>
+                              <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                                {value ? <span className="font-medium text-muted-foreground">{formatCurrencyBRL(value)}</span> : <span>—</span>}
+                                <span className="text-muted-foreground">·</span>
                                 <span>{item.displaySessionDate}</span>
                               </p>
                             </div>
-                            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-neutral-500 transition-colors group-hover:text-neutral-500" />
+                            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-muted-foreground" />
                           </Link>
                         );
                       })}
@@ -715,15 +715,15 @@ export function CentroOperacional({ pipelineItems }: Props) {
 
       {/* ── Critical deadlines ── */}
       <div className={cn(activeTab !== "prazos" && "hidden lg:block")}>
-        <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-lg">
-          <div className="flex items-center justify-between gap-2 border-b border-neutral-200 px-5 py-3">
+        <div className="overflow-hidden rounded-2xl border border-border bg-background shadow-lg">
+          <div className="flex items-center justify-between gap-2 border-b border-border px-5 py-3">
             <div className="flex items-center gap-2.5">
               <span className="flex h-5 w-5 items-center justify-center rounded-md bg-amber-50 text-amber-600">
                 <AlertTriangle className="h-3 w-3" />
               </span>
-              <span className="text-sm font-semibold text-neutral-900">Próximos prazos</span>
+              <span className="text-sm font-semibold text-foreground">Próximos prazos</span>
             </div>
-            <span className="text-xs font-medium text-neutral-500">
+            <span className="text-xs font-medium text-muted-foreground">
               {criticalDeadlineGroups.today.length + criticalDeadlineGroups.tomorrow.length + criticalDeadlineGroups.week.length + criticalDeadlineGroups.overdue.length} itens
             </span>
           </div>
@@ -732,7 +732,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
             criticalDeadlineGroups.tomorrow.length === 0 &&
             criticalDeadlineGroups.week.length === 0 &&
             criticalDeadlineGroups.overdue.length === 0 ? (
-              <p className="py-6 text-center text-xs text-neutral-500">Nenhum prazo crítico no momento</p>
+              <p className="py-6 text-center text-xs text-muted-foreground">Nenhum prazo crítico no momento</p>
             ) : (
               <div className="space-y-4">
                 {([
@@ -745,8 +745,8 @@ export function CentroOperacional({ pipelineItems }: Props) {
                   .map((group) => (
                     <section key={group.key}>
                       <div className="mb-2 flex items-center justify-between">
-                        <h4 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">{group.title}</h4>
-                        <span className="text-xs text-neutral-500">{group.items.length}</span>
+                        <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{group.title}</h4>
+                        <span className="text-xs text-muted-foreground">{group.items.length}</span>
                       </div>
                       <div className="space-y-1.5">
                         {[...group.items]
@@ -767,12 +767,12 @@ export function CentroOperacional({ pipelineItems }: Props) {
                                 "flex items-center justify-between gap-3 rounded-xl border px-3.5 py-3 transition-colors",
                                 group.urgent
                                   ? "border-rose-400/30 bg-rose-500/[0.04]"
-                                  : "border-neutral-200 bg-neutral-50"
+                                  : "border-border bg-muted"
                               )}
                             >
                               <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-medium text-neutral-900">{item.title}</p>
-                                <p className="mt-1 flex items-center gap-2 text-xs text-neutral-500">
+                                <p className="truncate text-sm font-medium text-foreground">{item.title}</p>
+                                <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
                                   <Clock className={cn("h-3 w-3", group.urgent && "text-rose-600")} />
                                   <span className={cn(group.urgent && "font-medium text-rose-700")}>
                                     {deadlineDate.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}
@@ -796,7 +796,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
                                   "shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
                                   group.urgent
                                     ? "bg-rose-500/10 text-rose-700 hover:bg-rose-500/20"
-                                    : "bg-neutral-100 text-neutral-500 hover:bg-neutral-100/80 hover:text-neutral-900"
+                                    : "bg-neutral-100 text-muted-foreground hover:bg-neutral-100/80 hover:text-foreground"
                                 )}
                               >
                                 Abrir
@@ -823,35 +823,35 @@ export function CentroOperacional({ pipelineItems }: Props) {
           onKeyDown={(e) => { if (e.key === "Escape") setSelectedEvent(null); }}
         >
           <div className="absolute inset-0 bg-black/50" onClick={() => setSelectedEvent(null)} />
-          <div className="relative mx-4 mb-4 w-full max-w-md overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xl sm:mb-0">
-            <div className="flex items-start justify-between gap-3 border-b border-neutral-200 px-5 py-4">
-              <h2 id="event-detail-title" className="text-base font-bold leading-snug text-neutral-900 line-clamp-2">{selectedEvent.title}</h2>
+          <div className="relative mx-4 mb-4 w-full max-w-md overflow-hidden rounded-2xl border border-border bg-background shadow-2xl sm:mb-0">
+            <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
+              <h2 id="event-detail-title" className="text-base font-bold leading-snug text-foreground line-clamp-2">{selectedEvent.title}</h2>
               <button
                 type="button"
                 onClick={() => setSelectedEvent(null)}
-                className="shrink-0 rounded-lg p-1.5 text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900"
+                className="shrink-0 rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-neutral-100 hover:text-foreground"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <div className="px-5 py-4">
-              {selectedEvent.agency && <p className="text-sm text-neutral-500">{selectedEvent.agency}</p>}
+              {selectedEvent.agency && <p className="text-sm text-muted-foreground">{selectedEvent.agency}</p>}
               {selectedEvent.estimatedValue ? (
                 <p className="mt-2 text-4xl font-semibold leading-none text-emerald-600">{formatCurrencyReais(selectedEvent.estimatedValue)}</p>
               ) : null}
-              <p className="mt-1 text-xs text-neutral-500">{formatEstimatedValueSource(selectedEvent.estimatedValueSource)}</p>
-              <p className="mt-2 text-xs text-neutral-500">ID PNCP: {selectedEvent.opportunityId}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{formatEstimatedValueSource(selectedEvent.estimatedValueSource)}</p>
+              <p className="mt-2 text-xs text-muted-foreground">ID PNCP: {selectedEvent.opportunityId}</p>
               {selectedEvent.modality ? (
-                <p className="mt-1 text-xs text-neutral-500">Modalidade: {selectedEvent.modality}</p>
+                <p className="mt-1 text-xs text-muted-foreground">Modalidade: {selectedEvent.modality}</p>
               ) : null}
               {selectedEvent.location ? (
-                <p className="mt-1 flex items-center gap-1.5 text-xs text-neutral-500">
+                <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
                   <MapPin className="h-3 w-3" />
                   {selectedEvent.location}
                 </p>
               ) : null}
-              <p className="mt-1 text-xs text-neutral-500">{formatDeadlineType(selectedEvent.deadlineType)}</p>
-              <p className="mt-1.5 text-xs text-neutral-500">
+              <p className="mt-1 text-xs text-muted-foreground">{formatDeadlineType(selectedEvent.deadlineType)}</p>
+              <p className="mt-1.5 text-xs text-muted-foreground">
                 {new Date(selectedEvent.eventDate).toLocaleDateString("pt-BR", {
                   weekday: "long", day: "numeric", month: "long", timeZone: "America/Sao_Paulo",
                 })}
@@ -862,7 +862,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
                     href={selectedEvent.radarUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex h-9 items-center gap-2 rounded-xl border border-neutral-200 bg-white px-3.5 text-xs font-medium text-neutral-500 transition-all hover:bg-neutral-100 hover:text-neutral-900"
+                    className="inline-flex h-9 items-center gap-2 rounded-xl border border-border bg-background px-3.5 text-xs font-medium text-muted-foreground transition-all hover:bg-neutral-100 hover:text-foreground"
                   >
                     <ExternalLink className="h-3.5 w-3.5" /> Abrir
                   </a>
@@ -872,7 +872,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
                     href={selectedEvent.officialUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex h-9 items-center gap-2 rounded-xl border border-neutral-200 bg-white px-3.5 text-xs font-medium text-neutral-500 transition-all hover:bg-neutral-100 hover:text-neutral-900"
+                    className="inline-flex h-9 items-center gap-2 rounded-xl border border-border bg-background px-3.5 text-xs font-medium text-muted-foreground transition-all hover:bg-neutral-100 hover:text-foreground"
                   >
                     <ExternalLink className="h-3.5 w-3.5" /> Portal oficial
                   </a>

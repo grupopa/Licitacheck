@@ -134,9 +134,9 @@ export function SettingsPage() {
         />
       </div>
 
-      <div className="rounded-xl border border-neutral-200 bg-white p-6 shadow-sm">
-        <h2 className="text-lg font-semibold text-neutral-900">Parâmetros de Custo</h2>
-        <p className="mt-1 text-sm text-neutral-500">
+      <div className="rounded-xl border border-border bg-background p-6 shadow-sm">
+        <h2 className="text-lg font-semibold text-foreground">Parâmetros de Custo</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
           Esses valores serão usados como padrão em todas as suas precificações.
         </p>
 

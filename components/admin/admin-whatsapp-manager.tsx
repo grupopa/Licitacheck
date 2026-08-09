@@ -92,13 +92,13 @@ export function AdminWhatsAppManager() {
   return (
     <div className="space-y-6 mt-6">
       {/* Status Card */}
-      <div className="rounded-lg border border-neutral-200 p-4 space-y-3">
+      <div className="rounded-lg border border-border p-4 space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className={`h-3 w-3 rounded-full ${statusColor}`} />
             <div>
-              <p className="text-sm font-medium text-neutral-900">{statusLabel}</p>
-              {number && <p className="text-xs text-neutral-500">Número: {number}</p>}
+              <p className="text-sm font-medium text-foreground">{statusLabel}</p>
+              {number && <p className="text-xs text-muted-foreground">Número: {number}</p>}
             </div>
           </div>
           <Button variant="outline" size="sm" onClick={fetchStatus} disabled={loading}>
@@ -106,7 +106,7 @@ export function AdminWhatsAppManager() {
           </Button>
         </div>
 
-        <div className="grid grid-cols-2 gap-4 text-xs text-neutral-500 pt-2 border-t border-neutral-200/50">
+        <div className="grid grid-cols-2 gap-4 text-xs text-muted-foreground pt-2 border-t border-border/50">
           <div>
             <span className="font-medium">Provider:</span> {provider ?? "N/A"}
           </div>
@@ -117,8 +117,8 @@ export function AdminWhatsAppManager() {
       </div>
 
       {/* Test Message */}
-      <div className="rounded-lg border border-neutral-200 p-4 space-y-3">
-        <h3 className="text-sm font-medium text-neutral-900">Enviar Mensagem de Teste</h3>
+      <div className="rounded-lg border border-border p-4 space-y-3">
+        <h3 className="text-sm font-medium text-foreground">Enviar Mensagem de Teste</h3>
 
         <div className="space-y-2">
           <input
@@ -126,14 +126,14 @@ export function AdminWhatsAppManager() {
             placeholder="Número com DDD (ex: 38920007215)"
             value={testPhone}
             onChange={(e) => setTestPhone(e.target.value)}
-            className="w-full px-3 py-2 text-sm rounded-md border border-neutral-200 bg-white text-neutral-900"
+            className="w-full px-3 py-2 text-sm rounded-md border border-border bg-background text-foreground"
           />
           <textarea
             placeholder="Mensagem de teste..."
             value={testMessage}
             onChange={(e) => setTestMessage(e.target.value)}
             rows={3}
-            className="w-full px-3 py-2 text-sm rounded-md border border-neutral-200 bg-white text-neutral-900 resize-none"
+            className="w-full px-3 py-2 text-sm rounded-md border border-border bg-background text-foreground resize-none"
           />
           <Button onClick={handleTest} disabled={sending || status !== "connected"} size="sm">
             {sending ? "Enviando..." : "Enviar Teste"}

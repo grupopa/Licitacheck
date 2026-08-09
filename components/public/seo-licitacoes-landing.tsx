@@ -108,7 +108,7 @@ export function SeoLicitacoesLanding({
                   {stats.principaisOrgaos.map((orgao) => (
                     <li
                       key={orgao}
-                      className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs text-slate-300"
+                      className="rounded-full border border-white/10 bg-background/[0.04] px-3 py-1 text-xs text-slate-300"
                     >
                       {orgao}
                     </li>
@@ -129,13 +129,13 @@ export function SeoLicitacoesLanding({
               <div className="mt-4 flex flex-wrap gap-3">
                 <Link
                   href={"/register" as Route}
-                  className="rounded-lg bg-amber-400 px-4 py-2 text-sm font-semibold text-neutral-900 transition-colors hover:bg-amber-300"
+                  className="rounded-lg bg-amber-400 px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-amber-300"
                 >
                   Começar grátis
                 </Link>
                 <Link
                   href={"/radar" as Route}
-                  className="rounded-lg border border-white/15 px-4 py-2 text-sm font-semibold text-slate-200 transition-colors hover:bg-white/5"
+                  className="rounded-lg border border-white/15 px-4 py-2 text-sm font-semibold text-slate-200 transition-colors hover:bg-muted/5"
                 >
                   Ver o Radar
                 </Link>
@@ -151,7 +151,7 @@ export function SeoLicitacoesLanding({
                     <li key={link.href}>
                       <Link
                         href={link.href as Route}
-                        className="block rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-slate-300 transition-colors hover:border-white/20 hover:bg-white/[0.06]"
+                        className="block rounded-lg border border-white/10 bg-muted/[0.03] px-3 py-2 text-sm text-slate-300 transition-colors hover:border-white/20 hover:bg-muted/[0.06]"
                       >
                         {link.label}
                       </Link>
@@ -169,7 +169,7 @@ export function SeoLicitacoesLanding({
                   {faqs.map((faq) => (
                     <div
                       key={faq.question}
-                      className="rounded-xl border border-white/10 bg-white/[0.03] p-4"
+                      className="rounded-xl border border-white/10 bg-muted/[0.03] p-4"
                     >
                       <h3 className="text-sm font-semibold text-slate-100">{faq.question}</h3>
                       <p className="mt-2 text-sm leading-relaxed text-slate-400">{faq.answer}</p>
@@ -197,7 +197,7 @@ function StatTile({
   value: string;
 }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+    <div className="rounded-xl border border-white/10 bg-muted/[0.03] p-4">
       <Icon className="h-5 w-5 text-amber-400" />
       <p className="mt-3 text-2xl font-bold text-white">{value}</p>
       <p className="mt-1 text-xs text-slate-400">{label}</p>

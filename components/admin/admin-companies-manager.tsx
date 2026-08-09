@@ -176,24 +176,24 @@ export function AdminCompaniesManager({ initialCompanies }: { initialCompanies: 
 
       <div className="space-y-3">
         {filteredRows.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-neutral-200 bg-neutral-50 px-4 py-4 text-sm text-neutral-500">
+          <p className="rounded-xl border border-dashed border-border bg-muted px-4 py-4 text-sm text-muted-foreground">
             Nenhuma empresa encontrada.
           </p>
         ) : (
           filteredRows.map((row) => {
             const draft = draftById[row.id];
             return (
-              <article key={row.id} className="subtle-card bg-white p-4">
+              <article key={row.id} className="subtle-card bg-background p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <p className="text-sm font-semibold text-card-foreground">
                       {row.companyName || row.tradeName || "Sem nome cadastrado"}
                     </p>
-                    <p className="text-xs text-neutral-500">
+                    <p className="text-xs text-muted-foreground">
                       {maskCompanyIdentifier(row.cnpj)} · Responsável {row.user.name}
                     </p>
                   </div>
-                  <p className="text-xs text-neutral-500">{formatDateTime(row.updatedAt)}</p>
+                  <p className="text-xs text-muted-foreground">{formatDateTime(row.updatedAt)}</p>
                 </div>
 
                 <div className="mt-3 grid gap-3 md:grid-cols-2">
@@ -312,7 +312,7 @@ export function AdminCompaniesManager({ initialCompanies }: { initialCompanies: 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="space-y-1">
-      <span className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">{label}</span>
+      <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</span>
       {children}
     </label>
   );
@@ -329,9 +329,9 @@ function TextAreaField({
 }) {
   return (
     <label className="space-y-1">
-      <span className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">{label}</span>
+      <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</span>
       <textarea
-        className="min-h-[110px] w-full rounded-xl border border-input/90 bg-white/90 px-3 py-2 text-sm"
+        className="min-h-[110px] w-full rounded-xl border border-input/90 bg-background/90 px-3 py-2 text-sm"
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />

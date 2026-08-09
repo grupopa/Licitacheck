@@ -30,13 +30,13 @@ export function CommandMetric({
             : "text-foreground";
 
   return (
-    <div className="rounded-2xl border border-border bg-white px-4 py-4 shadow-md">
+    <div className="rounded-2xl border border-border bg-background px-4 py-4 shadow-md">
       <div className="flex items-center gap-2 text-muted-foreground">
         <Icon className="h-4 w-4" />
         <p className="text-xs font-medium">{label}</p>
       </div>
       <p className={cn("mt-3 break-words text-xl font-semibold tracking-tight 2xl:text-2xl", valueClass)}>{value}</p>
-      <p className="mt-2 text-xs leading-5 text-slate-500">{hint}</p>
+      <p className="mt-2 text-xs leading-5 text-muted-foreground">{hint}</p>
     </div>
   );
 }
@@ -51,7 +51,7 @@ export function PricingPanelBlock({
   confidence: number;
 }) {
   return (
-    <section className="rounded-2xl border border-border bg-white p-4">
+    <section className="rounded-2xl border border-border bg-background p-4">
       <h4 className="text-sm font-semibold text-foreground">Inteligência de preços</h4>
       <div className="mt-4 space-y-3 text-sm">
         <PricingLine label="Base selecionada" value="Internet / Fornecedores" badge />
@@ -112,7 +112,7 @@ export function MetricPill({
 
   return (
     <div className={cn("rounded-[18px] border px-3 py-3", toneClass)}>
-      <p className="text-xs uppercase tracking-[0.18em] text-slate-500">{label}</p>
+      <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">{label}</p>
       <p className="mt-2 text-base font-semibold">{value}</p>
     </div>
   );
@@ -128,7 +128,7 @@ export function PanelSection({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-lg border border-border bg-white p-4">
+    <section className="rounded-lg border border-border bg-background p-4">
       <p className="text-xs font-semibold uppercase tracking-[0.22em] text-primary">
         {eyebrow}
       </p>
@@ -146,7 +146,7 @@ export function PanelTabHeader({
   description: string;
 }) {
   return (
-    <div className="rounded-lg border border-border bg-white px-4 py-3">
+    <div className="rounded-lg border border-border bg-background px-4 py-3">
       <p className="text-sm font-semibold text-foreground">{title}</p>
       <p className="mt-1 text-sm leading-6 text-muted-foreground">{description}</p>
     </div>
@@ -161,7 +161,7 @@ export function PanelKpi({
   value: string;
 }) {
   return (
-    <div className="rounded-lg border border-border bg-white px-3 py-3">
+    <div className="rounded-lg border border-border bg-background px-3 py-3">
       <p className="text-xs font-medium text-muted-foreground">{label}</p>
       <p className="mt-1 text-base font-semibold text-foreground">{value}</p>
     </div>
@@ -176,7 +176,7 @@ export function PanelInfoRow({
   value: string;
 }) {
   return (
-    <div className="rounded-lg border border-border bg-white px-4 py-3">
+    <div className="rounded-lg border border-border bg-background px-4 py-3">
       <p className="text-xs font-medium text-muted-foreground">{label}</p>
       <p className="mt-1 text-sm leading-6 text-foreground">{value}</p>
     </div>
@@ -185,7 +185,7 @@ export function PanelInfoRow({
 
 export function PanelHint({ text }: { text: string }) {
   return (
-    <div className="rounded-lg border border-dashed border-border bg-white px-4 py-4 text-sm leading-6 text-muted-foreground">
+    <div className="rounded-lg border border-dashed border-border bg-background px-4 py-4 text-sm leading-6 text-muted-foreground">
       {text}
     </div>
   );
@@ -203,7 +203,7 @@ export function PanelState({
   spin?: boolean;
 }) {
   return (
-    <div className="rounded-lg border border-border bg-white px-4 py-6 text-center">
+    <div className="rounded-lg border border-border bg-background px-4 py-6 text-center">
       <Icon className={cn("mx-auto h-5 w-5 text-primary", spin && "animate-spin")} />
       <p className="mt-3 text-sm font-semibold text-foreground">{title}</p>
       <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>

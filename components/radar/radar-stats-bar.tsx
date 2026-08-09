@@ -160,7 +160,7 @@ export function RadarStatsBar({
     const cardContent = (
       <div
         className={cn(
-          "group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 transition-all shadow-sm",
+          "group relative overflow-hidden rounded-2xl border border-border bg-background p-4 transition-all shadow-sm",
           cardClassName,
           onClick && "cursor-pointer hover:shadow-md hover:border-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
         )}
@@ -172,12 +172,12 @@ export function RadarStatsBar({
         )}
         <div className="flex items-start justify-between">
           <div className="space-y-1.5">
-            <p className="text-xs font-bold tracking-[0.15em] uppercase text-neutral-500">
+            <p className="text-xs font-bold tracking-[0.15em] uppercase text-muted-foreground">
               {title}
             </p>
             {value}
             {badge && <div className="flex items-center gap-1.5">{badge}</div>}
-            {subtitle && <span className="block text-xs text-neutral-500">{subtitle}</span>}
+            {subtitle && <span className="block text-xs text-muted-foreground">{subtitle}</span>}
           </div>
           <div className={cn("flex h-11 w-11 items-center justify-center rounded-xl", iconBg)}>
             <span>{icon}</span>
@@ -208,7 +208,7 @@ export function RadarStatsBar({
       {/* Oportunidades */}
       {renderCard(
         "Oportunidades",
-        <p className="text-3xl font-black tracking-tight text-slate-900 tabular-nums">
+        <p className="text-3xl font-black tracking-tight text-foreground tabular-nums">
           {formatInteger(stats.totalItems)}
         </p>,
         <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-600">
@@ -223,7 +223,7 @@ export function RadarStatsBar({
             style={{ width: `${Math.min(100, (stats.openCount / Math.max(stats.totalItems, 1)) * 100)}%` }}
           />
         </div>,
-        <span className="mt-1.5 block text-xs text-neutral-500">
+        <span className="mt-1.5 block text-xs text-muted-foreground">
           Todas as oportunidades estão abertas
         </span>,
         "",
@@ -234,7 +234,7 @@ export function RadarStatsBar({
       {/* Valor estimado */}
       {renderCard(
         "Valor estimado",
-        <p className="text-2xl font-black tracking-tight text-slate-900 tabular-nums">
+        <p className="text-2xl font-black tracking-tight text-foreground tabular-nums">
           {formatCurrency(stats.totalEstimatedValue)}
         </p>,
         stats.highValueCount > 0 ? (
@@ -266,17 +266,17 @@ export function RadarStatsBar({
       {renderCard(
         "Confiança IA",
         <div className="flex items-baseline gap-1">
-          <p className="text-3xl font-black tracking-tight text-slate-900 tabular-nums">
+          <p className="text-3xl font-black tracking-tight text-foreground tabular-nums">
             {confidencePercent}
           </p>
           <span className="text-sm font-bold text-blue-600">%</span>
         </div>,
         showConfidenceSample ? (
-          <span className="text-xs text-neutral-500">
+          <span className="text-xs text-muted-foreground">
             ~{confidencePercent}% (média de {stats.confidenceSampleSize} visíveis)
           </span>
         ) : (
-          <span className="text-xs text-neutral-500">{confidenceLabel}</span>
+          <span className="text-xs text-muted-foreground">{confidenceLabel}</span>
         ),
         <Gauge className="h-5 w-5 text-blue-600" />,
         "bg-blue-50",
@@ -305,7 +305,7 @@ export function RadarStatsBar({
         <div className="flex items-baseline gap-1">
           <p className={cn(
             "text-3xl font-black tracking-tight tabular-nums",
-            stats.closingSoonCount > 0 ? "text-amber-600" : "text-slate-900"
+            stats.closingSoonCount > 0 ? "text-amber-600" : "text-foreground"
           )}>
             {stats.closingSoonCount}
           </p>
@@ -316,10 +316,10 @@ export function RadarStatsBar({
             Ação urgente
           </span>
         ) : (
-          <span className="text-xs text-neutral-500">Nenhuma crítica</span>
+          <span className="text-xs text-muted-foreground">Nenhuma crítica</span>
         ),
-        <Timer className={cn("h-5 w-5", stats.closingSoonCount > 0 ? "text-amber-600" : "text-neutral-500")} />,
-        stats.closingSoonCount > 0 ? "bg-amber-50" : "bg-slate-50",
+        <Timer className={cn("h-5 w-5", stats.closingSoonCount > 0 ? "text-amber-600" : "text-muted-foreground")} />,
+        stats.closingSoonCount > 0 ? "bg-amber-50" : "bg-muted",
         stats.closingSoonCount > 0 ? (
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-amber-100">
             <div
@@ -368,7 +368,7 @@ export function RadarCategoryBreakdown({ items, selectedCategory, className, onS
 
   return (
     <div className={cn("space-y-2.5", className)}>
-      <p className="text-xs font-bold tracking-[0.15em] uppercase text-neutral-500">
+      <p className="text-xs font-bold tracking-[0.15em] uppercase text-muted-foreground">
         Categorias
       </p>
       <div className="flex flex-wrap gap-1.5">
@@ -384,7 +384,7 @@ export function RadarCategoryBreakdown({ items, selectedCategory, className, onS
                 "group relative overflow-hidden rounded-xl border px-3 py-2 transition-all cursor-pointer",
                 isSelected
                   ? "border-blue-300 bg-blue-50 shadow-sm"
-                  : "border-slate-200 bg-white hover:border-blue-200 hover:bg-slate-50"
+                  : "border-border bg-background hover:border-blue-200 hover:bg-muted"
               )}
             >
               <div
@@ -397,13 +397,13 @@ export function RadarCategoryBreakdown({ items, selectedCategory, className, onS
               <div className="relative z-10 flex items-center gap-2">
                 <span className={cn(
                   "text-sm font-medium truncate max-w-[160px]",
-                  isSelected ? "text-blue-700" : "text-slate-700"
+                  isSelected ? "text-blue-700" : "text-foreground"
                 )}>
                   {cat.name}
                 </span>
                 <span className={cn(
                   "text-xs font-bold rounded-full px-1.5 py-0.5 min-w-[20px] text-center",
-                  isSelected ? "bg-blue-200 text-blue-700" : "bg-slate-100 text-blue-600"
+                  isSelected ? "bg-blue-200 text-blue-700" : "bg-muted text-blue-600"
                 )}>
                   {cat.count}
                 </span>

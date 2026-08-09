@@ -153,7 +153,7 @@ export function PredictiveRiskPanel({ opportunityData }: PredictiveRiskPanelProp
           </div>
           <button
             onClick={runPrediction}
-            className="px-3 py-1.5 text-xs font-medium rounded-md bg-indigo-600 text-neutral-900 hover:bg-indigo-700 transition-colors"
+            className="px-3 py-1.5 text-xs font-medium rounded-md bg-indigo-600 text-foreground hover:bg-indigo-700 transition-colors"
           >
             Gerar Predição
           </button>
@@ -216,7 +216,7 @@ export function PredictiveRiskPanel({ opportunityData }: PredictiveRiskPanelProp
       </div>
 
       {/* Recomendação */}
-      <div className="rounded-md bg-white/60 p-3">
+      <div className="rounded-md bg-background/60 p-3">
         <p className="text-xs font-medium text-gray-700 mb-1">Recomendação</p>
         <p className="text-xs text-gray-600">{result.recommendation}</p>
       </div>

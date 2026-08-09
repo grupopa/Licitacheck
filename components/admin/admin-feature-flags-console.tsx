@@ -103,8 +103,8 @@ export function AdminFeatureFlagsConsole({ initialStore }: { initialStore: Featu
     <div className="admin-page">
       <div className="admin-panel">
         <p className="panel-label">Governança de release</p>
-        <h2 className="mt-2 text-xl font-semibold text-neutral-900">Feature flags</h2>
-        <p className="mt-2 text-sm text-neutral-500">
+        <h2 className="mt-2 text-xl font-semibold text-foreground">Feature flags</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
           Ative/desative funcionalidades por escopo global, por usuário ou por empresa.
         </p>
 
@@ -112,7 +112,7 @@ export function AdminFeatureFlagsConsole({ initialStore }: { initialStore: Featu
           <select
             value={scope}
             onChange={(event) => setScope(event.target.value as Scope)}
-            className="h-12 rounded-xl border border-input/90 bg-white px-4 text-sm"
+            className="h-12 rounded-xl border border-input/90 bg-background px-4 text-sm"
           >
             <option value="GLOBAL">Global</option>
             <option value="USER">Por usuário</option>
@@ -128,7 +128,7 @@ export function AdminFeatureFlagsConsole({ initialStore }: { initialStore: Featu
           <select
             value={enabled ? "true" : "false"}
             onChange={(event) => setEnabled(event.target.value === "true")}
-            className="h-12 rounded-xl border border-input/90 bg-white px-4 text-sm"
+            className="h-12 rounded-xl border border-input/90 bg-background px-4 text-sm"
           >
             <option value="true">Habilitada</option>
             <option value="false">Desabilitada</option>
@@ -204,19 +204,19 @@ function FlagsBlock({
 }) {
   return (
     <div className="admin-panel">
-      <h3 className="text-lg font-semibold text-neutral-900">{title}</h3>
-      <p className="mt-1 text-sm text-neutral-500">{subtitle}</p>
+      <h3 className="text-lg font-semibold text-foreground">{title}</h3>
+      <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
       <div className="mt-3 space-y-2">
         {rows.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-neutral-200 bg-neutral-50 px-3 py-3 text-sm text-neutral-500">
+          <p className="rounded-xl border border-dashed border-border bg-muted px-3 py-3 text-sm text-muted-foreground">
             Sem flags neste escopo.
           </p>
         ) : (
           rows.map((entry) => (
-            <div key={`${entry.target}-${entry.key}`} className="flex items-center justify-between rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2">
+            <div key={`${entry.target}-${entry.key}`} className="flex items-center justify-between rounded-xl border border-border bg-muted px-3 py-2">
               <div>
                 <p className="text-sm font-semibold text-card-foreground">{entry.key}</p>
-                <p className="text-xs text-neutral-500">{entry.value ? "Habilitada" : "Desabilitada"}</p>
+                <p className="text-xs text-muted-foreground">{entry.value ? "Habilitada" : "Desabilitada"}</p>
               </div>
               <Button size="sm" variant="outline" onClick={() => onRemove(entry)}>
                 Remover
@@ -242,20 +242,20 @@ function ScopedFlagsBlock({
 }) {
   return (
     <div className="admin-panel">
-      <h3 className="text-lg font-semibold text-neutral-900">{title}</h3>
-      <p className="mt-1 text-sm text-neutral-500">{subtitle}</p>
+      <h3 className="text-lg font-semibold text-foreground">{title}</h3>
+      <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
       <div className="mt-3 space-y-3">
         {rows.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-neutral-200 bg-neutral-50 px-3 py-3 text-sm text-neutral-500">
+          <p className="rounded-xl border border-dashed border-border bg-muted px-3 py-3 text-sm text-muted-foreground">
             Sem flags neste escopo.
           </p>
         ) : (
           rows.map(([scopeKey, map]) => (
-            <div key={scopeKey} className="rounded-xl border border-neutral-200 bg-neutral-50 p-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">{scopeKey}</p>
+            <div key={scopeKey} className="rounded-xl border border-border bg-muted p-3">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{scopeKey}</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {Object.entries(map).map(([flagName, enabled]) => (
-                  <div key={`${scopeKey}-${flagName}`} className="inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-white px-3 py-1 text-xs text-neutral-500">
+                  <div key={`${scopeKey}-${flagName}`} className="inline-flex items-center gap-2 rounded-full border border-border bg-background px-3 py-1 text-xs text-muted-foreground">
                     <span>{flagName}</span>
                     <span className={enabled ? "font-semibold text-emerald-700" : "font-semibold text-rose-700"}>
                       {enabled ? "ON" : "OFF"}
@@ -263,7 +263,7 @@ function ScopedFlagsBlock({
                     <button
                       type="button"
                       onClick={() => onRemove(scopeKey, flagName)}
-                      className="text-neutral-500 hover:text-rose-600"
+                      className="text-muted-foreground hover:text-rose-600"
                     >
                       ×
                     </button>

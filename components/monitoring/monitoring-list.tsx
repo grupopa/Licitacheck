@@ -149,7 +149,7 @@ export function MonitoringList() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <div className="text-neutral-500">Carregando monitoramentos...</div>
+        <div className="text-muted-foreground">Carregando monitoramentos...</div>
       </div>
     );
   }
@@ -158,8 +158,8 @@ export function MonitoringList() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-neutral-900">Monitoramento</h1>
-          <p className="text-sm text-neutral-500">
+          <h1 className="text-2xl font-bold text-foreground">Monitoramento</h1>
+          <p className="text-sm text-muted-foreground">
             Acompanhe licitações em portais de compras públicas.
           </p>
         </div>
@@ -176,7 +176,7 @@ export function MonitoringList() {
             </DialogHeader>
             <div className="space-y-4">
               <div>
-                <label className="text-sm font-medium text-neutral-700">Portal</label>
+                <label className="text-sm font-medium text-foreground">Portal</label>
                 <Select value={newProvider} onValueChange={setNewProvider}>
                   <SelectTrigger className="mt-1">
                     <SelectValue placeholder="Selecione o portal" />
@@ -194,7 +194,7 @@ export function MonitoringList() {
                 </Select>
               </div>
               <div>
-                <label className="text-sm font-medium text-neutral-700">URL da Licitação</label>
+                <label className="text-sm font-medium text-foreground">URL da Licitação</label>
                 <Input
                   className="mt-1"
                   placeholder="Cole o link da licitação aqui"
@@ -203,7 +203,7 @@ export function MonitoringList() {
                 />
               </div>
               <div>
-                <label className="text-sm font-medium text-neutral-700">Título (opcional)</label>
+                <label className="text-sm font-medium text-foreground">Título (opcional)</label>
                 <Input
                   className="mt-1"
                   placeholder="Nome personalizado"
@@ -212,7 +212,7 @@ export function MonitoringList() {
                 />
               </div>
               <div>
-                <label className="text-sm font-medium text-neutral-700">Descrição (opcional)</label>
+                <label className="text-sm font-medium text-foreground">Descrição (opcional)</label>
                 <Textarea
                   className="mt-1"
                   placeholder="Notas sobre este monitoramento"
@@ -231,7 +231,7 @@ export function MonitoringList() {
       {monitorings.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12">
-            <p className="text-neutral-500">Nenhum monitoramento configurado.</p>
+            <p className="text-muted-foreground">Nenhum monitoramento configurado.</p>
             <p className="mt-1 text-sm text-neutral-400">
               Clique em &quot;Novo Monitoramento&quot; para começar.
             </p>
@@ -266,7 +266,7 @@ export function MonitoringList() {
                       </div>
                       <CardTitle className="mt-2 text-lg">{m.title || m.url}</CardTitle>
                       {m.description && (
-                        <p className="mt-1 text-sm text-neutral-500 line-clamp-2">{m.description}</p>
+                        <p className="mt-1 text-sm text-muted-foreground line-clamp-2">{m.description}</p>
                       )}
                     </div>
                   </div>
@@ -303,7 +303,7 @@ export function MonitoringList() {
                 </div>
               </CardHeader>
               <CardContent className="pt-0">
-                <div className="flex items-center gap-4 text-xs text-neutral-500">
+                <div className="flex items-center gap-4 text-xs text-muted-foreground">
                   <span className="flex items-center gap-1">
                     <ExternalLink className="h-3 w-3" />
                     {m._count.events} evento(s)
@@ -322,7 +322,7 @@ export function MonitoringList() {
                         <Badge variant="outline" className={`text-xs ${severityColors[event.severity] ?? ""}`}>
                           {event.severity}
                         </Badge>
-                        <span className="truncate text-neutral-700">{event.title}</span>
+                        <span className="truncate text-foreground">{event.title}</span>
                       </div>
                     ))}
                   </div>

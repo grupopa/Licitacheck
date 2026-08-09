@@ -6,6 +6,8 @@ import { FileText, Loader2, Plus, Check, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { formatCurrencyBRL, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 type Invoice = {
@@ -27,22 +29,14 @@ type InvoicePanelProps = {
   className?: string;
 };
 
-const INVOICE_STATUS: Record<string, { label: string; color: string; bg: string }> = {
-  EMITIDA: { label: "Emitida", color: "text-blue-400", bg: "bg-blue-400/10" },
-  PAGA: { label: "Paga", color: "text-emerald-400", bg: "bg-emerald-400/10" },
-  CANCELADA: { label: "Cancelada", color: "text-red-400", bg: "bg-red-400/10" },
+const INVOICE_STATUS: Record<string, { label: string; variant: "neutral" | "info" | "success" | "warning" | "destructive" }> = {
+  EMITIDA: { label: "Emitida", variant: "info" },
+  PAGA: { label: "Paga", variant: "success" },
+  CANCELADA: { label: "Cancelada", variant: "destructive" },
 };
 
 function formatCents(cents: number): string {
-  return new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  }).format(cents / 100);
-}
-
-function formatDate(iso: string | null): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("pt-BR");
+  return formatCurrencyBRL(cents);
 }
 
 export function InvoicePanel({ opportunityId, className }: InvoicePanelProps) {
@@ -168,7 +162,7 @@ export function InvoicePanel({ opportunityId, className }: InvoicePanelProps) {
   }
 
   return (
-    <div className={cn("rounded-xl border border-border bg-white p-4", className)}>
+    <div className={cn("rounded-xl border border-border bg-background p-4", className)}>
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <FileText className="h-4 w-4 text-violet-400" />
@@ -309,12 +303,12 @@ export function InvoicePanel({ opportunityId, className }: InvoicePanelProps) {
                     <span className="text-xs font-medium text-foreground">
                       {inv.invoiceNumber ? `NF nº ${inv.invoiceNumber}` : "NF"}
                     </span>
-                    <span className={cn("rounded-full px-1.5 py-0.5 text-xs font-medium", status.bg, status.color)}>
+                    <Badge variant={status.variant} className="text-xs">
                       {status.label}
-                    </span>
+                    </Badge>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {formatCents(inv.valueCents)} · {formatDate(inv.invoiceDate)}
+                    {formatCents(inv.valueCents)} · {inv.invoiceDate ? formatDate(inv.invoiceDate) : "—"}
                   </p>
                   {(inv.nfseNumber || inv.nfeNumber) && (
                     <p className="text-xs text-muted-foreground">

@@ -41,7 +41,7 @@ function getSeverityIcon(severity: RiskAlert["severity"]) {
     case "MEDIO":
       return <AlertCircle className="h-3 w-3 text-amber-700" />;
     default:
-      return <ShieldCheck className="h-3 w-3 text-slate-600" />;
+      return <ShieldCheck className="h-3 w-3 text-foreground" />;
   }
 }
 
@@ -54,7 +54,7 @@ function getSeverityClasses(severity: RiskAlert["severity"]) {
     case "MEDIO":
       return "border border-amber-200 bg-amber-50 text-amber-700";
     default:
-      return "border border-slate-200 bg-slate-50 text-slate-600";
+      return "border border-border bg-muted text-foreground";
   }
 }
 
@@ -139,8 +139,8 @@ export function AiRiskAlerts({ analysisId }: Props) {
   if (isLoading && !result) {
     return (
       <div className="flex items-center gap-1.5 py-1">
-        <Loader2 className="h-3 w-3 animate-spin text-slate-600" />
-        <span className="text-xs text-slate-600">Verificando...</span>
+        <Loader2 className="h-3 w-3 animate-spin text-foreground" />
+        <span className="text-xs text-foreground">Verificando...</span>
       </div>
     );
   }
@@ -152,7 +152,7 @@ export function AiRiskAlerts({ analysisId }: Props) {
           type="button"
           variant="ghost"
           size="sm"
-          className="h-auto p-0 text-xs text-slate-500 hover:text-muted-foreground"
+          className="h-auto p-0 text-xs text-muted-foreground hover:text-muted-foreground"
           onClick={handleRefresh}
         >
           <RefreshCw className="mr-1 h-3 w-3" />
@@ -177,7 +177,7 @@ export function AiRiskAlerts({ analysisId }: Props) {
         </div>
       ))}
       {isLoading && (
-        <Loader2 className="h-3 w-3 animate-spin text-slate-500" />
+        <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
       )}
     </div>
   );

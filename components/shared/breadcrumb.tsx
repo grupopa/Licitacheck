@@ -20,7 +20,7 @@ export function Breadcrumb({
     <nav aria-label="Breadcrumb" className={cn("flex items-center gap-1", className)}>
       <Link
         href={"/inicio" as Route}
-        className="inline-flex items-center gap-1 text-sm text-neutral-500 transition-colors hover:text-neutral-900"
+        className="inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
         <Home className="h-3.5 w-3.5" />
       </Link>
@@ -29,18 +29,18 @@ export function Breadcrumb({
 
         return (
           <span key={item.label} className="flex items-center gap-1">
-            <ChevronRight className="h-3.5 w-3.5 text-neutral-500/50" />
+            <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/50" />
             {isLast || !item.href ? (
               <span className={cn(
                 "text-sm",
-                isLast ? "font-medium text-neutral-900" : "text-neutral-500"
+                isLast ? "font-medium text-foreground" : "text-muted-foreground"
               )}>
                 {item.label}
               </span>
             ) : (
               <Link
                 href={item.href}
-                className="text-sm text-neutral-500 transition-colors hover:text-neutral-900"
+                className="text-sm text-muted-foreground transition-colors hover:text-foreground"
               >
                 {item.label}
               </Link>

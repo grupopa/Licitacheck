@@ -176,7 +176,7 @@ export function RadarSearchBar({
           aria-label="Buscar oportunidades"
           data-radar-search-input
           className={cn(
-            "h-14 rounded-2xl border border-neutral-200 bg-white pl-12 pr-14 text-base text-neutral-900 placeholder:text-neutral-400 shadow-sm transition-all duration-200 focus:border-blue-400 focus:ring-2 focus:ring-blue-100",
+            "h-14 rounded-2xl border border-border bg-background pl-12 pr-14 text-base text-foreground placeholder:text-neutral-400 shadow-sm transition-all duration-200 focus:border-blue-400 focus:ring-2 focus:ring-blue-100",
             (showCatalogDropdown || selectedCatalog) && "border-blue-400 ring-2 ring-blue-100"
           )}
           placeholder={placeholder}
@@ -227,7 +227,7 @@ export function RadarSearchBar({
 
       {/* City suggestions dropdown */}
       {showCitySuggestions && citySuggestions.length > 0 && (
-        <div className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-xl">
+        <div className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-border bg-background shadow-xl">
           <p className="px-4 pt-3 pb-1.5 text-xs font-semibold uppercase tracking-widest text-neutral-400">
             <MapPin className="inline h-3 w-3 mr-1" />
             Cidades encontradas
@@ -237,7 +237,7 @@ export function RadarSearchBar({
               <button
                 key={`${city.id}`}
                 type="button"
-                className="flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-neutral-50"
+                className="flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-muted"
                 onMouseDown={(event) => {
                   event.preventDefault();
                   handleSelectCity(city);
@@ -247,10 +247,10 @@ export function RadarSearchBar({
                   {city.uf}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <span className="block text-sm text-neutral-700">
+                  <span className="block text-sm text-foreground">
                     {city.nome}
                   </span>
-                  <span className="mt-0.5 block text-xs text-neutral-500">
+                  <span className="mt-0.5 block text-xs text-muted-foreground">
                     Clique para filtrar licitações desta cidade
                   </span>
                 </div>
@@ -261,7 +261,7 @@ export function RadarSearchBar({
       )}
 
       {showRecentSearches && recentSearches.length > 0 && !query && !selectedCatalog && (
-        <div className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-xl">
+        <div className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-border bg-background shadow-xl">
           <p className="px-4 pt-3 pb-1.5 text-xs font-semibold uppercase tracking-widest text-neutral-400">
             Buscas recentes
           </p>
@@ -269,7 +269,7 @@ export function RadarSearchBar({
             <button
               key={s}
               type="button"
-              className="flex w-full items-center gap-2.5 px-4 py-2.5 text-sm text-neutral-600 transition hover:bg-neutral-50"
+              className="flex w-full items-center gap-2.5 px-4 py-2.5 text-sm text-neutral-600 transition hover:bg-muted"
               onMouseDown={() => {
                 onQueryChange(s);
                 setShowRecentSearches(false);
@@ -288,13 +288,13 @@ export function RadarSearchBar({
             <Search className="h-3 w-3" />
             {selectedCatalog.type} {selectedCatalog.code}
           </span>
-          <span className="min-w-0 flex-1 truncate text-xs text-neutral-500">
+          <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
             {selectedCatalog.description}
           </span>
           <button
             type="button"
             onClick={onClearCatalog}
-            className="shrink-0 rounded-full p-1 text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-700"
+            className="shrink-0 rounded-full p-1 text-neutral-400 transition hover:bg-neutral-100 hover:text-foreground"
             aria-label="Remover filtro CATMAT/CATSER"
           >
             <X className="h-3.5 w-3.5" />
@@ -303,7 +303,7 @@ export function RadarSearchBar({
       )}
 
       {showCatalogDropdown && catalogSuggestions.length > 0 && !selectedCatalog && (
-        <div className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-xl">
+        <div className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-border bg-background shadow-xl">
           <p className="px-4 pt-3 pb-1.5 text-xs font-semibold uppercase tracking-widest text-neutral-400">
             Sugestoes de catalogo relacionadas
           </p>
@@ -312,7 +312,7 @@ export function RadarSearchBar({
               <button
                 key={`${suggestion.type}-${suggestion.code}`}
                 type="button"
-                className="flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-neutral-50"
+                className="flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-muted"
                 onMouseDown={(event) => {
                   event.preventDefault();
                   handleSelectCatalog(suggestion);
@@ -322,10 +322,10 @@ export function RadarSearchBar({
                   {suggestion.type}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <span className="block text-sm text-neutral-700">
+                  <span className="block text-sm text-foreground">
                     {suggestion.description}
                   </span>
-                  <span className="mt-0.5 block text-xs text-neutral-500">
+                  <span className="mt-0.5 block text-xs text-muted-foreground">
                     Codigo: {suggestion.code}
                     {(suggestion.groupName ?? suggestion.className) &&
                       ` · ${suggestion.groupName ?? suggestion.className}`}
@@ -340,7 +340,7 @@ export function RadarSearchBar({
       {isLoadingCatalog && query.trim().length >= 2 && !selectedCatalog && (
         <div className="flex items-center gap-2 mt-2 px-1">
           <Loader2 className="h-3.5 w-3.5 animate-spin text-neutral-400" />
-          <span className="text-xs text-neutral-500">Buscando sugestoes no catalogo...</span>
+          <span className="text-xs text-muted-foreground">Buscando sugestoes no catalogo...</span>
         </div>
       )}
 

@@ -90,14 +90,14 @@ export function CompetitorIntelligence() {
       {/* Busca */}
       <div className="flex gap-2">
         <div className="relative flex-1">
-          <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500" />
+          <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <input
             type="text"
             placeholder="Digite o CNPJ do concorrente (00.000.000/0000-00)"
             value={cnpj}
             onChange={(e) => setCnpj(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-            className="w-full pl-10 pr-3 py-2 rounded-lg border border-neutral-200 bg-neutral-50 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+            className="w-full pl-10 pr-3 py-2 rounded-lg border border-border bg-muted text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50"
           />
         </div>
         <button
@@ -119,13 +119,13 @@ export function CompetitorIntelligence() {
       {data && (
         <div className="space-y-4">
           {/* Cabeçalho */}
-          <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4">
+          <div className="rounded-lg border border-border bg-muted p-4">
             <div className="flex items-start justify-between">
               <div>
                 <h3 className="text-lg font-semibold">
                   {data.perfil.razao_social ?? data.perfil.nome_fantasia ?? "Empresa"}
                 </h3>
-                <p className="text-sm text-neutral-500 font-mono">
+                <p className="text-sm text-muted-foreground font-mono">
                   CNPJ: {formatCnpj(data.perfil.cnpj)}
                 </p>
               </div>
@@ -168,9 +168,9 @@ export function CompetitorIntelligence() {
           </div>
 
           {/* Resumo estratégico */}
-          <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4">
+          <div className="rounded-lg border border-border bg-muted p-4">
             <h4 className="text-sm font-semibold mb-2">📊 Resumo Estratégico</h4>
-            <p className="text-sm text-neutral-500">{data.resumo_estrategico}</p>
+            <p className="text-sm text-muted-foreground">{data.resumo_estrategico}</p>
           </div>
 
           {/* Alertas */}
@@ -192,20 +192,20 @@ export function CompetitorIntelligence() {
 
           {/* Último contrato */}
           {data.ultimo_contrato && (
-            <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4">
+            <div className="rounded-lg border border-border bg-muted p-4">
               <h4 className="text-sm font-semibold mb-2">📋 Último Contrato</h4>
               <div className="space-y-1 text-sm">
                 <p>
-                  <span className="text-neutral-500">Órgão:</span> {data.ultimo_contrato.orgao}
+                  <span className="text-muted-foreground">Órgão:</span> {data.ultimo_contrato.orgao}
                 </p>
                 <p>
-                  <span className="text-neutral-500">Objeto:</span> {data.ultimo_contrato.objeto}
+                  <span className="text-muted-foreground">Objeto:</span> {data.ultimo_contrato.objeto}
                 </p>
                 <p>
-                  <span className="text-neutral-500">Valor:</span> {formatCurrency(data.ultimo_contrato.valor)}
+                  <span className="text-muted-foreground">Valor:</span> {formatCurrency(data.ultimo_contrato.valor)}
                 </p>
                 <p>
-                  <span className="text-neutral-500">Data:</span>{" "}
+                  <span className="text-muted-foreground">Data:</span>{" "}
                   {new Date(data.ultimo_contrato.data_inicio).toLocaleDateString("pt-BR")}
                 </p>
               </div>
@@ -219,8 +219,8 @@ export function CompetitorIntelligence() {
 
 function MetricCard({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-3">
-      <div className="flex items-center gap-2 text-neutral-500 mb-1">
+    <div className="rounded-lg border border-border bg-muted p-3">
+      <div className="flex items-center gap-2 text-muted-foreground mb-1">
         {icon}
         <span className="text-xs font-medium uppercase tracking-wide">{label}</span>
       </div>

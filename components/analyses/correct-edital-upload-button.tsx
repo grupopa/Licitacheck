@@ -85,7 +85,7 @@ export function CorrectEditalUploadButton({
         <Upload className="h-4 w-4" />
         {isPending ? "Enviando edital..." : "Enviar edital correto"}
       </Button>
-      {message ? <p className="text-xs text-neutral-500">{message}</p> : null}
+      {message ? <p className="text-xs text-muted-foreground">{message}</p> : null}
     </div>
   );
 }

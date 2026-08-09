@@ -49,7 +49,7 @@ export function PasswordStrengthIndicator({
       {/* Strength bar */}
       <div className="space-y-1">
         <div className="flex items-center justify-between">
-          <span className="text-xs text-neutral-500">Força da senha</span>
+          <span className="text-xs text-muted-foreground">Força da senha</span>
           {strength.label ? (
             <span
               className={cn(
@@ -81,7 +81,7 @@ export function PasswordStrengthIndicator({
             key={criterion.key}
             className={cn(
               "flex items-center gap-1.5 text-xs transition-colors",
-              criterion.met ? "text-success" : "text-neutral-500"
+              criterion.met ? "text-success" : "text-muted-foreground"
             )}
           >
             {criterion.met ? (

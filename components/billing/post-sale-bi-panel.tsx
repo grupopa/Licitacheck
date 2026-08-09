@@ -38,8 +38,8 @@ export function PostSaleBiPanel() {
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <p className="text-neutral-500 text-sm">Carregando...</p>;
-  if (!data) return <p className="text-neutral-500 text-sm">Sem dados de BI.</p>;
+  if (loading) return <p className="text-muted-foreground text-sm">Carregando...</p>;
+  if (!data) return <p className="text-muted-foreground text-sm">Sem dados de BI.</p>;
 
   return (
     <div className="space-y-4">
@@ -49,19 +49,19 @@ export function PostSaleBiPanel() {
         </CardHeader>
         <CardContent className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           <div>
-            <p className="text-xs text-neutral-500">Contratos</p>
+            <p className="text-xs text-muted-foreground">Contratos</p>
             <p className="text-lg font-semibold">{data.totalContracts}</p>
           </div>
           <div>
-            <p className="text-xs text-neutral-500">Valor Total</p>
+            <p className="text-xs text-muted-foreground">Valor Total</p>
             <p className="text-lg font-semibold">{formatCurrencyBRL(data.totalValueCents)}</p>
           </div>
           <div>
-            <p className="text-xs text-neutral-500">Pago</p>
+            <p className="text-xs text-muted-foreground">Pago</p>
             <p className="text-lg font-semibold text-emerald-600">{formatCurrencyBRL(data.totalPaidCents)}</p>
           </div>
           <div>
-            <p className="text-xs text-neutral-500">Margem Média</p>
+            <p className="text-xs text-muted-foreground">Margem Média</p>
             <p className="text-lg font-semibold">
               {data.averageMarginPercent >= 0 ? "+" : ""}
               {data.averageMarginPercent.toFixed(1)}%
@@ -81,7 +81,7 @@ export function PostSaleBiPanel() {
                 <div key={a.agency} className="flex items-center justify-between text-sm">
                   <span className="truncate">{a.agency}</span>
                   <div className="flex items-center gap-2">
-                    <span className="text-neutral-500">{a.contracts} contratos</span>
+                    <span className="text-muted-foreground">{a.contracts} contratos</span>
                     <Badge variant={a.averageMarginPercent >= 0 ? "default" : "destructive"}>
                       {a.averageMarginPercent >= 0 ? "+" : ""}
                       {a.averageMarginPercent.toFixed(1)}%
@@ -105,7 +105,7 @@ export function PostSaleBiPanel() {
                 <div key={m.month} className="flex items-center justify-between text-sm">
                   <span>{m.month}</span>
                   <div className="flex items-center gap-2">
-                    <span className="text-neutral-500">{m.contracts} contratos</span>
+                    <span className="text-muted-foreground">{m.contracts} contratos</span>
                     <span className="font-medium">{formatCurrencyBRL(m.totalValueCents)}</span>
                   </div>
                 </div>

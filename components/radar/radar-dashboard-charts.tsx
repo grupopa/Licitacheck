@@ -43,10 +43,10 @@ function shortenModality(modality: string | null): string {
 const CustomTooltip = ({ active, payload, label }: any) => {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-xl border border-neutral-200 bg-white px-3 py-2 shadow-xl">
-      <p className="text-xs font-semibold text-neutral-900">{label}</p>
+    <div className="rounded-xl border border-border bg-background px-3 py-2 shadow-xl">
+      <p className="text-xs font-semibold text-foreground">{label}</p>
       {payload.map((entry: any, i: number) => (
-        <p key={i} className="text-xs text-neutral-500">
+        <p key={i} className="text-xs text-muted-foreground">
           {entry.name}: {typeof entry.value === "number" && entry.value > 1000
             ? formatCurrency(entry.value)
             : entry.value}
@@ -119,10 +119,10 @@ export const RadarDashboardCharts = memo(function RadarDashboardCharts({ items, 
   return (
     <div className={cn("grid gap-4 sm:grid-cols-2 lg:grid-cols-3", className)}>
       {/* Modalidade chart */}
-      <div className="rounded-2xl border border-neutral-200/30 bg-neutral-50 p-4">
+      <div className="rounded-2xl border border-border/30 bg-muted p-4">
         <div className="flex items-center gap-2 mb-3">
           <BarChart3 className="h-4 w-4 text-primary" />
-          <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Por Modalidade
           </p>
         </div>
@@ -150,10 +150,10 @@ export const RadarDashboardCharts = memo(function RadarDashboardCharts({ items, 
       </div>
 
       {/* Prazos chart */}
-      <div className="rounded-2xl border border-neutral-200/30 bg-neutral-50 p-4">
+      <div className="rounded-2xl border border-border/30 bg-muted p-4">
         <div className="flex items-center gap-2 mb-3">
           <TrendingUp className="h-4 w-4 text-amber-600" />
-          <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Prazos de Encerramento
           </p>
         </div>
@@ -190,10 +190,10 @@ export const RadarDashboardCharts = memo(function RadarDashboardCharts({ items, 
       </div>
 
       {/* Estado distribution */}
-      <div className="rounded-2xl border border-neutral-200/30 bg-neutral-50 p-4">
+      <div className="rounded-2xl border border-border/30 bg-muted p-4">
         <div className="flex items-center gap-2 mb-3">
           <PieChartIcon className="h-4 w-4 text-emerald-600" />
-          <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Por Estado
           </p>
         </div>
@@ -223,12 +223,12 @@ export const RadarDashboardCharts = memo(function RadarDashboardCharts({ items, 
                   className="h-2 w-2 shrink-0 rounded-full"
                   style={{ backgroundColor: CHART_COLORS[i % CHART_COLORS.length] }}
                 />
-                <span className="font-medium text-neutral-900">{state.name}</span>
-                <span className="ml-auto text-neutral-500">{state.value}</span>
+                <span className="font-medium text-foreground">{state.name}</span>
+                <span className="ml-auto text-muted-foreground">{state.value}</span>
               </div>
             ))}
             {stateData.length > 5 && (
-              <p className="text-xs text-neutral-500">
+              <p className="text-xs text-muted-foreground">
                 +{stateData.length - 5} outros estados
               </p>
             )}
