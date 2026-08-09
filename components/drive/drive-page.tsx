@@ -134,7 +134,7 @@ export function DrivePage() {
                 <span className={`ml-1.5 rounded-full px-1.5 py-0.5 text-xs ${
                   activeTab === tab.value
                     ? "bg-muted/20"
-                    : "bg-neutral-100 text-neutral-600"
+                    : "bg-muted text-muted-foreground"
                 }`}>
                   {bucketCounts[tab.value]}
                 </span>
@@ -146,7 +146,7 @@ export function DrivePage() {
         {/* Search + filters */}
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative flex-1 min-w-[200px]">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Buscar por nome..."
               value={search}
@@ -178,7 +178,7 @@ export function DrivePage() {
       {loading ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="h-36 animate-pulse rounded-2xl bg-neutral-100" />
+            <div key={i} className="h-36 animate-pulse rounded-2xl bg-muted" />
           ))}
         </div>
       ) : items.length === 0 ? (

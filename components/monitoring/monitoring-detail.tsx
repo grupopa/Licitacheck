@@ -212,7 +212,7 @@ export function MonitoringDetail({ monitoringId }: { monitoringId: string }) {
             key={tab}
             className={`px-4 py-2 text-sm font-medium transition-colors ${
               activeTab === tab
-                ? "border-b-2 border-neutral-900 text-foreground"
+                ? "border-b-2 border-border text-foreground"
                 : "text-muted-foreground hover:text-foreground"
             }`}
             onClick={() => setActiveTab(tab)}
@@ -230,8 +230,8 @@ export function MonitoringDetail({ monitoringId }: { monitoringId: string }) {
             data.events.map((event) => (
               <div key={event.id} className="flex gap-4">
                 <div className="flex flex-col items-center">
-                  <div className="h-3 w-3 rounded-full bg-neutral-300" />
-                  <div className="w-px flex-1 bg-neutral-200" />
+                  <div className="h-3 w-3 rounded-full bg-muted" />
+                  <div className="w-px flex-1 bg-muted" />
                 </div>
                 <div className="flex-1 pb-4">
                   <div className="flex items-center gap-2">
@@ -241,12 +241,12 @@ export function MonitoringDetail({ monitoringId }: { monitoringId: string }) {
                     <span className="text-xs text-muted-foreground">
                       {eventTypeLabels[event.eventType] ?? event.eventType}
                     </span>
-                    <span className="text-xs text-neutral-400">
+                    <span className="text-xs text-muted-foreground">
                       {new Date(event.createdAt).toLocaleString("pt-BR")}
                     </span>
                   </div>
                   <p className="mt-1 font-medium text-foreground">{event.title}</p>
-                  <p className="mt-1 text-sm text-neutral-600">{event.message}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{event.message}</p>
                   {event.sourceUrl && (
                     <a
                       href={event.sourceUrl}
@@ -282,7 +282,7 @@ export function MonitoringDetail({ monitoringId }: { monitoringId: string }) {
                       <p className="text-xs text-muted-foreground">{event.message}</p>
                     </div>
                   </div>
-                  <span className="text-xs text-neutral-400">
+                  <span className="text-xs text-muted-foreground">
                     {new Date(event.createdAt).toLocaleString("pt-BR")}
                   </span>
                 </CardContent>
@@ -315,11 +315,11 @@ export function MonitoringDetail({ monitoringId }: { monitoringId: string }) {
                     </div>
                   </div>
                   <div className="text-right">
-                    <span className="text-xs text-neutral-400">
+                    <span className="text-xs text-muted-foreground">
                       {new Date(log.createdAt).toLocaleString("pt-BR")}
                     </span>
                     {log.durationMs && (
-                      <p className="text-xs text-neutral-400">{log.durationMs}ms</p>
+                      <p className="text-xs text-muted-foreground">{log.durationMs}ms</p>
                     )}
                   </div>
                 </CardContent>

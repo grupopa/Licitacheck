@@ -38,10 +38,10 @@ export default async function ResetPasswordPage({
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
               Link inválido
             </p>
-            <h2 className="text-2xl font-semibold tracking-tight text-neutral-900">
+            <h2 className="text-2xl font-semibold tracking-tight text-foreground">
               Não foi possível validar o token
             </h2>
-            <p className="text-sm leading-6 text-neutral-500">
+            <p className="text-sm leading-6 text-muted-foreground">
               Solicite um novo link de recuperação para redefinir sua senha com segurança.
             </p>
           </div>

@@ -369,7 +369,7 @@ export function ManualEditalDebugConsole() {
           {activeTab === "Fields" ? (
             <section className="overflow-auto rounded-lg border border-border bg-background">
               <table className="w-full min-w-[980px] text-left text-sm">
-                <thead className="bg-neutral-100/70 text-xs uppercase text-muted-foreground">
+                <thead className="bg-muted/70 text-xs uppercase text-muted-foreground">
                   <tr>
                     <th className="px-3 py-2">Field</th>
                     <th className="px-3 py-2">Value</th>

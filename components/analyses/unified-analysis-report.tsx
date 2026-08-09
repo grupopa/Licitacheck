@@ -261,7 +261,7 @@ function SectionCard({
     <Card className={cn("overflow-hidden shadow-sm hover:shadow-md transition-shadow", accentBorder && `border-l-4 ${accentBorder}`)}>
       <CardHeader className="pb-3">
         <CardTitle className="text-base flex items-center gap-2.5">
-          <div className={cn("p-1.5 rounded-lg", accent ? `bg-${accent}/10` : "bg-neutral-100")}>
+          <div className={cn("p-1.5 rounded-lg", accent ? `bg-${accent}/10` : "bg-muted")}>
             <Icon className={cn("w-4 h-4", accent || "text-muted-foreground")} />
           </div>
           {title}
@@ -331,7 +331,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
             </div>
             <div>
               <h2 className="text-2xl md:text-3xl font-extrabold tracking-tight">{config.label}</h2>
-              <p className="text-sm text-neutral-600 mt-1.5 max-w-2xl">{config.description}</p>
+              <p className="text-sm text-muted-foreground mt-1.5 max-w-2xl">{config.description}</p>
             </div>
           </div>
 
@@ -340,7 +340,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
             <div className="text-center">
               <div className="relative inline-flex items-center justify-center">
                 <svg className="w-20 h-20 -rotate-90" viewBox="0 0 72 72">
-                  <circle cx="36" cy="36" r="30" fill="none" stroke="currentColor" strokeWidth="6" className="text-neutral-200" />
+                  <circle cx="36" cy="36" r="30" fill="none" stroke="currentColor" strokeWidth="6" className="text-foreground" />
                   <circle cx="36" cy="36" r="30" fill="none" stroke="currentColor" strokeWidth="6"
                     className={scoreColor}
                     strokeDasharray={`${(data.score / 10) * 188.5} 188.5`}
@@ -373,12 +373,12 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
         </div>
 
         {data.decisionSummary ? (
-          <p className="relative mt-5 text-sm text-neutral-600 leading-relaxed max-w-4xl">{data.decisionSummary}</p>
+          <p className="relative mt-5 text-sm text-muted-foreground leading-relaxed max-w-4xl">{data.decisionSummary}</p>
         ) : null}
 
         {data.fraseFinal ? (
           <div className="relative mt-4 p-4 rounded-xl bg-background/70 backdrop-blur-sm border border-border/60 shadow-sm">
-            <p className="text-sm font-medium leading-relaxed text-neutral-800">{data.fraseFinal}</p>
+            <p className="text-sm font-medium leading-relaxed text-foreground">{data.fraseFinal}</p>
           </div>
         ) : null}
       </div>
@@ -392,18 +392,18 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
             <div className="p-1.5 rounded-lg bg-blue-50">
               <Shield className="w-3.5 h-3.5 text-blue-500" />
             </div>
-            <p className="text-[10px] text-neutral-400 uppercase tracking-widest font-semibold">Órgão</p>
+            <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-semibold">Órgão</p>
           </div>
-          <p className="text-sm font-semibold text-neutral-800 truncate">{data.agency}</p>
+          <p className="text-sm font-semibold text-foreground truncate">{data.agency}</p>
         </div>
         <div className="rounded-xl border bg-background p-4 shadow-sm">
           <div className="flex items-center gap-2 mb-2">
             <div className="p-1.5 rounded-lg bg-purple-50">
               <Scale className="w-3.5 h-3.5 text-purple-500" />
             </div>
-            <p className="text-[10px] text-neutral-400 uppercase tracking-widest font-semibold">Modalidade</p>
+            <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-semibold">Modalidade</p>
           </div>
-          <p className="text-sm font-semibold text-neutral-800 truncate">{data.modality}</p>
+          <p className="text-sm font-semibold text-foreground truncate">{data.modality}</p>
         </div>
         {data.valorEstimado ? (
           <div className="rounded-xl border bg-emerald-50 p-4 shadow-sm border-emerald-100">
@@ -411,7 +411,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
               <div className="p-1.5 rounded-lg bg-emerald-100">
                 <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
               </div>
-              <p className="text-[10px] text-neutral-400 uppercase tracking-widest font-semibold">Valor estimado</p>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-semibold">Valor estimado</p>
             </div>
             <p className="text-sm font-bold text-emerald-700">{data.valorEstimado}</p>
           </div>
@@ -422,9 +422,9 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
               <div className="p-1.5 rounded-lg bg-indigo-50">
                 <Target className="w-3.5 h-3.5 text-indigo-500" />
               </div>
-              <p className="text-[10px] text-neutral-400 uppercase tracking-widest font-semibold">Critério</p>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-semibold">Critério</p>
             </div>
-            <p className="text-sm font-semibold text-neutral-800 truncate">{data.criterio}</p>
+            <p className="text-sm font-semibold text-foreground truncate">{data.criterio}</p>
           </div>
         ) : null}
         {data.dataAberturaProposta ? (
@@ -433,9 +433,9 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
               <div className="p-1.5 rounded-lg bg-sky-50">
                 <Calendar className="w-3.5 h-3.5 text-sky-500" />
               </div>
-              <p className="text-[10px] text-neutral-400 uppercase tracking-widest font-semibold">Abertura</p>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-semibold">Abertura</p>
             </div>
-            <p className="text-sm font-semibold text-neutral-800">{safeFormatDate(data.dataAberturaProposta)}</p>
+            <p className="text-sm font-semibold text-foreground">{safeFormatDate(data.dataAberturaProposta)}</p>
           </div>
         ) : null}
         {data.dataEncerramentoProposta ? (
@@ -447,9 +447,9 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
               <div className={cn("p-1.5 rounded-lg", urgente ? "bg-red-100" : "bg-orange-50")}>
                 <CalendarClock className={cn("w-3.5 h-3.5", urgente ? "text-red-500" : "text-orange-500")} />
               </div>
-              <p className="text-[10px] text-neutral-400 uppercase tracking-widest font-semibold">Encerramento</p>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-semibold">Encerramento</p>
             </div>
-            <p className={cn("text-sm font-bold", urgente ? "text-red-600" : "text-neutral-800")}>{safeFormatDate(data.dataEncerramentoProposta)}</p>
+            <p className={cn("text-sm font-bold", urgente ? "text-red-600" : "text-foreground")}>{safeFormatDate(data.dataEncerramentoProposta)}</p>
           </div>
         ) : null}
         {data.dataSessao ? (
@@ -458,9 +458,9 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
               <div className="p-1.5 rounded-lg bg-violet-50">
                 <Clock className="w-3.5 h-3.5 text-violet-500" />
               </div>
-              <p className="text-[10px] text-neutral-400 uppercase tracking-widest font-semibold">Sessão</p>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-semibold">Sessão</p>
             </div>
-            <p className="text-sm font-semibold text-neutral-800">{safeFormatDate(data.dataSessao)}</p>
+            <p className="text-sm font-semibold text-foreground">{safeFormatDate(data.dataSessao)}</p>
           </div>
         ) : null}
         {data.editalClassification ? (
@@ -469,9 +469,9 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
               <div className="p-1.5 rounded-lg bg-teal-50">
                 <FileText className="w-3.5 h-3.5 text-teal-500" />
               </div>
-              <p className="text-[10px] text-neutral-400 uppercase tracking-widest font-semibold">Classificação</p>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-semibold">Classificação</p>
             </div>
-            <p className="text-sm font-semibold text-neutral-800 truncate">{data.editalClassification.category}</p>
+            <p className="text-sm font-semibold text-foreground truncate">{data.editalClassification.category}</p>
           </div>
         ) : null}
       </div>
@@ -527,7 +527,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
                 </div>
               ))
             ) : (
-              <p className="text-sm text-neutral-400 italic">Nenhum fator positivo identificado.</p>
+              <p className="text-sm text-muted-foreground italic">Nenhum fator positivo identificado.</p>
             )}
           </div>
         </SectionCard>
@@ -552,7 +552,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
                 </div>
               ))
             ) : (
-              <p className="text-sm text-neutral-400 italic">Nenhum fator de risco identificado.</p>
+              <p className="text-sm text-muted-foreground italic">Nenhum fator de risco identificado.</p>
             )}
           </div>
         </SectionCard>
@@ -565,21 +565,21 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
             {data.riskMatrix!.map((m, i) => (
               <div key={i} className="rounded-xl border bg-background p-4 shadow-sm hover:shadow-md transition-shadow">
                 <div className="flex items-center justify-between gap-2 mb-3">
-                  <p className="text-sm font-semibold text-neutral-800">{m.risk}</p>
+                  <p className="text-sm font-semibold text-foreground">{m.risk}</p>
                   <Badge variant={severityToBadge(m.level)} className="text-[10px] font-semibold">{m.level}</Badge>
                 </div>
                 <div className="grid gap-3 text-xs md:grid-cols-3">
                   <div className="p-2.5 rounded-lg bg-red-50/60 border border-red-100">
                     <span className="font-bold text-red-700 block mb-0.5">Causa</span>
-                    <span className="text-neutral-600">{m.cause}</span>
+                    <span className="text-muted-foreground">{m.cause}</span>
                   </div>
                   <div className="p-2.5 rounded-lg bg-amber-50/60 border border-amber-100">
                     <span className="font-bold text-amber-700 block mb-0.5">Consequência</span>
-                    <span className="text-neutral-600">{m.consequence}</span>
+                    <span className="text-muted-foreground">{m.consequence}</span>
                   </div>
                   <div className="p-2.5 rounded-lg bg-emerald-50/60 border border-emerald-100">
                     <span className="font-bold text-emerald-700 block mb-0.5">Como reduzir</span>
-                    <span className="text-neutral-600">{m.reduceAction}</span>
+                    <span className="text-muted-foreground">{m.reduceAction}</span>
                   </div>
                 </div>
               </div>
@@ -600,10 +600,10 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
                   : "bg-amber-50 border-amber-100"
               )}>
                 <div className="flex items-center justify-between gap-2">
-                  <p className="font-semibold text-sm text-neutral-800">{alert.title}</p>
+                  <p className="font-semibold text-sm text-foreground">{alert.title}</p>
                   <Badge variant={severityToBadge(alert.severity)} className="text-[10px] font-semibold">{alert.severity}</Badge>
                 </div>
-                <p className="text-xs text-neutral-600 mt-2 leading-relaxed">{alert.description}</p>
+                <p className="text-xs text-muted-foreground mt-2 leading-relaxed">{alert.description}</p>
               </div>
             ))}
           </div>
@@ -617,12 +617,12 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
             {data.editalInconsistencies!.map((inc, i) => (
               <div key={i} className="rounded-xl border bg-background p-4 shadow-sm hover:shadow-md transition-shadow">
                 <div className="flex items-center justify-between gap-2 mb-3">
-                  <p className="text-sm font-semibold text-neutral-800">{inc.problem}</p>
+                  <p className="text-sm font-semibold text-foreground">{inc.problem}</p>
                   <Badge variant={severityToBadge(inc.level)} className="text-[10px] font-semibold">{inc.level}</Badge>
                 </div>
                 <div className="space-y-1.5 text-xs">
-                  <p className="text-neutral-600"><span className="font-bold text-neutral-800">Onde:</span> {inc.where}</p>
-                  <p className="text-neutral-600"><span className="font-bold text-neutral-800">Risco prático:</span> {inc.practicalRisk}</p>
+                  <p className="text-muted-foreground"><span className="font-bold text-foreground">Onde:</span> {inc.where}</p>
+                  <p className="text-muted-foreground"><span className="font-bold text-foreground">Risco prático:</span> {inc.practicalRisk}</p>
                 </div>
                 {inc.recommendedAction ? (
                   <div className="mt-3 p-2.5 rounded-lg bg-emerald-50/60 border border-emerald-100">
@@ -652,8 +652,8 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
                 "border-emerald-200 bg-emerald-50"
               )}>
                 <Badge variant={severityToBadge(s.risk === "ALTO" ? "Alto" : s.risk === "MÉDIO" ? "Médio" : "Baixo")} className="text-[10px] font-semibold mb-2.5">{s.risk}</Badge>
-                <p className="text-sm font-semibold text-neutral-800">{s.name}</p>
-                <p className="text-xs text-neutral-600 mt-2 leading-relaxed">{s.description}</p>
+                <p className="text-sm font-semibold text-foreground">{s.name}</p>
+                <p className="text-xs text-muted-foreground mt-2 leading-relaxed">{s.description}</p>
               </div>
             ))}
           </div>
@@ -669,7 +669,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
             {data.itemAnalysis!.map((it, i) => (
               <div key={i} className="rounded-xl border bg-background p-4 shadow-sm hover:shadow-md transition-shadow">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                  <p className="text-sm font-bold text-neutral-800">Item {it.item || i + 1}</p>
+                  <p className="text-sm font-bold text-foreground">Item {it.item || i + 1}</p>
                   <div className="flex flex-wrap gap-1.5">
                     <Badge variant="outline" className="text-[10px] font-semibold">{it.recommendation}</Badge>
                     {it.commercialRisk ? (
@@ -683,17 +683,17 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
                     ) : null}
                   </div>
                 </div>
-                <p className="text-sm text-neutral-600 leading-relaxed">{it.description}</p>
+                <p className="text-sm text-muted-foreground leading-relaxed">{it.description}</p>
                 {it.practicalNote ? (
-                  <div className="text-xs mt-3 p-3 rounded-lg bg-muted border border-neutral-100">
+                  <div className="text-xs mt-3 p-3 rounded-lg bg-muted border border-border">
                     <span className="font-bold text-foreground">Observação:</span>{" "}
-                    <span className="text-neutral-600">{it.practicalNote}</span>
+                    <span className="text-muted-foreground">{it.practicalNote}</span>
                   </div>
                 ) : null}
                 {it.mandatorySpecs?.length ? (
                   <div className="mt-3">
                     <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-1.5">Especificações obrigatórias</p>
-                    <ul className="text-xs space-y-1 list-disc pl-4 text-neutral-600">
+                    <ul className="text-xs space-y-1 list-disc pl-4 text-muted-foreground">
                       {it.mandatorySpecs.map((s, j) => <li key={j}>{s}</li>)}
                     </ul>
                   </div>
@@ -722,34 +722,34 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
                 <div key={i} className={cn("rounded-xl border p-4 shadow-sm hover:shadow-md transition-shadow", cfg.bgClass)}>
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1">
-                      <p className="text-sm font-semibold text-neutral-800">{c.document}</p>
-                      <p className="text-[10px] text-neutral-400 mt-0.5 uppercase tracking-widest font-semibold">{c.category}</p>
+                      <p className="text-sm font-semibold text-foreground">{c.document}</p>
+                      <p className="text-[10px] text-muted-foreground mt-0.5 uppercase tracking-widest font-semibold">{c.category}</p>
                     </div>
                     <Badge variant={cfg.variant} className="text-[10px] font-semibold">{cfg.label}</Badge>
                   </div>
                   {c.practicalTip ? (
-                    <div className="text-xs mt-3 p-2.5 rounded-lg bg-muted border border-neutral-100">
+                    <div className="text-xs mt-3 p-2.5 rounded-lg bg-muted border border-border">
                       <span className="font-bold text-foreground">Dica:</span>{" "}
-                      <span className="text-neutral-600">{c.practicalTip}</span>
+                      <span className="text-muted-foreground">{c.practicalTip}</span>
                     </div>
                   ) : null}
                   <div className="grid grid-cols-3 gap-3 mt-3 text-xs">
                     {c.maxDeadline ? (
-                      <div className="p-2 rounded-lg bg-muted border border-neutral-100">
-                        <span className="text-neutral-400 block text-[10px] uppercase tracking-wider font-semibold">Prazo</span>
-                        <span className="font-semibold text-neutral-800">{c.maxDeadline}</span>
+                      <div className="p-2 rounded-lg bg-muted border border-border">
+                        <span className="text-muted-foreground block text-[10px] uppercase tracking-wider font-semibold">Prazo</span>
+                        <span className="font-semibold text-foreground">{c.maxDeadline}</span>
                       </div>
                     ) : null}
                     {c.estimatedCost ? (
-                      <div className="p-2 rounded-lg bg-muted border border-neutral-100">
-                        <span className="text-neutral-400 block text-[10px] uppercase tracking-wider font-semibold">Custo</span>
-                        <span className="font-semibold text-neutral-800">{c.estimatedCost}</span>
+                      <div className="p-2 rounded-lg bg-muted border border-border">
+                        <span className="text-muted-foreground block text-[10px] uppercase tracking-wider font-semibold">Custo</span>
+                        <span className="font-semibold text-foreground">{c.estimatedCost}</span>
                       </div>
                     ) : null}
                     {c.estimatedTimeToObtain ? (
-                      <div className="p-2 rounded-lg bg-muted border border-neutral-100">
-                        <span className="text-neutral-400 block text-[10px] uppercase tracking-wider font-semibold">Tempo</span>
-                        <span className="font-semibold text-neutral-800">{c.estimatedTimeToObtain}</span>
+                      <div className="p-2 rounded-lg bg-muted border border-border">
+                        <span className="text-muted-foreground block text-[10px] uppercase tracking-wider font-semibold">Tempo</span>
+                        <span className="font-semibold text-foreground">{c.estimatedTimeToObtain}</span>
                       </div>
                     ) : null}
                   </div>
@@ -795,13 +795,13 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
           <div className="space-y-3">
             {data.pregoeiroQuestions!.map((p, i) => (
               <div key={i} className="rounded-xl border bg-background p-4 shadow-sm hover:shadow-md transition-shadow">
-                <p className="text-sm font-bold text-neutral-800 mb-2">{p.subject}</p>
+                <p className="text-sm font-bold text-foreground mb-2">{p.subject}</p>
                 <div className="p-3 rounded-lg bg-indigo-50 border border-indigo-100 mt-2">
                   <p className="text-sm italic text-indigo-900 leading-relaxed">&quot;{p.question}&quot;</p>
                 </div>
                 <div className="grid gap-2 mt-3 text-xs">
-                  <p className="text-neutral-600"><span className="font-bold text-neutral-800">Motivo:</span> {p.reason}</p>
-                  <p className="text-neutral-600"><span className="font-bold text-neutral-800">Impacto:</span> {p.impact}</p>
+                  <p className="text-muted-foreground"><span className="font-bold text-foreground">Motivo:</span> {p.reason}</p>
+                  <p className="text-muted-foreground"><span className="font-bold text-foreground">Impacto:</span> {p.impact}</p>
                 </div>
                 <Button
                   variant="ghost"
@@ -879,13 +879,13 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
               {data.disputeStrategy.agressiveScenario ? (
                 <div className="rounded-xl border border-orange-100 bg-orange-50 p-3.5 text-xs">
                   <span className="font-bold text-orange-700">Cenário agressivo:</span>{" "}
-                  <span className="text-neutral-600">{data.disputeStrategy.agressiveScenario}</span>
+                  <span className="text-muted-foreground">{data.disputeStrategy.agressiveScenario}</span>
                 </div>
               ) : null}
               {data.disputeStrategy.conservativeScenario ? (
                 <div className="rounded-xl border border-sky-100 bg-sky-50 p-3.5 text-xs">
                   <span className="font-bold text-sky-700">Cenário conservador:</span>{" "}
-                  <span className="text-neutral-600">{data.disputeStrategy.conservativeScenario}</span>
+                  <span className="text-muted-foreground">{data.disputeStrategy.conservativeScenario}</span>
                 </div>
               ) : null}
             </div>
@@ -903,7 +903,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
             </div>
           ) : null}
           {data.priceStrategy.conclusion ? (
-            <p className="text-sm text-foreground"><span className="font-bold text-neutral-800">Conclusão:</span> {data.priceStrategy.conclusion}</p>
+            <p className="text-sm text-foreground"><span className="font-bold text-foreground">Conclusão:</span> {data.priceStrategy.conclusion}</p>
           ) : null}
         </SectionCard>
       ) : null}
@@ -917,13 +917,13 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
             {data.operationalChecklist.beforeProposal.length > 0 ? (
               <div className="rounded-xl border bg-background p-4 shadow-sm">
                 <p className="text-[10px] font-bold uppercase tracking-widest mb-3 text-muted-foreground flex items-center gap-2">
-                  <div className="p-1 rounded bg-neutral-100"><Clock className="w-3 h-3 text-muted-foreground" /></div>
+                  <div className="p-1 rounded bg-muted"><Clock className="w-3 h-3 text-muted-foreground" /></div>
                   Antes da proposta
                 </p>
                 <ul className="text-sm space-y-2 list-none">
                   {data.operationalChecklist.beforeProposal.map((x, i) => (
                     <li key={i} className="flex items-start gap-2 text-foreground">
-                      <span className="text-neutral-300 mt-0.5">•</span>
+                      <span className="text-muted-foreground mt-0.5">•</span>
                       {typeof x === "string" ? x : x?.item || JSON.stringify(x)}
                     </li>
                   ))}
@@ -974,16 +974,16 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
                   "w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 shadow-sm",
                   a.status === "CONCLUIDO" ? "bg-emerald-500 text-white" :
                   a.status === "EM_ANDAMENTO" ? "bg-amber-500 text-white" :
-                  a.status === "ATRASADO" ? "bg-red-500 text-white" : "bg-neutral-100 text-neutral-400 border border-border"
+                  a.status === "ATRASADO" ? "bg-red-500 text-white" : "bg-muted text-muted-foreground border border-border"
                 )}>
                   {a.status === "CONCLUIDO" ? "✓" : i + 1}
                 </div>
                 {i < (data.actionTimeline?.length ?? 0) - 1 && (
-                  <div className="absolute ml-4 mt-10 w-px h-4 bg-neutral-200" />
+                  <div className="absolute ml-4 mt-10 w-px h-4 bg-muted" />
                 )}
                 <div className="flex-1">
-                  <p className="text-sm font-semibold text-neutral-800">{a.label}</p>
-                  {a.date && <p className="text-xs text-neutral-400 mt-0.5">{a.date}</p>}
+                  <p className="text-sm font-semibold text-foreground">{a.label}</p>
+                  {a.date && <p className="text-xs text-muted-foreground mt-0.5">{a.date}</p>}
                 </div>
               </div>
             ))}
@@ -992,7 +992,7 @@ export function UnifiedAnalysisReport({ data, className }: Props) {
       ) : null}
 
       {/* Links */}
-      <div className="flex flex-wrap gap-3 pt-4 border-t border-neutral-100">
+      <div className="flex flex-wrap gap-3 pt-4 border-t border-border">
         {data.linkEdital ? (
           <Button variant="outline" size="sm" className="gap-2 shadow-sm hover:shadow-md transition-shadow rounded-xl" asChild>
             <a href={data.linkEdital} target="_blank" rel="noopener noreferrer">

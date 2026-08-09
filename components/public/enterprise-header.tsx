@@ -65,7 +65,7 @@ export function EnterpriseHeader({
               className={cn(
                 "rounded-full px-4 py-2 text-sm font-medium transition-all duration-200",
                 isScrolled
-                  ? "text-neutral-600 hover:bg-neutral-100 hover:text-foreground"
+                  ? "text-muted-foreground hover:bg-muted hover:text-foreground"
                   : "text-white/80 hover:text-white hover:bg-muted/10"
               )}
             >
@@ -88,7 +88,7 @@ export function EnterpriseHeader({
                 className={cn(
                   "h-10 px-5 rounded-full font-medium transition-all duration-200",
                   isScrolled
-                    ? "text-foreground hover:bg-neutral-100 hover:text-foreground"
+                    ? "text-foreground hover:bg-muted hover:text-foreground"
                     : "text-white/90 hover:text-white hover:bg-muted/10"
                 )}
               >
@@ -118,7 +118,7 @@ export function EnterpriseHeader({
           className={cn(
             "lg:hidden rounded-full p-2.5 transition-colors",
             isScrolled
-              ? "text-foreground hover:bg-neutral-100"
+              ? "text-foreground hover:bg-muted"
               : "text-white hover:bg-muted/10"
           )}
           onClick={() => setIsMenuOpen(!isMenuOpen)}
@@ -142,7 +142,7 @@ export function EnterpriseHeader({
                 <Link
                   key={item.href}
                   href={item.href as Route}
-                  className="rounded-xl px-4 py-3 text-foreground font-medium transition-colors hover:bg-neutral-100 hover:text-foreground"
+                  className="rounded-xl px-4 py-3 text-foreground font-medium transition-colors hover:bg-muted hover:text-foreground"
                   onClick={() => setIsMenuOpen(false)}
                 >
                   {item.label}

@@ -143,19 +143,19 @@ export function AiActionRecommendations({
         {/* Primary action skeleton */}
         <div className="animate-pulse rounded-xl border border-border/30 bg-muted p-4">
           <div className="flex items-start gap-3">
-            <div className="h-10 w-10 rounded-lg bg-neutral-100" />
+            <div className="h-10 w-10 rounded-lg bg-muted" />
             <div className="flex-1 space-y-2">
-              <div className="h-4 w-2/3 rounded bg-neutral-100" />
-              <div className="h-3 w-full rounded bg-neutral-100/80" />
+              <div className="h-4 w-2/3 rounded bg-muted" />
+              <div className="h-3 w-full rounded bg-muted/80" />
             </div>
           </div>
         </div>
         {/* List skeleton */}
         <div className="space-y-2">
-          <div className="h-3 w-1/3 rounded bg-neutral-100/80" />
-          <div className="h-10 rounded-lg bg-neutral-100/60" />
-          <div className="h-10 rounded-lg bg-neutral-100/60" />
-          <div className="h-10 rounded-lg bg-neutral-100/60" />
+          <div className="h-3 w-1/3 rounded bg-muted/80" />
+          <div className="h-10 rounded-lg bg-muted/60" />
+          <div className="h-10 rounded-lg bg-muted/60" />
+          <div className="h-10 rounded-lg bg-muted/60" />
         </div>
       </div>
     );
@@ -239,7 +239,7 @@ export function AiActionRecommendations({
           </div>
 
           {/* Progress bar */}
-          <div className="h-1 overflow-hidden rounded-full bg-neutral-100">
+          <div className="h-1 overflow-hidden rounded-full bg-muted">
             <div
               className="h-full rounded-full bg-primary transition-all duration-300"
               style={{ width: `${progress}%` }}
@@ -258,7 +258,7 @@ export function AiActionRecommendations({
                     "flex w-full items-start gap-2.5 rounded-lg border p-3 text-left transition-all duration-150",
                     isCompleted
                       ? "border-emerald-500/20 bg-emerald-500/5"
-                      : "border-border/30 bg-neutral-100/20 hover:border-white/[0.12] hover:bg-muted"
+                      : "border-border/30 bg-muted/20 hover:border-white/[0.12] hover:bg-muted"
                   )}
                 >
                   {isCompleted ? (

@@ -529,7 +529,7 @@ export function AgendaWorkspace() {
               </div>
               <button
                 type="button"
-                className="rounded-full p-1 text-muted-foreground hover:bg-neutral-100 hover:text-foreground"
+                className="rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
                 onClick={() => setSelectedEvent(null)}
               >
                 <X className="h-4 w-4" />
@@ -557,8 +557,8 @@ export function AgendaWorkspace() {
                     className={cn(
                       "h-8 rounded-lg text-xs",
                       selectedEvent.status === status
-                        ? "bg-neutral-100 text-foreground"
-                        : "text-muted-foreground hover:bg-neutral-100 hover:text-foreground"
+                        ? "bg-muted text-foreground"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
                     )}
                     onClick={() => { void setStatus(selectedEvent, status); setSelectedEvent(null); }}
                   >

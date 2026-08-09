@@ -2436,7 +2436,7 @@ export function RadarOpportunitiesPanel() {
               <div className={cn("gap-4", viewMode === "grid" ? "grid sm:grid-cols-2 xl:grid-cols-3 min-[1800px]:grid-cols-4" : "flex flex-col")}>
                 {Array.from({ length: 12 }).map((_, index) => (
                   <div key={index} className="overflow-hidden rounded-2xl border border-border bg-background/[0.04]">
-                    <div className="h-3 animate-pulse bg-neutral-100" />
+                    <div className="h-3 animate-pulse bg-muted" />
                     <div className="p-5 space-y-4">
                       <div className="flex gap-2">
                         <div className="h-5 w-16 animate-pulse rounded-full bg-background/[0.06]" />

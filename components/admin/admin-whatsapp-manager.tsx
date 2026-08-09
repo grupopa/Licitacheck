@@ -76,9 +76,9 @@ export function AdminWhatsAppManager() {
   const statusColor = {
     connected: "bg-emerald-500",
     awaiting_qr: "bg-amber-500",
-    disconnected: "bg-neutral-100-foreground",
+    disconnected: "bg-muted-foreground",
     error: "bg-red-500",
-    unknown: "bg-neutral-100-foreground/80"
+    unknown: "bg-muted-foreground/80"
   }[status];
 
   const statusLabel = {

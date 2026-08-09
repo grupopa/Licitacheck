@@ -235,9 +235,9 @@ export function ToolPricingCalculator({
         {selectedReference ? (
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <span>{selectedReference.agency}</span>
-            <span className="h-1 w-1 rounded-full bg-neutral-100-foreground/50" />
+            <span className="h-1 w-1 rounded-full bg-muted-foreground/50" />
             <span>Edital/Pregão: {selectedReference.editalNumber || "Não identificado"}</span>
-            <span className="h-1 w-1 rounded-full bg-neutral-100-foreground/50" />
+            <span className="h-1 w-1 rounded-full bg-muted-foreground/50" />
             <span>{formatCompactDate(selectedReference.sessionDate)}</span>
           </div>
         ) : null}
@@ -299,7 +299,7 @@ export function ToolPricingCalculator({
               }
             />
             {selectedInsight ? (
-              <div className="rounded-2xl border border-border/75 bg-neutral-100/45 px-4 py-4">
+              <div className="rounded-2xl border border-border/75 bg-muted/45 px-4 py-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="text-sm font-semibold text-foreground">{selectedInsight.itemTitle}</p>
@@ -476,7 +476,7 @@ export function ToolPricingCalculator({
           }
         />
         <div className="px-6 py-5">
-          <pre className="max-h-[420px] overflow-auto whitespace-pre-wrap rounded-2xl border border-border/75 bg-neutral-100/45 p-4 text-sm leading-7 text-foreground">
+          <pre className="max-h-[420px] overflow-auto whitespace-pre-wrap rounded-2xl border border-border/75 bg-muted/45 p-4 text-sm leading-7 text-foreground">
             {pricingMemo || "Sem memória de cálculo disponível."}
           </pre>
           {message ? (
@@ -811,7 +811,7 @@ function toneBoxClass(tone: PriceTone) {
     return `${base} border-rose-300/40 bg-rose-50 text-rose-700`;
   }
 
-  return `${base} border-border/75 bg-neutral-100/45 text-muted-foreground`;
+  return `${base} border-border/75 bg-muted/45 text-muted-foreground`;
 }
 
 function parseDecimal(value: string) {

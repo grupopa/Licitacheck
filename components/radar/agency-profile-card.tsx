@@ -260,7 +260,7 @@ export function AgencyProfileCard({
           </div>
 
           {/* Dados do Órgão */}
-          <div className="space-y-0.5 rounded-lg border border-border/30 bg-neutral-100/20 p-2">
+          <div className="space-y-0.5 rounded-lg border border-border/30 bg-muted/20 p-2">
             <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Dados do Órgão
             </p>
@@ -354,7 +354,7 @@ export function AgencyProfileCard({
 
           {/* Gastos AI Lab */}
           {totalGastos > 0 && (
-            <div className="space-y-1 rounded-lg border border-border/30 bg-neutral-100/20 p-2">
+            <div className="space-y-1 rounded-lg border border-border/30 bg-muted/20 p-2">
               <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 Gastos por Ano
               </p>
@@ -393,7 +393,7 @@ export function AgencyProfileCard({
 
           {/* Perfil Analítico */}
           {profile.analise.perfil && (
-            <p className="rounded-lg border border-border/30 bg-neutral-100/20 p-2 text-xs text-muted-foreground italic">
+            <p className="rounded-lg border border-border/30 bg-muted/20 p-2 text-xs text-muted-foreground italic">
               {profile.analise.perfil}
             </p>
           )}

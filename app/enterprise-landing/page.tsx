@@ -298,7 +298,7 @@ export default async function EnterpriseLandingPage() {
 
   if (managedPageHtml) {
     return (
-      <div className="min-h-screen bg-neutral-50 text-neutral-500">
+      <div className="min-h-screen bg-muted text-muted-foreground">
         <EnterpriseHeader />
         <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
           <ManagedHtmlContent html={managedPageHtml} />

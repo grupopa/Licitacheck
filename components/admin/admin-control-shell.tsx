@@ -165,7 +165,7 @@ export function AdminControlShell({
                       className={
                         active
                           ? "flex items-center gap-2 rounded-xl bg-primary/10 px-3 py-2 text-sm font-semibold text-primary"
-                          : "flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-muted-foreground hover:bg-neutral-100/75 hover:text-foreground"
+                          : "flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-muted-foreground hover:bg-muted/75 hover:text-foreground"
                       }
                     >
                       <Icon className="h-4 w-4" />
@@ -221,7 +221,7 @@ export function AdminControlShell({
                           key={`palette-${item.href}`}
                           href={item.href as Route}
                           onClick={() => setShowPalette(false)}
-                          className="block rounded-lg px-3 py-2 text-sm text-foreground hover:bg-neutral-100/75"
+                          className="block rounded-lg px-3 py-2 text-sm text-foreground hover:bg-muted/75"
                         >
                           {item.label}
                         </Link>

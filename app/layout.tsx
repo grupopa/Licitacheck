@@ -112,7 +112,7 @@ export default async function RootLayout({
           }}
         />
       </head>
-      <body className={`${inter.variable} ${sora.variable} bg-neutral-50 text-neutral-900 antialiased`}>
+      <body className={`${inter.variable} ${sora.variable} bg-muted text-foreground antialiased`}>
           <PostHogProvider nonce={nonce}>
             <ServiceWorkerRegistration />
             <AppShell>{children}</AppShell>

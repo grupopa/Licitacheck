@@ -39,7 +39,7 @@ export function RadarAdvancedFilters({
             className={`h-10 flex-1 rounded-2xl border px-3 text-sm transition-all duration-200 ${
               closingSoonFilter
                 ? "border-amber-200 bg-amber-50 text-amber-700 shadow-sm"
-                : "border-border bg-background text-foreground hover:border-neutral-300"
+                : "border-border bg-background text-foreground hover:border-border"
             }`}
             onClick={() => onClosingSoonFilterChange(!closingSoonFilter)}
           >

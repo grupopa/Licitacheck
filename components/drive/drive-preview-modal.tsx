@@ -74,8 +74,8 @@ export function DrivePreviewModal({ item, onClose }: DrivePreviewModalProps) {
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center gap-4 py-16 text-center">
-              <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-neutral-100">
-                <FileText className="h-10 w-10 text-neutral-400" />
+              <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-muted">
+                <FileText className="h-10 w-10 text-muted-foreground" />
               </div>
               <div>
                 <p className="text-sm font-medium text-foreground">

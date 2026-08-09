@@ -191,7 +191,7 @@ function StatusBadge({ status }: { status: "Atendido" | "Atenção" | "Pendente"
   const colors = {
     Atendido: "text-success bg-emerald-50 border-emerald-200",
     Atenção: "text-warning bg-amber-50 border-amber-200",
-    Pendente: "text-muted-foreground bg-neutral-100/10 border-border",
+    Pendente: "text-muted-foreground bg-muted/10 border-border",
   };
   const icons = {
     Atendido: <CheckCircle2 className="w-3 h-3" />,
@@ -299,7 +299,7 @@ function QuickActionChip({ label, onClick }: { label: string; onClick: () => voi
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-background text-muted-foreground hover:bg-neutral-100 hover:text-foreground transition-colors"
+      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-background text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
     >
       <Plus className="w-3 h-3" />
       {label}
@@ -787,7 +787,7 @@ export function AiLabReport({ data, professionalReport, onSendMessage, quickActi
                   ? "bg-emerald-400"
                   : item.type === "warning"
                     ? "bg-amber-400"
-                    : "bg-neutral-100-foreground"
+                    : "bg-muted-foreground"
               }`} />
               {item.text}
             </span>

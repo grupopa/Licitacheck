@@ -18,7 +18,7 @@ function getStatusColor(status: string) {
     case "FAILED":
       return "bg-rose-100 text-rose-700 border-rose-200";
     default:
-      return "bg-neutral-100 text-foreground border-border";
+      return "bg-muted text-foreground border-border";
   }
 }
 
@@ -36,9 +36,9 @@ interface DriveFileCardProps {
 }
 
 function FileIcon({ mimeType }: { mimeType: string }) {
-  if (mimeType === "application/pdf") return <FileText className="h-5 w-5 text-neutral-600" />;
-  if (mimeType.startsWith("image/")) return <Image className="h-5 w-5 text-neutral-600" />;
-  return <FileText className="h-5 w-5 text-neutral-600" />;
+  if (mimeType === "application/pdf") return <FileText className="h-5 w-5 text-muted-foreground" />;
+  if (mimeType.startsWith("image/")) return <Image className="h-5 w-5 text-muted-foreground" />;
+  return <FileText className="h-5 w-5 text-muted-foreground" />;
 }
 
 export function DriveFileCard({ item, onPreview, onDelete }: DriveFileCardProps) {
@@ -46,10 +46,10 @@ export function DriveFileCard({ item, onPreview, onDelete }: DriveFileCardProps)
   const downloadUrl = `/api/drive/files/${item.id}/download?source=${item.source}`;
 
   return (
-    <div className="group relative flex flex-col gap-3 rounded-2xl border border-border bg-background p-4 shadow-sm transition-all hover:border-neutral-300 hover:shadow-md">
+    <div className="group relative flex flex-col gap-3 rounded-2xl border border-border bg-background p-4 shadow-sm transition-all hover:border-border hover:shadow-md">
       {/* Header: icon + name */}
       <div className="flex items-start gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-neutral-100">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted">
           <FileIcon mimeType={item.mimeType} />
         </div>
         <div className="min-w-0 flex-1">

@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 
 export default function LicitacoesIndexPage() {
   return (
-    <div className="min-h-screen bg-neutral-50 text-slate-200">
+    <div className="min-h-screen bg-muted text-slate-200">
       <SiteHeader />
       <main>
         <section className="px-4 py-12 sm:px-6 lg:px-8">

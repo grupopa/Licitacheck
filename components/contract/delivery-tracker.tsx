@@ -72,7 +72,7 @@ export function DeliveryTracker({ opportunityId, contractProgress, className }: 
       <CardContent>
         {contractProgress !== undefined && (
           <div className="mb-4">
-            <div className="h-2 rounded-full bg-neutral-100 overflow-hidden">
+            <div className="h-2 rounded-full bg-muted overflow-hidden">
               <div
                 className="h-full rounded-full bg-emerald-500 transition-all"
                 style={{ width: `${Math.min(contractProgress, 100)}%` }}

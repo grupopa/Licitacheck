@@ -17,7 +17,7 @@ export default function GlobalErrorBoundary({
 
   return (
     <html lang="pt-BR">
-      <body className="min-h-screen bg-neutral-50 px-6 py-10">
+      <body className="min-h-screen bg-muted px-6 py-10">
         <ErrorState
           title="A aplicação encontrou uma falha inesperada."
           description="Recarregue a página ou revise a configuração do ambiente se o problema persistir."

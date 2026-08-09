@@ -71,8 +71,8 @@ export function ContractProgressBar({ currentStage, className }: ContractProgres
                   isActive
                     ? "bg-foreground"
                     : isCompleted
-                      ? "bg-neutral-100-foreground"
-                      : "bg-neutral-100-foreground/30"
+                      ? "bg-muted-foreground"
+                      : "bg-muted-foreground/30"
                 )}
               />
               <span className="hidden sm:inline">{stage.label}</span>

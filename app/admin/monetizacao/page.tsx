@@ -13,8 +13,8 @@ export default async function AdminMonetizationPage() {
     <section className="admin-page">
       <div className="admin-header-panel">
         <p className="panel-label">Revenue control</p>
-        <h1 className="mt-2 text-2xl font-semibold text-neutral-900">Monetização SaaS</h1>
-        <p className="mt-2 text-sm text-neutral-500">
+        <h1 className="mt-2 text-2xl font-semibold text-foreground">Monetização SaaS</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
           MRR, funil de pagamentos e desempenho de conversão no mês.
         </p>
       </div>
@@ -26,10 +26,10 @@ export default async function AdminMonetizationPage() {
         <AdminMetricCard label="Trials ativos" value={String(monetization.trials)} />
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-2xl border border-border/80 bg-white shadow-sm">
         <table className="w-full border-collapse">
-          <thead className="bg-neutral-50">
-            <tr className="text-left text-xs uppercase tracking-[0.14em] text-neutral-500">
+          <thead className="bg-muted">
+            <tr className="text-left text-xs uppercase tracking-[0.14em] text-muted-foreground">
               <th className="px-4 py-3">Plano</th>
               <th className="px-4 py-3">Vendas no mês</th>
               <th className="px-4 py-3">Receita</th>
@@ -38,16 +38,16 @@ export default async function AdminMonetizationPage() {
           <tbody>
             {monetization.billing.topPlansThisMonth.length === 0 ? (
               <tr>
-                <td colSpan={3} className="px-4 py-6 text-center text-sm text-neutral-500">
+                <td colSpan={3} className="px-4 py-6 text-center text-sm text-muted-foreground">
                   Sem transações aprovadas neste mês.
                 </td>
               </tr>
             ) : (
               monetization.billing.topPlansThisMonth.map((entry) => (
-                <tr key={entry.planKey} className="border-t border-neutral-200">
-                  <td className="px-4 py-3 text-sm font-semibold text-neutral-900">{entry.planKey}</td>
-                  <td className="px-4 py-3 text-sm text-neutral-500">{entry.count}</td>
-                  <td className="px-4 py-3 text-sm text-neutral-500">{formatCurrencyBRL(entry.amountCents)}</td>
+                <tr key={entry.planKey} className="border-t border-border">
+                  <td className="px-4 py-3 text-sm font-semibold text-foreground">{entry.planKey}</td>
+                  <td className="px-4 py-3 text-sm text-muted-foreground">{entry.count}</td>
+                  <td className="px-4 py-3 text-sm text-muted-foreground tabular-nums">{formatCurrencyBRL(entry.amountCents)}</td>
                 </tr>
               ))
             )}

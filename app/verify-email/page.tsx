@@ -61,10 +61,10 @@ export default async function VerifyEmailPage({
       <main className="mx-auto flex min-h-[calc(100vh-100px)] max-w-[920px] items-center px-4 pb-12 pt-8 sm:px-6 lg:px-8">
         <section className="surface-strong w-full p-8 md:p-10">
           <p className="panel-label">Verificação</p>
-          <h1 className="mt-3 text-4xl font-semibold tracking-tight text-neutral-900">
+          <h1 className="mt-3 text-4xl font-semibold tracking-tight text-foreground">
             {state.title}
           </h1>
-          <p className="mt-4 max-w-2xl text-base leading-7 text-neutral-500">
+          <p className="mt-4 max-w-2xl text-base leading-7 text-muted-foreground">
             {state.description}
           </p>
 

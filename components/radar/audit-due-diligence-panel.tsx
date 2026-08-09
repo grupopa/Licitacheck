@@ -164,7 +164,7 @@ export function AuditAndDueDiligencePanel({ objectText, agency, cnpj }: Props) {
   return (
     <div className="space-y-4">
       {!hasText && !cnpj && (
-        <Card className="border-dashed border-border bg-neutral-100/20">
+        <Card className="border-dashed border-border bg-muted/20">
           <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
             <FileSearch className="h-10 w-10 text-muted-foreground/40" />
             <p className="text-sm text-muted-foreground">
@@ -175,7 +175,7 @@ export function AuditAndDueDiligencePanel({ objectText, agency, cnpj }: Props) {
       )}
 
       {loading && !auditResult && !ddiResult && (
-        <Card className="border-border bg-neutral-100/20">
+        <Card className="border-border bg-muted/20">
           <CardContent className="flex items-center gap-3 py-8">
             <Loader2 className="h-5 w-5 animate-spin text-primary" />
             <p className="text-sm text-muted-foreground">Analisando edital e verificando integridade...</p>

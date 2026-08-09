@@ -38,7 +38,7 @@ export default async function NewAnalysisPage() {
         >
           <div className="subtle-card border-dashed px-5 py-5">
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-              <p className="text-sm text-neutral-500">
+              <p className="text-sm text-muted-foreground">
                 Análise de concorrente indisponível no seu plano. Faça upgrade para liberar
                 auditoria por CNPJ, trilha documental e sinais de risco.
               </p>

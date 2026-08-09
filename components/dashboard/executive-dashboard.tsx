@@ -75,7 +75,7 @@ export function ExecutiveDashboard({
       {/* ── HEADER ── */}
       <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Início</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Início</p>
           <h1 className="mt-1 truncate text-2xl font-bold tracking-tight text-foreground md:text-3xl">
             {greeting}, {firstName}.
           </h1>
@@ -110,7 +110,7 @@ export function ExecutiveDashboard({
               <p className="mt-1 line-clamp-1 font-semibold text-foreground">
                 {nextPriority.title}
               </p>
-              <p className="mt-0.5 text-sm text-neutral-600">
+              <p className="mt-0.5 text-sm text-muted-foreground">
                 {nextPriority.recommendedAction}
               </p>
             </div>
@@ -239,7 +239,7 @@ function DashboardSection({
     <section>
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-neutral-400">{eyebrow}</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{eyebrow}</p>
           <h2 className="mt-1 truncate text-lg font-bold text-foreground">{title}</h2>
           {description ? (
             <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">{description}</p>
@@ -263,7 +263,7 @@ function DashboardSection({
 
 function PriorityItem({ priority }: { priority: ExecutiveDashboardPriority }) {
   return (
-    <article className="group rounded-2xl border border-border bg-background px-5 py-5 shadow-sm transition-all duration-200 hover:shadow-md hover:border-neutral-300">
+    <article className="group rounded-2xl border border-border bg-background px-5 py-5 shadow-sm transition-all duration-200 hover:shadow-md hover:border-border">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -285,8 +285,8 @@ function PriorityItem({ priority }: { priority: ExecutiveDashboardPriority }) {
             {priority.title}
           </h3>
           <p className="mt-1 truncate text-sm text-muted-foreground">{priority.agency}</p>
-          <p className="mt-2 text-sm leading-6 text-neutral-600">
-            <span className="font-semibold text-neutral-800">Ação recomendada:</span>{" "}
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            <span className="font-semibold text-foreground">Ação recomendada:</span>{" "}
             {priority.recommendedAction}
           </p>
         </div>
@@ -309,7 +309,7 @@ function RecommendedOpportunityCard({
   opportunity: ExecutiveDashboardRecommendedOpportunity;
 }) {
   return (
-    <article className="group flex min-h-[240px] flex-col rounded-2xl border border-border bg-background px-5 py-5 shadow-sm transition-all duration-200 hover:shadow-md hover:border-neutral-300">
+    <article className="group flex min-h-[240px] flex-col rounded-2xl border border-border bg-background px-5 py-5 shadow-sm transition-all duration-200 hover:shadow-md hover:border-border">
       <div className="flex flex-wrap items-center gap-2">
         <ToneBadge tone={opportunity.riskLabel === "Prazo crítico" ? "danger" : "info"}>
           {opportunity.riskLabel}
@@ -325,7 +325,7 @@ function RecommendedOpportunityCard({
       <p className="mt-2 line-clamp-1 text-sm text-muted-foreground">{opportunity.agency}</p>
       <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
         <div className="rounded-lg bg-muted p-3">
-          <dt className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400">Valor</dt>
+          <dt className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Valor</dt>
           <dd className="mt-1 truncate font-bold text-foreground tabular-nums">
             {opportunity.estimatedValue == null
               ? "N/I"
@@ -333,7 +333,7 @@ function RecommendedOpportunityCard({
           </dd>
         </div>
         <div className="rounded-lg bg-muted p-3">
-          <dt className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400">Abertura</dt>
+          <dt className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Abertura</dt>
           <dd className="mt-1 truncate font-bold text-foreground">
             {opportunity.openingAt ? formatDateTime(opportunity.openingAt) : "N/I"}
           </dd>
@@ -356,7 +356,7 @@ function RecommendedOpportunityCard({
 
 function AgendaEventCard({ event }: { event: ExecutiveDashboardAgendaEvent }) {
   return (
-    <article className="group rounded-2xl border border-border bg-background px-4 py-4 shadow-sm transition-all duration-200 hover:shadow-md hover:border-neutral-300">
+    <article className="group rounded-2xl border border-border bg-background px-4 py-4 shadow-sm transition-all duration-200 hover:shadow-md hover:border-border">
       <div className="flex items-start gap-3">
         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
           <CalendarClock className="h-4 w-4" />
@@ -364,7 +364,7 @@ function AgendaEventCard({ event }: { event: ExecutiveDashboardAgendaEvent }) {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <ToneBadge tone="warning">{event.eventType}</ToneBadge>
-            <span className="text-xs text-neutral-400">{event.status}</span>
+            <span className="text-xs text-muted-foreground">{event.status}</span>
           </div>
           <h3 className="mt-2 line-clamp-2 text-sm font-semibold text-foreground">
             {event.title}
@@ -378,7 +378,7 @@ function AgendaEventCard({ event }: { event: ExecutiveDashboardAgendaEvent }) {
                 ? "text-rose-500"
                 : new Date(event.eventDate).getTime() - Date.now() < 86_400_000
                   ? "text-amber-500"
-                  : "text-neutral-400"
+                  : "text-muted-foreground"
             )}>
               · {formatRelativeTime(event.eventDate)}
             </span>
@@ -400,7 +400,7 @@ function AlertCard({ alert }: { alert: ExecutiveDashboardAlert }) {
   return (
     <Link
       href={alert.href as Route}
-      className="group block rounded-2xl border border-border bg-background px-4 py-4 shadow-sm transition-all duration-200 hover:shadow-md hover:border-neutral-300"
+      className="group block rounded-2xl border border-border bg-background px-4 py-4 shadow-sm transition-all duration-200 hover:shadow-md hover:border-border"
     >
       <div className="flex items-start gap-3">
         <span className={cn(
@@ -435,11 +435,11 @@ function EmptyPanel({
   description: string;
 }) {
   return (
-    <div className="rounded-2xl border border-dashed border-neutral-300 bg-muted/50 px-6 py-10 text-center">
+    <div className="rounded-2xl border border-dashed border-border bg-muted/50 px-6 py-10 text-center">
       <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
         <Icon className="h-5 w-5" />
       </span>
-      <p className="mt-4 text-sm font-semibold text-neutral-800">{title}</p>
+      <p className="mt-4 text-sm font-semibold text-foreground">{title}</p>
       <p className="mx-auto mt-1.5 max-w-md text-sm leading-6 text-muted-foreground">{description}</p>
     </div>
   );

@@ -41,7 +41,7 @@ const levelConfig: Record<
 > = {
   unknown: {
     label: "Sem dados",
-    barClass: "bg-neutral-100",
+    barClass: "bg-muted",
     icon: ShieldCheck,
     iconClass: "text-muted-foreground",
     textClass: "text-muted-foreground",

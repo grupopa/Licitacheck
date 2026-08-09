@@ -28,7 +28,7 @@ export function StatusOverview({
 
   if (computedTotal === 0) {
     return (
-      <div className={cn("rounded-xl border border-dashed border-border bg-neutral-100/20 px-5 py-8 text-center", className)}>
+      <div className={cn("rounded-xl border border-dashed border-border bg-muted/20 px-5 py-8 text-center", className)}>
         <p className="text-sm font-medium text-muted-foreground">Sem dados para exibir</p>
       </div>
     );
@@ -46,7 +46,7 @@ export function StatusOverview({
       )}
 
       {/* Barra horizontal empilhada */}
-      <div className="flex h-3 w-full overflow-hidden rounded-full bg-neutral-100">
+      <div className="flex h-3 w-full overflow-hidden rounded-full bg-muted">
         {segments.map((segment, i) => {
           const pct = computedTotal > 0 ? (segment.count / computedTotal) * 100 : 0;
           if (pct <= 0) return null;

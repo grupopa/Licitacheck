@@ -28,7 +28,7 @@ export default async function ContactPage({ searchParams }: ContactPageProps) {
   const failed = params.error === "1";
 
   return (
-    <div className="min-h-screen bg-neutral-50 text-slate-200">
+    <div className="min-h-screen bg-muted text-slate-200">
       <SiteHeader />
 
       <main>
@@ -59,14 +59,14 @@ export default async function ContactPage({ searchParams }: ContactPageProps) {
                   detail={publicContactEmail}
                   href={`mailto:${publicContactEmail}`}
                 />
-                <div className="rounded-[10px] border border-white/10 bg-neutral-50 p-4">
+                <div className="rounded-[10px] border border-white/10 bg-muted p-4">
                   <p className="font-semibold text-white">{publicCompanyName}</p>
                   <p className="mt-1 text-sm text-slate-400">CNPJ {publicCompanyCnpj}</p>
                 </div>
               </div>
             </div>
 
-            <div className="rounded-[14px] border border-neutral-200 bg-white p-5 text-slate-200 shadow-[0_28px_70px_-48px_rgba(0,0,0,0.8)] sm:p-6">
+            <div className="rounded-[14px] border border-border bg-white p-5 text-slate-200 shadow-[0_28px_70px_-48px_rgba(0,0,0,0.8)] sm:p-6">
               <div className="mb-6">
                 <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-400">
                   Formulário
@@ -151,7 +151,7 @@ export default async function ContactPage({ searchParams }: ContactPageProps) {
               "Venda consultiva para equipes de licitação",
               "Suporte para contas e uso da plataforma"
             ].map((item) => (
-              <div key={item} className="flex items-center gap-3 rounded-[10px] border border-white/10 bg-neutral-50 p-4">
+              <div key={item} className="flex items-center gap-3 rounded-[10px] border border-white/10 bg-muted p-4">
                 <ShieldCheck className="h-5 w-5 shrink-0 text-emerald-400" />
                 <span className="text-sm font-medium text-slate-400">{item}</span>
               </div>
@@ -183,7 +183,7 @@ function ContactOption({
       href={href}
       target={external ? "_blank" : undefined}
       rel={external ? "noreferrer" : undefined}
-      className="flex items-center gap-3 rounded-[10px] border border-white/10 bg-neutral-50 p-4 transition hover:bg-neutral-100/70 hover:border-white/15"
+      className="flex items-center gap-3 rounded-[10px] border border-white/10 bg-muted p-4 transition hover:bg-neutral-100/70 hover:border-white/15"
     >
       <div className="flex h-10 w-10 items-center justify-center rounded-[8px] bg-amber-500 text-slate-950 transition hover:bg-amber-400">
         <Icon className="h-5 w-5" />

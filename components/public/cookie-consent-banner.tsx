@@ -222,7 +222,7 @@ export function CookieConsentBanner() {
                       setCustomPrefs((prev) => ({ ...prev, [key]: !prev[key] }))
                     }
                     className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                      customPrefs[key] ? "bg-primary hover:bg-primary/80" : "bg-neutral-100"
+                      customPrefs[key] ? "bg-primary hover:bg-primary/80" : "bg-muted"
                     }`}
                   >
                     <span
@@ -254,7 +254,7 @@ export function CookieConsentBanner() {
               <button
                 type="button"
                 onClick={rejectAll}
-                className="flex-1 rounded-lg border border-border px-4 py-2 text-sm font-semibold text-muted-foreground transition hover:bg-neutral-100/40"
+                className="flex-1 rounded-lg border border-border px-4 py-2 text-sm font-semibold text-muted-foreground transition hover:bg-muted/40"
               >
                 Rejeitar não essenciais
               </button>
@@ -302,14 +302,14 @@ export function CookieConsentBanner() {
               <button
                 type="button"
                 onClick={rejectAll}
-                className="col-span-1 h-9 rounded-[8px] border border-border px-4 text-sm font-semibold text-muted-foreground transition hover:bg-neutral-100/40 sm:h-10"
+                className="col-span-1 h-9 rounded-[8px] border border-border px-4 text-sm font-semibold text-muted-foreground transition hover:bg-muted/40 sm:h-10"
               >
                 Recusar não essenciais
               </button>
               <button
                 type="button"
                 onClick={() => setShowPrefs(true)}
-                className="col-span-1 h-9 rounded-[8px] border border-border px-4 text-sm font-semibold text-foreground transition hover:bg-neutral-100/40 sm:h-10"
+                className="col-span-1 h-9 rounded-[8px] border border-border px-4 text-sm font-semibold text-foreground transition hover:bg-muted/40 sm:h-10"
               >
                 Configurar preferências
               </button>
@@ -376,7 +376,7 @@ export function CookiePreferencesRevoke() {
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="rounded-md p-1 text-muted-foreground hover:bg-neutral-100 hover:text-foreground transition-colors"
+              className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
               aria-label="Fechar"
             >
               <X className="h-4 w-4" aria-hidden="true" />
@@ -397,7 +397,7 @@ export function CookiePreferencesRevoke() {
                   aria-checked={customPrefs[key]}
                   onClick={() => setCustomPrefs((p) => ({ ...p, [key]: !p[key] }))}
                   className={`relative h-5 w-9 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                    customPrefs[key] ? "bg-primary hover:bg-primary/80" : "bg-neutral-100"
+                    customPrefs[key] ? "bg-primary hover:bg-primary/80" : "bg-muted"
                   }`}
                 >
                   <span
@@ -422,7 +422,7 @@ export function CookiePreferencesRevoke() {
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-muted-foreground transition hover:bg-neutral-100/40"
+              className="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-muted-foreground transition hover:bg-muted/40"
             >
               Cancelar
             </button>
@@ -435,7 +435,7 @@ export function CookiePreferencesRevoke() {
         onClick={() => setOpen(true)}
         title="Rever preferências de cookies"
         aria-label="Rever preferências de cookies"
-        className="fixed bottom-4 left-4 z-[100] rounded-full bg-neutral-100 p-2.5 text-secondary-foreground shadow-lg transition hover:bg-neutral-100/80 hover:text-foreground"
+        className="fixed bottom-4 left-4 z-[100] rounded-full bg-muted p-2.5 text-secondary-foreground shadow-lg transition hover:bg-muted/80 hover:text-foreground"
       >
         <Info className="h-[18px] w-[18px]" aria-hidden="true" />
       </button>

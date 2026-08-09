@@ -1,11 +1,11 @@
 export default function Loading() {
   return (
     <div className="space-y-6">
-      <div className="h-8 w-64 animate-pulse rounded bg-neutral-50" />
-      <div className="animate-pulse rounded-2xl border border-neutral-200/20 bg-white p-6">
+      <div className="h-8 w-64 animate-pulse rounded bg-muted" />
+      <div className="animate-pulse rounded-2xl border border-border/20 bg-white p-6">
         <div className="space-y-4">
           {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="h-24 rounded-lg bg-neutral-50" />
+            <div key={i} className="h-24 rounded-lg bg-muted" />
           ))}
         </div>
       </div>
