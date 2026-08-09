@@ -269,7 +269,7 @@ export function RadarStatsBar({
           <p className="text-3xl font-black tracking-tight text-foreground tabular-nums">
             {confidencePercent}
           </p>
-          <span className="text-sm font-bold text-blue-600">%</span>
+          <span className="text-sm font-bold text-blue-600 tabular-nums">%</span>
         </div>,
         showConfidenceSample ? (
           <span className="text-xs text-muted-foreground">

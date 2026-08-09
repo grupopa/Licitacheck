@@ -127,7 +127,7 @@ export function PaymentScheduleCard({ opportunityId, className }: PaymentSchedul
                     )}
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="font-medium">{formatCents(p.valueCents)}</span>
+                    <span className="font-medium tabular-nums">{formatCents(p.valueCents)}</span>
                     <Badge variant={STATUS_LABELS[p.status]?.variant ?? "secondary"}>
                       {STATUS_LABELS[p.status]?.label ?? p.status}
                     </Badge>
