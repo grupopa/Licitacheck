@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ContractProgressBar } from "@/components/contract/contract-progress-bar";
+import { Badge } from "@/components/ui/badge";
+import { formatCurrencyBRL } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 type Contract = {
@@ -32,21 +34,23 @@ type ContractPanelProps = {
   className?: string;
 };
 
-const STATUS_LABELS: Record<string, { label: string; color: string }> = {
-  DRAFT: { label: "Rascunho", color: "text-slate-400" },
-  SIGNED: { label: "Assinado", color: "text-blue-400" },
-  ACTIVE: { label: "Ativo", color: "text-emerald-400" },
-  SUSPENDED: { label: "Suspenso", color: "text-amber-400" },
-  CONCLUDED: { label: "Concluído", color: "text-teal-400" },
-  CANCELLED: { label: "Cancelado", color: "text-red-400" },
+const STATUS_LABELS: Record<string, { label: string; variant: "neutral" | "info" | "success" | "warning" | "destructive" }> = {
+  DRAFT: { label: "Rascunho", variant: "neutral" },
+  SIGNED: { label: "Assinado", variant: "info" },
+  ACTIVE: { label: "Ativo", variant: "success" },
+  SUSPENDED: { label: "Suspenso", variant: "warning" },
+  CONCLUDED: { label: "Concluído", variant: "success" },
+  CANCELLED: { label: "Cancelado", variant: "destructive" },
 };
 
 function formatCents(cents: number | null): string {
   if (cents === null) return "—";
-  return new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  }).format(cents / 100);
+  return formatCurrencyBRL(cents);
+}
+
+function formatDateValue(iso: string | null): string {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleDateString("pt-BR");
 }
 
 function formatDate(iso: string | null): string {
@@ -115,7 +119,7 @@ export function ContractPanel({ opportunityId, stage, className }: ContractPanel
   if (loading) {
     return (
       <div className={cn("flex items-center justify-center p-8", className)}>
-        <Loader2 className="h-5 w-5 animate-spin text-neutral-500" />
+        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
       </div>
     );
   }
@@ -125,14 +129,14 @@ export function ContractPanel({ opportunityId, stage, className }: ContractPanel
   const statusConfig = STATUS_LABELS[contract.status] ?? STATUS_LABELS.DRAFT;
 
   return (
-    <div className={cn("rounded-xl border border-neutral-200 bg-white p-4", className)}>
+    <div className={cn("rounded-xl border border-border bg-background p-4", className)}>
       <div className="flex items-center gap-3">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/10">
-          <ScrollText className="h-5 w-5 text-emerald-400" />
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-success/10">
+          <ScrollText className="h-5 w-5 text-success" />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-neutral-900">Contrato</p>
-          <p className={cn("text-xs", statusConfig.color)}>{statusConfig.label}</p>
+          <p className="text-sm font-semibold text-foreground">Contrato</p>
+          <Badge variant={statusConfig.variant} className="mt-0.5">{statusConfig.label}</Badge>
         </div>
       </div>
 
@@ -143,13 +147,13 @@ export function ContractPanel({ opportunityId, stage, className }: ContractPanel
 
       {/* Delivery progress */}
       <div className="mt-3">
-        <div className="flex items-center justify-between text-xs text-neutral-500">
+        <div className="flex items-center justify-between text-xs text-muted-foreground">
           <span>Entrega</span>
           <span>{contract.currentDeliveryProgress}%</span>
         </div>
-        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-black/10">
+        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted">
           <div
-            className="h-full rounded-full bg-emerald-400 transition-all"
+            className="h-full rounded-full bg-success transition-all"
             style={{ width: `${contract.currentDeliveryProgress}%` }}
           />
         </div>
@@ -158,27 +162,27 @@ export function ContractPanel({ opportunityId, stage, className }: ContractPanel
       {/* Key fields */}
       <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
         <div>
-          <span className="text-neutral-500">Valor</span>
+          <span className="text-muted-foreground">Valor</span>
           <p className="font-medium">{formatCents(contract.contractValueCents)}</p>
         </div>
         <div>
-          <span className="text-neutral-500">Vigência</span>
+          <span className="text-muted-foreground">Vigência</span>
           <p className="font-medium">
-            {formatDate(contract.startDate)} → {formatDate(contract.endDate)}
+            {formatDateValue(contract.startDate)} → {formatDateValue(contract.endDate)}
           </p>
         </div>
         <div>
-          <span className="text-neutral-500">Nº Contrato</span>
+          <span className="text-muted-foreground">Nº Contrato</span>
           <p className="font-medium">{contract.contractNumber ?? "—"}</p>
         </div>
         <div>
-          <span className="text-neutral-500">Pagamento</span>
+          <span className="text-muted-foreground">Pagamento</span>
           <p className="font-medium">{contract.paymentMethod ?? "—"}</p>
         </div>
       </div>
 
       {error && (
-        <p className="mt-2 text-xs text-red-400">{error}</p>
+        <p className="mt-2 text-xs text-destructive">{error}</p>
       )}
     </div>
   );

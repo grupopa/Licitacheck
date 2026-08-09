@@ -50,7 +50,7 @@ const STAGE_CONFIG: Record<
   EM_TRIAGEM: { label: "Triagem", description: "", nextStep: "", icon: Target, color: "text-amber-600", bgColor: "bg-amber-50", borderColor: "border-amber-500/20", progressPercent: 5 },
   EM_ANALISE: { label: "Análise", description: "", nextStep: "", icon: Target, color: "text-purple-400", bgColor: "bg-purple-500/10", borderColor: "border-purple-500/20", progressPercent: 10 },
   APROVADA: { label: "Aprovada", description: "", nextStep: "", icon: Target, color: "text-emerald-600", bgColor: "bg-emerald-50", borderColor: "border-emerald-500/20", progressPercent: 20 },
-  DESCARTADA: { label: "Descartada", description: "", nextStep: "", icon: XCircle, color: "text-neutral-500", bgColor: "bg-neutral-100", borderColor: "border-slate-500/20", progressPercent: 0 },
+  DESCARTADA: { label: "Descartada", description: "", nextStep: "", icon: XCircle, color: "text-muted-foreground", bgColor: "bg-neutral-100", borderColor: "border-slate-500/20", progressPercent: 0 },
   ACOMPANHAMENTO: { label: "Acompanhamento", description: "", nextStep: "", icon: Target, color: "text-cyan-400", bgColor: "bg-cyan-500/10", borderColor: "border-cyan-500/20", progressPercent: 15 },
   GANHA: { label: "Ganha", description: "Venceu a licitação", nextStep: "Registrar contrato", icon: CheckCircle2, color: "text-emerald-600", bgColor: "bg-emerald-50", borderColor: "border-emerald-500/20", progressPercent: 50 },
   FAILED: { label: "Falhou", description: "", nextStep: "", icon: XCircle, color: "text-red-600", bgColor: "bg-red-50", borderColor: "border-red-500/20", progressPercent: 0 },
@@ -109,7 +109,7 @@ const STAGE_CONFIG: Record<
     description: "Contrato encerrado.",
     nextStep: "Nenhuma ação pendente",
     icon: CheckCircle2,
-    color: "text-neutral-500",
+    color: "text-muted-foreground",
     bgColor: "bg-neutral-100",
     borderColor: "border-slate-500/20",
     progressPercent: 100,
@@ -188,13 +188,13 @@ export function PostDecisionStatusCard({
         </div>
         <div className="min-w-0 flex-1">
           <p className={cn("text-sm font-semibold", config.color)}>{config.label}</p>
-          <p className="mt-0.5 text-xs text-neutral-500">{config.description}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{config.description}</p>
         </div>
       </div>
 
       {/* Progress bar */}
       <div className="mt-3">
-        <div className="flex items-center justify-between text-xs text-neutral-500">
+        <div className="flex items-center justify-between text-xs text-muted-foreground">
           <span>Progresso</span>
           <span>{config.progressPercent}%</span>
         </div>
@@ -212,8 +212,8 @@ export function PostDecisionStatusCard({
 
       {/* Next step */}
       <div className="mt-3 flex items-center justify-between gap-2">
-        <p className="text-xs text-neutral-500">
-          <span className="font-medium text-neutral-900">Próximo:</span> {config.nextStep}
+        <p className="text-xs text-muted-foreground">
+          <span className="font-medium text-foreground">Próximo:</span> {config.nextStep}
         </p>
         {nextStage && (
           <Button

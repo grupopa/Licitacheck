@@ -152,7 +152,7 @@ export function AiRiskAlerts({ analysisId }: Props) {
           type="button"
           variant="ghost"
           size="sm"
-          className="h-auto p-0 text-xs text-slate-500 hover:text-neutral-500"
+          className="h-auto p-0 text-xs text-slate-500 hover:text-muted-foreground"
           onClick={handleRefresh}
         >
           <RefreshCw className="mr-1 h-3 w-3" />

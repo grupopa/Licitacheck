@@ -95,17 +95,17 @@ export function ProposalStatusCard({
     return (
       <div
         className={cn(
-          "rounded-xl border border-dashed border-neutral-200 bg-neutral-100/20 p-4",
+          "rounded-xl border border-dashed border-border bg-neutral-100/20 p-4",
           className
         )}
       >
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-neutral-50">
-            <FileText className="h-5 w-5 text-neutral-500" />
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted">
+            <FileText className="h-5 w-5 text-muted-foreground" />
           </div>
           <div>
-            <p className="text-sm font-semibold text-neutral-900">Proposta</p>
-            <p className="text-xs text-neutral-500">
+            <p className="text-sm font-semibold text-foreground">Proposta</p>
+            <p className="text-xs text-muted-foreground">
               Nenhum rascunho criado. A proposta será gerada ao decidir PARTICIPAR.
             </p>
           </div>
@@ -166,11 +166,11 @@ export function ProposalStatusCard({
             <p className={cn("text-sm font-semibold", config.color)}>
               {config.label}
             </p>
-            <span className="rounded-full bg-black/5 px-1.5 py-0.5 text-xs font-medium text-neutral-500">
+            <span className="rounded-full bg-black/5 px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
               {proposal.proposalNumber}
             </span>
           </div>
-          <p className="mt-0.5 text-xs text-neutral-500">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             {config.description}
           </p>
         </div>
@@ -178,7 +178,7 @@ export function ProposalStatusCard({
 
       {/* Progress bar */}
       <div className="mt-3">
-        <div className="flex items-center justify-between text-xs text-neutral-500">
+        <div className="flex items-center justify-between text-xs text-muted-foreground">
           <span>Preparação</span>
           <span>{config.progressPercent}%</span>
         </div>
@@ -196,21 +196,21 @@ export function ProposalStatusCard({
       {/* Key fields */}
       <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
         <div>
-          <span className="text-neutral-500">Itens</span>
+          <span className="text-muted-foreground">Itens</span>
           <p className="font-medium">{itemCount}</p>
         </div>
         <div>
-          <span className="text-neutral-500">Valor total</span>
+          <span className="text-muted-foreground">Valor total</span>
           <p className="font-medium">{formatCents(proposal.totalValue)}</p>
         </div>
         <div>
-          <span className="text-neutral-500">Prazo envio</span>
+          <span className="text-muted-foreground">Prazo envio</span>
           <p className="font-medium">
             {formatDate(proposal.proposalDeadline)}
           </p>
         </div>
         <div>
-          <span className="text-neutral-500">Criada em</span>
+          <span className="text-muted-foreground">Criada em</span>
           <p className="font-medium">{formatDate(proposal.createdAt)}</p>
         </div>
       </div>

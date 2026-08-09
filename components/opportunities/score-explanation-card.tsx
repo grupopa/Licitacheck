@@ -71,7 +71,7 @@ export function ScoreExplanationCard({
       )}
     >
       {/* ── Header ── */}
-      <div className={cn("flex items-center gap-3 border-b border-neutral-200 px-5 py-4", cfg.bgClass)}>
+      <div className={cn("flex items-center gap-3 border-b border-border px-5 py-4", cfg.bgClass)}>
         <div
           className={cn(
             "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border",
@@ -82,7 +82,7 @@ export function ScoreExplanationCard({
           <Icon className={cn("h-5 w-5", cfg.textClass)} />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold uppercase tracking-[0.15em] text-neutral-500">
+          <p className="text-xs font-semibold uppercase tracking-[0.15em] text-muted-foreground">
             Recomendação LicitaCheck
           </p>
           <p className={cn("mt-0.5 text-base font-bold", cfg.textClass)}>
@@ -94,7 +94,7 @@ export function ScoreExplanationCard({
         <div className="flex flex-col items-end gap-1">
           <div className="flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-white/20" />
-            <span className="text-xs font-semibold uppercase tracking-widest text-neutral-500">
+            <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
               Score
             </span>
           </div>
@@ -102,13 +102,13 @@ export function ScoreExplanationCard({
             <span className={cn("text-2xl font-black tabular-nums", cfg.textClass)}>
               {score.toFixed(1)}
             </span>
-            <span className="text-sm font-medium text-neutral-500">/10</span>
+            <span className="text-sm font-medium text-muted-foreground">/10</span>
           </div>
         </div>
       </div>
 
       {/* ── Score bar ── */}
-      <div className="h-1.5 w-full bg-neutral-50">
+      <div className="h-1.5 w-full bg-muted">
         <div
           className={cn("h-full transition-all duration-700", cfg.scoreBarClass)}
           style={{ width: `${pct}%` }}
@@ -138,22 +138,22 @@ export function ScoreExplanationCard({
                 >
                   ✓
                 </span>
-                <span className="text-sm leading-relaxed text-neutral-500">
+                <span className="text-sm leading-relaxed text-muted-foreground">
                   {reason}
                 </span>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-neutral-500">
+          <p className="text-sm text-muted-foreground">
             Complete a análise para ver os motivos da recomendação.
           </p>
         )}
 
         {/* Confidence */}
-        <div className="mt-3 flex items-center justify-between rounded-lg border border-neutral-200/30 bg-white/[0.02] px-3 py-2">
-          <span className="text-xs text-neutral-500">Confiança da análise</span>
-          <span className="text-xs font-semibold text-neutral-500">
+        <div className="mt-3 flex items-center justify-between rounded-lg border border-border/30 bg-white/[0.02] px-3 py-2">
+          <span className="text-xs text-muted-foreground">Confiança da análise</span>
+          <span className="text-xs font-semibold text-muted-foreground">
             {confidence >= 0 ? `${confidence}%` : "—"}
           </span>
         </div>
@@ -161,7 +161,7 @@ export function ScoreExplanationCard({
 
       {/* ── Actions ── */}
       {href && (
-        <div className="border-t border-neutral-200 px-5 py-3">
+        <div className="border-t border-border px-5 py-3">
           <Button asChild size="sm" className="w-full gap-2">
             <Link href={href as Route}>
               Ver análise completa
