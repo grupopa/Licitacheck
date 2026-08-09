@@ -141,7 +141,7 @@ function MenuLink({ href, onClick, children }: { href: Route; onClick?: () => vo
     <Link
       href={href}
       onClick={onClick}
-      className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-neutral-600 transition hover:bg-muted hover:text-foreground"
+      className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground transition hover:bg-muted hover:text-foreground"
     >
       {children}
     </Link>
@@ -151,7 +151,7 @@ function MenuLink({ href, onClick, children }: { href: Route; onClick?: () => vo
 function MenuExternalLink({ href, children }: { href: string | null; children: React.ReactNode }) {
   if (!href) {
     return (
-      <span className="flex cursor-not-allowed items-center gap-2 rounded-lg px-3 py-2 text-sm text-neutral-400">
+      <span className="flex cursor-not-allowed items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground">
         <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
         {children}
       </span>
@@ -162,7 +162,7 @@ function MenuExternalLink({ href, children }: { href: string | null; children: R
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-neutral-600 transition hover:bg-muted hover:text-foreground"
+      className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground transition hover:bg-muted hover:text-foreground"
     >
       {children}
     </a>
@@ -195,7 +195,7 @@ function OpportunityCardMenu({
   return (
     <details className="group relative shrink-0">
       <summary
-        className="inline-flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-full border border-border bg-background text-neutral-400 transition hover:bg-muted hover:text-foreground"
+        className="inline-flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition hover:bg-muted hover:text-foreground"
         aria-label="Mais ações"
       >
         <MoreHorizontal className="h-4 w-4" />
@@ -206,7 +206,7 @@ function OpportunityCardMenu({
         <MenuExternalLink href={processUrl}>Processo</MenuExternalLink>
         <button
           type="button"
-          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition hover:bg-neutral-100/50 disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition hover:bg-muted/50 disabled:cursor-not-allowed disabled:opacity-50"
           onClick={(e) => { e.preventDefault(); onToggleFavorite(); e.currentTarget.closest("details")?.removeAttribute("open"); }}
           disabled={isRejected}
         >
@@ -215,7 +215,7 @@ function OpportunityCardMenu({
         </button>
         <button
           type="button"
-          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition hover:bg-neutral-100/50"
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition hover:bg-muted/50"
           onClick={(e) => { e.preventDefault(); onToggleRejected(); e.currentTarget.closest("details")?.removeAttribute("open"); }}
         >
           <X className="h-3.5 w-3.5" />
@@ -224,7 +224,7 @@ function OpportunityCardMenu({
         <div className="my-1 h-px bg-border/50" />
         <button
           type="button"
-          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition hover:bg-neutral-100/50"
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition hover:bg-muted/50"
           onClick={(e) => { e.preventDefault(); onShareWhatsApp(); e.currentTarget.closest("details")?.removeAttribute("open"); }}
         >
           <MessageCircle className="h-3.5 w-3.5" />
@@ -232,7 +232,7 @@ function OpportunityCardMenu({
         </button>
         <button
           type="button"
-          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition hover:bg-neutral-100/50"
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition hover:bg-muted/50"
           onClick={(e) => { e.preventDefault(); onCopyLink(); e.currentTarget.closest("details")?.removeAttribute("open"); }}
         >
           <Copy className="h-3.5 w-3.5" />
@@ -299,7 +299,7 @@ export const OpportunityCard = memo(function OpportunityCard({
         : card.decisionLabel === "Monitorar"
           ? "border-sky-300/40 bg-sky-500/15 text-sky-700"
           : card.decisionLabel === "Sem perfil cadastrado"
-            ? "border-neutral-300/40 bg-muted0/10 text-muted-foreground"
+            ? "border-border/40 bg-muted0/10 text-muted-foreground"
             : "border-amber-400/50 bg-amber-500/15 text-amber-800";
   const scoreCircleColor =
     card.decisionLabel === "Alta prioridade"
@@ -309,7 +309,7 @@ export const OpportunityCard = memo(function OpportunityCard({
         : card.decisionLabel === "Monitorar"
           ? "bg-sky-500/20 text-sky-700 border-sky-500/40"
           : card.decisionLabel === "Sem perfil cadastrado"
-            ? "bg-muted0/10 text-muted-foreground border-neutral-500/30"
+            ? "bg-muted0/10 text-muted-foreground border-border/30"
             : "bg-amber-500/20 text-amber-800 border-amber-500/40";
   const confidenceTone =
     card.scoreConfidence === "high"
@@ -371,7 +371,7 @@ export const OpportunityCard = memo(function OpportunityCard({
   if (viewMode === "list") {
     return (
       <article
-        className="group flex h-full flex-col rounded-2xl border border-border bg-background p-3.5 transition-all duration-200 hover:shadow-md hover:border-neutral-300"
+        className="group flex h-full flex-col rounded-2xl border border-border bg-background p-3.5 transition-all duration-200 hover:shadow-md hover:border-border"
         style={opportunityCardRenderStyle}
       >
         {/* Row 1: score chip + badges + actions */}
@@ -489,7 +489,7 @@ export const OpportunityCard = memo(function OpportunityCard({
   return (
     <article
       className={cn(
-        "group flex h-full flex-col rounded-2xl border border-border bg-background p-5 shadow-sm transition-all duration-300   hover:border-neutral-300",
+        "group flex h-full flex-col rounded-2xl border border-border bg-background p-5 shadow-sm transition-all duration-300   hover:border-border",
         selection?.selected && "ring-2 ring-blue-500/40 border-blue-400"
       )}
       style={opportunityCardRenderStyle}
@@ -535,7 +535,7 @@ export const OpportunityCard = memo(function OpportunityCard({
             disabled={isRejected}
             className={cn(
               "flex h-8 w-8 items-center justify-center rounded-xl border border-border p-1.5 transition-all duration-200",
-              isFavorite ? "bg-amber-50 text-amber-600 border-amber-200" : "text-neutral-400 hover:bg-muted hover:text-foreground"
+              isFavorite ? "bg-amber-50 text-amber-600 border-amber-200" : "text-muted-foreground hover:bg-muted hover:text-foreground"
             )}
             onClick={onToggleFavorite}
           >
@@ -582,13 +582,13 @@ export const OpportunityCard = memo(function OpportunityCard({
       {/* Value + Deadline block - clear separation */}
       <div className="mt-3 grid grid-cols-2 gap-3 rounded-xl border border-border bg-muted p-3">
         <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-400">Valor estimado</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Valor estimado</p>
           <p className="mt-0.5 text-lg font-bold leading-tight text-blue-600 tabular-nums whitespace-nowrap">
             {formatCurrency(card.estimatedValue)}
           </p>
         </div>
         <div className="min-w-0 text-right">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-400">{card.deadlineTypeLabel}</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{card.deadlineTypeLabel}</p>
           <p className="mt-0.5 text-sm font-semibold leading-tight text-foreground">{card.deadlineExactLabel}</p>
           <p className={cn("mt-0.5 text-xs font-medium", deadlineColorClass)}>
             {deadlineUrgency === "critical" && (
@@ -613,7 +613,7 @@ export const OpportunityCard = memo(function OpportunityCard({
                 <TooltipTrigger asChild>
                   <div className="flex flex-col items-center justify-center rounded-lg bg-muted/60 px-2 py-1 min-w-[44px]">
                     {organScore.loading ? (
-                      <div className="h-5 w-7 animate-pulse rounded bg-neutral-100" />
+                      <div className="h-5 w-7 animate-pulse rounded bg-muted" />
                     ) : organScore.data ? (
                       <>
                         <p className={cn("text-base font-black leading-none tabular-nums", organScoreColor)}>
@@ -657,7 +657,7 @@ export const OpportunityCard = memo(function OpportunityCard({
                   ? "border-rose-300 bg-rose-100 text-rose-700"
                   : flag.severity === "medium"
                     ? "border-amber-300 bg-amber-100 text-amber-800"
-                    : "border-border bg-neutral-100 text-muted-foreground"
+                    : "border-border bg-muted text-muted-foreground"
               )}
             >
               {flag.label}
@@ -683,7 +683,7 @@ export const OpportunityCard = memo(function OpportunityCard({
             {card.primaryActionLabel}
           </Button>
         )}
-        <Button variant="outline" className="h-10 rounded-full px-4 border-border text-neutral-600 hover:bg-muted hover:text-foreground" onClick={handleOpenDetail}>
+        <Button variant="outline" className="h-10 rounded-full px-4 border-border text-muted-foreground hover:bg-muted hover:text-foreground" onClick={handleOpenDetail}>
           Detalhes
         </Button>
       </div>

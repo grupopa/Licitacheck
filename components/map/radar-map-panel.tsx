@@ -653,7 +653,7 @@ export function RadarMapPanel() {
                       "rounded-lg border px-2 py-1.5 text-xs transition",
                       radiusKm === option
                         ? "border-primary/50 bg-primary/10 text-primary"
-                        : "border-border/70 bg-background text-muted-foreground hover:bg-neutral-100/30"
+                        : "border-border/70 bg-background text-muted-foreground hover:bg-muted/30"
                     )}
                     onClick={() => {
                       setRadiusKm(option);
@@ -679,7 +679,7 @@ export function RadarMapPanel() {
                       "rounded-lg border px-2 py-1.5 text-xs transition",
                       daysBack === option
                         ? "border-primary/50 bg-primary/10 text-primary"
-                        : "border-border/70 bg-background text-muted-foreground hover:bg-neutral-100/30"
+                        : "border-border/70 bg-background text-muted-foreground hover:bg-muted/30"
                     )}
                     onClick={() => {
                       setDaysBack(option);
@@ -694,7 +694,7 @@ export function RadarMapPanel() {
               </div>
             </div>
 
-            <label className="flex items-start gap-2 rounded-xl border border-border/70 bg-neutral-100/20 px-3 py-2">
+            <label className="flex items-start gap-2 rounded-xl border border-border/70 bg-muted/20 px-3 py-2">
               <input
                 type="checkbox"
                 className="mt-1 h-4 w-4 rounded border-border"

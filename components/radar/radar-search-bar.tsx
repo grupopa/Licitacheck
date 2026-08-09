@@ -171,12 +171,12 @@ export function RadarSearchBar({
   return (
     <div className={cn("relative", className)}>
       <div className="relative">
-        <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-neutral-400" />
+        <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
         <Input
           aria-label="Buscar oportunidades"
           data-radar-search-input
           className={cn(
-            "h-14 rounded-2xl border border-border bg-background pl-12 pr-14 text-base text-foreground placeholder:text-neutral-400 shadow-sm transition-all duration-200 focus:border-blue-400 focus:ring-2 focus:ring-blue-100",
+            "h-14 rounded-2xl border border-border bg-background pl-12 pr-14 text-base text-foreground placeholder:text-muted-foreground shadow-sm transition-all duration-200 focus:border-blue-400 focus:ring-2 focus:ring-blue-100",
             (showCatalogDropdown || selectedCatalog) && "border-blue-400 ring-2 ring-blue-100"
           )}
           placeholder={placeholder}
@@ -228,7 +228,7 @@ export function RadarSearchBar({
       {/* City suggestions dropdown */}
       {showCitySuggestions && citySuggestions.length > 0 && (
         <div className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-border bg-background shadow-xl">
-          <p className="px-4 pt-3 pb-1.5 text-xs font-semibold uppercase tracking-widest text-neutral-400">
+          <p className="px-4 pt-3 pb-1.5 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
             <MapPin className="inline h-3 w-3 mr-1" />
             Cidades encontradas
           </p>
@@ -262,20 +262,20 @@ export function RadarSearchBar({
 
       {showRecentSearches && recentSearches.length > 0 && !query && !selectedCatalog && (
         <div className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-border bg-background shadow-xl">
-          <p className="px-4 pt-3 pb-1.5 text-xs font-semibold uppercase tracking-widest text-neutral-400">
+          <p className="px-4 pt-3 pb-1.5 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
             Buscas recentes
           </p>
           {recentSearches.map((s) => (
             <button
               key={s}
               type="button"
-              className="flex w-full items-center gap-2.5 px-4 py-2.5 text-sm text-neutral-600 transition hover:bg-muted"
+              className="flex w-full items-center gap-2.5 px-4 py-2.5 text-sm text-muted-foreground transition hover:bg-muted"
               onMouseDown={() => {
                 onQueryChange(s);
                 setShowRecentSearches(false);
               }}
             >
-              <Clock className="h-4 w-4 shrink-0 text-neutral-400" />
+              <Clock className="h-4 w-4 shrink-0 text-muted-foreground" />
               {s}
             </button>
           ))}
@@ -294,7 +294,7 @@ export function RadarSearchBar({
           <button
             type="button"
             onClick={onClearCatalog}
-            className="shrink-0 rounded-full p-1 text-neutral-400 transition hover:bg-neutral-100 hover:text-foreground"
+            className="shrink-0 rounded-full p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground"
             aria-label="Remover filtro CATMAT/CATSER"
           >
             <X className="h-3.5 w-3.5" />
@@ -304,7 +304,7 @@ export function RadarSearchBar({
 
       {showCatalogDropdown && catalogSuggestions.length > 0 && !selectedCatalog && (
         <div className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-border bg-background shadow-xl">
-          <p className="px-4 pt-3 pb-1.5 text-xs font-semibold uppercase tracking-widest text-neutral-400">
+          <p className="px-4 pt-3 pb-1.5 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
             Sugestoes de catalogo relacionadas
           </p>
           <div className="max-h-72 overflow-y-auto p-2">
@@ -339,7 +339,7 @@ export function RadarSearchBar({
 
       {isLoadingCatalog && query.trim().length >= 2 && !selectedCatalog && (
         <div className="flex items-center gap-2 mt-2 px-1">
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-neutral-400" />
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
           <span className="text-xs text-muted-foreground">Buscando sugestoes no catalogo...</span>
         </div>
       )}

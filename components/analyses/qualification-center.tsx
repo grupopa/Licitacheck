@@ -983,7 +983,7 @@ export function QualificationCenter({
             <input
               key={uploadInputKey}
               type="file"
-              className="h-10 w-full rounded-xl border border-input/90 bg-background px-3 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-neutral-100 file:px-2.5 file:py-1.5 file:text-xs file:font-semibold"
+              className="h-10 w-full rounded-xl border border-input/90 bg-background px-3 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-2.5 file:py-1.5 file:text-xs file:font-semibold"
               accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
               onChange={(event) => {
                 const files = event.target.files ? Array.from(event.target.files) : [];

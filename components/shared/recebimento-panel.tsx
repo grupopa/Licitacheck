@@ -87,7 +87,7 @@ const STATUS_CONFIG = {
     icon: CheckCircle2,
     label: "Concluído",
     color: "text-muted-foreground",
-    bg: "bg-neutral-100",
+    bg: "bg-muted",
     border: "border-border"
   }
 } as const;

@@ -437,19 +437,19 @@ export function OpportunityPipelineBoard({
 
           <div className="flex items-center gap-2">
             <label className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Buscar licitações..."
                 aria-label="Buscar licitações"
-                className="h-9 w-[240px] rounded-xl border border-border bg-background pl-9 pr-3 text-sm outline-none placeholder:text-neutral-400 transition-all focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+                className="h-9 w-[240px] rounded-xl border border-border bg-background pl-9 pr-3 text-sm outline-none placeholder:text-muted-foreground transition-all focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => setQuery("")}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-foreground"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -464,7 +464,7 @@ export function OpportunityPipelineBoard({
                   "flex h-9 w-9 items-center justify-center rounded-l-xl transition-all duration-200",
                   viewMode === "board"
                     ? "bg-blue-50 text-blue-600"
-                    : "text-neutral-400 hover:text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
                 )}
                 aria-label="Visualização em board"
               >
@@ -477,7 +477,7 @@ export function OpportunityPipelineBoard({
                   "flex h-9 w-9 items-center justify-center rounded-r-xl transition-all duration-200",
                   viewMode === "list"
                     ? "bg-blue-50 text-blue-600"
-                    : "text-neutral-400 hover:text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
                 )}
                 aria-label="Visualização em lista"
               >
@@ -533,7 +533,7 @@ export function OpportunityPipelineBoard({
                     <span className="text-sm font-medium text-foreground">
                       {stage.title}
                     </span>
-                    <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-muted-foreground">
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                       {stageItems.length}
                     </span>
                   </div>
@@ -637,8 +637,8 @@ function BoardColumn({
       {/* Column Header */}
       <div className={cn("border-t-2 px-3 pb-2 pt-3", stage.accent)}>
         <div className="flex items-center justify-between">
-          <span className="text-sm font-semibold text-neutral-800">{stage.title}</span>
-          <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-muted-foreground">
+          <span className="text-sm font-semibold text-foreground">{stage.title}</span>
+          <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold tabular-nums text-muted-foreground">
             {items.length}
           </span>
         </div>
@@ -647,7 +647,7 @@ function BoardColumn({
       {/* Cards */}
       <div className="flex flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2" style={{ maxHeight: "calc(100vh - 200px)" }}>
         {items.length === 0 ? (
-          <p className="py-8 text-center text-xs text-neutral-400">
+          <p className="py-8 text-center text-xs text-muted-foreground">
             Nenhuma licitação
           </p>
         ) : (
@@ -731,20 +731,20 @@ function BoardCard({
       </div>
 
       {/* Linha 2: Órgão */}
-      <div className="flex items-center gap-1.5 text-sm text-neutral-600 mb-3">
+      <div className="flex items-center gap-1.5 text-sm text-muted-foreground mb-3">
         <Building2 className="h-4 w-4 shrink-0" />
         <span className="truncate font-medium">{item.agency}</span>
       </div>
 
       {/* Linha 3: Valor + Data + Anexos */}
-      <div className="flex items-center justify-between gap-3 pt-2 border-t border-neutral-100">
+      <div className="flex items-center justify-between gap-3 pt-2 border-t border-border">
         <div className="flex items-center gap-2">
           {value ? (
             <span className="text-sm font-bold text-blue-600">
               {formatCurrencyBRL(value)}
             </span>
           ) : (
-            <span className="text-xs text-neutral-400">Valor não informado</span>
+            <span className="text-xs text-muted-foreground">Valor não informado</span>
           )}
         </div>
         <div className="flex items-center gap-2">
@@ -787,7 +787,7 @@ function ListRow({
         isUpdating && "pointer-events-none opacity-60"
       )}
     >
-      <GripVertical className="h-4 w-4 shrink-0 text-neutral-300" />
+      <GripVertical className="h-4 w-4 shrink-0 text-muted-foreground" />
 
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-foreground">{title}</p>
@@ -812,7 +812,7 @@ function ListRow({
         </span>
       </div>
 
-      {isUpdating && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-neutral-400" />}
+      {isUpdating && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />}
     </button>
   );
 }
@@ -870,7 +870,7 @@ function DetailDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-neutral-400 hover:bg-neutral-100 hover:text-foreground transition-colors"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
             aria-label="Fechar"
           >
             <X className="h-4 w-4" />
@@ -881,7 +881,7 @@ function DetailDrawer({
         <div className="flex-1 overflow-y-auto px-5 py-5">
           <dl className="space-y-4">
             <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-neutral-400">
+              <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 Valor estimado
               </dt>
               <dd className="mt-1 text-sm font-semibold text-foreground">
@@ -890,7 +890,7 @@ function DetailDrawer({
             </div>
 
             <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-neutral-400">
+              <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 Data da sessão
               </dt>
               <dd className="mt-1 text-sm text-foreground">
@@ -899,7 +899,7 @@ function DetailDrawer({
             </div>
 
             <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-neutral-400">
+              <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 Nível de risco
               </dt>
               <dd
@@ -915,7 +915,7 @@ function DetailDrawer({
             </div>
 
             <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-neutral-400">
+              <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 Decisão
               </dt>
               <dd
@@ -934,7 +934,7 @@ function DetailDrawer({
 
           {/* Move to stage */}
           <div className="mt-6 border-t border-border pt-5">
-            <label className="text-xs font-medium uppercase tracking-wide text-neutral-400">
+            <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               Mover para
             </label>
             <select

@@ -52,7 +52,7 @@ export function AnalysisProgressModal({
         </div>
 
         <div className="space-y-3 p-5">
-          <div className="h-2 overflow-hidden rounded-full bg-neutral-100">
+          <div className="h-2 overflow-hidden rounded-full bg-muted">
             <div
               className={cn(
                 "h-full rounded-full transition-all duration-500",

@@ -197,7 +197,7 @@ export function CopilotoChat() {
                 <button
                   key={q}
                   onClick={() => void sendMessage(q)}
-                  className="rounded-full border border-border bg-muted px-3 py-1.5 text-xs text-muted-foreground hover:bg-neutral-100/60 hover:text-foreground"
+                  className="rounded-full border border-border bg-muted px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                 >
                   {q}
                 </button>
@@ -224,7 +224,7 @@ export function CopilotoChat() {
                     "max-w-[80%] rounded-2xl px-3 py-2",
                     msg.role === "user"
                       ? "bg-primary text-primary-foreground"
-                      : "bg-neutral-100"
+                      : "bg-muted"
                   )}
                 >
                   {msg.role === "assistant" ? (

@@ -221,7 +221,7 @@ export function NotificationsCenter() {
 
         <SectionCard title="Feed de notificações" subtitle="Eventos importantes da operação e do Radar.">
           {payload.items.length === 0 ? (
-          <div className="flex min-h-[360px] items-center justify-center rounded-2xl border border-dashed border-border bg-neutral-100/45">
+          <div className="flex min-h-[360px] items-center justify-center rounded-2xl border border-dashed border-border bg-muted/45">
             <div className="text-center">
               <div className="icon-tile mx-auto h-12 w-12">
                 <BellRing className="h-6 w-6" />
@@ -246,7 +246,7 @@ export function NotificationsCenter() {
                     <div className="flex items-center gap-2">
                       <span
                         className={`inline-flex h-2 w-2 rounded-full ${
-                          item.readAt ? "bg-neutral-100-foreground" : "bg-primary"
+                          item.readAt ? "bg-muted-foreground" : "bg-primary"
                         }`}
                       />
                       <h4 className="font-semibold text-foreground">

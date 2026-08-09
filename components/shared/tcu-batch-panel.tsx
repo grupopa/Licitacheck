@@ -28,7 +28,7 @@ type BatchResult = {
 const STATUS_CONFIG = {
   CLEAR: { icon: CheckCircle, label: "Regular", color: "text-emerald-600", bg: "bg-emerald-50" },
   ALERT: { icon: ShieldAlert, label: "Restrição", color: "text-red-600", bg: "bg-red-50" },
-  NOT_FOUND: { icon: XCircle, label: "Não encontrado", color: "text-muted-foreground", bg: "bg-neutral-100" },
+  NOT_FOUND: { icon: XCircle, label: "Não encontrado", color: "text-muted-foreground", bg: "bg-muted" },
   ERROR: { icon: AlertTriangle, label: "Erro", color: "text-amber-600", bg: "bg-amber-50" }
 } as const;
 
@@ -135,7 +135,7 @@ export function TcuBatchPanel() {
           <button
             onClick={addEntry}
             disabled={entries.length >= 50}
-            className="flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md bg-neutral-100 text-foreground hover:bg-neutral-100 disabled:opacity-50 transition-colors"
+            className="flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md bg-muted text-foreground hover:bg-muted disabled:opacity-50 transition-colors"
           >
             <Plus className="h-3 w-3" /> Adicionar
           </button>
@@ -209,7 +209,7 @@ export function TcuBatchPanel() {
           <div className="flex justify-end">
             <button
               onClick={exportCsv}
-              className="flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md border border-border text-foreground hover:bg-neutral-100 transition-colors"
+              className="flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md border border-border text-foreground hover:bg-muted transition-colors"
             >
               <Download className="h-3.5 w-3.5" /> Exportar CSV
             </button>

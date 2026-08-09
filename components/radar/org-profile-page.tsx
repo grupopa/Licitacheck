@@ -135,7 +135,7 @@ function OrgaoPageInner({ cnpj }: { cnpj: string }) {
       <div className="flex items-center gap-3">
         <button
           onClick={() => router.back()}
-          className="p-2 rounded-lg border border-border hover:bg-neutral-100 transition-colors"
+          className="p-2 rounded-lg border border-border hover:bg-muted transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
         </button>
@@ -304,7 +304,7 @@ function ContratosTab({
           <button
             onClick={() => onPageChange(Math.max(1, page - 1))}
             disabled={page <= 1}
-            className="px-3 py-1 text-xs rounded border border-border disabled:opacity-30 hover:bg-neutral-100"
+            className="px-3 py-1 text-xs rounded border border-border disabled:opacity-30 hover:bg-muted"
           >
             Anterior
           </button>
@@ -312,7 +312,7 @@ function ContratosTab({
           <button
             onClick={() => onPageChange(page + 1)}
             disabled={contratos.length < 20}
-            className="px-3 py-1 text-xs rounded border border-border disabled:opacity-30 hover:bg-neutral-100"
+            className="px-3 py-1 text-xs rounded border border-border disabled:opacity-30 hover:bg-muted"
           >
             Próxima
           </button>
@@ -353,7 +353,7 @@ function GastosTab({
           className={`px-3 py-1.5 text-xs rounded border ${
             selectedAno === null
               ? "border-blue-500 bg-primary/10 text-primary"
-              : "border-border text-muted-foreground hover:bg-neutral-100"
+              : "border-border text-muted-foreground hover:bg-muted"
           }`}
         >
           Último disponível
@@ -365,7 +365,7 @@ function GastosTab({
             className={`px-3 py-1.5 text-xs rounded border ${
               selectedAno === ano
                 ? "border-blue-500 bg-primary/10 text-primary"
-                : "border-border text-muted-foreground hover:bg-neutral-100"
+                : "border-border text-muted-foreground hover:bg-muted"
             }`}
           >
             {ano}

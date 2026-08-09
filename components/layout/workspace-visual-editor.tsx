@@ -341,7 +341,7 @@ export function WorkspaceVisualEditor({ enabled }: { enabled: boolean }) {
             </div>
             <button
               type="button"
-              className="rounded-full p-2 text-muted-foreground hover:bg-neutral-100"
+              className="rounded-full p-2 text-muted-foreground hover:bg-muted"
               onClick={() => setIsEditing(false)}
             >
               <X className="h-4 w-4" />

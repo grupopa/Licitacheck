@@ -144,7 +144,7 @@ export function SettingsPage() {
           <div className="space-y-2">
             <Label htmlFor="freight">Frete Padrão (R$)</Label>
             <div className="relative">
-              <DollarSign className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+              <DollarSign className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="freight"
                 type="number"
@@ -159,7 +159,7 @@ export function SettingsPage() {
           <div className="space-y-2">
             <Label htmlFor="tax">Taxa de Impostos (%)</Label>
             <div className="relative">
-              <Percent className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+              <Percent className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="tax"
                 type="number"
@@ -174,7 +174,7 @@ export function SettingsPage() {
           <div className="space-y-2">
             <Label htmlFor="operational">Custo Operacional (%)</Label>
             <div className="relative">
-              <Percent className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+              <Percent className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="operational"
                 type="number"
@@ -189,7 +189,7 @@ export function SettingsPage() {
           <div className="space-y-2">
             <Label htmlFor="minMargin">Margem Mínima (%)</Label>
             <div className="relative">
-              <TrendingUp className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+              <TrendingUp className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="minMargin"
                 type="number"

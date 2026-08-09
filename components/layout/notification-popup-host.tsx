@@ -169,7 +169,7 @@ export function NotificationPopupHost() {
           <button
             type="button"
             aria-label="Fechar"
-            className="shrink-0 rounded-lg p-1 text-muted-foreground transition-colors hover:bg-neutral-100 hover:text-foreground"
+            className="shrink-0 rounded-lg p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             onClick={() => dismissReadyPopupBatch(activePopup.id)}
           >
             <X className="h-4 w-4" />

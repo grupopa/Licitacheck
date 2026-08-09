@@ -130,7 +130,7 @@ export function FeedbackModal({
             type="button"
             variant="outline"
             onClick={onSkip}
-            className="h-10 rounded-xl border-border bg-muted text-sm font-semibold text-muted-foreground hover:bg-neutral-100/60"
+            className="h-10 rounded-xl border-border bg-muted text-sm font-semibold text-muted-foreground hover:bg-muted/60"
           >
             Pular
           </Button>

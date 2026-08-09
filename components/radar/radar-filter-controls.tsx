@@ -72,7 +72,7 @@ export function RadarPaginationControls({
       <div className="inline-flex items-center gap-1 rounded-2xl border border-border bg-muted p-1">
         <Button
           type="button" variant="ghost" size="sm"
-          className="h-9 rounded-xl px-3 text-xs text-neutral-600 hover:bg-muted hover:text-foreground"
+          className="h-9 rounded-xl px-3 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
           disabled={currentPage <= 1 || isPending}
           onClick={() => onPageChange(Math.max(1, currentPage - 1))}
         >
@@ -85,7 +85,7 @@ export function RadarPaginationControls({
         </span>
         <Button
           type="button" variant="ghost" size="sm"
-          className="h-9 rounded-xl px-3 text-xs text-neutral-600 hover:bg-muted hover:text-foreground"
+          className="h-9 rounded-xl px-3 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
           disabled={currentPage >= totalPages || isPending}
           onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
         >
@@ -104,7 +104,7 @@ export function RadarPaginationControls({
                 "h-9 rounded-xl px-2 text-xs",
                 pageSize === size
                   ? "bg-blue-600 text-white hover:bg-blue-700"
-                  : "text-neutral-600 hover:bg-muted hover:text-foreground"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
               )}
               disabled={isPending}
               onClick={() => onPageSizeChange(size)}
@@ -126,7 +126,7 @@ export function RadarPaginationControls({
                 "h-9 min-w-9 rounded-xl px-2 text-xs",
                 currentPage === pageNumber
                   ? "bg-blue-600 text-white hover:bg-blue-700"
-                  : "text-neutral-600 hover:bg-muted hover:text-foreground"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
               )}
               disabled={isPending}
               onClick={() => onPageChange(pageNumber)}
