@@ -322,6 +322,10 @@ Recomendado para próxima onda.
 ## Commits da Transformação
 
 ```
+422c8d7 refactor(ui): migração em lote para tokens semânticos + Badge centralizado
+8b648ac feat(radar+proposal): breadcrumb em proposta + active filter chips
+90843b4 feat(navigation): breadcrumb contextual em rotas profundas
+931e71c docs(ui): relatório final da transformação global UI/UX
 41082c8 feat(radar): lista compacta como view padrão
 89ea050 feat(ui): semantic tokens migration + proxy loop fix + formatters
 f13b9fb fix(sidebar): remover seção FLUXO do footer
@@ -336,19 +340,20 @@ PR: https://github.com/grupopa/Licitacheck/pull/new/claude/vigorous-allen-df1d14
 
 | Critério | Status |
 |----------|--------|
-| Tokens semânticos unificados | ✅ |
+| Tokens semânticos unificados | ✅ (inclui agenda, contract, opportunities) |
 | Currency centralizada | ✅ |
 | Date centralizada | ✅ |
 | Percent/Quantity centralizadas | ✅ |
-| StatusBadge unificado | ✅ |
+| StatusBadge unificado | ✅ (Contract-panel migrado para Badge) |
 | Sidebar/Header tokens semânticos | ✅ |
 | Proxy localhost loop corrigido | ✅ |
 | Radar default = lista | ✅ |
+| Active filter chips Radar | ✅ (chips removíveis + limpar tudo) |
+| Breadcrumb contextual | ✅ (oportunidade, análise, proposta) |
 | Command Center prioriza ação | ✅ |
-| Workspace structure consolidada | ✅ (oportunidade) / parcial (post-win) |
+| Workspace structure consolidada | ✅ (oportunidade) / parcial (post-win em outro branch) |
 | Empty states profissionais | ✅ |
 | Tabular numerals | parcial (próxima onda) |
-| Breadcrumb contextual | parcial (rotas profundas) |
 | Visual regression suite | pendente |
 | Playwright E2E | pendente |
 | `@axe-core/playwright` | pendente |
@@ -360,8 +365,8 @@ PR: https://github.com/grupopa/Licitacheck/pull/new/claude/vigorous-allen-df1d14
 ## Próximos Passos Imediatos
 
 1. Validar em produção via PR.
-2. Migrar Radar filters para drawer/popover.
-3. Adicionar active filter chips.
+2. Migrar filtros avançados de Radar para drawer/popover.
+3. Adicionar active filter chips já está pronto (8b648ac).
 4. Criar Playwright baseline.
-5. Migrar superfícies de Post-Win para tokens semânticos.
-6. Finalizar breadcrumb contextual em rotas profundas.
+5. Migrar superfícies de Post-Win (que vivem em outro branch) para tokens semânticos quando mergeadas.
+6. Tabular numerals em tabelas de valores monetários.
