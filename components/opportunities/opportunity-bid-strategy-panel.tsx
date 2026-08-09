@@ -525,7 +525,7 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
               {isSimulating ? "Simulando..." : "Simular rodada de lances"}
             </Button>
             {lastSimulatedAt ? (
-              <span className="inline-flex items-center rounded-full border border-border bg-white px-3 py-1 text-xs text-muted-foreground">
+              <span className="inline-flex items-center rounded-full border border-border bg-background px-3 py-1 text-xs text-muted-foreground">
                 Última simulação: {formatDateTime(lastSimulatedAt)}
               </span>
             ) : null}
@@ -540,9 +540,9 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
             <CardTitle className="mt-2">Resultado por rodada</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="overflow-hidden rounded-2xl border border-border bg-white">
+            <div className="overflow-hidden rounded-2xl border border-border bg-background">
               <table className="w-full text-sm">
-                <thead className="bg-slate-50 text-xs uppercase tracking-[0.14em] text-muted-foreground">
+                <thead className="bg-muted text-xs uppercase tracking-[0.14em] text-muted-foreground">
                   <tr>
                     <th className="px-3 py-2 text-left">Rodada</th>
                     <th className="px-3 py-2 text-left">Seu lance</th>
@@ -598,7 +598,7 @@ function Field({
 
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-border bg-white px-3 py-2">
+    <div className="rounded-lg border border-border bg-background px-3 py-2">
       <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
         {label}
       </p>

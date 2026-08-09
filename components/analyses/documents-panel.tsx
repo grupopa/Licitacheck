@@ -80,11 +80,11 @@ export function DocumentsPanel({ analysis }: { analysis: AnalysisDetailView }) {
         ))}
       </div>
 
-      <Card className="rounded-2xl border border-neutral-200/80 bg-white">
+      <Card className="rounded-2xl border border-border/80 bg-background">
         <CardHeader className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
           <div>
             <p className="panel-label">Documentos</p>
-            <CardTitle className="mt-2 text-neutral-900">Arquivos enviados</CardTitle>
+            <CardTitle className="mt-2 text-foreground">Arquivos enviados</CardTitle>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -95,7 +95,7 @@ export function DocumentsPanel({ analysis }: { analysis: AnalysisDetailView }) {
               description="Envie edital, termo de referência, documentos de habilitação e, quando houver diligência manual, as evidências oficiais da consulta."
             />
           ) : (
-            <div className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white">
+            <div className="overflow-hidden rounded-2xl border border-border/80 bg-background">
               <Table>
                 <TableHeader className="bg-neutral-100/55">
                   <TableRow className="hover:bg-neutral-100/55">
@@ -204,7 +204,7 @@ function UploadZone({
       className={`relative overflow-hidden rounded-3xl border-2 border-dashed px-5 py-7 transition-all duration-200 ${
         isDragging
           ? "border-primary bg-primary/5 shadow-[0_20px_40px_-30px_hsl(var(--primary))]"
-          : "border-neutral-200 bg-white"
+          : "border-border bg-background"
       }`}
       onDragOver={(event) => {
         event.preventDefault();
@@ -223,9 +223,9 @@ function UploadZone({
         </div>
         <div className="flex-1">
           <p className="panel-label">Upload</p>
-          <h3 className="mt-2 text-xl font-semibold text-neutral-900">{title}</h3>
-          <p className="mt-2 text-sm leading-6 text-neutral-500">{description}</p>
-          <p className="mt-3 text-xs font-medium uppercase tracking-[0.18em] text-neutral-500">
+          <h3 className="mt-2 text-xl font-semibold text-foreground">{title}</h3>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
+          <p className="mt-3 text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
             Aceita PDF, DOCX e TXT
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
@@ -240,7 +240,7 @@ function UploadZone({
           {isPending ? (
             <p className="mt-3 text-sm text-primary">Identificando pontos importantes...</p>
           ) : (
-            <p className="mt-2 text-xs text-neutral-500">Ou arraste os arquivos para esta área.</p>
+            <p className="mt-2 text-xs text-muted-foreground">Ou arraste os arquivos para esta área.</p>
           )}
           <input
             ref={inputRef}
@@ -319,12 +319,12 @@ function DocumentRow({
     <TableRow>
       <TableCell>
         <div className="space-y-1">
-          <p className="font-semibold text-neutral-900">{document.originalName}</p>
-          <p className="text-xs text-neutral-500">
+          <p className="font-semibold text-foreground">{document.originalName}</p>
+          <p className="text-xs text-muted-foreground">
             {formatFileSize(document.fileSizeBytes)} • {document.mimeType}
           </p>
           {document.notes ? (
-            <p className="text-xs leading-5 text-neutral-500">{document.notes}</p>
+            <p className="text-xs leading-5 text-muted-foreground">{document.notes}</p>
           ) : null}
           {error ? <p className="text-xs text-destructive">{error}</p> : null}
         </div>
@@ -351,7 +351,7 @@ function DocumentRow({
         <div className="space-y-2">
           <StatusBadge status={extractionBadgeStatus} />
           {document.extractionStatus === "PENDING" ? (
-            <p className="text-xs text-neutral-500">
+            <p className="text-xs text-muted-foreground">
               Em processamento pela fila assincrona.
             </p>
           ) : null}
@@ -368,10 +368,10 @@ function DocumentRow({
       <TableCell className="min-w-[190px]">
         <ConfidenceIndicator value={document.classificationConfidence} />
       </TableCell>
-      <TableCell className="font-medium text-neutral-900">
+      <TableCell className="font-medium text-foreground">
         {formatDateTime(document.uploadedAt)}
       </TableCell>
-      <TableCell className="text-right text-xs text-neutral-500">
+      <TableCell className="text-right text-xs text-muted-foreground">
         {DOCUMENT_CATEGORY_LABELS[document.category]}
       </TableCell>
     </TableRow>

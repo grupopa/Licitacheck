@@ -104,8 +104,8 @@ export function AdminSiteSettingsManager({
     <div className="admin-page">
       <div className="admin-panel">
         <p className="panel-label">Parâmetros editáveis</p>
-        <h2 className="mt-2 text-xl font-semibold text-neutral-900">Configuração comercial e IA</h2>
-        <p className="mt-2 text-sm text-neutral-500">
+        <h2 className="mt-2 text-xl font-semibold text-foreground">Configuração comercial e IA</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
           Atualize copy da landing, destaque comercial e provedor padrão sem editar código.
         </p>
 
@@ -152,7 +152,7 @@ export function AdminSiteSettingsManager({
 
           <Field label="Provedor IA padrão">
             <select
-              className="h-10 rounded-xl border border-input/90 bg-white px-3 text-sm"
+              className="h-10 rounded-xl border border-input/90 bg-background px-3 text-sm"
               value={form.aiProvider}
               onChange={(event) =>
                 setForm((current) => ({
@@ -189,7 +189,7 @@ export function AdminSiteSettingsManager({
 
       <div className="admin-panel">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-neutral-500">{settingsRows.length} parâmetros persistidos.</p>
+          <p className="text-sm text-muted-foreground">{settingsRows.length} parâmetros persistidos.</p>
           <Input
             className="w-full max-w-sm"
             value={filter}
@@ -198,10 +198,10 @@ export function AdminSiteSettingsManager({
           />
         </div>
 
-        <div className="mt-3 max-h-[520px] overflow-auto rounded-xl border border-neutral-200">
+        <div className="mt-3 max-h-[520px] overflow-auto rounded-xl border border-border">
           <table className="w-full border-collapse">
-            <thead className="bg-slate-50/90">
-              <tr className="text-left text-xs uppercase tracking-[0.14em] text-neutral-500">
+            <thead className="bg-muted/90">
+              <tr className="text-left text-xs uppercase tracking-[0.14em] text-muted-foreground">
                 <th className="px-4 py-3">Chave</th>
                 <th className="px-4 py-3">Valor</th>
                 <th className="px-4 py-3">Atualizado</th>
@@ -210,18 +210,18 @@ export function AdminSiteSettingsManager({
             <tbody>
               {filteredRows.length === 0 ? (
                 <tr>
-                  <td colSpan={3} className="px-4 py-6 text-center text-sm text-neutral-500">
+                  <td colSpan={3} className="px-4 py-6 text-center text-sm text-muted-foreground">
                     Nenhum parâmetro encontrado.
                   </td>
                 </tr>
               ) : (
                 filteredRows.map((setting) => (
-                  <tr key={setting.id} className="border-t border-neutral-200">
+                  <tr key={setting.id} className="border-t border-border">
                     <td className="px-4 py-3 text-sm font-semibold text-card-foreground">{setting.key}</td>
-                    <td className="max-w-[620px] truncate px-4 py-3 text-sm text-neutral-500">
+                    <td className="max-w-[620px] truncate px-4 py-3 text-sm text-muted-foreground">
                       {stringifySetting(setting.value)}
                     </td>
-                    <td className="px-4 py-3 text-sm text-neutral-500">
+                    <td className="px-4 py-3 text-sm text-muted-foreground">
                       {formatDateTime(setting.updatedAt)}
                     </td>
                   </tr>
@@ -238,7 +238,7 @@ export function AdminSiteSettingsManager({
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="space-y-1">
-      <span className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">{label}</span>
+      <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</span>
       {children}
     </label>
   );
@@ -255,9 +255,9 @@ function TextAreaField({
 }) {
   return (
     <label className="space-y-1">
-      <span className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">{label}</span>
+      <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</span>
       <textarea
-        className="min-h-[96px] w-full rounded-xl border border-input/90 bg-white/90 px-3 py-2 text-sm"
+        className="min-h-[96px] w-full rounded-xl border border-input/90 bg-background/90 px-3 py-2 text-sm"
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />

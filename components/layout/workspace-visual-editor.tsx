@@ -331,24 +331,24 @@ export function WorkspaceVisualEditor({ enabled }: { enabled: boolean }) {
           Editar tela
         </Button>
       ) : (
-        <div className="w-[360px] rounded-2xl border border-neutral-200 bg-white p-4 text-neutral-900 shadow-2xl">
+        <div className="w-[360px] rounded-2xl border border-border bg-background p-4 text-foreground shadow-2xl">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-500">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                 Editor visual
               </p>
               <p className="mt-1 text-sm font-semibold">{pathname}</p>
             </div>
             <button
               type="button"
-              className="rounded-full p-2 text-neutral-500 hover:bg-neutral-100"
+              className="rounded-full p-2 text-muted-foreground hover:bg-neutral-100"
               onClick={() => setIsEditing(false)}
             >
               <X className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="mt-4 rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs text-neutral-500">
+          <div className="mt-4 rounded-xl border border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
             {selectedLabel}
           </div>
 

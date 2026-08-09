@@ -108,7 +108,7 @@ export function MonitoringDetail({ monitoringId }: { monitoringId: string }) {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <div className="text-neutral-500">Carregando detalhes...</div>
+        <div className="text-muted-foreground">Carregando detalhes...</div>
       </div>
     );
   }
@@ -116,7 +116,7 @@ export function MonitoringDetail({ monitoringId }: { monitoringId: string }) {
   if (!data) {
     return (
       <div className="flex flex-col items-center justify-center py-20">
-        <p className="text-neutral-500">Monitoramento nao encontrado.</p>
+        <p className="text-muted-foreground">Monitoramento nao encontrado.</p>
         <Button variant="link" onClick={() => router.push("/monitoring")}>
           Voltar
         </Button>
@@ -137,9 +137,9 @@ export function MonitoringDetail({ monitoringId }: { monitoringId: string }) {
             </Badge>
             <Badge variant="outline">{data.provider}</Badge>
           </div>
-          <h1 className="mt-1 text-2xl font-bold text-neutral-900">{data.title || data.url}</h1>
+          <h1 className="mt-1 text-2xl font-bold text-foreground">{data.title || data.url}</h1>
           {data.description && (
-            <p className="mt-1 text-sm text-neutral-500">{data.description}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{data.description}</p>
           )}
         </div>
         <img
@@ -157,7 +157,7 @@ export function MonitoringDetail({ monitoringId }: { monitoringId: string }) {
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-neutral-500">Portal</CardTitle>
+            <CardTitle className="text-sm text-muted-foreground">Portal</CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-lg font-semibold">{data.provider}</p>
@@ -174,12 +174,12 @@ export function MonitoringDetail({ monitoringId }: { monitoringId: string }) {
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-neutral-500">Sincronização</CardTitle>
+            <CardTitle className="text-sm text-muted-foreground">Sincronização</CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-lg font-semibold">{data.events.length} evento(s)</p>
             {data.lastSyncAt && (
-              <p className="mt-1 flex items-center gap-1 text-xs text-neutral-500">
+              <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
                 <Clock className="h-3 w-3" />
                 {new Date(data.lastSyncAt).toLocaleString("pt-BR")}
               </p>
@@ -188,7 +188,7 @@ export function MonitoringDetail({ monitoringId }: { monitoringId: string }) {
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-neutral-500">Status</CardTitle>
+            <CardTitle className="text-sm text-muted-foreground">Status</CardTitle>
           </CardHeader>
           <CardContent>
             {data.syncErrorCount > 0 && (
@@ -198,7 +198,7 @@ export function MonitoringDetail({ monitoringId }: { monitoringId: string }) {
               <p className="mt-1 text-xs text-red-500 line-clamp-2">{data.lastError}</p>
             )}
             {data.nextSyncAt && (
-              <p className="mt-1 text-xs text-neutral-500">
+              <p className="mt-1 text-xs text-muted-foreground">
                 Próxima: {new Date(data.nextSyncAt).toLocaleString("pt-BR")}
               </p>
             )}
@@ -212,8 +212,8 @@ export function MonitoringDetail({ monitoringId }: { monitoringId: string }) {
             key={tab}
             className={`px-4 py-2 text-sm font-medium transition-colors ${
               activeTab === tab
-                ? "border-b-2 border-neutral-900 text-neutral-900"
-                : "text-neutral-500 hover:text-neutral-700"
+                ? "border-b-2 border-neutral-900 text-foreground"
+                : "text-muted-foreground hover:text-foreground"
             }`}
             onClick={() => setActiveTab(tab)}
           >
@@ -225,7 +225,7 @@ export function MonitoringDetail({ monitoringId }: { monitoringId: string }) {
       {activeTab === "timeline" && (
         <div className="space-y-4">
           {data.events.length === 0 ? (
-            <p className="py-8 text-center text-neutral-500">Nenhum evento registrado.</p>
+            <p className="py-8 text-center text-muted-foreground">Nenhum evento registrado.</p>
           ) : (
             data.events.map((event) => (
               <div key={event.id} className="flex gap-4">
@@ -238,14 +238,14 @@ export function MonitoringDetail({ monitoringId }: { monitoringId: string }) {
                     <Badge variant="outline" className={`text-xs ${severityColors[event.severity] ?? ""}`}>
                       {event.severity}
                     </Badge>
-                    <span className="text-xs text-neutral-500">
+                    <span className="text-xs text-muted-foreground">
                       {eventTypeLabels[event.eventType] ?? event.eventType}
                     </span>
                     <span className="text-xs text-neutral-400">
                       {new Date(event.createdAt).toLocaleString("pt-BR")}
                     </span>
                   </div>
-                  <p className="mt-1 font-medium text-neutral-900">{event.title}</p>
+                  <p className="mt-1 font-medium text-foreground">{event.title}</p>
                   <p className="mt-1 text-sm text-neutral-600">{event.message}</p>
                   {event.sourceUrl && (
                     <a
@@ -268,7 +268,7 @@ export function MonitoringDetail({ monitoringId }: { monitoringId: string }) {
       {activeTab === "events" && (
         <div className="space-y-2">
           {data.events.length === 0 ? (
-            <p className="py-8 text-center text-neutral-500">Nenhum evento.</p>
+            <p className="py-8 text-center text-muted-foreground">Nenhum evento.</p>
           ) : (
             data.events.map((event) => (
               <Card key={event.id}>
@@ -279,7 +279,7 @@ export function MonitoringDetail({ monitoringId }: { monitoringId: string }) {
                     </Badge>
                     <div>
                       <p className="text-sm font-medium">{event.title}</p>
-                      <p className="text-xs text-neutral-500">{event.message}</p>
+                      <p className="text-xs text-muted-foreground">{event.message}</p>
                     </div>
                   </div>
                   <span className="text-xs text-neutral-400">
@@ -295,7 +295,7 @@ export function MonitoringDetail({ monitoringId }: { monitoringId: string }) {
       {activeTab === "logs" && (
         <div className="space-y-2">
           {data.logs.length === 0 ? (
-            <p className="py-8 text-center text-neutral-500">Nenhum log de sincronização.</p>
+            <p className="py-8 text-center text-muted-foreground">Nenhum log de sincronização.</p>
           ) : (
             data.logs.map((log) => (
               <Card key={log.id}>

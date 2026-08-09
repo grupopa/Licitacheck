@@ -109,7 +109,7 @@ function resolveDecisionIcon(text: string) {
   if (upper.includes("NÃO") || upper.includes("NAO")) {
     return <XCircle className="h-4 w-4 text-red-500" />;
   }
-  return <AlertTriangle className="h-4 w-4 text-neutral-500" />;
+  return <AlertTriangle className="h-4 w-4 text-muted-foreground" />;
 }
 
 export function AiSmartSummary({ analysisId }: Props) {
@@ -189,7 +189,7 @@ export function AiSmartSummary({ analysisId }: Props) {
     success: "border-emerald-200 bg-emerald-50 text-emerald-600",
     warning: "border-amber-200 bg-amber-50 text-amber-600",
     danger: "border-red-200 bg-red-50 text-red-600",
-    neutral: "border-neutral-200/30 bg-neutral-100/60 text-neutral-500"
+    neutral: "border-border/30 bg-neutral-100/60 text-muted-foreground"
   };
 
   return (
@@ -216,7 +216,7 @@ export function AiSmartSummary({ analysisId }: Props) {
       {/* Summary text with decision icon */}
       <div className="flex items-start gap-2.5">
         {resolveDecisionIcon(firstLine)}
-        <div className="whitespace-pre-wrap text-sm leading-6 text-neutral-900">
+        <div className="whitespace-pre-wrap text-sm leading-6 text-foreground">
           {summary.reply}
         </div>
       </div>
@@ -228,7 +228,7 @@ export function AiSmartSummary({ analysisId }: Props) {
           size="sm"
           onClick={() => setRefreshKey((k) => k + 1)}
           disabled={isLoading}
-          className="h-7 text-xs text-neutral-500 hover:text-neutral-900"
+          className="h-7 text-xs text-muted-foreground hover:text-foreground"
         >
           {isLoading ? (
             <Loader2 className="mr-1 h-3 w-3 animate-spin" />

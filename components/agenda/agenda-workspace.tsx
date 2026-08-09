@@ -440,7 +440,7 @@ export function AgendaWorkspace() {
         </div>
       ) : null}
 
-      <div className="rounded-2xl border border-border bg-white p-4 shadow-sm">
+      <div className="rounded-2xl border border-border bg-background p-4 shadow-sm">
         {loading ? (
           <div className="flex items-center gap-2 px-4 py-12 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -487,7 +487,7 @@ export function AgendaWorkspace() {
       {selectedEvent ? (
         <>
           <div className="fixed inset-0 z-40 bg-black/50" onClick={() => setSelectedEvent(null)} />
-          <div className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-lg rounded-2xl border border-border bg-white p-5 shadow-2xl sm:inset-x-auto sm:left-1/2 sm:right-auto sm:top-1/2 sm:w-full sm:-translate-x-1/2 sm:-translate-y-1/2 sm:bottom-auto">
+          <div className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-lg rounded-2xl border border-border bg-background p-5 shadow-2xl sm:inset-x-auto sm:left-1/2 sm:right-auto sm:top-1/2 sm:w-full sm:-translate-x-1/2 sm:-translate-y-1/2 sm:bottom-auto">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="text-lg font-semibold text-foreground">{selectedEvent.title}</h2>

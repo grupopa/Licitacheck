@@ -212,18 +212,18 @@ export function RadarLeafletMap({
                 <p className="text-xs font-semibold text-card-foreground">
                   {cityPoint.city}/{cityPoint.uf}
                 </p>
-                <p className="text-xs text-neutral-500">
+                <p className="text-xs text-muted-foreground">
                   {cityPoint.count} licitacoes - {formatCurrencyCompact(cityPoint.totalEstimatedValue)}
                 </p>
                 {cityPoint.sampleAgency ? (
-                  <p className="text-xs text-neutral-500 break-words">{cityPoint.sampleAgency}</p>
+                  <p className="text-xs text-muted-foreground break-words">{cityPoint.sampleAgency}</p>
                 ) : null}
                 {cityPoint.sampleObject ? (
-                  <p className="text-xs leading-4 text-neutral-500 break-words">
+                  <p className="text-xs leading-4 text-muted-foreground break-words">
                     {truncateText(cityPoint.sampleObject, 120)}
                   </p>
                 ) : (
-                  <p className="text-xs text-neutral-500 break-all">
+                  <p className="text-xs text-muted-foreground break-all">
                     Controle: {cityPoint.sampleControl}
                   </p>
                 )}

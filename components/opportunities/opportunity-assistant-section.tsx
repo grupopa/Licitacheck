@@ -108,7 +108,7 @@ export function OpportunityAssistantSection({
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center justify-between gap-2 rounded-xl border border-border bg-white px-5 py-3 text-left hover:bg-accent/50 transition-colors"
+        className="w-full flex items-center justify-between gap-2 rounded-xl border border-border bg-background px-5 py-3 text-left hover:bg-accent/50 transition-colors"
       >
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-indigo-400" />
@@ -224,7 +224,7 @@ Responda APENAS em JSON: { "decision": "PARTICIPAR|PARTICIPAR_COM_ATENCAO|ANALIS
 
   if (!data && !loading && !error) {
     return (
-      <div className="rounded-xl border border-border bg-white p-4">
+      <div className="rounded-xl border border-border bg-background p-4">
         <div className="flex items-center justify-between">
           <div>
             <p className="text-sm font-medium text-card-foreground">Análise Preliminar</p>
@@ -245,7 +245,7 @@ Responda APENAS em JSON: { "decision": "PARTICIPAR|PARTICIPAR_COM_ATENCAO|ANALIS
 
   if (loading) {
     return (
-      <div className="rounded-xl border border-border bg-white p-4">
+      <div className="rounded-xl border border-border bg-background p-4">
         <div className="flex items-center gap-2">
           <Loader2 className="h-4 w-4 animate-spin text-indigo-400" />
           <span className="text-sm text-muted-foreground">Gerando análise preliminar...</span>
@@ -286,7 +286,7 @@ Responda APENAS em JSON: { "decision": "PARTICIPAR|PARTICIPAR_COM_ATENCAO|ANALIS
   };
 
   return (
-    <div className={`rounded-xl border p-4 ${decisionColors[data.decision] ?? "border-border bg-white"}`}>
+    <div className={`rounded-xl border p-4 ${decisionColors[data.decision] ?? "border-border bg-background"}`}>
       <div className="flex items-center gap-2 mb-2">
         {decisionIcons[data.decision] ?? <Sparkles className="h-4 w-4" />}
         <span className="text-sm font-bold">{data.decision.replace(/_/g, " ")}</span>
@@ -460,7 +460,7 @@ function ChatPanel({ analysisId, context }: { analysisId: string; context?: Chat
   );
 
   return (
-    <div className="rounded-xl border border-border bg-white overflow-hidden">
+    <div className="rounded-xl border border-border bg-background overflow-hidden">
       <div className="flex items-center gap-2 border-b px-4 py-3">
         <Bot className="h-4 w-4 text-indigo-400" />
         <span className="text-sm font-semibold text-card-foreground">Pergunte sobre esta licitação</span>

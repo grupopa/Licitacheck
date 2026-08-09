@@ -62,10 +62,10 @@ export function StatusSummarySection({
       <div className="content-card-header">
         <div>
           <p className="panel-label">Pipeline</p>
-          <h2 className="mt-1 text-lg font-semibold text-neutral-900">
+          <h2 className="mt-1 text-lg font-semibold text-foreground">
             Resumo por status
           </h2>
-          <p className="mt-1 text-sm text-neutral-500">
+          <p className="mt-1 text-sm text-muted-foreground">
             {total} {total === 1 ? "licitação" : "licitações"} no pipeline ·{" "}
             {totalAnalyses > 0 ? `${totalAnalyses} ${totalAnalyses === 1 ? "análise" : "análises"} no mês` : ""}
           </p>

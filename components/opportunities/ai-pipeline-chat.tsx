@@ -116,7 +116,7 @@ export function AiPipelineChat({ analysisId }: Props) {
                   type="button"
                   onClick={() => void sendMessage(q.question)}
                   disabled={isLoading}
-                  className="rounded-lg border border-border bg-white px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
+                  className="rounded-lg border border-border bg-background px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
                 >
                   {q.label}
                 </button>
@@ -131,7 +131,7 @@ export function AiPipelineChat({ analysisId }: Props) {
             className={`rounded-xl border p-3 text-sm leading-6 ${
               msg.role === "user"
                 ? "border-primary/20 bg-blue-50"
-                : "border-border bg-white"
+                : "border-border bg-background"
             }`}
           >
             <div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground">

@@ -49,7 +49,7 @@ export function OpportunityCardV2Skeleton({ className }: { className?: string })
   return (
     <div
       className={cn(
-        "flex flex-col rounded-3xl border border-neutral-200 bg-white p-5",
+        "flex flex-col rounded-3xl border border-border bg-background p-5",
         "animate-pulse",
         className
       )}
@@ -57,40 +57,40 @@ export function OpportunityCardV2Skeleton({ className }: { className?: string })
       {/* Header skeleton */}
       <div className="flex items-start justify-between gap-2">
         <div className="flex gap-1.5">
-          <div className="h-4 w-16 rounded-full bg-neutral-50" />
-          <div className="h-4 w-12 rounded-full bg-neutral-50" />
+          <div className="h-4 w-16 rounded-full bg-muted" />
+          <div className="h-4 w-12 rounded-full bg-muted" />
         </div>
-        <div className="h-6 w-10 rounded-lg bg-neutral-50" />
+        <div className="h-6 w-10 rounded-lg bg-muted" />
       </div>
       {/* Agency */}
-      <div className="mt-3 h-3 w-48 rounded bg-neutral-50" />
+      <div className="mt-3 h-3 w-48 rounded bg-muted" />
       {/* Title */}
       <div className="mt-2 space-y-1.5">
-        <div className="h-4 w-full rounded bg-neutral-50" />
-        <div className="h-4 w-4/5 rounded bg-neutral-50" />
-        <div className="h-4 w-2/3 rounded bg-neutral-50" />
+        <div className="h-4 w-full rounded bg-muted" />
+        <div className="h-4 w-4/5 rounded bg-muted" />
+        <div className="h-4 w-2/3 rounded bg-muted" />
       </div>
       {/* Values row */}
       <div className="mt-4 grid grid-cols-3 gap-3">
-        <div className="space-y-1 rounded-xl border border-neutral-200 bg-neutral-50 p-3">
-          <div className="h-2.5 w-10 rounded bg-neutral-50" />
-          <div className="h-5 w-16 rounded bg-neutral-50" />
+        <div className="space-y-1 rounded-xl border border-border bg-muted p-3">
+          <div className="h-2.5 w-10 rounded bg-muted" />
+          <div className="h-5 w-16 rounded bg-muted" />
         </div>
-        <div className="space-y-1 rounded-xl border border-neutral-200 bg-neutral-50 p-3">
-          <div className="h-2.5 w-14 rounded bg-neutral-50" />
-          <div className="h-5 w-16 rounded bg-neutral-50" />
+        <div className="space-y-1 rounded-xl border border-border bg-muted p-3">
+          <div className="h-2.5 w-14 rounded bg-muted" />
+          <div className="h-5 w-16 rounded bg-muted" />
         </div>
-        <div className="space-y-1 rounded-xl border border-neutral-200 bg-neutral-50 p-3">
-          <div className="h-2.5 w-10 rounded bg-neutral-50" />
-          <div className="h-5 w-12 rounded bg-neutral-50" />
+        <div className="space-y-1 rounded-xl border border-border bg-muted p-3">
+          <div className="h-2.5 w-10 rounded bg-muted" />
+          <div className="h-5 w-12 rounded bg-muted" />
         </div>
       </div>
       {/* Progress bar */}
-      <div className="mt-4 h-2 w-full rounded-full bg-neutral-50" />
+      <div className="mt-4 h-2 w-full rounded-full bg-muted" />
       {/* Actions */}
       <div className="mt-4 flex gap-2">
-        <div className="h-9 flex-1 rounded-xl bg-neutral-50" />
-        <div className="h-9 flex-1 rounded-xl bg-neutral-50" />
+        <div className="h-9 flex-1 rounded-xl bg-muted" />
+        <div className="h-9 flex-1 rounded-xl bg-muted" />
       </div>
     </div>
   );
@@ -120,18 +120,18 @@ function CardMenu({
   return (
     <details className="group relative shrink-0">
       <summary
-        className="inline-flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-500 transition hover:bg-neutral-100"
+        className="inline-flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition hover:bg-neutral-100"
         aria-label="Mais ações"
       >
         <MoreHorizontal className="h-4 w-4" />
       </summary>
-      <div className="absolute right-0 z-20 mt-2 w-44 overflow-hidden rounded-xl border border-neutral-200 bg-white p-1.5 shadow-xl">
+      <div className="absolute right-0 z-20 mt-2 w-44 overflow-hidden rounded-xl border border-border bg-background p-1.5 shadow-xl">
         {pncpUrl && (
           <a
             href={pncpUrl}
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-neutral-500 transition hover:bg-neutral-100"
+            className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground transition hover:bg-neutral-100"
           >
             <ExternalLink className="h-3.5 w-3.5" />
             Portal oficial
@@ -142,16 +142,16 @@ function CardMenu({
             href={processUrl}
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-neutral-500 transition hover:bg-neutral-100"
+            className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground transition hover:bg-neutral-100"
           >
             <ExternalLink className="h-3.5 w-3.5" />
             Processo
           </a>
         )}
-        <div className="my-1 h-px bg-white/10" />
+        <div className="my-1 h-px bg-muted/10" />
         <button
           type="button"
-          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-neutral-500 transition hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50"
           onClick={(e) => {
             e.preventDefault();
             onToggleFavorite();
@@ -164,7 +164,7 @@ function CardMenu({
         </button>
         <button
           type="button"
-          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-neutral-500 transition hover:bg-neutral-100"
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition hover:bg-neutral-100"
           onClick={(e) => {
             e.preventDefault();
             onToggleReject();
@@ -174,10 +174,10 @@ function CardMenu({
           <X className="h-3.5 w-3.5" />
           {isRejected ? "Remover marcação" : "Fora do meu perfil"}
         </button>
-        <div className="my-1 h-px bg-white/10" />
+        <div className="my-1 h-px bg-muted/10" />
         <button
           type="button"
-          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-neutral-500 transition hover:bg-neutral-100"
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition hover:bg-neutral-100"
           onClick={(e) => {
             e.preventDefault();
             onShareWhatsApp();
@@ -189,7 +189,7 @@ function CardMenu({
         </button>
         <button
           type="button"
-          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-neutral-500 transition hover:bg-neutral-100"
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition hover:bg-neutral-100"
           onClick={(e) => {
             e.preventDefault();
             onCopyLink();
@@ -223,11 +223,11 @@ function CompatibilityBar({ score }: { score: number }) {
 
   return (
     <div className="mt-3 space-y-1">
-      <div className="flex items-center justify-between text-xs text-neutral-500">
+      <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span>Aderência ao seu perfil</span>
         <span className={cn("font-semibold tabular-nums", textClass)}>{pct}%</span>
       </div>
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-neutral-50">
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
         <div
           className={cn("h-full rounded-full transition-all duration-500", colorClass)}
           style={{ width: `${pct}%` }}
@@ -285,7 +285,7 @@ const decisionTones: Record<string, { border: string; bg: string }> = {
     bg: "bg-emerald-50",
   },
   "Fora do perfil": {
-    border: "border-neutral-200",
+    border: "border-border",
     bg: "bg-slate-400/10",
   },
   Monitorar: {
@@ -293,7 +293,7 @@ const decisionTones: Record<string, { border: string; bg: string }> = {
     bg: "bg-sky-50",
   },
   "Sem perfil cadastrado": {
-    border: "border-neutral-200",
+    border: "border-border",
     bg: "bg-neutral-100",
   },
 };
@@ -302,10 +302,10 @@ const scoreTones: Record<string, string> = {
   "Alta prioridade":
     "bg-emerald-500/20 text-emerald-700 border-emerald-200",
   "Fora do perfil":
-    "bg-neutral-100 text-neutral-500 border-slate-500/30",
+    "bg-neutral-100 text-muted-foreground border-slate-500/30",
   Monitorar: "bg-sky-500/20 text-sky-700 border-sky-500/30",
   "Sem perfil cadastrado":
-    "bg-neutral-100 text-neutral-500 border-neutral-300",
+    "bg-neutral-100 text-muted-foreground border-neutral-300",
 };
 
 // ── Main Component ──
@@ -395,8 +395,8 @@ export function OpportunityCardV2({
   return (
     <article
       className={cn(
-        "group relative flex flex-col rounded-3xl border border-neutral-200 bg-white p-5",
-        "transition  hover:border-blue-500/35 hover:bg-white",
+        "group relative flex flex-col rounded-3xl border border-border bg-background p-5",
+        "transition  hover:border-blue-500/35 hover:bg-muted",
         "hover:border-l-[3px] hover:shadow-[0_8px_25px_-8px_rgba(15,23,42,0.5)]",
         className
       )}
@@ -408,7 +408,7 @@ export function OpportunityCardV2({
           {card.metadataBadges.slice(0, 1).map((badge) => (
             <span
               key={badge}
-              className="rounded-full border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-xs font-bold uppercase tracking-[0.12em] text-neutral-500"
+              className="rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground"
             >
               {badge}
             </span>
@@ -440,10 +440,10 @@ export function OpportunityCardV2({
             disabled={isRejected}
             onClick={onToggleFavorite}
             className={cn(
-              "flex h-8 w-8 items-center justify-center rounded-xl border border-neutral-200 transition",
+              "flex h-8 w-8 items-center justify-center rounded-xl border border-border transition",
               isFavorite
                 ? "bg-amber-300/15 text-amber-700"
-                : "text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
+                : "text-muted-foreground hover:bg-neutral-100 hover:text-foreground"
             )}
           >
             <Star className={cn("h-4 w-4", isFavorite && "fill-amber-300")} />
@@ -463,7 +463,7 @@ export function OpportunityCardV2({
 
       {/* Agency */}
       <p
-        className="mt-2 line-clamp-1 text-xs text-neutral-500"
+        className="mt-2 line-clamp-1 text-xs text-muted-foreground"
         title={card.agencyLabel}
       >
         {card.agencyLabel}
@@ -475,24 +475,24 @@ export function OpportunityCardV2({
       {/* Title */}
       <Link
         href={detailHref}
-        className="mt-2 flex-1 text-neutral-900 transition-colors hover:text-primary"
+        className="mt-2 flex-1 text-foreground transition-colors hover:text-primary"
         title={card.displayTitle}
       >
         <span className="block text-base font-semibold leading-snug line-clamp-4">
           {card.displayTitle}
         </span>
         {card.displaySubtitle && (
-          <span className="mt-1 block line-clamp-1 text-xs font-medium text-neutral-500">
+          <span className="mt-1 block line-clamp-1 text-xs font-medium text-muted-foreground">
             {card.displaySubtitle}
           </span>
         )}
       </Link>
 
       {/* Values grid: Valor | Abertura | Risco */}
-      <div className="mt-4 grid grid-cols-3 gap-3 rounded-xl border border-neutral-200 bg-neutral-50 p-3">
+      <div className="mt-4 grid grid-cols-3 gap-3 rounded-xl border border-border bg-muted p-3">
         {/* Valor */}
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
             Valor estimado
           </p>
           <p className="mt-0.5 text-lg font-bold leading-tight text-primary tabular-nums">
@@ -502,10 +502,10 @@ export function OpportunityCardV2({
 
         {/* Abertura */}
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
             {card.deadlineTypeLabel}
           </p>
-          <p className="mt-0.5 text-sm font-semibold leading-tight text-neutral-900">
+          <p className="mt-0.5 text-sm font-semibold leading-tight text-foreground">
             {card.deadlineExactLabel}
           </p>
           <DeadlineCounter
@@ -518,7 +518,7 @@ export function OpportunityCardV2({
 
         {/* Risco */}
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
             Risco
           </p>
           <div className="mt-2">
@@ -532,10 +532,10 @@ export function OpportunityCardV2({
 
       {/* Decision badge */}
       <div className={cn("mt-3 rounded-xl border px-3 py-2", tone.border, tone.bg)}>
-        <p className="text-xs font-bold uppercase tracking-[0.08em] text-neutral-900">
+        <p className="text-xs font-bold uppercase tracking-[0.08em] text-foreground">
           {card.decisionLabel}
         </p>
-        <p className="mt-0.5 line-clamp-2 text-xs font-medium leading-snug text-neutral-500">
+        <p className="mt-0.5 line-clamp-2 text-xs font-medium leading-snug text-muted-foreground">
           {card.decisionReason}
         </p>
       </div>
@@ -552,7 +552,7 @@ export function OpportunityCardV2({
                   ? "border-rose-200 bg-rose-50 text-rose-100"
                   : flag.severity === "medium"
                   ? "border-amber-300/25 bg-amber-50 text-amber-100"
-                   : "border-slate-300/15 bg-neutral-50 text-neutral-500"
+                   : "border-border/15 bg-muted text-muted-foreground"
               )}
             >
               {flag.label}
@@ -591,7 +591,7 @@ export function OpportunityCardV2({
         <Button
           asChild
           variant="ghost"
-          className="h-9 rounded-xl px-3 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
+          className="h-9 rounded-xl px-3 text-muted-foreground hover:bg-neutral-100 hover:text-foreground"
         >
           <Link href={detailHref}>Detalhes</Link>
         </Button>

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatCurrencyBRL, formatDate } from "@/lib/format";
 
 type Empenho = {
   id: string;
@@ -20,20 +21,12 @@ type EmpenhoCardProps = {
 };
 
 function formatCents(cents: number): string {
-  return new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  }).format(cents / 100);
+  return formatCurrencyBRL(cents);
 }
 
-function formatDate(iso: string | null): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("pt-BR");
-}
-
-const STATUS_LABELS: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
-  PENDENTE: { label: "Pendente", variant: "secondary" },
-  EMITIDO: { label: "Emitido", variant: "default" },
+const STATUS_LABELS: Record<string, { label: string; variant: "neutral" | "warning" | "success" | "destructive" }> = {
+  PENDENTE: { label: "Pendente", variant: "warning" },
+  EMITIDO: { label: "Emitido", variant: "success" },
   CANCELADO: { label: "Cancelado", variant: "destructive" },
 };
 
@@ -85,7 +78,7 @@ export function EmpenhoCard({ opportunityId, className }: EmpenhoCardProps) {
             <div key={e.id} className="flex items-center justify-between text-sm border-b pb-2 last:border-0 last:pb-0">
               <div>
                 <p className="font-medium">{e.empenhoNumber ?? "S/N"}</p>
-                <p className="text-muted-foreground text-xs">{formatDate(e.empenhoDate)}</p>
+                <p className="text-muted-foreground text-xs">{e.empenhoDate ? formatDate(e.empenhoDate) : "—"}</p>
                 {e.description && <p className="text-muted-foreground text-xs">{e.description}</p>}
               </div>
               <div className="flex items-center gap-2">

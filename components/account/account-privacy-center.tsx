@@ -242,8 +242,8 @@ export function AccountPrivacyCenter({
       <div className="content-card-header">
         <div>
         <p className="panel-label">LGPD</p>
-        <h3 className="mt-2 text-lg font-semibold text-neutral-900">Centro de privacidade da conta</h3>
-        <p className="mt-1 text-sm text-neutral-500">
+        <h3 className="mt-2 text-lg font-semibold text-foreground">Centro de privacidade da conta</h3>
+        <p className="mt-1 text-sm text-muted-foreground">
           Gerencie consentimentos opcionais e abra solicitacoes do titular de dados.
         </p>
         </div>
@@ -252,20 +252,20 @@ export function AccountPrivacyCenter({
       <div className="content-card-body space-y-6">
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="subtle-card space-y-3">
-            <p className="text-sm font-semibold text-neutral-900">Consentimentos obrigatorios</p>
-            <p className="text-xs text-neutral-500">
+            <p className="text-sm font-semibold text-foreground">Consentimentos obrigatorios</p>
+            <p className="text-xs text-muted-foreground">
               Necessarios para manter a prestacao do servico.
             </p>
             <div className="space-y-2">
               {requiredConsents.map((consent) => (
                 <div
                   key={consent.type}
-                  className="subtle-card flex items-start justify-between gap-3 bg-white p-3"
+                  className="subtle-card flex items-start justify-between gap-3 bg-background p-3"
                 >
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-neutral-900">{consent.label}</p>
-                    <p className="mt-1 text-xs text-neutral-500">{consent.description}</p>
-                    <p className="mt-1 text-xs text-neutral-500">Versao {consent.version}</p>
+                    <p className="text-sm font-medium text-foreground">{consent.label}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{consent.description}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">Versao {consent.version}</p>
                   </div>
                   <Badge variant={consent.status === "GRANTED" ? "success" : "destructive"}>
                     {consent.status === "GRANTED" ? "Aceito" : "Pendente"}
@@ -286,11 +286,11 @@ export function AccountPrivacyCenter({
           </div>
 
           <div className="subtle-card space-y-4">
-            <p className="text-sm font-semibold text-neutral-900">Consentimentos opcionais</p>
-            <label className="flex items-start gap-3 text-sm text-neutral-900">
+            <p className="text-sm font-semibold text-foreground">Consentimentos opcionais</p>
+            <label className="flex items-start gap-3 text-sm text-foreground">
               <input
                 type="checkbox"
-                className="mt-0.5 h-4 w-4 rounded border border-neutral-200"
+                className="mt-0.5 h-4 w-4 rounded border border-border"
                 checked={toggles.marketingEmail}
                 onChange={(event) =>
                   setToggles((current) => ({
@@ -302,10 +302,10 @@ export function AccountPrivacyCenter({
               <span>Receber comunicacoes comerciais e conteudos por e-mail.</span>
             </label>
 
-            <label className="flex items-start gap-3 text-sm text-neutral-900">
+            <label className="flex items-start gap-3 text-sm text-foreground">
               <input
                 type="checkbox"
-                className="mt-0.5 h-4 w-4 rounded border border-neutral-200"
+                className="mt-0.5 h-4 w-4 rounded border border-border"
                 checked={toggles.radarPersonalization}
                 onChange={(event) =>
                   setToggles((current) => ({
@@ -333,9 +333,9 @@ export function AccountPrivacyCenter({
           </div>
         </div>
 
-        <div className="subtle-card bg-white">
-          <p className="text-sm font-semibold text-neutral-900">Solicitacao do titular (LGPD)</p>
-          <p className="mt-1 text-xs text-neutral-500">
+        <div className="subtle-card bg-background">
+          <p className="text-sm font-semibold text-foreground">Solicitacao do titular (LGPD)</p>
+          <p className="mt-1 text-xs text-muted-foreground">
             Abra pedidos de acesso, correcao, exclusao e demais direitos previstos na LGPD.
           </p>
 
@@ -344,7 +344,7 @@ export function AccountPrivacyCenter({
               <Label htmlFor="dsr-type">Tipo de solicitacao</Label>
               <select
                 id="dsr-type"
-                className="h-11 w-full rounded-xl border border-input bg-white px-3 text-sm text-neutral-900"
+                className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm text-foreground"
                 value={requestType}
                 onChange={(event) => setRequestType(event.target.value as RequestType)}
               >
@@ -374,14 +374,14 @@ export function AccountPrivacyCenter({
           </div>
         </div>
 
-        <div className="subtle-card bg-white">
+        <div className="subtle-card bg-background">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-primary" />
-            <p className="text-sm font-semibold text-neutral-900">Historico de solicitacoes</p>
+            <p className="text-sm font-semibold text-foreground">Historico de solicitacoes</p>
           </div>
           <div className="mt-3 space-y-2">
             {overview.requests.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-neutral-200 px-3 py-4 text-sm text-neutral-500">
+              <p className="rounded-lg border border-dashed border-border px-3 py-4 text-sm text-muted-foreground">
                 Nenhuma solicitacao LGPD aberta ate o momento.
               </p>
             ) : (
@@ -391,16 +391,16 @@ export function AccountPrivacyCenter({
                     <Badge variant={getRequestStatusVariant(item.status)}>
                       {REQUEST_STATUS_LABELS[item.status]}
                     </Badge>
-                    <span className="text-xs font-medium text-neutral-900">
+                    <span className="text-xs font-medium text-foreground">
                       {REQUEST_TYPE_LABELS[item.type]}
                     </span>
-                    <span className="text-xs text-neutral-500">
+                    <span className="text-xs text-muted-foreground">
                       {formatDateTime(item.requestedAt)}
                     </span>
                   </div>
-                  <p className="mt-2 text-sm text-neutral-900">{item.requestText}</p>
+                  <p className="mt-2 text-sm text-foreground">{item.requestText}</p>
                   {item.responseText ? (
-                    <p className="mt-2 rounded-md border border-neutral-200 bg-white px-2 py-1 text-sm text-neutral-500">
+                    <p className="mt-2 rounded-md border border-border bg-background px-2 py-1 text-sm text-muted-foreground">
                       Retorno: {item.responseText}
                     </p>
                   ) : null}
@@ -410,7 +410,7 @@ export function AccountPrivacyCenter({
           </div>
         </div>
 
-        <div className="subtle-card border-dashed px-4 py-3 text-xs text-neutral-500">
+        <div className="subtle-card border-dashed px-4 py-3 text-xs text-muted-foreground">
           Prazo interno padrao de resposta: ate {overview.dsrSlaDays} dias. Requisicoes podem
           exigir validacao adicional de identidade antes da conclusao.
         </div>

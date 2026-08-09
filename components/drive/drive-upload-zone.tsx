@@ -65,7 +65,7 @@ export function DriveUploadZone({ bucket, onUploadComplete }: UploadZoneProps) {
       className={`relative overflow-hidden rounded-2xl border-2 border-dashed px-5 py-6 transition-all duration-200 ${
         isDragging
           ? "border-primary bg-primary/5"
-          : "border-neutral-200 bg-neutral-50"
+          : "border-border bg-muted"
       }`}
       onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
       onDragLeave={() => setIsDragging(false)}
@@ -80,10 +80,10 @@ export function DriveUploadZone({ bucket, onUploadComplete }: UploadZoneProps) {
           )}
         </div>
         <div className="flex-1">
-          <p className="text-sm font-medium text-neutral-700">
+          <p className="text-sm font-medium text-foreground">
             {isPending ? "Enviando..." : "Arraste arquivos aqui ou clique para selecionar"}
           </p>
-          <p className="mt-1 text-xs text-neutral-500">PDF, DOCX, TXT</p>
+          <p className="mt-1 text-xs text-muted-foreground">PDF, DOCX, TXT</p>
         </div>
         <Button
           type="button"

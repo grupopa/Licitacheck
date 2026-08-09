@@ -61,9 +61,9 @@ export function Banner({
       <Icon className={cn("h-5 w-5 shrink-0 mt-0.5", style.icon)} />
       <div className="min-w-0 flex-1">
         {title && (
-          <p className="text-sm font-semibold text-neutral-900">{title}</p>
+          <p className="text-sm font-semibold text-foreground">{title}</p>
         )}
-        <div className={cn("text-sm text-neutral-500", title && "mt-1")}>
+        <div className={cn("text-sm text-muted-foreground", title && "mt-1")}>
           {children}
         </div>
       </div>
@@ -71,7 +71,7 @@ export function Banner({
         <button
           type="button"
           onClick={onDismiss}
-          className="shrink-0 rounded-lg p-1 text-neutral-500/50 transition-colors hover:text-neutral-500"
+          className="shrink-0 rounded-lg p-1 text-muted-foreground/50 transition-colors hover:text-muted-foreground"
           aria-label="Dispensar"
         >
           <X className="h-4 w-4" />

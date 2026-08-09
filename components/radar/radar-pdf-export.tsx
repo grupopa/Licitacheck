@@ -36,7 +36,7 @@ export function RadarPdfExport({ items, userProfile, searchQuery, className }: R
         type="button"
         onClick={handlePrint}
         className={cn(
-          "inline-flex items-center gap-2 rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs font-medium text-neutral-500 transition hover:bg-neutral-50 hover:text-neutral-900",
+          "inline-flex items-center gap-2 rounded-xl border border-border bg-muted px-3 py-2 text-xs font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground",
           className
         )}
         title="Gerar relatório para impressão/PDF"
@@ -54,7 +54,7 @@ export function RadarPdfExport({ items, userProfile, searchQuery, className }: R
             .print-report { position: absolute; left: 0; top: 0; width: 100%; }
           }
         `}</style>
-        <div className="print-report p-8 text-black bg-white">
+        <div className="print-report p-8 text-black bg-background">
           {/* Header */}
           <div className="flex items-center justify-between border-b-2 border-gray-900 pb-4 mb-6">
             <div>

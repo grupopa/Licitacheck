@@ -195,7 +195,7 @@ export function ToolHomologatedProcesses() {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-border bg-white p-4">
+      <div className="rounded-xl border border-border bg-background p-4">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
           Busca oficial de precos e atas
         </p>
@@ -247,7 +247,7 @@ export function ToolHomologatedProcesses() {
       </div>
 
       {catalogMatches.length > 0 ? (
-        <div className="rounded-xl border border-border bg-white p-4">
+        <div className="rounded-xl border border-border bg-background p-4">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
             Itens de catalogo identificados
           </p>
@@ -270,7 +270,7 @@ export function ToolHomologatedProcesses() {
         </div>
       ) : null}
 
-      <div className="overflow-hidden rounded-xl border border-border bg-white">
+      <div className="overflow-hidden rounded-xl border border-border bg-background">
         <div className="border-b border-border px-4 py-3">
           <p className="text-sm font-semibold text-foreground">Precos praticados</p>
         </div>
@@ -330,7 +330,7 @@ export function ToolHomologatedProcesses() {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-border bg-white">
+      <div className="overflow-hidden rounded-xl border border-border bg-background">
         <div className="border-b border-border px-4 py-3">
           <p className="text-sm font-semibold text-foreground">Atas homologadas</p>
         </div>

@@ -37,7 +37,7 @@ export function ContractProgressBar({ currentStage, className }: ContractProgres
   return (
     <div className={cn("space-y-3", className)}>
       {/* Progress bar */}
-      <div className="relative h-2 w-full overflow-hidden rounded-full bg-white/10">
+      <div className="relative h-2 w-full overflow-hidden rounded-full bg-muted/10">
         <div
           className={cn(
             "h-full rounded-full transition-all duration-700",

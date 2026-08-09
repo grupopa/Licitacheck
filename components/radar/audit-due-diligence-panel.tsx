@@ -164,10 +164,10 @@ export function AuditAndDueDiligencePanel({ objectText, agency, cnpj }: Props) {
   return (
     <div className="space-y-4">
       {!hasText && !cnpj && (
-        <Card className="border-dashed border-neutral-200 bg-neutral-100/20">
+        <Card className="border-dashed border-border bg-neutral-100/20">
           <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-            <FileSearch className="h-10 w-10 text-neutral-500/40" />
-            <p className="text-sm text-neutral-500">
+            <FileSearch className="h-10 w-10 text-muted-foreground/40" />
+            <p className="text-sm text-muted-foreground">
               Faça a análise do edital para ativar a auditoria automática e Due Diligence.
             </p>
           </CardContent>
@@ -175,10 +175,10 @@ export function AuditAndDueDiligencePanel({ objectText, agency, cnpj }: Props) {
       )}
 
       {loading && !auditResult && !ddiResult && (
-        <Card className="border-neutral-200 bg-neutral-100/20">
+        <Card className="border-border bg-neutral-100/20">
           <CardContent className="flex items-center gap-3 py-8">
             <Loader2 className="h-5 w-5 animate-spin text-primary" />
-            <p className="text-sm text-neutral-500">Analisando edital e verificando integridade...</p>
+            <p className="text-sm text-muted-foreground">Analisando edital e verificando integridade...</p>
           </CardContent>
         </Card>
       )}
@@ -195,7 +195,7 @@ export function AuditAndDueDiligencePanel({ objectText, agency, cnpj }: Props) {
 
       {/* ── Auditoria do Edital ─────────────────────────────────────────── */}
       {auditResult && (
-        <Card className="border-neutral-200 bg-neutral-50">
+        <Card className="border-border bg-muted">
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-base">
               <Scale className="h-5 w-5 text-amber-600" />
@@ -204,7 +204,7 @@ export function AuditAndDueDiligencePanel({ objectText, agency, cnpj }: Props) {
           </CardHeader>
           <CardContent className="space-y-4">
             {/* Índice de Risco */}
-            <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4">
+            <div className="rounded-lg border border-border bg-muted p-4">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-sm font-medium">Índice de Risco de Nulidade</span>
                 <Badge variant={auditResult.indice_risco_nulidade > 50 ? "destructive" : auditResult.indice_risco_nulidade > 25 ? "secondary" : "default"}>
@@ -220,7 +220,7 @@ export function AuditAndDueDiligencePanel({ objectText, agency, cnpj }: Props) {
                   "bg-green-500"
                 }
               />
-              <p className="mt-2 text-xs text-neutral-500">{auditResult.resumo_executivo}</p>
+              <p className="mt-2 text-xs text-muted-foreground">{auditResult.resumo_executivo}</p>
             </div>
 
             {/* Resumo */}
@@ -260,7 +260,7 @@ export function AuditAndDueDiligencePanel({ objectText, agency, cnpj }: Props) {
 
       {/* ── Due Diligence ───────────────────────────────────────────────── */}
       {ddiResult && (
-        <Card className="border-neutral-200 bg-neutral-50">
+        <Card className="border-border bg-muted">
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-base">
               <Building2 className="h-5 w-5 text-primary" />
@@ -285,7 +285,7 @@ export function AuditAndDueDiligencePanel({ objectText, agency, cnpj }: Props) {
               </div>
               <div>
                 <p className="text-lg font-bold">{ddiResult.risco_geral}</p>
-                <p className="text-xs text-neutral-500">Score de Integridade: {ddiResult.score_integridade}/100</p>
+                <p className="text-xs text-muted-foreground">Score de Integridade: {ddiResult.score_integridade}/100</p>
               </div>
             </div>
 
@@ -315,9 +315,9 @@ export function AuditAndDueDiligencePanel({ objectText, agency, cnpj }: Props) {
             {/* Recomendações */}
             {ddiResult.recomendacoes.length > 0 && (
               <div className="space-y-1">
-                <p className="text-xs font-semibold text-neutral-500">Recomendações</p>
+                <p className="text-xs font-semibold text-muted-foreground">Recomendações</p>
                 {ddiResult.recomendacoes.map((r, i) => (
-                  <p key={i} className="text-xs text-neutral-500">• {r}</p>
+                  <p key={i} className="text-xs text-muted-foreground">• {r}</p>
                 ))}
               </div>
             )}

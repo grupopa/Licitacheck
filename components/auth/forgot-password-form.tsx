@@ -69,22 +69,22 @@ export function ForgotPasswordForm({
   });
 
   return (
-    <div className="w-full rounded-lg border border-neutral-200 bg-white p-6 shadow-sm sm:p-8">
+    <div className="w-full rounded-lg border border-border bg-background p-6 shadow-sm sm:p-8">
       <div className="space-y-2 text-center">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
           Recuperação
         </p>
-        <h2 className="text-2xl font-semibold tracking-tight text-neutral-900">
+        <h2 className="text-2xl font-semibold tracking-tight text-foreground">
           Esqueci minha senha
         </h2>
-        <p className="text-sm leading-6 text-neutral-500">
+        <p className="text-sm leading-6 text-muted-foreground">
           Se o e-mail estiver cadastrado, enviaremos as instruções.
         </p>
       </div>
       <div className="mt-6">
         <form className="space-y-5" onSubmit={onSubmit}>
           <div className="space-y-2">
-            <Label className="text-sm font-medium text-neutral-900">E-mail</Label>
+            <Label className="text-sm font-medium text-foreground">E-mail</Label>
             <Input
               type="email"
               placeholder="você@empresa.com.br"
@@ -114,7 +114,7 @@ export function ForgotPasswordForm({
             {isPending ? "Enviando..." : "Enviar link de recuperação"}
           </Button>
 
-          <p className="text-center text-sm text-neutral-500">
+          <p className="text-center text-sm text-muted-foreground">
             Lembrou a senha?{" "}
             <Link href="/login" className="font-semibold text-primary">
               Voltar para login

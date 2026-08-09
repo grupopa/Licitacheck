@@ -292,7 +292,7 @@ export function AccountProfileForm({
         <div>
           <p className="panel-label">Acesso</p>
           <h3 className="mt-2 text-xl font-semibold">Identificação do usuário</h3>
-          <p className="mt-2 text-sm leading-6 text-neutral-500">
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
             Mantenha os dados do responsável atualizados para login, contato operacional e
             comunicação com sua equipe.
           </p>
@@ -309,7 +309,7 @@ export function AccountProfileForm({
           </Field>
           <Field label="WhatsApp para alertas" error={form.formState.errors.whatsappNumber?.message}>
             <Input placeholder="(11) 99999-9999 (se diferente do telefone)" {...form.register("whatsappNumber")} />
-            <p className="text-xs text-neutral-500 mt-1">
+            <p className="text-xs text-muted-foreground mt-1">
               Deixe em branco para usar o telefone acima. Receba alertas de oportunidades, certidões e monitoramento.
             </p>
           </Field>
@@ -321,9 +321,9 @@ export function AccountProfileForm({
               type="checkbox"
               id="whatsappOptIn"
               {...form.register("whatsappOptIn")}
-              className="h-4 w-4 rounded border border-neutral-200 accent-primary"
+              className="h-4 w-4 rounded border border-border accent-primary"
             />
-            <label htmlFor="whatsappOptIn" className="text-sm text-neutral-500">
+            <label htmlFor="whatsappOptIn" className="text-sm text-muted-foreground">
               Desejo receber alertas via WhatsApp (oportunidades, certidões vencendo, monitoramento)
             </label>
           </div>
@@ -334,7 +334,7 @@ export function AccountProfileForm({
         <div>
           <p className="panel-label">Contato</p>
           <h3 className="mt-2 text-xl font-semibold">Dados da empresa</h3>
-          <p className="mt-2 text-sm leading-6 text-neutral-500">
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
             Estes campos ajudam a organizar titularidade da conta, contato principal e operacao do
             cliente dentro do LicitaCheck.
           </p>
@@ -376,7 +376,7 @@ export function AccountProfileForm({
         <div>
           <p className="panel-label">Radar inteligente</p>
           <h3 className="mt-2 text-xl font-semibold">CNPJ e digest semanal</h3>
-          <p className="mt-2 text-sm leading-6 text-neutral-500">
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
             Informe o CNPJ para sincronizar CNAE e gerar recomendações semanais por e-mail.
           </p>
         </div>
@@ -423,7 +423,7 @@ export function AccountProfileForm({
                 />
               )}
             />
-            <p className="text-xs text-neutral-500">
+            <p className="text-xs text-muted-foreground">
               {maxAdditionalCnpjs > 0
                 ? `${additionalCnpjEntriesCount}/${maxAdditionalCnpjs} CNPJs adicionais no plano.`
                 : "Este plano permite apenas 1 CNPJ principal."}
@@ -444,7 +444,7 @@ export function AccountProfileForm({
             />
           </Field>
         </div>
-        <p className="text-sm leading-6 text-neutral-500">
+        <p className="text-sm leading-6 text-muted-foreground">
           Plano atual: {planName}. Este plano permite até {planLinkedCnpjLimit} CNPJ(s) por conta.
           Para mais de 2 CNPJs, solicite validação com o time comercial.
         </p>
@@ -452,10 +452,10 @@ export function AccountProfileForm({
           <label className="flex cursor-pointer items-start gap-3">
             <input
               type="checkbox"
-              className="mt-1 h-4 w-4 rounded border border-neutral-200"
+              className="mt-1 h-4 w-4 rounded border border-border"
               {...form.register("opportunityDigestEnabled")}
             />
-            <span className="text-sm leading-6 text-neutral-900">
+            <span className="text-sm leading-6 text-foreground">
               Ativar lembretes diários e agenda semanal de licitações alinhadas ao perfil do CNPJ.
             </span>
           </label>
@@ -464,14 +464,14 @@ export function AccountProfileForm({
           <label className="flex cursor-pointer items-start gap-3">
             <input
               type="checkbox"
-              className="mt-1 h-4 w-4 rounded border border-neutral-200"
+              className="mt-1 h-4 w-4 rounded border border-border"
               {...form.register("dailyOpportunityDigestEnabled")}
             />
             <div className="space-y-1">
-              <span className="text-sm leading-6 text-neutral-900">
+              <span className="text-sm leading-6 text-foreground">
                 Ativar envio diário dos 5 melhores editais do dia.
               </span>
-              <p className="text-xs text-neutral-500">
+              <p className="text-xs text-muted-foreground">
                 Enviado todos os dias às 08h (horário de Brasília) com as oportunidades de maior aderência ao seu perfil.
               </p>
             </div>
@@ -481,14 +481,14 @@ export function AccountProfileForm({
           <label className="flex cursor-pointer items-start gap-3">
             <input
               type="checkbox"
-              className="mt-1 h-4 w-4 rounded border border-neutral-200"
+              className="mt-1 h-4 w-4 rounded border border-border"
               {...form.register("agendaReminderEnabled")}
             />
             <div className="space-y-1">
-              <span className="text-sm leading-6 text-neutral-900">
+              <span className="text-sm leading-6 text-foreground">
                 Ativar lembretes operacionais da Agenda (independente do digest).
               </span>
-              <p className="text-xs text-neutral-500">
+              <p className="text-xs text-muted-foreground">
                 Use esta opção para receber alertas de prazos e sessões mesmo se o digest estiver desativado.
               </p>
             </div>

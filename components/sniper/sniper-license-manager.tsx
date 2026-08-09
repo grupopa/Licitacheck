@@ -165,7 +165,7 @@ export function SniperLicenseManager({ extensionStoreUrl }: { extensionStoreUrl:
       >
         <form onSubmit={handleCreate} className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <div className="flex-1 space-y-1.5">
-            <label htmlFor="api-key-name" className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-500">
+            <label htmlFor="api-key-name" className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
               Identificação da chave
             </label>
             <Input
@@ -190,7 +190,7 @@ export function SniperLicenseManager({ extensionStoreUrl }: { extensionStoreUrl:
         actions={null}
       >
         {loading ? (
-          <div className="flex items-center gap-2 text-sm text-neutral-500">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" />
             Carregando chaves...
           </div>
@@ -215,17 +215,17 @@ export function SniperLicenseManager({ extensionStoreUrl }: { extensionStoreUrl:
 
 function InstallExtensionCard({ storeUrl }: { storeUrl: string | null }) {
   return (
-    <div className="rounded-2xl border border-neutral-200/80 bg-white p-5 shadow-sm">
+    <div className="rounded-2xl border border-border/80 bg-background p-5 shadow-sm">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
             <Download className="h-5 w-5" />
           </span>
           <div className="space-y-1">
-            <h2 className="text-base font-semibold text-neutral-900">
+            <h2 className="text-base font-semibold text-foreground">
               Instalar a extensão Sniper Comprasnet
             </h2>
-            <p className="text-sm leading-6 text-neutral-500">
+            <p className="text-sm leading-6 text-muted-foreground">
               Instale no Chrome pela Chrome Web Store, faça login no Comprasnet, abra a disputa e
               cole a chave de API abaixo no painel lateral da extensão.
             </p>
@@ -246,16 +246,16 @@ function InstallExtensionCard({ storeUrl }: { storeUrl: string | null }) {
 
 function LicenseExplainer() {
   return (
-    <div className="rounded-2xl border border-neutral-200/80 bg-white p-5 shadow-sm">
+    <div className="rounded-2xl border border-border/80 bg-background p-5 shadow-sm">
       <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground">
           <Bot className="h-5 w-5" />
         </span>
         <div className="space-y-1">
-          <h2 className="text-base font-semibold text-neutral-900">
+          <h2 className="text-base font-semibold text-foreground">
             Como funciona a licença
           </h2>
-          <p className="text-sm leading-7 text-neutral-500">
+          <p className="text-sm leading-7 text-muted-foreground">
             A extensão Sniper Comprasnet dispara lances milissegundo a milissegundo nas disputas do Comprasnet.
             A chave de API é a sua licença: sem uma chave ativa, a extensão opera em modo visual
             (sniper desarmado, sem disparar lances). Com uma chave válida, o robô aplica o preset
@@ -269,10 +269,10 @@ function LicenseExplainer() {
 
 function EmptyKeys() {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-neutral-200 bg-neutral-50 px-5 py-8 text-center">
+    <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-muted px-5 py-8 text-center">
       <KeyRound className="h-6 w-6 text-neutral-400" />
-      <p className="text-sm font-medium text-neutral-700">Nenhuma chave ativa</p>
-      <p className="text-sm text-neutral-500">Gere uma licença acima para liberar a extensão.</p>
+      <p className="text-sm font-medium text-foreground">Nenhuma chave ativa</p>
+      <p className="text-sm text-muted-foreground">Gere uma licença acima para liberar a extensão.</p>
     </div>
   );
 }
@@ -290,16 +290,16 @@ function KeyRow({
   const lastUsed = row.lastUsedAt ? formatDate(row.lastUsedAt) : "Nunca";
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-neutral-200/70 bg-white px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-3 rounded-xl border border-border/70 bg-background px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0 space-y-1.5">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="truncate text-sm font-semibold text-neutral-900">{row.name}</span>
+          <span className="truncate text-sm font-semibold text-foreground">{row.name}</span>
           <Badge variant={row.isActive ? "success" : "neutral"}>
             <ShieldCheck className="h-3 w-3" />
             {row.isActive ? "Ativa" : "Revogada"}
           </Badge>
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-neutral-500">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
           <span>Criada em {created}</span>
           <span>Último uso: {lastUsed}</span>
         </div>
@@ -319,7 +319,7 @@ function KeyRow({
         size="sm"
         onClick={onRevoke}
         disabled={revoking}
-        className={cn("shrink-0 gap-1.5 border-neutral-200 text-neutral-600 hover:text-destructive", revoking && "opacity-60")}
+        className={cn("shrink-0 gap-1.5 border-border text-neutral-600 hover:text-destructive", revoking && "opacity-60")}
       >
         {revoking ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
         Revogar

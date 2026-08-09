@@ -44,7 +44,7 @@ export function ItemCatmatSelector({
   const abortRef = useRef<AbortController | null>(null);
 
   const hasSelection = Boolean(currentCatmat || currentCatser);
-  const confidenceColor = currentConfidence === "HIGH" ? "text-emerald-600" : currentConfidence === "MEDIUM" ? "text-amber-600" : "text-neutral-500";
+  const confidenceColor = currentConfidence === "HIGH" ? "text-emerald-600" : currentConfidence === "MEDIUM" ? "text-amber-600" : "text-muted-foreground";
   const codeLabel = currentCatmat ? `CATMAT ${currentCatmat}` : currentCatser ? `CATSER ${currentCatser}` : null;
 
   const doSearch = useCallback(async (term: string) => {
@@ -154,7 +154,7 @@ export function ItemCatmatSelector({
           "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-colors",
           hasSelection
             ? "bg-blue-400/15 text-primary border border-blue-400/30 hover:bg-blue-400/25"
-            : "bg-neutral-50 text-neutral-500 border border-neutral-200/60 hover:bg-neutral-100"
+            : "bg-muted text-muted-foreground border border-border/60 hover:bg-neutral-100"
         )}
       >
         {codeLabel ? (
@@ -173,24 +173,24 @@ export function ItemCatmatSelector({
       )}
 
       {open && (
-        <div className="absolute right-0 top-8 z-50 w-80 rounded-xl border border-neutral-200 bg-white shadow-xl">
-          <div className="p-3 border-b border-neutral-200">
+        <div className="absolute right-0 top-8 z-50 w-80 rounded-xl border border-border bg-background shadow-xl">
+          <div className="p-3 border-b border-border">
             <div className="flex items-center gap-2 bg-neutral-100 rounded-lg px-3 py-2">
-              <Search className="w-4 h-4 text-neutral-500 shrink-0" />
+              <Search className="w-4 h-4 text-muted-foreground shrink-0" />
               <input
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Buscar CATMAT/CATSER..."
-                className="bg-transparent border-none outline-none text-sm w-full text-neutral-900 placeholder:text-neutral-500"
+                className="bg-transparent border-none outline-none text-sm w-full text-foreground placeholder:text-muted-foreground"
                 autoFocus
               />
-              {loading && <Loader2 className="w-4 h-4 animate-spin text-neutral-500 shrink-0" />}
+              {loading && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground shrink-0" />}
             </div>
           </div>
 
           {currentSource === "MANUAL" && codeLabel && (
-            <div className="px-3 py-2 border-b border-neutral-200 bg-blue-400/5">
+            <div className="px-3 py-2 border-b border-border bg-blue-400/5">
               <div className="flex items-center justify-between">
                 <span className="text-xs text-primary">
                   {codeLabel} · Fonte: Manual · Confiança: Alta
@@ -208,14 +208,14 @@ export function ItemCatmatSelector({
           )}
 
           {!hasSelection && !currentSource && (
-            <div className="px-3 py-2 border-b border-neutral-200 text-xs text-neutral-500">
+            <div className="px-3 py-2 border-b border-border text-xs text-muted-foreground">
               Sem CATMAT/CATSER confiável. Selecione manualmente para melhorar a estimativa.
             </div>
           )}
 
           <div className="max-h-52 overflow-y-auto">
             {suggestions.length === 0 && !loading && searchTerm.trim().length >= 2 && (
-              <div className="px-3 py-4 text-xs text-center text-neutral-500">
+              <div className="px-3 py-4 text-xs text-center text-muted-foreground">
                 Nenhum código encontrado para &ldquo;{searchTerm}&rdquo;
               </div>
             )}
@@ -225,30 +225,30 @@ export function ItemCatmatSelector({
                 type="button"
                 disabled={saving}
                 onClick={() => selectCode(s.type, s.code)}
-                className="w-full text-left px-3 py-2.5 hover:bg-neutral-50 transition-colors border-b border-neutral-200/50 last:border-0"
+                className="w-full text-left px-3 py-2.5 hover:bg-muted transition-colors border-b border-border/50 last:border-0"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-mono font-medium text-neutral-900">
+                  <span className="text-xs font-mono font-medium text-foreground">
                     {s.type} {s.code}
                   </span>
-                  <span className="text-xs text-neutral-500">
+                  <span className="text-xs text-muted-foreground">
                     {s.groupName ?? s.className ?? ""}
                   </span>
                 </div>
-                <p className="text-xs text-neutral-500 mt-0.5 line-clamp-1">
+                <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
                   {s.description}
                 </p>
               </button>
             ))}
             {!searchTerm.trim() && (
-              <div className="px-3 py-4 text-xs text-center text-neutral-500">
+              <div className="px-3 py-4 text-xs text-center text-muted-foreground">
                 Digite um termo para buscar no catálogo
               </div>
             )}
           </div>
 
           {error && (
-            <div className="px-3 py-2 border-t border-neutral-200">
+            <div className="px-3 py-2 border-t border-border">
               <p className="text-xs text-rose-600">{error}</p>
             </div>
           )}

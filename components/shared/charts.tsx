@@ -34,9 +34,9 @@ function CustomTooltip({
   if (!active || !payload?.length) return null;
   const data = payload[0];
   return (
-    <div className="rounded-lg border border-neutral-200 bg-white px-3 py-2 shadow-md">
-      <p className="text-xs font-medium text-neutral-900">{data.name}</p>
-      <p className="text-sm font-semibold text-neutral-900 tabular-nums">{data.value}</p>
+    <div className="rounded-lg border border-border bg-background px-3 py-2 shadow-md">
+      <p className="text-xs font-medium text-foreground">{data.name}</p>
+      <p className="text-sm font-semibold text-foreground tabular-nums">{data.value}</p>
     </div>
   );
 }
@@ -70,7 +70,7 @@ export function HorizontalBarChart({
             axisLine={false}
             tickLine={false}
             tick={{ fontSize: 12, fill: "currentColor" }}
-            className="text-xs text-neutral-500"
+            className="text-xs text-muted-foreground"
             width={110}
           />
           <Tooltip content={<CustomTooltip />} cursor={{ fill: "transparent" }} />
@@ -109,7 +109,7 @@ export function SimpleBarChart({
             axisLine={false}
             tickLine={false}
             tick={{ fontSize: 11, fill: "currentColor" }}
-            className="text-xs text-neutral-500"
+            className="text-xs text-muted-foreground"
           />
           <YAxis hide />
           <Tooltip content={<CustomTooltip />} cursor={{ fill: "transparent" }} />

@@ -18,7 +18,7 @@ function getStatusColor(status: string) {
     case "FAILED":
       return "bg-rose-100 text-rose-700 border-rose-200";
     default:
-      return "bg-neutral-100 text-neutral-700 border-neutral-200";
+      return "bg-neutral-100 text-foreground border-border";
   }
 }
 
@@ -46,7 +46,7 @@ export function DriveFileCard({ item, onPreview, onDelete }: DriveFileCardProps)
   const downloadUrl = `/api/drive/files/${item.id}/download?source=${item.source}`;
 
   return (
-    <div className="group relative flex flex-col gap-3 rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm transition-all hover:border-neutral-300 hover:shadow-md">
+    <div className="group relative flex flex-col gap-3 rounded-2xl border border-border bg-background p-4 shadow-sm transition-all hover:border-neutral-300 hover:shadow-md">
       {/* Header: icon + name */}
       <div className="flex items-start gap-3">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-neutral-100">
@@ -54,12 +54,12 @@ export function DriveFileCard({ item, onPreview, onDelete }: DriveFileCardProps)
         </div>
         <div className="min-w-0 flex-1">
           <p
-            className="truncate text-sm font-semibold text-neutral-900"
+            className="truncate text-sm font-semibold text-foreground"
             title={item.originalName}
           >
             {item.originalName}
           </p>
-          <p className="mt-0.5 text-xs text-neutral-500">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             {formatFileSize(item.fileSizeBytes)} • {formatDateTime(item.uploadedAt)}
           </p>
         </div>
@@ -91,7 +91,7 @@ export function DriveFileCard({ item, onPreview, onDelete }: DriveFileCardProps)
 
       {/* Opportunity link (analysis only) */}
       {isAnalysis && "opportunityTitle" in item && item.opportunityTitle && (
-        <p className="text-xs text-neutral-500 truncate" title={item.opportunityTitle}>
+        <p className="text-xs text-muted-foreground truncate" title={item.opportunityTitle}>
           {item.opportunityTitle}
         </p>
       )}
