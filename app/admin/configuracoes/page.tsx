@@ -1,3 +1,4 @@
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 import type { RuntimeAiProvider } from "@/server/services/ai/ai-provider-config";
 import Link from "next/link";
 
@@ -52,6 +53,13 @@ export default async function AdminSettingsPage() {
 
   return (
     <section className="admin-page">
+            <Breadcrumb
+        items={[
+          { label: "Admin", href: "/admin" },
+          { label: "Configurações" }
+        ]}
+        className="mb-3"
+      />
       <div className="admin-header-panel">
         <p className="panel-label">Configuração global</p>
         <h1 className="mt-2 text-2xl font-semibold text-foreground">Configurações</h1>

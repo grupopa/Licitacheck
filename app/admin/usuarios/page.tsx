@@ -1,4 +1,5 @@
 import { AdminUsersControlConsole } from "@/components/admin/admin-users-control-console";
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 import { listPlans } from "@/server/billing/plan-service";
 import { isSuperAdminEmail } from "@/server/admin/admin-access-service";
 import { listManagedUsersForAdmin } from "@/server/admin/admin-user-lifecycle-service";
@@ -12,6 +13,13 @@ export default async function AdminUsersPage() {
 
   return (
     <section className="admin-page">
+            <Breadcrumb
+        items={[
+          { label: "Admin", href: "/admin" },
+          { label: "Usuários" }
+        ]}
+        className="mb-3"
+      />
       <div className="admin-header-panel">
         <p className="panel-label">Gestão de ciclo de vida</p>
         <h1 className="mt-2 text-2xl font-semibold text-foreground">Usuários</h1>

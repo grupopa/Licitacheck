@@ -1,4 +1,5 @@
 import { AdminMetricCard } from "@/components/workspace/ops-components";
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 import { getAdminUsageSnapshot } from "@/server/admin/admin-control-query-service";
 import { requireAdminPortalPageAccess } from "@/server/auth/admin-portal";
 
@@ -10,6 +11,13 @@ export default async function AdminUsagePage() {
 
   return (
     <section className="admin-page">
+            <Breadcrumb
+        items={[
+          { label: "Admin", href: "/admin" },
+          { label: "Uso" }
+        ]}
+        className="mb-3"
+      />
       <div className="admin-header-panel">
         <p className="panel-label">Telemetria de produto</p>
         <h1 className="mt-2 text-2xl font-semibold text-foreground">Uso do sistema</h1>
