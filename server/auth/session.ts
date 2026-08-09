@@ -696,8 +696,19 @@ export async function getCurrentUser() {
 
 export async function getCurrentUserFromRequest(request: Request) {
   const cookieHeader = request.headers.get("cookie");
+  const authHeader = request.headers.get("authorization");
+
+  // Check Authorization: Bearer <token> header first (for mobile API)
+  if (authHeader?.toLowerCase().startsWith("bearer ")) {
+    const token = authHeader.slice(7).trim();
+    if (token) {
+      const user = await findUserFromToken(token);
+      if (user) return user;
+    }
+  }
+
   if (!cookieHeader) return null;
-  
+
   const allValues: string[] = [];
   for (const part of cookieHeader.split(";")) {
     const [rawKey, ...rawValue] = part.trim().split("=");
@@ -706,14 +717,14 @@ export async function getCurrentUserFromRequest(request: Request) {
       if (value) allValues.push(value);
     }
   }
-  
+
   if (allValues.length === 0) return null;
-  
+
   for (const value of allValues) {
     const user = await findUserFromToken(value);
     if (user) return user;
   }
-  
+
   return null;
 }
 
