@@ -25,6 +25,7 @@ import {
   Upload
 } from "lucide-react";
 
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { formatCurrencyBRL } from "@/lib/format";
 import { normalizeOpportunityObject } from "@/lib/opportunity-object";
@@ -519,26 +520,34 @@ function Header({ opportunity, saving, onEditCompany, onSaveDraft, onGeneratePdf
   const busy = saving !== null;
 
   return (
-    <header className="flex flex-col gap-4 border-b border-neutral-200 pb-5 lg:flex-row lg:items-end lg:justify-between">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">Assistente estratégico de proposta</h1>
-        <p className="mt-1 max-w-4xl text-sm leading-6 text-neutral-500">
+    <header className="flex flex-col gap-4 border-b border-border pb-5 lg:flex-row lg:items-end lg:justify-between">
+      <div className="min-w-0">
+        <Breadcrumb
+          items={[
+            { label: "Oportunidades", href: "/opportunities" },
+            { label: biddingLabel, href: `/opportunities/${opportunity.id}` },
+            { label: "Proposta" }
+          ]}
+          className="mb-3"
+        />
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Assistente estratégico de proposta</h1>
+        <p className="mt-1 max-w-4xl text-sm leading-6 text-muted-foreground">
           {opportunity.pncpBuyerName ?? opportunity.agency} | {biddingLabel} | Sessão {displaySessionDate}
         </p>
-        {opportunity.pncpControlNumber ? <p className="mt-1 text-xs text-neutral-500">ID PNCP: {opportunity.pncpControlNumber}</p> : null}
+        {opportunity.pncpControlNumber ? <p className="mt-1 text-xs text-muted-foreground">ID PNCP: {opportunity.pncpControlNumber}</p> : null}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button asChild variant="outline" className="h-10 rounded-xl border-neutral-200 bg-white/[0.03] text-neutral-500 hover:bg-neutral-100/60">
+        <Button asChild variant="outline" className="h-10 rounded-xl border-border bg-background text-muted-foreground hover:bg-muted">
           <Link href="/opportunities" className="gap-2">
             <ArrowLeft className="h-4 w-4" />
             Voltar
           </Link>
         </Button>
-        <Button type="button" variant="outline" onClick={onEditCompany} className="h-10 rounded-xl border-neutral-200 bg-white/[0.03] text-neutral-500 hover:bg-neutral-100/60">
+        <Button type="button" variant="outline" onClick={onEditCompany} className="h-10 rounded-xl border-border bg-background text-muted-foreground hover:bg-muted">
           <Pencil className="mr-2 h-4 w-4" />
           Editar dados da empresa
         </Button>
-        <Button type="button" disabled={busy} onClick={onSaveDraft} className="h-10 rounded-xl bg-slate-700 text-neutral-900 hover:bg-slate-600">
+        <Button type="button" disabled={busy} onClick={onSaveDraft} className="h-10 rounded-xl bg-slate-700 text-foreground hover:bg-slate-600">
           {saving === "draft" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
           Salvar como rascunho
         </Button>
