@@ -393,12 +393,16 @@ export function RadarOpportunitiesPanel() {
   }, [quickPreset, effectiveScoreProfile, portalFilteredItems, parsedMinValue, parsedMaxValue, closingSoonFilter, fortyEightHoursFromNow]);
   const activeFilters = useMemo(() => {
     const list: Array<{ key: string; label: string; value: string; onRemove: () => void }> = [];
+    const fetchPage = () => fetchRadarData(1);
     if (query.trim()) {
       list.push({
         key: "query",
         label: "Busca",
         value: query.trim(),
-        onRemove: () => setQuery("")
+        onRemove: () => {
+          setQuery("");
+          fetchPage();
+        }
       });
     }
     if (uf) {
@@ -406,7 +410,10 @@ export function RadarOpportunitiesPanel() {
         key: "uf",
         label: "UF",
         value: uf,
-        onRemove: () => setUf("")
+        onRemove: () => {
+          setUf("");
+          fetchPage();
+        }
       });
     }
     if (city.trim()) {
@@ -414,7 +421,10 @@ export function RadarOpportunitiesPanel() {
         key: "city",
         label: "Cidade",
         value: city.trim(),
-        onRemove: () => setCity("")
+        onRemove: () => {
+          setCity("");
+          fetchPage();
+        }
       });
     }
     if (modality) {
@@ -422,7 +432,10 @@ export function RadarOpportunitiesPanel() {
         key: "modality",
         label: "Modalidade",
         value: modality,
-        onRemove: () => setModality("")
+        onRemove: () => {
+          setModality("");
+          fetchPage();
+        }
       });
     }
     if (portal) {
@@ -430,7 +443,10 @@ export function RadarOpportunitiesPanel() {
         key: "portal",
         label: "Portal",
         value: portal,
-        onRemove: () => setPortal("")
+        onRemove: () => {
+          setPortal("");
+          fetchPage();
+        }
       });
     }
     if (daysBack !== String(RADAR_DEFAULT_DAYS_BACK)) {
@@ -438,7 +454,10 @@ export function RadarOpportunitiesPanel() {
         key: "daysBack",
         label: "Período",
         value: `Últ. ${daysBack}d`,
-        onRemove: () => setDaysBack(String(RADAR_DEFAULT_DAYS_BACK))
+        onRemove: () => {
+          setDaysBack(String(RADAR_DEFAULT_DAYS_BACK));
+          fetchPage();
+        }
       });
     }
     if (minValue) {
@@ -446,7 +465,10 @@ export function RadarOpportunitiesPanel() {
         key: "minValue",
         label: "Valor mín.",
         value: `≥ R$ ${minValue}`,
-        onRemove: () => setMinValue("")
+        onRemove: () => {
+          setMinValue("");
+          fetchPage();
+        }
       });
     }
     if (maxValue) {
@@ -454,7 +476,10 @@ export function RadarOpportunitiesPanel() {
         key: "maxValue",
         label: "Valor máx.",
         value: `≤ R$ ${maxValue}`,
-        onRemove: () => setMaxValue("")
+        onRemove: () => {
+          setMaxValue("");
+          fetchPage();
+        }
       });
     }
     if (closingSoonFilter) {
@@ -466,18 +491,10 @@ export function RadarOpportunitiesPanel() {
       });
     }
     return list;
-  }, [query, uf, city, modality, portal, daysBack, minValue, maxValue, closingSoonFilter]);
+  }, [query, uf, city, modality, portal, daysBack, minValue, maxValue, closingSoonFilter, fetchRadarData]);
   const clearAllFilters = useCallback(() => {
-    setQuery("");
-    setUf("");
-    setCity("");
-    setModality("");
-    setPortal("");
-    setDaysBack(String(RADAR_DEFAULT_DAYS_BACK));
-    setMinValue("");
-    setMaxValue("");
-    setClosingSoonFilter(false);
-  }, []);
+    clearRadarFilters();
+  }, [clearRadarFilters]);
   const allItemsTotal =
     filterMode === "favoritos" ? savedItems.length : isTop50Mode ? allItems.length : response.total;
   const visibleTotal =

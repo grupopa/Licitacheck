@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ContractProgressBar } from "@/components/contract/contract-progress-bar";
 import { Badge } from "@/components/ui/badge";
-import { formatCurrencyBRL } from "@/lib/format";
+import { formatCurrencyBRL, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 type Contract = {
@@ -46,16 +46,6 @@ const STATUS_LABELS: Record<string, { label: string; variant: "neutral" | "info"
 function formatCents(cents: number | null): string {
   if (cents === null) return "—";
   return formatCurrencyBRL(cents);
-}
-
-function formatDateValue(iso: string | null): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("pt-BR");
-}
-
-function formatDate(iso: string | null): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("pt-BR");
 }
 
 export function ContractPanel({ opportunityId, stage, className }: ContractPanelProps) {
@@ -168,7 +158,7 @@ export function ContractPanel({ opportunityId, stage, className }: ContractPanel
         <div>
           <span className="text-muted-foreground">Vigência</span>
           <p className="font-medium">
-            {formatDateValue(contract.startDate)} → {formatDateValue(contract.endDate)}
+            {contract.startDate ? formatDate(contract.startDate) : "—"} → {contract.endDate ? formatDate(contract.endDate) : "—"}
           </p>
         </div>
         <div>

@@ -80,11 +80,11 @@ export function formatPercent(value: number) {
   }).format(value);
 }
 
-export function formatQuantity(value: number | string, unit?: string) {
+export function formatQuantity(value: number | string, unit?: string): string {
   const numericValue = typeof value === "number" ? value : Number(value);
   const formattedValue = Number.isFinite(numericValue)
     ? new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 }).format(numericValue)
-    : value;
+    : String(value);
 
   return unit ? `${formattedValue} ${unit}` : formattedValue;
 }

@@ -233,7 +233,7 @@ Responda APENAS em JSON: { "decision": "PARTICIPAR|PARTICIPAR_COM_ATENCAO|ANALIS
           <button
             type="button"
             onClick={fetchAnalysis}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-foreground rounded-lg transition"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition"
           >
             <Sparkles className="h-3 w-3" />
             Gerar
