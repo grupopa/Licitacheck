@@ -14,6 +14,7 @@ import {
 import { AnalysisDetailTabs } from "@/components/analyses/analysis-detail-tabs";
 import { QualificationReadinessCard } from "@/components/analyses/qualification-readiness-card";
 import { RerunAnalysisButton } from "@/components/analyses/rerun-analysis-button";
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
 import { StatusBadge } from "@/components/shared/status-badge";
 import {
@@ -109,13 +110,20 @@ export default async function AnalysisDetailPage({ params }: Params) {
 
   return (
     <WorkspacePage>
+      <Breadcrumb
+        items={[
+          { label: "Análises", href: "/analyses" },
+          { label: displayTitle }
+        ]}
+        className="mb-3"
+      />
       <WorkspaceHeader
         eyebrow="Avaliar concorrente"
         title={displayTitle}
         description={`${analysis.agency} | Edital/Pregão: ${analysis.editalNumber} | Sessão ${displaySessionDate}`}
         actions={
           <>
-            <Button asChild variant="outline" className="border-neutral-200">
+            <Button asChild variant="outline" className="border-border">
               <Link href={"/analyses" as Route} className="gap-2">
                 <ArrowLeft className="h-4 w-4" />
                 Voltar para análises

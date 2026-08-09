@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
 import { OpportunityDetailTabs } from "@/components/opportunities/opportunity-detail-tabs";
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
 import { WorkspacePage } from "@/components/workspace/ops-components";
 import { Button } from "@/components/ui/button";
@@ -91,13 +92,21 @@ export default async function OpportunityDetailPage({ params }: Params) {
 
   return (
     <WorkspacePage>
-      <div className="mb-4 flex items-center justify-between">
-        <Button asChild variant="ghost" size="sm" className="text-neutral-500">
-          <Link href="/opportunities" className="gap-1.5">
-            <ArrowLeft className="w-4 h-4" />
-            Voltar para oportunidades
-          </Link>
-        </Button>
+      <div className="mb-4 space-y-3">
+        <Breadcrumb
+          items={[
+            { label: "Oportunidades", href: "/opportunities" },
+            { label: analysis.caseName ?? "Licitação" }
+          ]}
+        />
+        <div className="flex items-center justify-between">
+          <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
+            <Link href="/opportunities" className="gap-1.5">
+              <ArrowLeft className="w-4 h-4" />
+              Voltar para oportunidades
+            </Link>
+          </Button>
+        </div>
       </div>
 
       <OpportunityDetailTabs
