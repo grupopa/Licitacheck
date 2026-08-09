@@ -82,7 +82,7 @@ export function EmpenhoCard({ opportunityId, className }: EmpenhoCardProps) {
                 {e.description && <p className="text-muted-foreground text-xs">{e.description}</p>}
               </div>
               <div className="flex items-center gap-2">
-                <span className="font-medium">{formatCents(e.valueCents)}</span>
+                <span className="font-medium tabular-nums">{formatCents(e.valueCents)}</span>
                 <Badge variant={STATUS_LABELS[e.status]?.variant ?? "secondary"}>
                   {STATUS_LABELS[e.status]?.label ?? e.status}
                 </Badge>

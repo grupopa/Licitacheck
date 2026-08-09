@@ -106,7 +106,7 @@ export function PostSaleBiPanel() {
                   <span>{m.month}</span>
                   <div className="flex items-center gap-2">
                     <span className="text-muted-foreground">{m.contracts} contratos</span>
-                    <span className="font-medium">{formatCurrencyBRL(m.totalValueCents)}</span>
+                    <span className="font-medium tabular-nums">{formatCurrencyBRL(m.totalValueCents)}</span>
                   </div>
                 </div>
               ))}

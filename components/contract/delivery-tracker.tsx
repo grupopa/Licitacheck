@@ -97,7 +97,7 @@ export function DeliveryTracker({ opportunityId, contractProgress, className }: 
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="font-medium">{formatCents(d.valueCents)}</span>
+                  <span className="font-medium tabular-nums">{formatCents(d.valueCents)}</span>
                   <Badge variant={STATUS_LABELS[d.status]?.variant ?? "secondary"}>
                     {STATUS_LABELS[d.status]?.label ?? d.status}
                   </Badge>

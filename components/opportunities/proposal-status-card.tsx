@@ -201,7 +201,7 @@ export function ProposalStatusCard({
         </div>
         <div>
           <span className="text-muted-foreground">Valor total</span>
-          <p className="font-medium">{formatCents(proposal.totalValue)}</p>
+          <p className="font-medium tabular-nums">{formatCents(proposal.totalValue)}</p>
         </div>
         <div>
           <span className="text-muted-foreground">Prazo envio</span>
