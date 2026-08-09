@@ -12,6 +12,7 @@ import { AccountPrivacyCenter } from "@/components/account/account-privacy-cente
 import { AccountSecurityPassword } from "@/components/account/account-security-password";
 import { AccountSecuritySessions } from "@/components/account/account-security-sessions";
 import { Badge } from "@/components/ui/badge";
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -66,6 +67,13 @@ export default async function AccountPage() {
 
   return (
     <WorkspacePage>
+      <Breadcrumb
+        items={[
+          { label: "Configurações", href: "/account" },
+          { label: "Conta" }
+        ]}
+        className="mb-3"
+      />
       <WorkspaceHeader
         eyebrow="Conta"
         title={`Bem-vindo, ${user.name.split(/\s+/)[0]}`}
