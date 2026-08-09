@@ -108,14 +108,14 @@ export function OpportunityAssistantSection({
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center justify-between gap-2 rounded-xl border border-neutral-200 bg-white px-5 py-3 text-left hover:bg-accent/50 transition-colors"
+        className="w-full flex items-center justify-between gap-2 rounded-xl border border-border bg-white px-5 py-3 text-left hover:bg-accent/50 transition-colors"
       >
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-indigo-400" />
           <span className="text-sm font-semibold text-card-foreground">Assistente IA</span>
-          <span className="text-xs text-neutral-500">Análise rápida e perguntas sobre esta licitação</span>
+          <span className="text-xs text-muted-foreground">Análise rápida e perguntas sobre esta licitação</span>
         </div>
-        <ChevronDown className={`h-4 w-4 text-neutral-500 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+        <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${isOpen ? "rotate-180" : ""}`} />
       </button>
 
       {isOpen && (
@@ -224,16 +224,16 @@ Responda APENAS em JSON: { "decision": "PARTICIPAR|PARTICIPAR_COM_ATENCAO|ANALIS
 
   if (!data && !loading && !error) {
     return (
-      <div className="rounded-xl border border-neutral-200 bg-white p-4">
+      <div className="rounded-xl border border-border bg-white p-4">
         <div className="flex items-center justify-between">
           <div>
             <p className="text-sm font-medium text-card-foreground">Análise Preliminar</p>
-            <p className="text-xs text-neutral-500 mt-0.5">Baseada nos dados do PNCP (sem PDF)</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Baseada nos dados do PNCP (sem PDF)</p>
           </div>
           <button
             type="button"
             onClick={fetchAnalysis}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-neutral-900 rounded-lg transition"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition"
           >
             <Sparkles className="h-3 w-3" />
             Gerar
@@ -245,10 +245,10 @@ Responda APENAS em JSON: { "decision": "PARTICIPAR|PARTICIPAR_COM_ATENCAO|ANALIS
 
   if (loading) {
     return (
-      <div className="rounded-xl border border-neutral-200 bg-white p-4">
+      <div className="rounded-xl border border-border bg-white p-4">
         <div className="flex items-center gap-2">
           <Loader2 className="h-4 w-4 animate-spin text-indigo-400" />
-          <span className="text-sm text-neutral-500">Gerando análise preliminar...</span>
+          <span className="text-sm text-muted-foreground">Gerando análise preliminar...</span>
         </div>
       </div>
     );
@@ -261,7 +261,7 @@ Responda APENAS em JSON: { "decision": "PARTICIPAR|PARTICIPAR_COM_ATENCAO|ANALIS
         <button
           type="button"
           onClick={() => { setError(null); setData(null); }}
-          className="mt-2 text-xs text-neutral-500 underline"
+          className="mt-2 text-xs text-muted-foreground underline"
         >
           Tentar novamente
         </button>
@@ -286,11 +286,11 @@ Responda APENAS em JSON: { "decision": "PARTICIPAR|PARTICIPAR_COM_ATENCAO|ANALIS
   };
 
   return (
-    <div className={`rounded-xl border p-4 ${decisionColors[data.decision] ?? "border-neutral-200 bg-white"}`}>
+    <div className={`rounded-xl border p-4 ${decisionColors[data.decision] ?? "border-border bg-white"}`}>
       <div className="flex items-center gap-2 mb-2">
         {decisionIcons[data.decision] ?? <Sparkles className="h-4 w-4" />}
         <span className="text-sm font-bold">{data.decision.replace(/_/g, " ")}</span>
-        <span className="text-xs text-neutral-500">• confiança {data.confidence}</span>
+        <span className="text-xs text-muted-foreground">• confiança {data.confidence}</span>
       </div>
       <p className="text-sm text-card-foreground leading-relaxed">{data.summary}</p>
 
@@ -298,36 +298,36 @@ Responda APENAS em JSON: { "decision": "PARTICIPAR|PARTICIPAR_COM_ATENCAO|ANALIS
         <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
           {data.risks.length > 0 && (
             <div>
-              <p className="text-xs font-bold uppercase text-neutral-500 mb-1 flex items-center gap-1">
+              <p className="text-xs font-bold uppercase text-muted-foreground mb-1 flex items-center gap-1">
                 <ShieldAlert className="h-3 w-3" /> Riscos
               </p>
               <ul className="space-y-0.5">
                 {data.risks.map((r, i) => (
-                  <li key={i} className="text-xs text-neutral-500">• {r}</li>
+                  <li key={i} className="text-xs text-muted-foreground">• {r}</li>
                 ))}
               </ul>
             </div>
           )}
           {data.opportunities.length > 0 && (
             <div>
-              <p className="text-xs font-bold uppercase text-neutral-500 mb-1 flex items-center gap-1">
+              <p className="text-xs font-bold uppercase text-muted-foreground mb-1 flex items-center gap-1">
                 <TrendingUp className="h-3 w-3" /> Oportunidades
               </p>
               <ul className="space-y-0.5">
                 {data.opportunities.map((o, i) => (
-                  <li key={i} className="text-xs text-neutral-500">• {o}</li>
+                  <li key={i} className="text-xs text-muted-foreground">• {o}</li>
                 ))}
               </ul>
             </div>
           )}
           {data.nextSteps.length > 0 && (
             <div>
-              <p className="text-xs font-bold uppercase text-neutral-500 mb-1 flex items-center gap-1">
+              <p className="text-xs font-bold uppercase text-muted-foreground mb-1 flex items-center gap-1">
                 <CheckCircle2 className="h-3 w-3" /> Próximos passos
               </p>
               <ul className="space-y-0.5">
                 {data.nextSteps.map((s, i) => (
-                  <li key={i} className="text-xs text-neutral-500">• {s}</li>
+                  <li key={i} className="text-xs text-muted-foreground">• {s}</li>
                 ))}
               </ul>
             </div>
@@ -460,7 +460,7 @@ function ChatPanel({ analysisId, context }: { analysisId: string; context?: Chat
   );
 
   return (
-    <div className="rounded-xl border border-neutral-200 bg-white overflow-hidden">
+    <div className="rounded-xl border border-border bg-white overflow-hidden">
       <div className="flex items-center gap-2 border-b px-4 py-3">
         <Bot className="h-4 w-4 text-indigo-400" />
         <span className="text-sm font-semibold text-card-foreground">Pergunte sobre esta licitação</span>
@@ -469,7 +469,7 @@ function ChatPanel({ analysisId, context }: { analysisId: string; context?: Chat
       <div className="h-[300px] overflow-y-auto px-4 py-3 space-y-3">
         {messages.length === 0 && (
           <div className="space-y-3">
-            <p className="text-xs text-neutral-500">
+            <p className="text-xs text-muted-foreground">
               O assistente responde com base nos dados do edital. Escolha uma pergunta rápida ou digite a sua:
             </p>
             <div className="flex flex-wrap gap-2">
@@ -479,7 +479,7 @@ function ChatPanel({ analysisId, context }: { analysisId: string; context?: Chat
                   type="button"
                   onClick={() => void sendMessage(q.question)}
                   disabled={isLoading}
-                  className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs text-neutral-500 transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
+                  className="rounded-lg border border-border bg-muted px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
                 >
                   {q.label}
                 </button>
@@ -494,7 +494,7 @@ function ChatPanel({ analysisId, context }: { analysisId: string; context?: Chat
             className={`rounded-xl border p-3 text-sm leading-6 ${
               msg.role === "user"
                 ? "border-indigo-200 bg-indigo-50"
-                : "border-neutral-200 bg-neutral-50"
+                : "border-border bg-muted"
             }`}
           >
             <div className="flex items-center gap-1.5 mb-1">
@@ -503,7 +503,7 @@ function ChatPanel({ analysisId, context }: { analysisId: string; context?: Chat
               ) : (
                 <Bot className="h-3 w-3 text-emerald-500" />
               )}
-              <span className="text-xs font-medium uppercase text-neutral-500">
+              <span className="text-xs font-medium uppercase text-muted-foreground">
                 {msg.role === "user" ? "Você" : "AI Lab"}
               </span>
             </div>
@@ -518,7 +518,7 @@ function ChatPanel({ analysisId, context }: { analysisId: string; context?: Chat
         {isLoading && (
           <div className="flex items-center gap-2 px-3 py-2">
             <Loader2 className="h-3 w-3 animate-spin text-indigo-400" />
-            <span className="text-xs text-neutral-500">Pensando...</span>
+            <span className="text-xs text-muted-foreground">Pensando...</span>
           </div>
         )}
 
@@ -540,13 +540,13 @@ function ChatPanel({ analysisId, context }: { analysisId: string; context?: Chat
             onKeyDown={handleKeyDown}
             placeholder="Pergunte sobre a licitação..."
             rows={2}
-            className="flex-1 min-h-[50px] resize-none rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm placeholder:text-neutral-500 focus:outline-none focus:ring-1 focus:ring-ring"
+            className="flex-1 min-h-[50px] resize-none rounded-lg border border-border bg-muted px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
             disabled={isLoading}
           />
           <button
             type="submit"
             disabled={!input.trim() || isLoading}
-            className="h-[50px] w-[50px] shrink-0 flex items-center justify-center rounded-lg bg-indigo-600 text-neutral-900 hover:bg-indigo-700 disabled:opacity-50 transition"
+            className="h-[50px] w-[50px] shrink-0 flex items-center justify-center rounded-lg bg-indigo-600 text-foreground hover:bg-indigo-700 disabled:opacity-50 transition"
           >
             {isLoading ? (
               <Loader2 className="h-4 w-4 animate-spin" />

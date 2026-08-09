@@ -211,7 +211,7 @@ export const AppSidebar = memo(function AppSidebar({
       {/* Logo */}
       <div
         className={cn(
-          "flex items-center border-b border-neutral-200 py-5",
+          "flex items-center border-b border-border py-5",
           desktopCollapsed ? "justify-center px-3" : "px-5"
         )}
       >
@@ -256,7 +256,7 @@ export const AppSidebar = memo(function AppSidebar({
         </SidebarGroup>
 
         {!desktopCollapsed && (
-          <div className="mx-4 mb-5 h-px bg-neutral-200" />
+          <div className="mx-4 mb-5 h-px bg-border" />
         )}
 
         <SidebarGroup
@@ -292,18 +292,18 @@ export const AppSidebar = memo(function AppSidebar({
 
       {/* Plan card + user */}
       {!desktopCollapsed && (
-        <div className="border-t border-neutral-200 px-4 py-4 space-y-3">
+        <div className="border-t border-border px-4 py-4 space-y-3">
           <div className="flex items-center gap-3 rounded-xl px-2 py-2">
             <Avatar className="h-8 w-8 ring-1 ring-border">
-              <AvatarFallback className="text-xs bg-neutral-100 text-neutral-900">
+              <AvatarFallback className="text-xs bg-muted text-foreground">
                 {userName ? getInitials(userName) : "?"}
               </AvatarFallback>
             </Avatar>
             <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-neutral-900">
+              <p className="truncate text-sm font-medium text-foreground">
                 {userName || planName}
               </p>
-              <p className="truncate text-xs text-neutral-500">
+              <p className="truncate text-xs text-muted-foreground">
                 {planName}
               </p>
             </div>
@@ -324,7 +324,7 @@ export const AppSidebar = memo(function AppSidebar({
         }}
         onMouseLeave={() => setHoverExpanded(false)}
         className={cn(
-          "sticky top-0 hidden h-screen shrink-0 flex-col bg-white transition-[width] duration-200 ease-out print:hidden lg:flex border-r border-neutral-200",
+          "sticky top-0 hidden h-screen shrink-0 flex-col bg-background transition-[width] duration-200 ease-out print:hidden lg:flex border-r border-border",
           desktopCollapsed ? "w-[72px]" : "w-[260px]"
         )}
       >
@@ -333,7 +333,7 @@ export const AppSidebar = memo(function AppSidebar({
 
       {/* Mobile sheet */}
       <Sheet open={mobileOpen} onOpenChange={(open) => { if (!open) onCloseMobile?.(); }}>
-        <SheetContent side="left" className="w-[88vw] max-w-[320px] bg-white p-0 border-r border-neutral-200 [&>button]:text-neutral-500 [&>button]:hover:text-neutral-900">
+        <SheetContent side="left" className="w-[88vw] max-w-[320px] bg-background p-0 border-r border-border [&>button]:text-muted-foreground [&>button]:hover:text-foreground">
           {sidebarContent}
         </SheetContent>
       </Sheet>
@@ -353,7 +353,7 @@ function SidebarGroup({
   return (
     <section className="mb-6">
       {!collapsed && (
-        <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-[0.2em] text-neutral-500">
+        <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
           {label}
         </p>
       )}
@@ -396,7 +396,7 @@ const SidebarLink = memo(function SidebarLink({
         collapsed ? "justify-center px-2" : "gap-3 px-3",
         isActive
           ? "bg-primary/10 text-primary border border-primary/20 shadow-sm"
-          : "text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 border border-transparent"
+          : "text-muted-foreground hover:bg-muted hover:text-foreground border border-transparent"
       )}
     >
       <Icon className="h-5 w-5 shrink-0" />
@@ -406,7 +406,7 @@ const SidebarLink = memo(function SidebarLink({
           {item.shortcut && (
             <span className="ml-1 hidden gap-0.5 opacity-0 transition-opacity group-hover:opacity-60 lg:flex">
               {item.shortcut.split(" ").map((k, i) => (
-                <kbd key={i} className="rounded border border-neutral-200 bg-neutral-100 px-1 py-0.5 font-mono text-xs text-neutral-500">
+                <kbd key={i} className="rounded border border-border bg-muted px-1 py-0.5 font-mono text-xs text-muted-foreground">
                   {k}
                 </kbd>
               ))}

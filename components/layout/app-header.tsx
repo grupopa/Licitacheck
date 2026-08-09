@@ -48,7 +48,7 @@ export const AppHeader = memo(function AppHeader({
   }, []);
 
   return (
-    <header className="sticky top-0 z-20 border-b border-neutral-200 bg-neutral-50/80 backdrop-blur-md print:hidden">
+    <header className="sticky top-0 z-20 border-b border-border bg-background/80 backdrop-blur-md print:hidden">
       <div
         className={cn(
           "flex min-h-[56px] items-center gap-3 px-4 lg:px-6",
@@ -62,7 +62,7 @@ export const AppHeader = memo(function AppHeader({
             type="button"
             size="icon"
             variant="ghost"
-            className="shrink-0 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 lg:hidden"
+            className="shrink-0 text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden"
             onClick={onToggleMobileMenu}
             aria-expanded={mobileMenuOpen}
             aria-label={mobileMenuOpen ? "Fechar menu" : "Abrir menu"}
@@ -76,7 +76,7 @@ export const AppHeader = memo(function AppHeader({
             type="button"
             size="icon"
             variant="ghost"
-            className="hidden shrink-0 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 lg:inline-flex"
+            className="hidden shrink-0 text-muted-foreground hover:bg-muted hover:text-foreground lg:inline-flex"
             onClick={onToggleSidebar}
             aria-label={sidebarCollapsed ? "Mostrar menu lateral" : "Ocultar menu lateral"}
             title={sidebarCollapsed ? "Mostrar menu lateral" : "Ocultar menu lateral"}
@@ -91,15 +91,15 @@ export const AppHeader = memo(function AppHeader({
           {hasPageHeading && (
             <div className="min-w-0">
               {pageEyebrow && (
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-500">
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                   {pageEyebrow}
                 </p>
               )}
-              <h1 className="truncate text-lg font-semibold text-neutral-900">
+              <h1 className="truncate text-lg font-semibold text-foreground">
                 {pageTitle ?? "Workspace"}
               </h1>
               {pageDescription && (
-                <p className="hidden truncate text-sm text-neutral-500 sm:block">
+                <p className="hidden truncate text-sm text-muted-foreground sm:block">
                   {pageDescription}
                 </p>
               )}
@@ -110,7 +110,7 @@ export const AppHeader = memo(function AppHeader({
         {/* Right: date, notifications, avatar */}
         <div className="flex shrink-0 items-center gap-2">
           {/* Date */}
-          <div className="hidden items-center gap-2 rounded-lg border border-neutral-200/60 bg-neutral-50 px-2.5 py-1 text-xs text-neutral-500 sm:flex">
+          <div className="hidden items-center gap-2 rounded-lg border border-border bg-muted/50 px-2.5 py-1 text-xs text-muted-foreground sm:flex">
             <span className="capitalize">{today || "Carregando data"}</span>
           </div>
 

@@ -59,10 +59,10 @@ export function ContractProgressBar({ currentStage, className }: ContractProgres
               className={cn(
                 "flex flex-col items-center gap-1 text-xs",
                 isActive
-                  ? "font-semibold text-neutral-900"
+                  ? "font-semibold text-foreground"
                   : isCompleted
-                    ? "text-neutral-500"
-                    : "text-neutral-500/50"
+                    ? "text-muted-foreground"
+                    : "text-muted-foreground/50"
               )}
             >
               <div

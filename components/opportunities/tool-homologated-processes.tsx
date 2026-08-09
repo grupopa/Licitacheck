@@ -195,11 +195,11 @@ export function ToolHomologatedProcesses() {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-neutral-200 bg-white p-4">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-500">
+      <div className="rounded-xl border border-border bg-white p-4">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
           Busca oficial de precos e atas
         </p>
-        <p className="mt-2 text-sm text-neutral-500">
+        <p className="mt-2 text-sm text-muted-foreground">
           Informe um produto para consultar precos praticados e fornecedores com atas homologadas na API oficial do Compras.gov.br.
         </p>
 
@@ -221,7 +221,7 @@ export function ToolHomologatedProcesses() {
           </Button>
         </div>
 
-        <p className="mt-3 text-xs text-neutral-500">
+        <p className="mt-3 text-xs text-muted-foreground">
           Resultados encontrados: {total.toLocaleString("pt-BR")}
         </p>
         <div className="mt-3 grid gap-2 md:grid-cols-2 xl:grid-cols-5">
@@ -247,8 +247,8 @@ export function ToolHomologatedProcesses() {
       </div>
 
       {catalogMatches.length > 0 ? (
-        <div className="rounded-xl border border-neutral-200 bg-white p-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-500">
+        <div className="rounded-xl border border-border bg-white p-4">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
             Itens de catalogo identificados
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
@@ -260,7 +260,7 @@ export function ToolHomologatedProcesses() {
                 className={`inline-flex rounded-full border px-3 py-1 text-xs transition-colors cursor-pointer ${
                   selectedCatalogItem === item.itemCode
                     ? "border-blue-300 bg-blue-50 text-blue-700 font-medium"
-                    : "border-neutral-200 bg-neutral-50 text-neutral-900 hover:bg-blue-50 hover:border-blue-200"
+                    : "border-border bg-muted text-foreground hover:bg-blue-50 hover:border-blue-200"
                 }`}
               >
                 {item.itemCode} - {item.description}
@@ -270,13 +270,13 @@ export function ToolHomologatedProcesses() {
         </div>
       ) : null}
 
-      <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white">
-        <div className="border-b border-neutral-200 px-4 py-3">
-          <p className="text-sm font-semibold text-neutral-900">Precos praticados</p>
+      <div className="overflow-hidden rounded-xl border border-border bg-white">
+        <div className="border-b border-border px-4 py-3">
+          <p className="text-sm font-semibold text-foreground">Precos praticados</p>
         </div>
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
-            <thead className="bg-neutral-50 text-left text-xs uppercase tracking-[0.14em] text-neutral-500">
+            <thead className="bg-muted text-left text-xs uppercase tracking-[0.14em] text-muted-foreground">
               <tr>
                 <th className="px-3 py-2">Item</th>
                 <th className="px-3 py-2">Descricao</th>
@@ -289,37 +289,37 @@ export function ToolHomologatedProcesses() {
             <tbody>
               {(selectedCatalogItem !== null ? prices.filter((p) => p.itemCode === selectedCatalogItem) : prices).length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-3 py-6 text-center text-sm text-neutral-500">
+                  <td colSpan={6} className="px-3 py-6 text-center text-sm text-muted-foreground">
                     {selectedCatalogItem !== null ? "Nenhum preco praticado encontrado para este item do catalogo." : "Nenhum preco praticado encontrado para o filtro atual."}
                   </td>
                 </tr>
               ) : (
                 (selectedCatalogItem !== null ? prices.filter((p) => p.itemCode === selectedCatalogItem) : prices).map((item) => (
-                  <tr key={item.id} className="border-t border-neutral-200 align-top">
-                    <td className="px-3 py-2 text-neutral-900">
+                  <tr key={item.id} className="border-t border-border align-top">
+                    <td className="px-3 py-2 text-foreground">
                       <p className="font-semibold">{item.itemCode ?? "-"}</p>
-                      <p className="mt-1 text-xs text-neutral-500">
+                      <p className="mt-1 text-xs text-muted-foreground">
                         {item.purchaseId ?? "Sem id compra"}
                       </p>
                     </td>
-                    <td className="px-3 py-2 text-neutral-500">
+                    <td className="px-3 py-2 text-muted-foreground">
                       <p className="line-clamp-3">
                         {item.description || item.procurementObject || "Descrição não informada"}
                       </p>
                     </td>
-                    <td className="px-3 py-2 text-neutral-900">
+                    <td className="px-3 py-2 text-foreground">
                       {formatCurrencyValue(item.unitPrice)}
                     </td>
-                    <td className="px-3 py-2 text-neutral-500">
+                    <td className="px-3 py-2 text-muted-foreground">
                       {item.supplierName || "Fornecedor não informado"}
                     </td>
-                    <td className="px-3 py-2 text-neutral-500">
+                    <td className="px-3 py-2 text-muted-foreground">
                       {item.agency || "Órgão não informado"}
-                      <p className="mt-1 text-xs text-neutral-500">
+                      <p className="mt-1 text-xs text-muted-foreground">
                         {item.city || "Cidade"} / {item.state || "UF"}
                       </p>
                     </td>
-                    <td className="px-3 py-2 text-neutral-900">
+                    <td className="px-3 py-2 text-foreground">
                       {formatDateValue(item.purchaseDate)}
                     </td>
                   </tr>
@@ -330,13 +330,13 @@ export function ToolHomologatedProcesses() {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white">
-        <div className="border-b border-neutral-200 px-4 py-3">
-          <p className="text-sm font-semibold text-neutral-900">Atas homologadas</p>
+      <div className="overflow-hidden rounded-xl border border-border bg-white">
+        <div className="border-b border-border px-4 py-3">
+          <p className="text-sm font-semibold text-foreground">Atas homologadas</p>
         </div>
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
-            <thead className="bg-neutral-50 text-left text-xs uppercase tracking-[0.14em] text-neutral-500">
+            <thead className="bg-muted text-left text-xs uppercase tracking-[0.14em] text-muted-foreground">
               <tr>
                 <th className="px-3 py-2">Ata</th>
                 <th className="px-3 py-2">Orgao</th>
@@ -349,14 +349,14 @@ export function ToolHomologatedProcesses() {
             <tbody>
               {atas.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-3 py-6 text-center text-sm text-neutral-500">
+                  <td colSpan={6} className="px-3 py-6 text-center text-sm text-muted-foreground">
                     Nenhuma ata homologada encontrada para os itens mapeados.
                   </td>
                 </tr>
               ) : (
                 atas.map((item) => (
-                  <tr key={item.id} className="border-t border-neutral-200 align-top">
-                    <td className="px-3 py-2 text-neutral-900">
+                  <tr key={item.id} className="border-t border-border align-top">
+                    <td className="px-3 py-2 text-foreground">
                       {item.pncpUrl ? (
                         <a href={item.pncpUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-blue-600 hover:underline">
                           {item.ataNumber ?? "Sem numero"}
@@ -364,26 +364,26 @@ export function ToolHomologatedProcesses() {
                       ) : (
                         <p className="font-semibold">{item.ataNumber ?? "Sem numero"}</p>
                       )}
-                      <p className="mt-1 text-xs text-neutral-500">
+                      <p className="mt-1 text-xs text-muted-foreground">
                         {item.ataControlNumber ?? item.purchaseControlNumber ?? ""}
                       </p>
-                      {item.modalidade && <p className="mt-1 text-xs text-neutral-500">{item.modalidade}</p>}
+                      {item.modalidade && <p className="mt-1 text-xs text-muted-foreground">{item.modalidade}</p>}
                     </td>
-                    <td className="px-3 py-2 text-neutral-500">
+                    <td className="px-3 py-2 text-muted-foreground">
                       <p className="line-clamp-2">{item.supplierName || ""}</p>
                     </td>
-                    <td className="px-3 py-2 text-neutral-500">
+                    <td className="px-3 py-2 text-muted-foreground">
                       <p className="line-clamp-3">{item.description || ""}</p>
                     </td>
-                    <td className="px-3 py-2 text-neutral-900">
+                    <td className="px-3 py-2 text-foreground">
                       {formatCurrencyValue(item.totalValue ?? item.unitValue)}
                     </td>
-                    <td className="px-3 py-2 text-neutral-500 text-xs">
+                    <td className="px-3 py-2 text-muted-foreground text-xs">
                       {item.startDate && item.endDate ? (
                         <span>{formatDateValue(item.startDate)} a {formatDateValue(item.endDate)}</span>
                       ) : formatDateValue(item.endDate ?? item.startDate) ?? "Sem data"}
                     </td>
-                    <td className="px-3 py-2 text-neutral-500 text-xs">
+                    <td className="px-3 py-2 text-muted-foreground text-xs">
                       {item.municipio && item.uf ? `${item.municipio} / ${item.uf}` : item.uf ?? item.municipio ?? ""}
                     </td>
                   </tr>
@@ -399,11 +399,11 @@ export function ToolHomologatedProcesses() {
 
 function MiniMetric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2">
-      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500">
+    <div className="rounded-lg border border-border bg-muted px-3 py-2">
+      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
         {label}
       </p>
-      <p className="mt-1 text-sm font-semibold text-neutral-900">{value}</p>
+      <p className="mt-1 text-sm font-semibold text-foreground">{value}</p>
     </div>
   );
 }
