@@ -183,7 +183,7 @@ export function RadarOpportunitiesPanel() {
   const [pageSizeState, setPageSize] = useState(RADAR_SEARCH_PAGE_SIZE);
   const [filterMode, setFilterMode] = useState<FilterMode>("estado");
   const [sortBy, setSortBy] = useState<RadarSortOption>("relevance");
-  const [viewMode, setViewMode] = useState<RadarViewMode>("grid");
+  const [viewMode, setViewMode] = useState<RadarViewMode>("list");
   const [resultScope, setResultScope] = useState<RadarResultScope>("all");
   const [quickPreset, setQuickPreset] = useState<RadarQuickPreset>("open");
   const [response, setResponse] = useState<RadarSearchResponse>(defaultRadarState);
