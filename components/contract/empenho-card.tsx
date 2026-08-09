@@ -53,7 +53,7 @@ export function EmpenhoCard({ opportunityId, className }: EmpenhoCardProps) {
     return (
       <Card className={className}>
         <CardContent className="py-6">
-          <p className="text-neutral-500 text-sm">Carregando empenhos...</p>
+          <p className="text-muted-foreground text-sm">Carregando empenhos...</p>
         </CardContent>
       </Card>
     );
@@ -63,7 +63,7 @@ export function EmpenhoCard({ opportunityId, className }: EmpenhoCardProps) {
     return (
       <Card className={className}>
         <CardContent className="py-6">
-          <p className="text-neutral-500 text-sm">Nenhum empenho registrado.</p>
+          <p className="text-muted-foreground text-sm">Nenhum empenho registrado.</p>
         </CardContent>
       </Card>
     );
@@ -76,7 +76,7 @@ export function EmpenhoCard({ opportunityId, className }: EmpenhoCardProps) {
       <CardHeader>
         <CardTitle className="text-sm flex items-center justify-between">
           <span>Empenhos</span>
-          <span className="text-neutral-500 font-normal">{formatCents(totalEmpenhado)}</span>
+          <span className="text-muted-foreground font-normal">{formatCents(totalEmpenhado)}</span>
         </CardTitle>
       </CardHeader>
       <CardContent>
@@ -85,8 +85,8 @@ export function EmpenhoCard({ opportunityId, className }: EmpenhoCardProps) {
             <div key={e.id} className="flex items-center justify-between text-sm border-b pb-2 last:border-0 last:pb-0">
               <div>
                 <p className="font-medium">{e.empenhoNumber ?? "S/N"}</p>
-                <p className="text-neutral-500 text-xs">{formatDate(e.empenhoDate)}</p>
-                {e.description && <p className="text-neutral-500 text-xs">{e.description}</p>}
+                <p className="text-muted-foreground text-xs">{formatDate(e.empenhoDate)}</p>
+                {e.description && <p className="text-muted-foreground text-xs">{e.description}</p>}
               </div>
               <div className="flex items-center gap-2">
                 <span className="font-medium">{formatCents(e.valueCents)}</span>

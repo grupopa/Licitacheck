@@ -120,6 +120,7 @@ import { useRadarOnboarding } from "./use-radar-onboarding";
 import { RadarDashboardCharts } from "./radar-dashboard-charts";
 import { RadarPdfExport } from "./radar-pdf-export";
 import { RadarOpportunityModal } from "./radar-opportunity-modal";
+import { ActiveFilterChips } from "./active-filter-chips";
 
 type SavedProfile = { name: string; q: string; u: string; c: string; m: string; d: string; min: string; max: string; };
 const RADAR_PROFILES_KEY = "lc_radar_profiles";
@@ -183,7 +184,7 @@ export function RadarOpportunitiesPanel() {
   const [pageSizeState, setPageSize] = useState(RADAR_SEARCH_PAGE_SIZE);
   const [filterMode, setFilterMode] = useState<FilterMode>("estado");
   const [sortBy, setSortBy] = useState<RadarSortOption>("relevance");
-  const [viewMode, setViewMode] = useState<RadarViewMode>("grid");
+  const [viewMode, setViewMode] = useState<RadarViewMode>("list");
   const [resultScope, setResultScope] = useState<RadarResultScope>("all");
   const [quickPreset, setQuickPreset] = useState<RadarQuickPreset>("open");
   const [response, setResponse] = useState<RadarSearchResponse>(defaultRadarState);
@@ -390,6 +391,110 @@ export function RadarOpportunitiesPanel() {
       return true;
     });
   }, [quickPreset, effectiveScoreProfile, portalFilteredItems, parsedMinValue, parsedMaxValue, closingSoonFilter, fortyEightHoursFromNow]);
+  const activeFilters = useMemo(() => {
+    const list: Array<{ key: string; label: string; value: string; onRemove: () => void }> = [];
+    const fetchPage = () => fetchRadarData(1);
+    if (query.trim()) {
+      list.push({
+        key: "query",
+        label: "Busca",
+        value: query.trim(),
+        onRemove: () => {
+          setQuery("");
+          fetchPage();
+        }
+      });
+    }
+    if (uf) {
+      list.push({
+        key: "uf",
+        label: "UF",
+        value: uf,
+        onRemove: () => {
+          setUf("");
+          fetchPage();
+        }
+      });
+    }
+    if (city.trim()) {
+      list.push({
+        key: "city",
+        label: "Cidade",
+        value: city.trim(),
+        onRemove: () => {
+          setCity("");
+          fetchPage();
+        }
+      });
+    }
+    if (modality) {
+      list.push({
+        key: "modality",
+        label: "Modalidade",
+        value: modality,
+        onRemove: () => {
+          setModality("");
+          fetchPage();
+        }
+      });
+    }
+    if (portal) {
+      list.push({
+        key: "portal",
+        label: "Portal",
+        value: portal,
+        onRemove: () => {
+          setPortal("");
+          fetchPage();
+        }
+      });
+    }
+    if (daysBack !== String(RADAR_DEFAULT_DAYS_BACK)) {
+      list.push({
+        key: "daysBack",
+        label: "Período",
+        value: `Últ. ${daysBack}d`,
+        onRemove: () => {
+          setDaysBack(String(RADAR_DEFAULT_DAYS_BACK));
+          fetchPage();
+        }
+      });
+    }
+    if (minValue) {
+      list.push({
+        key: "minValue",
+        label: "Valor mín.",
+        value: `≥ R$ ${minValue}`,
+        onRemove: () => {
+          setMinValue("");
+          fetchPage();
+        }
+      });
+    }
+    if (maxValue) {
+      list.push({
+        key: "maxValue",
+        label: "Valor máx.",
+        value: `≤ R$ ${maxValue}`,
+        onRemove: () => {
+          setMaxValue("");
+          fetchPage();
+        }
+      });
+    }
+    if (closingSoonFilter) {
+      list.push({
+        key: "closingSoon",
+        label: "Urgência",
+        value: "≤ 48h",
+        onRemove: () => setClosingSoonFilter(false)
+      });
+    }
+    return list;
+  }, [query, uf, city, modality, portal, daysBack, minValue, maxValue, closingSoonFilter, fetchRadarData]);
+  const clearAllFilters = useCallback(() => {
+    clearRadarFilters();
+  }, [clearRadarFilters]);
   const allItemsTotal =
     filterMode === "favoritos" ? savedItems.length : isTop50Mode ? allItems.length : response.total;
   const visibleTotal =
@@ -1828,6 +1933,14 @@ export function RadarOpportunitiesPanel() {
               persistPreferencesLocally({ ...preferences, ufs: [], city: "" });
             }}
           />
+
+          {activeFilters.length > 0 ? (
+            <ActiveFilterChips
+              filters={activeFilters}
+              onClearAll={clearAllFilters}
+              className="px-1"
+            />
+          ) : null}
 
           {compareItems.length > 0 && (
             <div className="flex items-center gap-3 rounded-2xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-2.5">

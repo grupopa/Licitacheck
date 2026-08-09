@@ -17,6 +17,7 @@ import {
 import { AddRecommendedOpportunityButton } from "@/components/dashboard/recommended-opportunity-actions";
 import { DashboardKpiBar } from "@/components/dashboard/dashboard-kpi-bar";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { WorkspacePage } from "@/components/workspace/ops-components";
 import { formatCurrencyBRL, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -453,17 +454,11 @@ function ToneBadge({
   tone: "danger" | "warning" | "info" | "success";
   children: React.ReactNode;
 }) {
+  const variant = tone === "danger" ? "destructive" : tone === "warning" ? "warning" : tone === "success" ? "success" : "info";
+
   return (
-    <span
-      className={cn(
-        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold",
-        tone === "danger" && "border-rose-200 bg-rose-50 text-rose-700",
-        tone === "warning" && "border-amber-200 bg-amber-50 text-amber-700",
-        tone === "info" && "border-blue-200 bg-blue-50 text-blue-700",
-        tone === "success" && "border-emerald-200 bg-emerald-50 text-emerald-700"
-      )}
-    >
+    <Badge variant={variant}>
       {children}
-    </span>
+    </Badge>
   );
 }

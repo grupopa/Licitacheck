@@ -1,20 +1,22 @@
+import * as React from "react";
+
 import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium",
+  "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium leading-4",
   {
     variants: {
       variant: {
-        default: "bg-secondary text-secondary-foreground",
-        success: "bg-success/10 text-success border border-success/20",
-        warning: "bg-warning/10 text-warning-foreground border border-warning/20",
-        destructive: "bg-destructive/10 text-destructive border border-destructive/20",
-        info: "bg-primary/10 text-primary border border-primary/20",
-        neutral: "bg-muted text-muted-foreground border border-border",
-        outline: "border border-border text-foreground",
-        secondary: "bg-secondary text-secondary-foreground"
+        default: "border-transparent bg-secondary text-secondary-foreground",
+        success: "border-success/20 bg-success/10 text-success",
+        warning: "border-warning/20 bg-warning/10 text-warning-foreground",
+        destructive: "border-destructive/20 bg-destructive/10 text-destructive",
+        info: "border-primary/20 bg-primary/10 text-primary",
+        neutral: "border-border bg-muted text-muted-foreground",
+        outline: "border-border bg-transparent text-foreground",
+        secondary: "border-transparent bg-secondary text-secondary-foreground"
       }
     },
     defaultVariants: {
@@ -24,9 +26,9 @@ const badgeVariants = cva(
 );
 
 export interface BadgeProps
-  extends React.HTMLAttributes<HTMLDivElement>,
+  extends React.HTMLAttributes<HTMLSpanElement>,
     VariantProps<typeof badgeVariants> {}
 
 export function Badge({ className, variant, ...props }: BadgeProps) {
-  return <div className={cn(badgeVariants({ variant }), className)} {...props} />;
+  return <span className={cn(badgeVariants({ variant }), className)} {...props} />;
 }

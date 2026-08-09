@@ -106,7 +106,7 @@ export function AiPipelineChat({ analysisId }: Props) {
       <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
         {messages.length === 0 && (
           <div className="space-y-3">
-            <p className="text-xs text-neutral-500">
+            <p className="text-xs text-muted-foreground">
               Pergunte qualquer coisa sobre esta licitação. O consultor responde com base nos dados reais do edital.
             </p>
             <div className="flex flex-wrap gap-2">
@@ -116,7 +116,7 @@ export function AiPipelineChat({ analysisId }: Props) {
                   type="button"
                   onClick={() => void sendMessage(q.question)}
                   disabled={isLoading}
-                  className="rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs text-neutral-500 transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
+                  className="rounded-lg border border-border bg-white px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
                 >
                   {q.label}
                 </button>
@@ -131,10 +131,10 @@ export function AiPipelineChat({ analysisId }: Props) {
             className={`rounded-xl border p-3 text-sm leading-6 ${
               msg.role === "user"
                 ? "border-primary/20 bg-blue-50"
-                : "border-neutral-200 bg-white"
+                : "border-border bg-white"
             }`}
           >
-            <div className="mb-1.5 flex items-center gap-2 text-xs text-neutral-500">
+            <div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground">
               {msg.role === "user" ? (
                 <UserRound className="h-3.5 w-3.5" />
               ) : (
@@ -149,7 +149,7 @@ export function AiPipelineChat({ analysisId }: Props) {
         ))}
 
         {isLoading && (
-          <div className="flex items-center gap-2 text-xs text-neutral-500">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
             <span>Consultando o especialista...</span>
           </div>
