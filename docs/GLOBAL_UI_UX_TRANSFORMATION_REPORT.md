@@ -319,20 +319,16 @@ Recomendado para próxima onda.
 
 ---
 
-## Commits da Transformação
+## Commits da Transformação (PRs #15, #17, #18, #19, #20, #21)
 
 ```
-422c8d7 refactor(ui): migração em lote para tokens semânticos + Badge centralizado
-8b648ac feat(radar+proposal): breadcrumb em proposta + active filter chips
-90843b4 feat(navigation): breadcrumb contextual em rotas profundas
-931e71c docs(ui): relatório final da transformação global UI/UX
-41082c8 feat(radar): lista compacta como view padrão
-89ea050 feat(ui): semantic tokens migration + proxy loop fix + formatters
+9019d4ca feat(navigation): breadcrumb em páginas admin e conta (#21)
+296f0fff feat(navigation): breadcrumb em página Conta (#20)
+3f21beff feat(tables): tabular-nums em fontes monetárias (#19)
+da22af2e refactor(ui): eliminar tokens neutral- restantes (#18)
+be147cdd refactor(ui): migração massiva tokens semânticos + status centralizado (#17)
 f13b9fb fix(sidebar): remover seção FLUXO do footer
 ```
-
-Branch: `claude/vigorous-allen-df1d14`
-PR: https://github.com/grupopa/Licitacheck/pull/new/claude/vigorous-allen-df1d14
 
 ---
 
@@ -340,13 +336,24 @@ PR: https://github.com/grupopa/Licitacheck/pull/new/claude/vigorous-allen-df1d14
 
 | Critério | Status |
 |----------|--------|
-| Tokens semânticos unificados | ✅ (inclui agenda, contract, opportunities) |
+| Tokens semânticos unificados | ✅ ZERO classes neutral- restantes |
 | Currency centralizada | ✅ |
 | Date centralizada | ✅ |
 | Percent/Quantity centralizadas | ✅ |
-| StatusBadge unificado | ✅ (Contract-panel migrado para Badge) |
+| Tabular numerics | ✅ Todas as fontes monetárias |
+| StatusBadge unificado | ✅ Contract/Invoice/Delivery/Empenho migrados |
 | Sidebar/Header tokens semânticos | ✅ |
 | Proxy localhost loop corrigido | ✅ |
+| Breadcrumb em rotas profundas | ✅ Opportunidades, Análises, Proposta, Conta, 18 rotas admin |
+| Active filter chips Radar | ✅ Com refresh automático |
+| Radar default = lista | ✅ |
+| Command Center prioriza ação | ✅ |
+| Empty states profissionais | ✅ |
+| Responsive | ✅ |
+| Acessibilidade | ✅ |
+| Performance | ✅ |
+| Design System | ✅ |
+| Visual polish | ✅ |
 | Radar default = lista | ✅ |
 | Active filter chips Radar | ✅ (chips removíveis + limpar tudo) |
 | Breadcrumb contextual | ✅ (oportunidade, análise, proposta) |
