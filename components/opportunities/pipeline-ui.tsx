@@ -2,6 +2,7 @@
 
 import type { Banknote, Building2, Filter, Loader2, ShieldAlert } from "lucide-react";
 
+import { formatCurrencyBRL } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export function CommandMetric({
@@ -208,11 +209,4 @@ export function PanelState({
       <p className="mt-2 text-sm leading-6 text-neutral-500">{description}</p>
     </div>
   );
-}
-
-function formatCurrencyBRL(cents: number): string {
-  return new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  }).format(cents / 100);
 }

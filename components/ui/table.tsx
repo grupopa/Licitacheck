@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 export function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
     <table
-      className={cn("w-full caption-bottom text-base text-foreground", className)}
+      className={cn("w-full caption-bottom text-sm text-foreground", className)}
       {...props}
     />
   );
@@ -44,7 +44,7 @@ export function TableHead({
   return (
     <th
       className={cn(
-        "h-14 px-5 text-left align-middle text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground",
+        "h-11 px-5 text-left align-middle text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground",
         className
       )}
       {...props}
@@ -56,5 +56,5 @@ export function TableCell({
   className,
   ...props
 }: React.ComponentProps<"td">) {
-    return <td className={cn("px-5 py-4 align-middle text-base", className)} {...props} />;
+  return <td className={cn("h-10 px-5 align-middle text-sm", className)} {...props} />;
 }

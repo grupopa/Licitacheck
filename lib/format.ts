@@ -74,7 +74,19 @@ export function formatOfficialSessionDateTime(value: Date | string) {
 }
 
 export function formatPercent(value: number) {
-  return `${Math.round(value * 100)}%`;
+  return new Intl.NumberFormat("pt-BR", {
+    style: "percent",
+    maximumFractionDigits: 0
+  }).format(value);
+}
+
+export function formatQuantity(value: number | string, unit?: string) {
+  const numericValue = typeof value === "number" ? value : Number(value);
+  const formattedValue = Number.isFinite(numericValue)
+    ? new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 }).format(numericValue)
+    : value;
+
+  return unit ? `${formattedValue} ${unit}` : formattedValue;
 }
 
 export function formatCurrencyBRL(valueInCents: number) {

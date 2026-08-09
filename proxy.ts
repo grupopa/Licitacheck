@@ -325,50 +325,55 @@ export function proxy(request: NextRequest) {
     (request.method === "GET" || request.method === "HEAD") &&
     !shouldBypassDomainRouting(pathname)
   ) {
-    const publicHostname = publicSiteBase.hostname.toLowerCase();
-    const appHostname = appAuthBase.hostname.toLowerCase();
-    const adminHostname = adminPortalBase.hostname.toLowerCase();
-    const publicAndAppAreSameHost = publicHostname === appHostname;
-    const adminSharesLocalAppHost =
-      isLocalHostname(requestHostname) &&
-      requestHostname === adminHostname &&
-      (requestHostname === publicHostname || requestHostname === appHostname);
+    // Bypass domain routing for localhost — prevents redirect loops during local dev
+    if (isLocalHostname(requestHostname)) {
+      // intentionally empty — let request through to NextResponse.next()
+    } else {
+      const publicHostname = publicSiteBase.hostname.toLowerCase();
+      const appHostname = appAuthBase.hostname.toLowerCase();
+      const adminHostname = adminPortalBase.hostname.toLowerCase();
+      const publicAndAppAreSameHost = publicHostname === appHostname;
+      const adminSharesLocalAppHost =
+        isLocalHostname(requestHostname) &&
+        requestHostname === adminHostname &&
+        (requestHostname === publicHostname || requestHostname === appHostname);
 
-    if (!adminSharesLocalAppHost && (requestHostname === adminHostname || isAdminHostname(requestHostname))) {
-      // Raiz do subdomínio admin → redireciona para /admin
-      if (pathname === "/") {
-        return applySecurityHeaders(
-          NextResponse.redirect(buildHostRedirectUrl(adminPortalBase, "/admin", ""))
-        );
-      }
-      if (!isAllowedAdminPortalPath(pathname)) {
-        return applySecurityHeaders(
-          NextResponse.redirect(buildHostRedirectUrl(adminPortalBase, "/admin-login", ""))
-        );
-      }
-    } else if (!publicAndAppAreSameHost && requestHostname === appHostname) {
-      if (pathname === "/") {
-        return applySecurityHeaders(
-          NextResponse.redirect(buildHostRedirectUrl(appAuthBase, "/dashboard", ""))
-        );
-      }
+      if (!adminSharesLocalAppHost && (requestHostname === adminHostname || isAdminHostname(requestHostname))) {
+        // Raiz do subdomínio admin → redireciona para /admin
+        if (pathname === "/") {
+          return applySecurityHeaders(
+            NextResponse.redirect(buildHostRedirectUrl(adminPortalBase, "/admin", ""))
+          );
+        }
+        if (!isAllowedAdminPortalPath(pathname)) {
+          return applySecurityHeaders(
+            NextResponse.redirect(buildHostRedirectUrl(adminPortalBase, "/admin-login", ""))
+          );
+        }
+      } else if (!publicAndAppAreSameHost && requestHostname === appHostname) {
+        if (pathname === "/") {
+          return applySecurityHeaders(
+            NextResponse.redirect(buildHostRedirectUrl(appAuthBase, "/dashboard", ""))
+          );
+        }
 
-      if (isPublicSitePath(pathname)) {
-        return applySecurityHeaders(
-          NextResponse.redirect(buildHostRedirectUrl(publicSiteBase, pathname, search))
-        );
-      }
-    } else if (!publicAndAppAreSameHost && requestHostname === publicHostname) {
-      if (isAdminRoutePath(pathname)) {
-        return applySecurityHeaders(
-          NextResponse.redirect(buildHostRedirectUrl(adminPortalBase, pathname, search))
-        );
-      }
+        if (isPublicSitePath(pathname)) {
+          return applySecurityHeaders(
+            NextResponse.redirect(buildHostRedirectUrl(publicSiteBase, pathname, search))
+          );
+        }
+      } else if (!publicAndAppAreSameHost && requestHostname === publicHostname) {
+        if (isAdminRoutePath(pathname)) {
+          return applySecurityHeaders(
+            NextResponse.redirect(buildHostRedirectUrl(adminPortalBase, pathname, search))
+          );
+        }
 
-      if (!isPublicSitePath(pathname)) {
-        return applySecurityHeaders(
-          NextResponse.redirect(buildHostRedirectUrl(appAuthBase, pathname, search))
-        );
+        if (!isPublicSitePath(pathname)) {
+          return applySecurityHeaders(
+            NextResponse.redirect(buildHostRedirectUrl(appAuthBase, pathname, search))
+          );
+        }
       }
     }
   }
