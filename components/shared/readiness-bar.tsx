@@ -43,8 +43,8 @@ const levelConfig: Record<
     label: "Sem dados",
     barClass: "bg-neutral-100",
     icon: ShieldCheck,
-    iconClass: "text-neutral-500",
-    textClass: "text-neutral-500",
+    iconClass: "text-muted-foreground",
+    textClass: "text-muted-foreground",
   },
   complete: {
     label: "Habilitação completa",
@@ -154,7 +154,7 @@ export function ReadinessBar({
       )}
       <div
         className={cn(
-          "w-full overflow-hidden rounded-full bg-neutral-50",
+          "w-full overflow-hidden rounded-full bg-muted",
           sizeConfig.barHeight
         )}
         role="progressbar"

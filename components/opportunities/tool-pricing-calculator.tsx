@@ -204,7 +204,7 @@ export function ToolPricingCalculator({
             <select
               value={referenceAnalysisId}
               onChange={(event) => selectReference(event.target.value)}
-              className="h-11 w-full rounded-xl border border-input/90 bg-white px-3.5 text-sm shadow-sm"
+              className="h-11 w-full rounded-xl border border-input/90 bg-background px-3.5 text-sm shadow-sm"
             >
               {references.map((item) => (
                 <option key={item.analysisId} value={item.analysisId}>
@@ -217,7 +217,7 @@ export function ToolPricingCalculator({
             <select
               value={selectedInsight?.id ?? ""}
               onChange={(event) => setSelectedInsightId(event.target.value)}
-              className="h-11 w-full rounded-xl border border-input/90 bg-white px-3.5 text-sm shadow-sm"
+              className="h-11 w-full rounded-xl border border-input/90 bg-background px-3.5 text-sm shadow-sm"
             >
               {selectedReference?.pricingInsights.length ? (
                 selectedReference.pricingInsights.map((item) => (
@@ -417,7 +417,7 @@ export function ToolPricingCalculator({
               <div className="workspace-note">Nenhum item estruturado nesta licitacao.</div>
             ) : (
               selectedReference?.items.map((item) => (
-                <div key={item.id} className="rounded-2xl border border-border/75 bg-white px-4 py-3">
+                <div key={item.id} className="rounded-2xl border border-border/75 bg-background px-4 py-3">
                   <p className="text-sm font-semibold text-foreground">{item.label}</p>
                   <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{item.description}</p>
                   <p className="mt-2 text-xs text-muted-foreground">
@@ -440,7 +440,7 @@ export function ToolPricingCalculator({
                   className={`w-full rounded-2xl border px-4 py-3 text-left transition ${
                     selectedInsight?.id === insight.id
                       ? "border-primary/45 bg-primary/10"
-                      : "border-border/75 bg-white hover:border-primary/30"
+                      : "border-border/75 bg-background hover:border-primary/30"
                   }`}
                   onClick={() => setSelectedInsightId(insight.id)}
                 >
@@ -772,7 +772,7 @@ function Metric({
 
 function InsightText({ title, text }: { title: string; text: string }) {
   return (
-    <div className="rounded-2xl border border-border/75 bg-white px-4 py-3">
+    <div className="rounded-2xl border border-border/75 bg-background px-4 py-3">
       <p className="panel-label">{title}</p>
       <p className="mt-2 text-sm leading-6 text-muted-foreground">{text}</p>
     </div>
@@ -781,7 +781,7 @@ function InsightText({ title, text }: { title: string; text: string }) {
 
 function MiniInfo({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-border/75 bg-white px-3 py-2">
+    <div className="rounded-xl border border-border/75 bg-background px-3 py-2">
       <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
         {label}
       </p>

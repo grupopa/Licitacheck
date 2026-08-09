@@ -45,7 +45,7 @@ function statusClass(value: TicketStatus) {
   const base = "inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold";
   if (value === "OPEN") return `${base} border-sky-300/70 bg-sky-50 text-sky-700`;
   if (value === "IN_PROGRESS") return `${base} border-amber-300/70 bg-amber-50 text-amber-700`;
-  return `${base} border-slate-300/70 bg-slate-50 text-neutral-500`;
+  return `${base} border-border/70 bg-muted text-muted-foreground`;
 }
 
 export function AdminSupportConsole({ initialTickets }: { initialTickets: Ticket[] }) {
@@ -192,7 +192,7 @@ export function AdminSupportConsole({ initialTickets }: { initialTickets: Ticket
         <div className="space-y-4">
           <div className="admin-panel">
             <p className="panel-label">Novo ticket</p>
-            <h2 className="mt-2 text-lg font-semibold text-neutral-900">Abrir atendimento</h2>
+            <h2 className="mt-2 text-lg font-semibold text-foreground">Abrir atendimento</h2>
             <div className="mt-3 space-y-2">
               <Input
                 value={creating.subject}
@@ -228,7 +228,7 @@ export function AdminSupportConsole({ initialTickets }: { initialTickets: Ticket
                     priority: event.target.value as TicketPriority
                   }))
                 }
-                className="h-12 w-full rounded-xl border border-input/90 bg-white px-4 text-sm"
+                className="h-12 w-full rounded-xl border border-input/90 bg-background px-4 text-sm"
               >
                 <option value="LOW">Prioridade baixa</option>
                 <option value="MEDIUM">Prioridade média</option>
@@ -241,7 +241,7 @@ export function AdminSupportConsole({ initialTickets }: { initialTickets: Ticket
                   setCreating((current) => ({ ...current, message: event.target.value }))
                 }
                 placeholder="Descrição inicial"
-                className="min-h-[120px] w-full rounded-xl border border-input/90 bg-white px-4 py-3 text-sm outline-none"
+                className="min-h-[120px] w-full rounded-xl border border-input/90 bg-background px-4 py-3 text-sm outline-none"
               />
               <Button onClick={createTicket} disabled={isSaving}>
                 {isSaving ? "Salvando..." : "Criar ticket"}
@@ -257,7 +257,7 @@ export function AdminSupportConsole({ initialTickets }: { initialTickets: Ticket
             />
             <div className="mt-3 space-y-2">
               {filteredTickets.length === 0 ? (
-                <p className="text-sm text-neutral-500">Nenhum ticket encontrado.</p>
+                <p className="text-sm text-muted-foreground">Nenhum ticket encontrado.</p>
               ) : (
                 filteredTickets.map((ticket) => (
                   <button
@@ -267,14 +267,14 @@ export function AdminSupportConsole({ initialTickets }: { initialTickets: Ticket
                     className={
                       ticket.id === selectedTicketId
                         ? "w-full rounded-xl border border-primary/40 bg-blue-50 px-3 py-3 text-left"
-                        : "w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-3 text-left"
+                        : "w-full rounded-xl border border-border bg-muted px-3 py-3 text-left"
                     }
                   >
                     <p className="text-sm font-semibold text-card-foreground">{ticket.subject}</p>
-                    <p className="mt-1 text-xs text-neutral-500">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       {ticket.requesterName} · {priorityLabel(ticket.priority)}
                     </p>
-                    <p className="mt-1 text-xs text-neutral-500">Atualizado {formatDateTime(ticket.updatedAt)}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">Atualizado {formatDateTime(ticket.updatedAt)}</p>
                   </button>
                 ))
               )}
@@ -284,14 +284,14 @@ export function AdminSupportConsole({ initialTickets }: { initialTickets: Ticket
 
         <div className="admin-panel">
           {!selectedTicket ? (
-            <p className="text-sm text-neutral-500">Selecione um ticket para visualizar.</p>
+            <p className="text-sm text-muted-foreground">Selecione um ticket para visualizar.</p>
           ) : (
             <>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="panel-label">Ticket #{selectedTicket.id.slice(0, 8)}</p>
-                  <h3 className="mt-1 text-xl font-semibold text-neutral-900">{selectedTicket.subject}</h3>
-                  <p className="mt-1 text-sm text-neutral-500">
+                  <h3 className="mt-1 text-xl font-semibold text-foreground">{selectedTicket.subject}</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">
                     {selectedTicket.requesterName} · {selectedTicket.requesterEmail}
                   </p>
                 </div>
@@ -299,7 +299,7 @@ export function AdminSupportConsole({ initialTickets }: { initialTickets: Ticket
                   <span className={statusClass(selectedTicket.status)}>
                     {statusLabel(selectedTicket.status)}
                   </span>
-                  <span className="inline-flex rounded-full border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-xs text-neutral-500">
+                  <span className="inline-flex rounded-full border border-border bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                     {priorityLabel(selectedTicket.priority)}
                   </span>
                 </div>
@@ -324,14 +324,14 @@ export function AdminSupportConsole({ initialTickets }: { initialTickets: Ticket
                     className={
                       messageItem.authorRole === "ADMIN"
                         ? "rounded-xl border border-blue-200 bg-blue-50 px-3 py-3"
-                        : "rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-3"
+                        : "rounded-xl border border-border bg-muted px-3 py-3"
                     }
                   >
-                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                       {messageItem.authorRole === "ADMIN" ? "Equipe admin" : "Cliente"} · {messageItem.authorName}
                     </p>
                     <p className="mt-2 text-sm text-card-foreground">{messageItem.content}</p>
-                    <p className="mt-2 text-xs text-neutral-500">{formatDateTime(messageItem.createdAt)}</p>
+                    <p className="mt-2 text-xs text-muted-foreground">{formatDateTime(messageItem.createdAt)}</p>
                   </div>
                 ))}
               </div>
@@ -341,7 +341,7 @@ export function AdminSupportConsole({ initialTickets }: { initialTickets: Ticket
                   value={replyContent}
                   onChange={(event) => setReplyContent(event.target.value)}
                   placeholder="Responder ticket"
-                  className="min-h-[110px] w-full rounded-xl border border-input/90 bg-white px-4 py-3 text-sm outline-none"
+                  className="min-h-[110px] w-full rounded-xl border border-input/90 bg-background px-4 py-3 text-sm outline-none"
                 />
                 <Button className="mt-2" onClick={replyTicket} disabled={isSaving}>
                   {isSaving ? "Salvando..." : "Enviar resposta"}

@@ -443,7 +443,7 @@ export function OpportunityPipelineBoard({
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Buscar licitações..."
                 aria-label="Buscar licitações"
-                className="h-9 w-[240px] rounded-xl border border-border bg-white pl-9 pr-3 text-sm outline-none placeholder:text-neutral-400 transition-all focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+                className="h-9 w-[240px] rounded-xl border border-border bg-background pl-9 pr-3 text-sm outline-none placeholder:text-neutral-400 transition-all focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
               />
               {query && (
                 <button
@@ -456,7 +456,7 @@ export function OpportunityPipelineBoard({
               )}
             </label>
 
-            <div className="flex items-center rounded-xl border border-border bg-white">
+            <div className="flex items-center rounded-xl border border-border bg-background">
               <button
                 type="button"
                 onClick={() => setViewMode("board")}
@@ -619,7 +619,7 @@ function BoardColumn({
   return (
     <div
       className={cn(
-        "flex min-w-0 flex-col rounded-2xl border border-border bg-white/60 transition-all duration-200",
+        "flex min-w-0 flex-col rounded-2xl border border-border bg-background/60 transition-all duration-200",
         dragOver && "border-blue-300 bg-blue-50/50 shadow-md"
       )}
       onDragOver={(e) => {
@@ -705,7 +705,7 @@ function BoardCard({
       }}
       onClick={onClick}
       className={cn(
-        "group cursor-pointer rounded-xl border bg-white p-5 shadow-sm transition-all duration-200 hover:shadow-lg min-h-[140px]",
+        "group cursor-pointer rounded-xl border bg-background p-5 shadow-sm transition-all duration-200 hover:shadow-lg min-h-[140px]",
         isDragging && "opacity-50 scale-95",
         isUpdating && "pointer-events-none opacity-60",
         item.overallRisk === "HIGH" && "border-rose-200 hover:border-rose-300",
@@ -783,7 +783,7 @@ function ListRow({
       type="button"
       onClick={onClick}
       className={cn(
-        "flex w-full items-center gap-4 rounded-xl border border-transparent bg-white px-4 py-3 text-left transition-all duration-200 hover:border-border hover:shadow-sm",
+        "flex w-full items-center gap-4 rounded-xl border border-transparent bg-background px-4 py-3 text-left transition-all duration-200 hover:border-border hover:shadow-sm",
         isUpdating && "pointer-events-none opacity-60"
       )}
     >
@@ -855,7 +855,7 @@ function DetailDrawer({
         role="dialog"
         aria-modal="true"
         aria-label="Detalhe da licitação"
-        className="fixed right-0 top-0 z-50 flex h-full w-full max-w-[420px] flex-col border-l border-border bg-white shadow-2xl"
+        className="fixed right-0 top-0 z-50 flex h-full w-full max-w-[420px] flex-col border-l border-border bg-background shadow-2xl"
       >
         {/* Header */}
         <div className="flex items-start justify-between border-b border-border px-5 py-4">
@@ -946,7 +946,7 @@ function DetailDrawer({
                 );
                 if (option) onMoveStage(option.targetStage);
               }}
-              className="mt-2 h-9 w-full rounded-xl border border-border bg-white px-3 text-sm text-foreground outline-none transition-all focus:border-blue-400 focus:ring-2 focus:ring-blue-100 disabled:opacity-50"
+              className="mt-2 h-9 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none transition-all focus:border-blue-400 focus:ring-2 focus:ring-blue-100 disabled:opacity-50"
             >
               {MANUAL_STAGE_OPTIONS.map((o) => (
                 <option key={o.id} value={o.id}>

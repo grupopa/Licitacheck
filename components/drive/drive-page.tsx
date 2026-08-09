@@ -133,7 +133,7 @@ export function DrivePage() {
               {tab.value !== "ALL" && bucketCounts[tab.value] != null ? (
                 <span className={`ml-1.5 rounded-full px-1.5 py-0.5 text-xs ${
                   activeTab === tab.value
-                    ? "bg-white/20"
+                    ? "bg-muted/20"
                     : "bg-neutral-100 text-neutral-600"
                 }`}>
                   {bucketCounts[tab.value]}

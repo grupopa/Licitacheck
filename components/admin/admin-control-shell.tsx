@@ -140,12 +140,12 @@ export function AdminControlShell({
   const isDark = theme === "dark";
 
   return (
-    <div className="min-h-screen bg-neutral-50 text-neutral-900">
+    <div className="min-h-screen bg-muted text-foreground">
       <div className="flex min-h-screen">
-        <aside className="hidden w-[290px] shrink-0 border-r border-neutral-200/80 bg-white/95 lg:flex lg:flex-col">
-          <div className="border-b border-neutral-200/80 px-4 py-4">
+        <aside className="hidden w-[290px] shrink-0 border-r border-border/80 bg-background/95 lg:flex lg:flex-col">
+          <div className="border-b border-border/80 px-4 py-4">
             <p className="panel-label">Admin portal</p>
-            <p className="mt-2 text-lg font-semibold text-neutral-900">
+            <p className="mt-2 text-lg font-semibold text-foreground">
               LicitaCheck Control Center
             </p>
           </div>
@@ -165,7 +165,7 @@ export function AdminControlShell({
                       className={
                         active
                           ? "flex items-center gap-2 rounded-xl bg-primary/10 px-3 py-2 text-sm font-semibold text-primary"
-                          : "flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-neutral-500 hover:bg-neutral-100/75 hover:text-neutral-900"
+                          : "flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-muted-foreground hover:bg-neutral-100/75 hover:text-foreground"
                       }
                     >
                       <Icon className="h-4 w-4" />
@@ -177,8 +177,8 @@ export function AdminControlShell({
             </ul>
           </nav>
 
-          <div className="border-t border-neutral-200/80 px-4 py-4">
-            <div className="subtle-card px-3 py-3 text-xs text-neutral-500">
+          <div className="border-t border-border/80 px-4 py-4">
+            <div className="subtle-card px-3 py-3 text-xs text-muted-foreground">
               <p className="font-semibold uppercase tracking-[0.16em]">Perfil</p>
               <p className="mt-2 text-sm font-semibold">{user.name}</p>
               <p className="mt-1">{user.email}</p>
@@ -187,7 +187,7 @@ export function AdminControlShell({
                   SUPER_ADMIN
                 </span>
               ) : (
-                <span className="mt-2 inline-flex rounded-full border border-neutral-200/80 bg-white px-2 py-0.5 text-xs font-semibold text-neutral-900">
+                <span className="mt-2 inline-flex rounded-full border border-border/80 bg-background px-2 py-0.5 text-xs font-semibold text-foreground">
                   ADMIN
                 </span>
               )}
@@ -196,10 +196,10 @@ export function AdminControlShell({
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 border-b border-neutral-200/80 bg-white/90 px-4 py-3 backdrop-blur">
+          <header className="sticky top-0 z-30 border-b border-border/80 bg-background/90 px-4 py-3 backdrop-blur">
             <div className="relative flex flex-wrap items-center gap-2">
               <div className="relative min-w-[280px] flex-1">
-                <Search className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-neutral-500" />
+                <Search className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-muted-foreground" />
                 <Input
                   value={searchValue}
                   onChange={(event) => {
@@ -212,16 +212,16 @@ export function AdminControlShell({
                 />
 
                 {showPalette ? (
-                  <div className="absolute left-0 right-0 top-[52px] z-50 rounded-xl border border-neutral-200 bg-white p-2 shadow-xl">
+                  <div className="absolute left-0 right-0 top-[52px] z-50 rounded-xl border border-border bg-background p-2 shadow-xl">
                     {paletteItems.length === 0 ? (
-                      <p className="px-2 py-2 text-sm text-neutral-500">Nenhum módulo encontrado.</p>
+                      <p className="px-2 py-2 text-sm text-muted-foreground">Nenhum módulo encontrado.</p>
                     ) : (
                       paletteItems.map((item) => (
                         <Link
                           key={`palette-${item.href}`}
                           href={item.href as Route}
                           onClick={() => setShowPalette(false)}
-                          className="block rounded-lg px-3 py-2 text-sm text-neutral-900 hover:bg-neutral-100/75"
+                          className="block rounded-lg px-3 py-2 text-sm text-foreground hover:bg-neutral-100/75"
                         >
                           {item.label}
                         </Link>

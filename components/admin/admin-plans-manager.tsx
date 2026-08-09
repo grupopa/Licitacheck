@@ -73,7 +73,7 @@ export function AdminPlansManager({ initialPlans }: { initialPlans: AdminPlanRow
     <div className="admin-page">
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {rows.map((row) => (
-          <article key={row.id} className="subtle-card bg-white p-4">
+          <article key={row.id} className="subtle-card bg-background p-4">
             <p className="panel-label">{row.key}</p>
             <Input
               className="mt-2 h-10 rounded-xl"
@@ -85,7 +85,7 @@ export function AdminPlansManager({ initialPlans }: { initialPlans: AdminPlanRow
               }
             />
             <textarea
-              className="mt-2 min-h-[74px] w-full rounded-xl border border-input/90 bg-white/90 px-3 py-2 text-sm"
+              className="mt-2 min-h-[74px] w-full rounded-xl border border-input/90 bg-background/90 px-3 py-2 text-sm"
               value={row.description ?? ""}
               onChange={(event) =>
                 setRows((current) =>
@@ -99,7 +99,7 @@ export function AdminPlansManager({ initialPlans }: { initialPlans: AdminPlanRow
             <div className="mt-3 grid grid-cols-2 gap-2">
               <Field label="Preço (R$)">
                 {row.key === "ENTERPRISE" ? (
-                  <div className="flex h-9 items-center rounded-xl border border-input/90 bg-neutral-50 px-3 text-sm font-medium text-neutral-500">
+                  <div className="flex h-9 items-center rounded-xl border border-input/90 bg-muted px-3 text-sm font-medium text-muted-foreground">
                     Sob consulta
                   </div>
                 ) : (
@@ -156,7 +156,7 @@ export function AdminPlansManager({ initialPlans }: { initialPlans: AdminPlanRow
               </Field>
             </div>
 
-            <div className="mt-3 grid gap-1 text-sm text-neutral-500">
+            <div className="mt-3 grid gap-1 text-sm text-muted-foreground">
               <Toggle
                 label="Plano ativo"
                 checked={row.isActive}
@@ -199,7 +199,7 @@ export function AdminPlansManager({ initialPlans }: { initialPlans: AdminPlanRow
               />
             </div>
 
-            <p className="mt-3 text-xs text-neutral-500">
+            <p className="mt-3 text-xs text-muted-foreground">
               {row.key === "ENTERPRISE"
                 ? "Valor atual: Sob consulta"
                 : `Valor atual: ${formatCurrencyBRL(row.priceMonthlyCents)}`}
@@ -234,7 +234,7 @@ export function AdminPlansManager({ initialPlans }: { initialPlans: AdminPlanRow
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="space-y-1">
-      <span className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">{label}</span>
+      <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</span>
       {children}
     </label>
   );

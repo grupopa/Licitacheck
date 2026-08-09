@@ -122,7 +122,7 @@ export function ExpiringContractsDashboard() {
     return (
       <Card>
         <CardContent className="flex items-center justify-center h-64">
-          <p className="text-neutral-500">Nenhum dado disponível</p>
+          <p className="text-muted-foreground">Nenhum dado disponível</p>
         </CardContent>
       </Card>
     );
@@ -137,14 +137,14 @@ export function ExpiringContractsDashboard() {
         <Card>
           <CardContent className="pt-6">
             <div className="text-2xl font-bold">{stats.totalContracts}</div>
-            <p className="text-xs text-neutral-500">Contratos vencendo</p>
+            <p className="text-xs text-muted-foreground">Contratos vencendo</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardContent className="pt-6">
             <div className="text-2xl font-bold">{formatCurrencyBRL(stats.totalValue)}</div>
-            <p className="text-xs text-neutral-500">Valor total</p>
+            <p className="text-xs text-muted-foreground">Valor total</p>
           </CardContent>
         </Card>
 
@@ -244,7 +244,7 @@ export function ExpiringContractsDashboard() {
         <CardContent>
           <div className="space-y-4">
             {contracts.length === 0 ? (
-              <p className="text-center text-neutral-500 py-8">
+              <p className="text-center text-muted-foreground py-8">
                 Nenhum contrato encontrado com os filtros selecionados
               </p>
             ) : (
@@ -265,7 +265,7 @@ export function ExpiringContractsDashboard() {
 
                         <h4 className="font-semibold text-sm line-clamp-2">{contract.objeto}</h4>
 
-                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-500">
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                           <div className="flex items-center gap-1">
                             <Building2 className="h-3 w-3" />
                             {contract.orgao}
@@ -284,13 +284,13 @@ export function ExpiringContractsDashboard() {
 
                         <div className="flex items-center gap-4 text-sm">
                           <div>
-                            <span className="text-neutral-500">Valor: </span>
+                            <span className="text-muted-foreground">Valor: </span>
                             <span className="font-semibold">
                               {contract.valorContrato ? formatCurrencyBRL(contract.valorContrato) : "Não informado"}
                             </span>
                           </div>
                           <div>
-                            <span className="text-neutral-500">Vencimento: </span>
+                            <span className="text-muted-foreground">Vencimento: </span>
                             <span className="font-semibold">
                               {new Date(contract.dataFimVigencia).toLocaleDateString("pt-BR")}
                             </span>

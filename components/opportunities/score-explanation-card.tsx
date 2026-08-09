@@ -93,7 +93,7 @@ export function ScoreExplanationCard({
         {/* Score badge */}
         <div className="flex flex-col items-end gap-1">
           <div className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-white/20" />
+            <span className="h-2 w-2 rounded-full bg-muted/20" />
             <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
               Score
             </span>
@@ -151,7 +151,7 @@ export function ScoreExplanationCard({
         )}
 
         {/* Confidence */}
-        <div className="mt-3 flex items-center justify-between rounded-lg border border-border/30 bg-white/[0.02] px-3 py-2">
+        <div className="mt-3 flex items-center justify-between rounded-lg border border-border/30 bg-muted/[0.02] px-3 py-2">
           <span className="text-xs text-muted-foreground">Confiança da análise</span>
           <span className="text-xs font-semibold text-muted-foreground">
             {confidence >= 0 ? `${confidence}%` : "—"}

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatCurrencyBRL, formatDate } from "@/lib/format";
 
 type Delivery = {
   id: string;
@@ -25,23 +26,15 @@ type DeliveryTrackerProps = {
 
 function formatCents(cents: number | null): string {
   if (cents === null) return "—";
-  return new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  }).format(cents / 100);
+  return formatCurrencyBRL(cents);
 }
 
-function formatDate(iso: string | null): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("pt-BR");
-}
-
-const STATUS_LABELS: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
-  PENDENTE: { label: "Pendente", variant: "secondary" },
-  ENTREGUE: { label: "Entregue", variant: "default" },
-  APROVADO: { label: "Aprovado", variant: "default" },
+const STATUS_LABELS: Record<string, { label: string; variant: "neutral" | "info" | "success" | "warning" | "destructive" | "outline" }> = {
+  PENDENTE: { label: "Pendente", variant: "warning" },
+  ENTREGUE: { label: "Entregue", variant: "info" },
+  APROVADO: { label: "Aprovado", variant: "success" },
   REJEITADO: { label: "Rejeitado", variant: "destructive" },
-  PARCIAL: { label: "Parcial", variant: "outline" },
+  PARCIAL: { label: "Parcial", variant: "neutral" },
 };
 
 export function DeliveryTracker({ opportunityId, contractProgress, className }: DeliveryTrackerProps) {
@@ -95,9 +88,9 @@ export function DeliveryTracker({ opportunityId, contractProgress, className }: 
             {deliveries.map((d) => (
               <div key={d.id} className="flex items-center justify-between text-sm border-b pb-2 last:border-0 last:pb-0">
                 <div>
-                  <p className="font-medium">{d.description ?? `Entrega ${formatDate(d.deliveryDate)}`}</p>
+                  <p className="font-medium">{d.description ?? `Entrega ${d.deliveryDate ? formatDate(d.deliveryDate) : ""}`}</p>
                   <p className="text-muted-foreground text-xs">
-                    {formatDate(d.deliveryDate)}
+                    {d.deliveryDate ? formatDate(d.deliveryDate) : "—"}
                     {d.deliveredQuantity !== null && d.totalQuantity !== null && (
                       <> — {d.deliveredQuantity}/{d.totalQuantity}{d.unit ? ` ${d.unit}` : ""}</>
                     )}

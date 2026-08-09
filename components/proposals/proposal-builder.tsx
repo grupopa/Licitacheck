@@ -467,7 +467,7 @@ export function ProposalBuilder({ initialData, opportunityId }: { initialData: W
   };
 
   return (
-    <div className="min-h-[calc(100vh-74px)] bg-white px-4 py-5 text-neutral-500 sm:px-6">
+    <div className="min-h-[calc(100vh-74px)] bg-background px-4 py-5 text-muted-foreground sm:px-6">
       <div className="mx-auto max-w-[1500px] space-y-5">
         <Header
           opportunity={initialData.opportunity}
@@ -477,22 +477,22 @@ export function ProposalBuilder({ initialData, opportunityId }: { initialData: W
           onGeneratePdf={generatePdf}
         />
 
-        <nav className="grid gap-2 rounded-2xl border border-neutral-200 bg-white p-2 sm:grid-cols-5">
+        <nav className="grid gap-2 rounded-2xl border border-border bg-background p-2 sm:grid-cols-5">
           {STEPS.map((item, index) => (
             <button
               key={item.id}
               type="button"
               onClick={() => setStep(item.id)}
-              className={cn("flex h-12 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors", step === item.id ? "bg-blue-600 text-white" : "text-neutral-500 hover:bg-neutral-50 hover:text-neutral-900")}
+              className={cn("flex h-12 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors", step === item.id ? "bg-blue-600 text-white" : "text-muted-foreground hover:bg-muted hover:text-foreground")}
             >
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-neutral-50 text-xs">{index + 1}</span>
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-muted text-xs">{index + 1}</span>
               {item.label}
             </button>
           ))}
         </nav>
 
         <PncpStatusNotice workspace={initialData} />
-        {message ? <div className="rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-500">{message}</div> : null}
+        {message ? <div className="rounded-2xl border border-border bg-muted px-4 py-3 text-sm text-muted-foreground">{message}</div> : null}
 
         <div className="grid gap-5 2xl:grid-cols-[minmax(0,1fr)_minmax(320px,380px)]">
           <main className="min-w-0">
@@ -563,18 +563,18 @@ function Header({ opportunity, saving, onEditCompany, onSaveDraft, onGeneratePdf
 function CompanyStep({ profile, saving, loadingSaved, fileInputRef, onChange, onLogoUpload, onLoadSaved, onSave, onMessage }: { profile: Profile; saving: boolean; loadingSaved: boolean; fileInputRef: MutableRefObject<HTMLInputElement | null>; onChange: (profile: Profile) => void; onLogoUpload: (logoUrl: string) => void; onLoadSaved: () => void; onSave: () => void; onMessage: (message: string | null) => void }) {
   const setField = (field: keyof Profile, value: string) => onChange({ ...profile, [field]: value });
   return (
-    <section className="rounded-2xl border border-neutral-200 bg-white p-5">
+    <section className="rounded-2xl border border-border bg-background p-5">
       <div className="flex items-center justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Empresa</p>
-          <h2 className="mt-2 text-xl font-semibold text-neutral-900">Dados para propostas</h2>
+          <h2 className="mt-2 text-xl font-semibold text-foreground">Dados para propostas</h2>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="outline" onClick={onLoadSaved} disabled={loadingSaved} className="rounded-xl border-blue-300/40 bg-primary/10 text-blue-100 hover:bg-primary/10">
             {loadingSaved ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
             Usar dados salvos
           </Button>
-          <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} className="rounded-xl border-neutral-200 bg-white/[0.03] text-neutral-500 hover:bg-neutral-100/60">
+          <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} className="rounded-xl border-border bg-muted/[0.03] text-muted-foreground hover:bg-neutral-100/60">
             <Upload className="mr-2 h-4 w-4" />
             Logo
           </Button>
@@ -638,7 +638,7 @@ function ItemsStep({ items, sourceItems, importDiagnostics, suggestions, editalC
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-700">Itens</p>
-          <h2 className="mt-2 text-xl font-semibold text-neutral-900">Itens, marcas e preços</h2>
+          <h2 className="mt-2 text-xl font-semibold text-foreground">Itens, marcas e preços</h2>
         </div>
         <div className="flex flex-wrap gap-2">
           {sourceItems.length > 0 ? (
@@ -664,7 +664,7 @@ function ItemsStep({ items, sourceItems, importDiagnostics, suggestions, editalC
         </div>
       ) : null}
       {items.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-neutral-200 bg-white p-8 text-center text-sm text-neutral-500">
+        <div className="rounded-2xl border border-dashed border-border bg-background p-8 text-center text-sm text-muted-foreground">
           {sourceItems.length > 0 ? "Itens estruturados do PNCP encontrados. Clique em Usar itens do PNCP para preencher a proposta." : importDiagnostics?.message ?? "Nenhum item estruturado foi encontrado no PNCP. Adicione manualmente os itens da proposta."}
         </div>
       ) : null}
@@ -672,13 +672,13 @@ function ItemsStep({ items, sourceItems, importDiagnostics, suggestions, editalC
         const suggestion = suggestions.find((candidate) => candidate.sourceItemId === item.sourceItemId);
         const participation = computeTotalValue(items) > 0 ? Math.round((computeTotal(item.quantity, item.unitPrice) / computeTotalValue(items)) * 100) : 0;
         return (
-          <div key={`${item.sourceItemId ?? "manual"}-${index}`} className="rounded-2xl border border-neutral-200 bg-white p-4">
+          <div key={`${item.sourceItemId ?? "manual"}-${index}`} className="rounded-2xl border border-border bg-background p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs text-neutral-500">
-                <span className="rounded-full bg-neutral-50 px-2 py-1">Participação {participation}%</span>
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span className="rounded-full bg-muted px-2 py-1">Participação {participation}%</span>
                 {item.isService ? <span className="rounded-full bg-emerald-500/15 px-2 py-1 text-emerald-700">Serviço</span> : <span className="rounded-full bg-blue-100 px-2 py-1 text-blue-900">Produto</span>}
               </div>
-              <label className="flex items-center gap-2 text-xs font-semibold text-neutral-500">
+              <label className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
                 <input type="checkbox" checked={Boolean(item.isService)} onChange={(event) => updateItem(index, { isService: event.target.checked })} />
                 Item de serviço
               </label>
@@ -693,10 +693,10 @@ function ItemsStep({ items, sourceItems, importDiagnostics, suggestions, editalC
               <Field label="Modelo" value={item.model ?? ""} onChange={(value) => updateItem(index, { model: value })} />
               <MoneyField label="Unitário" value={item.unitPrice} onChange={(value) => updateItem(index, { unitPrice: value })} />
               <div>
-                <p className="mb-2 text-xs font-semibold text-neutral-500">Total</p>
-                <div className="flex h-10 items-center rounded-xl border border-neutral-200 bg-black/20 px-3 text-sm font-semibold text-neutral-900">{formatCurrencyBRL(computeTotal(item.quantity, item.unitPrice))}</div>
+                <p className="mb-2 text-xs font-semibold text-muted-foreground">Total</p>
+                <div className="flex h-10 items-center rounded-xl border border-border bg-black/20 px-3 text-sm font-semibold text-foreground">{formatCurrencyBRL(computeTotal(item.quantity, item.unitPrice))}</div>
               </div>
-              <button type="button" onClick={() => onChange(items.filter((_, itemIndex) => itemIndex !== index))} className="mt-7 flex h-10 w-10 items-center justify-center rounded-xl border border-neutral-200 text-neutral-500 hover:bg-rose-500/10 hover:text-rose-700" aria-label="Remover item">
+              <button type="button" onClick={() => onChange(items.filter((_, itemIndex) => itemIndex !== index))} className="mt-7 flex h-10 w-10 items-center justify-center rounded-xl border border-border text-muted-foreground hover:bg-rose-500/10 hover:text-rose-700" aria-label="Remover item">
                 <Trash2 className="h-4 w-4" />
               </button>
             </div>
@@ -741,41 +741,41 @@ function ConditionsStep(props: {
   const setField = (field: keyof Conditions, value: string) => props.onChange({ ...props.conditions, [field]: value });
   return (
     <section className="space-y-4">
-      <div className="rounded-2xl border border-neutral-200 bg-white p-5">
+      <div className="rounded-2xl border border-border bg-background p-5">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Estratégia da proposta</p>
-        <h2 className="mt-2 text-xl font-semibold text-neutral-900">Versões e posicionamento</h2>
+        <h2 className="mt-2 text-xl font-semibold text-foreground">Versões e posicionamento</h2>
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           <label>
-            <span className="mb-2 block text-xs font-semibold text-neutral-500">Nome da versão</span>
-            <select value={props.variantName} onChange={(event) => props.onVariantChange(event.target.value)} className="h-10 w-full rounded-xl border border-neutral-200 bg-black/20 px-3 text-sm text-neutral-900 outline-none focus:border-primary">
-              {VARIANT_OPTIONS.map((option) => <option key={option} value={option} className="bg-white">{option}</option>)}
+            <span className="mb-2 block text-xs font-semibold text-muted-foreground">Nome da versão</span>
+            <select value={props.variantName} onChange={(event) => props.onVariantChange(event.target.value)} className="h-10 w-full rounded-xl border border-border bg-black/20 px-3 text-sm text-foreground outline-none focus:border-primary">
+              {VARIANT_OPTIONS.map((option) => <option key={option} value={option} className="bg-background">{option}</option>)}
             </select>
           </label>
           <label>
-            <span className="mb-2 block text-xs font-semibold text-neutral-500">Duplicar como</span>
-            <select value={props.duplicateVariantName} onChange={(event) => props.onDuplicateVariantChange(event.target.value)} className="h-10 w-full rounded-xl border border-neutral-200 bg-black/20 px-3 text-sm text-neutral-900 outline-none focus:border-primary">
-              {VARIANT_OPTIONS.map((option) => <option key={option} value={option} className="bg-white">{option}</option>)}
+            <span className="mb-2 block text-xs font-semibold text-muted-foreground">Duplicar como</span>
+            <select value={props.duplicateVariantName} onChange={(event) => props.onDuplicateVariantChange(event.target.value)} className="h-10 w-full rounded-xl border border-border bg-black/20 px-3 text-sm text-foreground outline-none focus:border-primary">
+              {VARIANT_OPTIONS.map((option) => <option key={option} value={option} className="bg-background">{option}</option>)}
             </select>
           </label>
           <Field label="Observações estratégicas" value={props.strategyNotes} onChange={props.onStrategyNotesChange} wide textarea placeholder="Ex.: Versão segura com margem preservada." />
         </div>
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-neutral-200 bg-black/20 p-3">
-          <label className="flex items-center gap-3 text-sm font-semibold text-neutral-900">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-black/20 p-3">
+          <label className="flex items-center gap-3 text-sm font-semibold text-foreground">
             <input type="checkbox" checked={props.editalCompatibilityMode} onChange={(event) => props.onCompatibilityChange(event.target.checked)} />
             Usar descrição conforme edital
           </label>
-          <Button type="button" disabled={props.savingDuplicate} onClick={props.onDuplicate} className="rounded-xl bg-slate-700 text-neutral-900 hover:bg-slate-600">
+          <Button type="button" disabled={props.savingDuplicate} onClick={props.onDuplicate} className="rounded-xl bg-slate-700 text-foreground hover:bg-slate-600">
             {props.savingDuplicate ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Copy className="mr-2 h-4 w-4" />}
             Duplicar proposta
           </Button>
         </div>
       </div>
-      <div className="rounded-2xl border border-neutral-200 bg-white p-5">
+      <div className="rounded-2xl border border-border bg-background p-5">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Condições comerciais</p>
         <div className="mt-5 grid gap-4 md:grid-cols-2">
-          <div className="rounded-xl border border-neutral-200 bg-black/20 px-3 py-2">
-            <span className="block text-xs font-semibold text-neutral-500">Modelo da proposta</span>
-            <p className="mt-1 text-sm font-semibold text-neutral-900">Completo/Padrão Licitação</p>
+          <div className="rounded-xl border border-border bg-black/20 px-3 py-2">
+            <span className="block text-xs font-semibold text-muted-foreground">Modelo da proposta</span>
+            <p className="mt-1 text-sm font-semibold text-foreground">Completo/Padrão Licitação</p>
           </div>
           <Field label="Data da proposta" value={props.conditions.proposalDate} onChange={(value) => setField("proposalDate", value)} />
           <Field label="Licitação" value={props.conditions.biddingIdentityLabel} onChange={(value) => setField("biddingIdentityLabel", value)} />
@@ -789,7 +789,7 @@ function ConditionsStep(props: {
           <Field label="Local de entrega/execução" value={props.conditions.deliveryLocation} onChange={(value) => setField("deliveryLocation", value)} />
           <Field label="Observações públicas" value={props.conditions.observations} onChange={(value) => setField("observations", value)} wide textarea />
         </div>
-        <div className="mt-6 grid gap-4 border-t border-neutral-200 pt-5 md:grid-cols-2">
+        <div className="mt-6 grid gap-4 border-t border-border pt-5 md:grid-cols-2">
           <Field label="Unidade compradora" value={props.conditions.buyingUnit} onChange={(value) => setField("buyingUnit", value)} />
           <Field label="Local" value={props.conditions.location} onChange={(value) => setField("location", value)} />
           <Field label="ID PNCP" value={props.conditions.pncpControlNumber} onChange={(value) => setField("pncpControlNumber", value)} />
@@ -812,9 +812,9 @@ function PreviewStep(props: { profile: Profile; opportunityObject: string; oppor
   return (
     <section className="space-y-4">
       <ReadinessPanel validation={props.validation} />
-      <div className="rounded-2xl border border-neutral-200 bg-white p-4">
-        <div className="rounded-xl bg-white p-6 text-neutral-900">
-          <div className="flex items-start justify-between gap-5 border-b border-slate-200 pb-5">
+      <div className="rounded-2xl border border-border bg-background p-4">
+        <div className="rounded-xl bg-background p-6 text-foreground">
+          <div className="flex items-start justify-between gap-5 border-b border-border pb-5">
             <div className="flex items-start gap-4">
               {props.profile.logoUrl ? (
                 <Image
@@ -825,32 +825,32 @@ function PreviewStep(props: { profile: Profile; opportunityObject: string; oppor
                   className="h-14 w-24 rounded object-contain"
                   unoptimized
                 />
-              ) : <div className="flex h-14 w-24 items-center justify-center rounded bg-slate-100 text-neutral-500"><Building2 className="h-6 w-6" /></div>}
+              ) : <div className="flex h-14 w-24 items-center justify-center rounded bg-muted text-muted-foreground"><Building2 className="h-6 w-6" /></div>}
               <div>
                 <h2 className="text-lg font-bold">{props.profile.legalName || "Empresa"}</h2>
-                <p className="mt-1 text-sm text-neutral-500">{props.profile.cnpj}</p>
-                <p className="text-sm text-neutral-500">{props.profile.address}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{props.profile.cnpj}</p>
+                <p className="text-sm text-muted-foreground">{props.profile.address}</p>
               </div>
             </div>
-            <div className="text-right text-sm text-neutral-500">
+            <div className="text-right text-sm text-muted-foreground">
               <p className="font-semibold text-card-foreground">{props.proposalNumber ?? "Rascunho"}</p>
               <p>{props.variantName}</p>
               <p>Modelo Completo/Padrão Licitação</p>
             </div>
           </div>
           <h1 className="mt-6 text-xl font-bold">Proposta comercial</h1>
-          <p className="mt-2 text-sm leading-6 text-neutral-500">{props.conditions.biddingIdentityLabel || props.opportunity.publicBiddingLabel || "Número público não identificado"} | {props.opportunity.pncpBuyerName ?? props.opportunity.agency}</p>
-          <p className="mt-2 text-sm leading-6 text-neutral-500">{props.opportunityObject}</p>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">{props.conditions.biddingIdentityLabel || props.opportunity.publicBiddingLabel || "Número público não identificado"} | {props.opportunity.pncpBuyerName ?? props.opportunity.agency}</p>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">{props.opportunityObject}</p>
           <div className="mt-5 overflow-x-auto">
             <table className="w-full min-w-[820px] border-collapse text-sm">
-              <thead><tr className="bg-white text-left text-neutral-900">{["Item", "Descrição", "Qtd.", "Un.", "Marca", "Modelo", "Unitário", "Total"].map((label) => <th key={label} className="px-3 py-2 font-semibold">{label}</th>)}</tr></thead>
+              <thead><tr className="bg-background text-left text-foreground">{["Item", "Descrição", "Qtd.", "Un.", "Marca", "Modelo", "Unitário", "Total"].map((label) => <th key={label} className="px-3 py-2 font-semibold">{label}</th>)}</tr></thead>
               <tbody>
                 {props.items.map((item, index) => (
-                  <tr key={index} className="border-b border-slate-200 align-top">
+                  <tr key={index} className="border-b border-border align-top">
                     <td className="px-3 py-2">{item.itemNumber}</td>
                     <td className="px-3 py-2">
                       <p>{props.editalCompatibilityMode ? item.originalDescription || item.description : item.description}</p>
-                      {item.technicalComplement ? <p className="mt-1 text-xs text-neutral-500">{item.technicalComplement}</p> : null}
+                      {item.technicalComplement ? <p className="mt-1 text-xs text-muted-foreground">{item.technicalComplement}</p> : null}
                     </td>
                     <td className="px-3 py-2">{item.quantity}</td>
                     <td className="px-3 py-2">{item.unit}</td>
@@ -875,20 +875,20 @@ function PdfStep({ proposalNumber, pdfReady, saving, validation, onGenerate, onD
   return (
     <section className="space-y-4">
       <ReadinessPanel validation={validation} />
-      <div className="rounded-2xl border border-neutral-200 bg-white p-8 text-center">
+      <div className="rounded-2xl border border-border bg-background p-8 text-center">
         <FileText className="mx-auto h-10 w-10 text-primary" />
-        <h2 className="mt-4 text-xl font-semibold text-neutral-900">{pdfReady ? "PDF pronto" : "PDF ainda não gerado"}</h2>
-        <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-neutral-500">{pdfReady ? `A proposta ${proposalNumber ?? ""} foi salva e pode ser baixada novamente a qualquer momento.` : "Gere o PDF profissional somente depois que a proposta estiver pronta."}</p>
+        <h2 className="mt-4 text-xl font-semibold text-foreground">{pdfReady ? "PDF pronto" : "PDF ainda não gerado"}</h2>
+        <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-muted-foreground">{pdfReady ? `A proposta ${proposalNumber ?? ""} foi salva e pode ser baixada novamente a qualquer momento.` : "Gere o PDF profissional somente depois que a proposta estiver pronta."}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <Button type="button" disabled={saving || !ready} onClick={onGenerate} className="rounded-xl bg-blue-600 text-white hover:bg-blue-500 disabled:opacity-50">
             {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
             Gerar PDF
           </Button>
-          {pdfReady ? <Button type="button" variant="outline" className="rounded-xl border-neutral-200 bg-white/[0.03] text-neutral-500 hover:bg-neutral-100/60" onClick={onDownloadPdf}><Download className="mr-2 h-4 w-4" />Baixar PDF</Button> : null}
-          {pdfReady ? <Button type="button" variant="outline" className="rounded-xl border-neutral-200 bg-white/[0.03] text-neutral-500 hover:bg-neutral-100/60" onClick={onDownloadPdf}><Download className="mr-2 h-4 w-4" />Baixar para assinar no Adobe</Button> : null}
-          {pdfReady ? <Button asChild variant="outline" className="rounded-xl border-neutral-200 bg-white/[0.03] text-neutral-500 hover:bg-neutral-100/60"><a href="https://assinador.iti.br/" target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Assinar no Gov.br</a></Button> : null}
-          <Button type="button" variant="outline" className="rounded-xl border-neutral-200 bg-white/[0.03] text-neutral-500 hover:bg-neutral-100/60" onClick={onCopyText}><Copy className="mr-2 h-4 w-4" />Copiar texto</Button>
-          <Button type="button" variant="outline" className="rounded-xl border-neutral-200 bg-white/[0.03] text-neutral-500 hover:bg-neutral-100/60" onClick={onDownloadTxt}><FileDown className="mr-2 h-4 w-4" />Baixar TXT</Button>
+          {pdfReady ? <Button type="button" variant="outline" className="rounded-xl border-border bg-muted/[0.03] text-muted-foreground hover:bg-neutral-100/60" onClick={onDownloadPdf}><Download className="mr-2 h-4 w-4" />Baixar PDF</Button> : null}
+          {pdfReady ? <Button type="button" variant="outline" className="rounded-xl border-border bg-muted/[0.03] text-muted-foreground hover:bg-neutral-100/60" onClick={onDownloadPdf}><Download className="mr-2 h-4 w-4" />Baixar para assinar no Adobe</Button> : null}
+          {pdfReady ? <Button asChild variant="outline" className="rounded-xl border-border bg-muted/[0.03] text-muted-foreground hover:bg-neutral-100/60"><a href="https://assinador.iti.br/" target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Assinar no Gov.br</a></Button> : null}
+          <Button type="button" variant="outline" className="rounded-xl border-border bg-muted/[0.03] text-muted-foreground hover:bg-neutral-100/60" onClick={onCopyText}><Copy className="mr-2 h-4 w-4" />Copiar texto</Button>
+          <Button type="button" variant="outline" className="rounded-xl border-border bg-muted/[0.03] text-muted-foreground hover:bg-neutral-100/60" onClick={onDownloadTxt}><FileDown className="mr-2 h-4 w-4" />Baixar TXT</Button>
         </div>
       </div>
     </section>
@@ -897,9 +897,9 @@ function PdfStep({ proposalNumber, pdfReady, saving, validation, onGenerate, onD
 
 function StrategySummary({ proposalNumber, variantName, profileSaved, pdfReady, itemCount, totalValue }: { proposalNumber: string | null; variantName: string; profileSaved: boolean; pdfReady: boolean; itemCount: number; totalValue: number }) {
   return (
-    <section className="rounded-2xl border border-neutral-200 bg-white p-4">
+    <section className="rounded-2xl border border-border bg-background p-4">
       <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Resumo</p>
-      <h2 className="mt-2 text-lg font-semibold text-neutral-900">{proposalNumber ?? "Nova proposta"}</h2>
+      <h2 className="mt-2 text-lg font-semibold text-foreground">{proposalNumber ?? "Nova proposta"}</h2>
       <div className="mt-4 space-y-3 text-sm">
         <SummaryLine label="Versão" value={variantName || "Sem versão"} />
         <SummaryLine label="Itens" value={String(itemCount)} />
@@ -923,15 +923,15 @@ function ReadinessPanel({ validation }: { validation: ValidationGroups }) {
     <section className={cn("rounded-2xl border p-4", ready ? "border-emerald-400/25 bg-emerald-500/10" : "border-amber-400/25 bg-amber-500/10")}>
       <div className="flex items-center gap-2">
         {ready ? <ShieldCheck className="h-5 w-5 text-emerald-700" /> : <AlertCircle className="h-5 w-5 text-amber-700" />}
-        <h3 className="font-semibold text-neutral-900">{ready ? "Pronto para gerar PDF" : "Corrija antes de gerar"}</h3>
+        <h3 className="font-semibold text-foreground">{ready ? "Pronto para gerar PDF" : "Corrija antes de gerar"}</h3>
       </div>
       {!ready ? <p className="mt-2 text-sm text-amber-100">A proposta ainda não pode ser gerada.</p> : null}
       {!ready ? (
         <div className="mt-4 space-y-3">
           {groups.filter(([, issues]) => issues.length > 0).map(([label, issues]) => (
             <div key={label}>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-500">{label}</p>
-              <ul className="mt-2 space-y-1 text-sm text-neutral-500">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">{label}</p>
+              <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
                 {issues.map((issue) => <li key={issue}>- {issue}</li>)}
               </ul>
             </div>
@@ -944,7 +944,7 @@ function ReadinessPanel({ validation }: { validation: ValidationGroups }) {
 
 function PricingIntelligencePanel({ intelligence }: { intelligence: ReturnType<typeof computePricingIntelligence> }) {
   return (
-    <section className="rounded-2xl border border-neutral-200 bg-white p-4">
+    <section className="rounded-2xl border border-border bg-background p-4">
       <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Inteligência interna</p>
       <div className="mt-4 grid gap-2">
         <Metric label="Valor total" value={formatCurrencyBRL(intelligence.total)} />
@@ -972,8 +972,8 @@ function ItemAlerts({ item, participation }: { item: ProposalItem; participation
 function Field({ label, value, onChange, wide = false, textarea = false, disabled = false, icon: Icon, placeholder }: { label: string; value: string; onChange: (value: string) => void; wide?: boolean; textarea?: boolean; disabled?: boolean; icon?: typeof Lock; placeholder?: string }) {
   return (
     <label className={cn("block", wide && "md:col-span-2")}>
-      <span className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-neutral-500">{Icon ? <Icon className="h-3.5 w-3.5" /> : null}{label}</span>
-      {textarea ? <textarea value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled} placeholder={placeholder} rows={3} className="w-full rounded-xl border border-neutral-200 bg-black/20 px-3 py-2 text-sm text-neutral-900 outline-none transition-colors placeholder:text-neutral-500 focus:border-primary disabled:cursor-not-allowed disabled:opacity-70" /> : <input value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled} placeholder={placeholder} className="h-10 w-full rounded-xl border border-neutral-200 bg-black/20 px-3 text-sm text-neutral-900 outline-none transition-colors placeholder:text-neutral-500 focus:border-primary disabled:cursor-not-allowed disabled:opacity-70" />}
+      <span className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">{Icon ? <Icon className="h-3.5 w-3.5" /> : null}{label}</span>
+      {textarea ? <textarea value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled} placeholder={placeholder} rows={3} className="w-full rounded-xl border border-border bg-black/20 px-3 py-2 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary disabled:cursor-not-allowed disabled:opacity-70" /> : <input value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled} placeholder={placeholder} className="h-10 w-full rounded-xl border border-border bg-black/20 px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary disabled:cursor-not-allowed disabled:opacity-70" />}
     </label>
   );
 }
@@ -997,18 +997,18 @@ function PncpStatusNotice({ workspace }: { workspace: Workspace }) {
 function TriStateField({ label, value, onChange }: { label: string; value: "sim" | "nao" | ""; onChange: (value: string) => void }) {
   return (
     <label className="block">
-      <span className="mb-2 block text-xs font-semibold text-neutral-500">{label}</span>
-      <select value={value} onChange={(event) => onChange(event.target.value)} className="h-10 w-full rounded-xl border border-neutral-200 bg-black/20 px-3 text-sm text-neutral-900 outline-none focus:border-primary">
-        <option value="" className="bg-white">Não informado</option>
-        <option value="sim" className="bg-white">Sim</option>
-        <option value="nao" className="bg-white">Não</option>
+      <span className="mb-2 block text-xs font-semibold text-muted-foreground">{label}</span>
+      <select value={value} onChange={(event) => onChange(event.target.value)} className="h-10 w-full rounded-xl border border-border bg-black/20 px-3 text-sm text-foreground outline-none focus:border-primary">
+        <option value="" className="bg-background">Não informado</option>
+        <option value="sim" className="bg-background">Sim</option>
+        <option value="nao" className="bg-background">Não</option>
       </select>
     </label>
   );
 }
 
 function NumberField({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
-  return <label className="block"><span className="mb-2 block text-xs font-semibold text-neutral-500">{label}</span><input type="number" min="0" step="0.01" value={value} onChange={(event) => onChange(Number(event.target.value))} className="h-10 w-full rounded-xl border border-neutral-200 bg-black/20 px-3 text-sm text-neutral-900 outline-none focus:border-primary" /></label>;
+  return <label className="block"><span className="mb-2 block text-xs font-semibold text-muted-foreground">{label}</span><input type="number" min="0" step="0.01" value={value} onChange={(event) => onChange(Number(event.target.value))} className="h-10 w-full rounded-xl border border-border bg-black/20 px-3 text-sm text-foreground outline-none focus:border-primary" /></label>;
 }
 
 function MoneyField({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
@@ -1018,7 +1018,7 @@ function MoneyField({ label, value, onChange }: { label: string; value: number; 
 
   return (
     <label className="block">
-      <span className="mb-2 block text-xs font-semibold text-neutral-500">{label}</span>
+      <span className="mb-2 block text-xs font-semibold text-muted-foreground">{label}</span>
       <input
         type="text"
         inputMode="decimal"
@@ -1036,18 +1036,18 @@ function MoneyField({ label, value, onChange }: { label: string; value: number; 
           onChange(parseCurrencyInput(event.target.value));
         }}
         placeholder="0,00"
-        className="h-10 w-full rounded-xl border border-neutral-200 bg-black/20 px-3 text-sm text-neutral-900 outline-none focus:border-primary"
+        className="h-10 w-full rounded-xl border border-border bg-black/20 px-3 text-sm text-foreground outline-none focus:border-primary"
       />
     </label>
   );
 }
 
 function SummaryLine({ label, value }: { label: string; value: string }) {
-  return <div className="flex items-center justify-between gap-3"><span className="text-neutral-500">{label}</span><span className="text-right font-semibold text-neutral-900">{value}</span></div>;
+  return <div className="flex items-center justify-between gap-3"><span className="text-muted-foreground">{label}</span><span className="text-right font-semibold text-foreground">{value}</span></div>;
 }
 
 function Metric({ label, value }: { label: string; value: string }) {
-  return <div className="flex items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-black/20 px-3 py-2 text-sm"><span className="text-neutral-500">{label}</span><span className="font-semibold text-neutral-900">{value}</span></div>;
+  return <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-black/20 px-3 py-2 text-sm"><span className="text-muted-foreground">{label}</span><span className="font-semibold text-foreground">{value}</span></div>;
 }
 
 function buildInitialItems(initialData: Workspace) {

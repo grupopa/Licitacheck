@@ -187,9 +187,9 @@ export function CookieConsentBanner() {
           aria-label="Preferências de cookies"
           className="fixed inset-x-0 bottom-0 z-[121] sm:inset-auto sm:bottom-6 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-lg"
         >
-          <div className="rounded-t-2xl sm:rounded-2xl border border-neutral-200 bg-neutral-50 p-5 text-neutral-900 shadow-2xl">
-            <h2 className="text-base font-semibold text-neutral-900">Preferências de cookies</h2>
-            <p className="mt-1 text-sm text-neutral-500">
+          <div className="rounded-t-2xl sm:rounded-2xl border border-border bg-muted p-5 text-foreground shadow-2xl">
+            <h2 className="text-base font-semibold text-foreground">Preferências de cookies</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
               Cookies essenciais são sempre ativos. Configure as demais categorias conforme sua preferência.
             </p>
 
@@ -197,8 +197,8 @@ export function CookieConsentBanner() {
               {/* Essenciais — sempre ativos */}
               <div className="flex items-start justify-between gap-4 py-3">
                 <div>
-                  <p className="text-sm font-medium text-neutral-900">Essenciais</p>
-                  <p className="mt-0.5 text-xs text-neutral-500">
+                  <p className="text-sm font-medium text-foreground">Essenciais</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
                     Necessários para autenticação, segurança e funcionamento da plataforma. Não podem ser desativados.
                   </p>
                 </div>
@@ -211,8 +211,8 @@ export function CookieConsentBanner() {
               {CATEGORIES.map(({ key, label, description }) => (
                 <div key={key} className="flex items-start justify-between gap-4 py-3">
                   <div>
-                    <p className="text-sm font-medium text-neutral-900">{label}</p>
-                    <p className="mt-0.5 text-xs text-neutral-500">{description}</p>
+                    <p className="text-sm font-medium text-foreground">{label}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
                   </div>
                   <button
                     type="button"
@@ -226,7 +226,7 @@ export function CookieConsentBanner() {
                     }`}
                   >
                     <span
-                      className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                      className={`absolute top-0.5 h-4 w-4 rounded-full bg-background shadow transition-transform ${
                         customPrefs[key] ? "left-[calc(100%-18px)]" : "left-0.5"
                       }`}
                     />
@@ -254,13 +254,13 @@ export function CookieConsentBanner() {
               <button
                 type="button"
                 onClick={rejectAll}
-                className="flex-1 rounded-lg border border-neutral-200 px-4 py-2 text-sm font-semibold text-neutral-500 transition hover:bg-neutral-100/40"
+                className="flex-1 rounded-lg border border-border px-4 py-2 text-sm font-semibold text-muted-foreground transition hover:bg-neutral-100/40"
               >
                 Rejeitar não essenciais
               </button>
             </div>
 
-            <p className="mt-3 text-center text-xs text-neutral-500">
+            <p className="mt-3 text-center text-xs text-muted-foreground">
               Veja nossa{" "}
               <Link
                 href={"/politica-de-cookies" as Route}
@@ -286,8 +286,8 @@ export function CookieConsentBanner() {
       {/* Banner principal — exibido quando preferências ainda não foram configuradas */}
       {!showPrefs && (
         <div className="fixed inset-x-0 bottom-0 z-[120] px-3 pb-3 sm:px-5 sm:pb-5" role="dialog" aria-label="Consentimento de cookies">
-          <div className="mx-auto flex max-h-[46vh] max-w-5xl flex-col gap-3 overflow-y-auto rounded-[14px] border border-neutral-200 bg-neutral-50 p-4 text-neutral-900 shadow-[0_24px_80px_-42px_rgba(2,6,23,0.95)] sm:max-h-none sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-5">
-            <p className="max-w-3xl text-sm leading-5 text-neutral-500 sm:leading-6">
+          <div className="mx-auto flex max-h-[46vh] max-w-5xl flex-col gap-3 overflow-y-auto rounded-[14px] border border-border bg-muted p-4 text-foreground shadow-[0_24px_80px_-42px_rgba(2,6,23,0.95)] sm:max-h-none sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-5">
+            <p className="max-w-3xl text-sm leading-5 text-muted-foreground sm:leading-6">
               Utilizamos cookies essenciais para o funcionamento da plataforma. Com sua autorização,
               também usamos cookies funcionais e de análise para melhorar sua experiência.{" "}
               <Link
@@ -302,14 +302,14 @@ export function CookieConsentBanner() {
               <button
                 type="button"
                 onClick={rejectAll}
-                className="col-span-1 h-9 rounded-[8px] border border-neutral-200 px-4 text-sm font-semibold text-neutral-500 transition hover:bg-neutral-100/40 sm:h-10"
+                className="col-span-1 h-9 rounded-[8px] border border-border px-4 text-sm font-semibold text-muted-foreground transition hover:bg-neutral-100/40 sm:h-10"
               >
                 Recusar não essenciais
               </button>
               <button
                 type="button"
                 onClick={() => setShowPrefs(true)}
-                className="col-span-1 h-9 rounded-[8px] border border-neutral-200 px-4 text-sm font-semibold text-neutral-900 transition hover:bg-neutral-100/40 sm:h-10"
+                className="col-span-1 h-9 rounded-[8px] border border-border px-4 text-sm font-semibold text-foreground transition hover:bg-neutral-100/40 sm:h-10"
               >
                 Configurar preferências
               </button>
@@ -369,14 +369,14 @@ export function CookiePreferencesRevoke() {
           role="dialog"
           aria-modal="true"
           aria-label="Rever preferências de cookies"
-          className="fixed inset-x-4 bottom-4 z-[121] mx-auto max-w-lg rounded-2xl border border-neutral-200 bg-neutral-50 p-5 text-neutral-900 shadow-2xl"
+          className="fixed inset-x-4 bottom-4 z-[121] mx-auto max-w-lg rounded-2xl border border-border bg-muted p-5 text-foreground shadow-2xl"
         >
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-neutral-900">Preferências de cookies</h2>
+            <h2 className="text-base font-semibold text-foreground">Preferências de cookies</h2>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="rounded-md p-1 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 transition-colors"
+              className="rounded-md p-1 text-muted-foreground hover:bg-neutral-100 hover:text-foreground transition-colors"
               aria-label="Fechar"
             >
               <X className="h-4 w-4" aria-hidden="true" />
@@ -385,12 +385,12 @@ export function CookiePreferencesRevoke() {
 
           <div className="mt-3 divide-y divide-border">
             <div className="flex items-center justify-between gap-3 py-3">
-              <p className="text-sm font-medium text-neutral-900">Essenciais</p>
+              <p className="text-sm font-medium text-foreground">Essenciais</p>
               <span className="text-xs font-semibold text-success">Sempre ativo</span>
             </div>
             {CATEGORIES.map(({ key, label }) => (
               <div key={key} className="flex items-center justify-between gap-3 py-3">
-                <p className="text-sm text-neutral-900">{label}</p>
+                <p className="text-sm text-foreground">{label}</p>
                 <button
                   type="button"
                   role="switch"
@@ -401,7 +401,7 @@ export function CookiePreferencesRevoke() {
                   }`}
                 >
                   <span
-                    className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                    className={`absolute top-0.5 h-4 w-4 rounded-full bg-background shadow transition-transform ${
                       customPrefs[key] ? "left-[calc(100%-18px)]" : "left-0.5"
                     }`}
                   />
@@ -422,7 +422,7 @@ export function CookiePreferencesRevoke() {
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="rounded-lg border border-neutral-200 px-4 py-2 text-sm font-semibold text-neutral-500 transition hover:bg-neutral-100/40"
+              className="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-muted-foreground transition hover:bg-neutral-100/40"
             >
               Cancelar
             </button>
@@ -435,7 +435,7 @@ export function CookiePreferencesRevoke() {
         onClick={() => setOpen(true)}
         title="Rever preferências de cookies"
         aria-label="Rever preferências de cookies"
-        className="fixed bottom-4 left-4 z-[100] rounded-full bg-neutral-100 p-2.5 text-secondary-foreground shadow-lg transition hover:bg-neutral-100/80 hover:text-neutral-900"
+        className="fixed bottom-4 left-4 z-[100] rounded-full bg-neutral-100 p-2.5 text-secondary-foreground shadow-lg transition hover:bg-neutral-100/80 hover:text-foreground"
       >
         <Info className="h-[18px] w-[18px]" aria-hidden="true" />
       </button>

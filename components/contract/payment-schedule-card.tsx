@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatCurrencyBRL, formatDate } from "@/lib/format";
 
 type Payment = {
   id: string;
@@ -22,15 +23,7 @@ type PaymentScheduleCardProps = {
 };
 
 function formatCents(cents: number): string {
-  return new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  }).format(cents / 100);
-}
-
-function formatDate(iso: string | null): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("pt-BR");
+  return formatCurrencyBRL(cents);
 }
 
 function daysUntil(isoDate: string): number {
@@ -39,9 +32,9 @@ function daysUntil(isoDate: string): number {
   return Math.ceil((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
 }
 
-const STATUS_LABELS: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
-  PENDENTE: { label: "Pendente", variant: "secondary" },
-  PAGO: { label: "Pago", variant: "default" },
+const STATUS_LABELS: Record<string, { label: string; variant: "neutral" | "warning" | "success" | "destructive" }> = {
+  PENDENTE: { label: "Pendente", variant: "warning" },
+  PAGO: { label: "Pago", variant: "success" },
   ATRASADO: { label: "Atrasado", variant: "destructive" },
   CANCELADO: { label: "Cancelado", variant: "destructive" },
 };
@@ -121,7 +114,7 @@ export function PaymentScheduleCard({ opportunityId, className }: PaymentSchedul
                       Parcela {p.installmentNumber}
                     </p>
                     <p className="text-muted-foreground text-xs">
-                      Vencimento: {formatDate(p.dueDate)}
+                      Vencimento: {p.dueDate ? formatDate(p.dueDate) : "—"}
                       {days !== null && days <= 7 && days >= 0 && (
                         <span className="text-amber-600 ml-1">({days}d)</span>
                       )}
@@ -130,7 +123,7 @@ export function PaymentScheduleCard({ opportunityId, className }: PaymentSchedul
                       )}
                     </p>
                     {p.paidAt && (
-                      <p className="text-emerald-600 text-xs">Pago em {formatDate(p.paidAt)}</p>
+                      <p className="text-success text-xs">Pago em {p.paidAt ? formatDate(p.paidAt) : "—"}</p>
                     )}
                   </div>
                   <div className="flex items-center gap-2">

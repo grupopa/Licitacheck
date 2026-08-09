@@ -28,19 +28,19 @@ export function DrivePreviewModal({ item, onClose }: DrivePreviewModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="flex max-h-[90vh] w-full max-w-4xl flex-col rounded-2xl bg-white shadow-2xl">
+      <div className="flex max-h-[90vh] w-full max-w-4xl flex-col rounded-2xl bg-background shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-neutral-200 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-border px-6 py-4">
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-neutral-900">{item.originalName}</p>
+            <p className="truncate text-sm font-semibold text-foreground">{item.originalName}</p>
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
               <Badge variant="outline" className="text-xs">
                 {BUCKET_LABELS[item.bucket] ?? item.bucket}
               </Badge>
-              <Badge variant="outline" className="text-xs bg-neutral-50">
+              <Badge variant="outline" className="text-xs bg-muted">
                 {DOCUMENT_CATEGORY_LABELS[item.category] ?? item.category}
               </Badge>
-              <span className="text-xs text-neutral-500">{formatFileSize(item.fileSizeBytes)}</span>
+              <span className="text-xs text-muted-foreground">{formatFileSize(item.fileSizeBytes)}</span>
             </div>
           </div>
           <div className="ml-4 flex shrink-0 gap-2">
@@ -65,7 +65,7 @@ export function DrivePreviewModal({ item, onClose }: DrivePreviewModalProps) {
               title={item.originalName}
             />
           ) : isImage ? (
-            <div className="flex items-center justify-center bg-neutral-50 p-4">
+            <div className="flex items-center justify-center bg-muted p-4">
               <img
                 src={downloadUrl}
                 alt={item.originalName}
@@ -78,10 +78,10 @@ export function DrivePreviewModal({ item, onClose }: DrivePreviewModalProps) {
                 <FileText className="h-10 w-10 text-neutral-400" />
               </div>
               <div>
-                <p className="text-sm font-medium text-neutral-700">
+                <p className="text-sm font-medium text-foreground">
                   Prévia não disponível
                 </p>
-                <p className="mt-1 text-xs text-neutral-500">
+                <p className="mt-1 text-xs text-muted-foreground">
                   {item.mimeType} — baixe o arquivo para visualizar.
                 </p>
               </div>

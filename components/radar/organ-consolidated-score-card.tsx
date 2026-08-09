@@ -124,7 +124,7 @@ function toneBorder(tone: OrganScoreTone): string {
     case "green": return "border-emerald-200";
     case "yellow": return "border-amber-200";
     case "red": return "border-rose-500/30";
-    case "gray": return "border-neutral-200";
+    case "gray": return "border-border";
   }
 }
 
@@ -133,7 +133,7 @@ function toneBg(tone: OrganScoreTone): string {
     case "green": return "bg-emerald-50 text-emerald-700";
     case "yellow": return "bg-amber-50 text-amber-700";
     case "red": return "bg-rose-500/10 text-rose-700";
-    case "gray": return "bg-neutral-50 text-neutral-500";
+    case "gray": return "bg-muted text-muted-foreground";
   }
 }
 
@@ -142,7 +142,7 @@ function toneDot(tone: OrganScoreTone): string {
     case "green": return "bg-emerald-400";
     case "yellow": return "bg-amber-400";
     case "red": return "bg-rose-400";
-    case "gray": return "bg-white/20";
+    case "gray": return "bg-muted/20";
   }
 }
 
@@ -180,7 +180,7 @@ function toneBarColor(tone: OrganScoreTone): string {
     case "green": return "bg-emerald-400";
     case "yellow": return "bg-amber-400";
     case "red": return "bg-rose-400";
-    case "gray": return "bg-white/20";
+    case "gray": return "bg-muted/20";
   }
 }
 
@@ -288,10 +288,10 @@ export function OrganConsolidatedScoreCard({
   if (loading) {
     return (
       <TooltipProvider>
-        <div className={cn("rounded-xl border border-neutral-200 bg-neutral-50 p-4", className)}>
+        <div className={cn("rounded-xl border border-border bg-muted p-4", className)}>
           <div className="animate-pulse space-y-3">
-            <div className="h-4 w-32 bg-neutral-50 rounded" />
-            <div className="h-20 bg-neutral-50 rounded-lg" />
+            <div className="h-4 w-32 bg-muted rounded" />
+            <div className="h-20 bg-muted rounded-lg" />
           </div>
         </div>
       </TooltipProvider>
@@ -301,8 +301,8 @@ export function OrganConsolidatedScoreCard({
   if (error || !data) {
     return (
       <TooltipProvider>
-        <div className={cn("rounded-xl border border-neutral-200 bg-neutral-50 p-4", className)}>
-          <div className="flex items-center gap-2 text-xs text-neutral-500">
+        <div className={cn("rounded-xl border border-border bg-muted p-4", className)}>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <AlertCircle className="w-3.5 h-3.5 text-amber-600" />
             <span>Dados de saúde financeira indisponíveis</span>
           </div>
@@ -318,11 +318,11 @@ export function OrganConsolidatedScoreCard({
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className={cn("rounded-xl border border-neutral-200 bg-neutral-50 overflow-hidden", className)}>
+      <div className={cn("rounded-xl border border-border bg-muted overflow-hidden", className)}>
         {/* ── Header: Score principal ── */}
         <div className="p-5">
           <div className="mb-3 flex items-center justify-between">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
               Score consolidado do órgão
             </p>
             <div className="flex items-center gap-2">
@@ -332,7 +332,7 @@ export function OrganConsolidatedScoreCard({
                   cache
                 </span>
               )}
-              <span className="text-xs text-neutral-500/40">
+              <span className="text-xs text-muted-foreground/40">
                 {signalsUsed}/{signalsTotal} fontes
               </span>
             </div>
@@ -344,7 +344,7 @@ export function OrganConsolidatedScoreCard({
               <span className={cn("text-5xl font-bold tabular-nums", scoreColor(overall))}>
                 {overall}
               </span>
-              <span className="text-xl font-medium text-neutral-500/50">/100</span>
+              <span className="text-xl font-medium text-muted-foreground/50">/100</span>
               <span className={cn("ml-1.5 text-base font-semibold", scoreColor(overall))}>
                 {overallLabel(overall)}
               </span>
@@ -355,13 +355,13 @@ export function OrganConsolidatedScoreCard({
               <Tooltip>
                 <TooltipTrigger asChild>
                   <div className="cursor-help">
-                    <p className="text-xs text-neutral-500">Cidade</p>
+                    <p className="text-xs text-muted-foreground">Cidade</p>
                     {signals.some((s) => s.scope === "fiscal") ? (
                       <p className={cn("text-base font-bold tabular-nums", scoreColor(fiscalScore))}>
                         {fiscalScore}
                       </p>
                     ) : (
-                      <p className="text-base font-bold tabular-nums text-neutral-500/50">
+                      <p className="text-base font-bold tabular-nums text-muted-foreground/50">
                         —
                       </p>
                     )}
@@ -374,11 +374,11 @@ export function OrganConsolidatedScoreCard({
                   }
                 </TooltipContent>
               </Tooltip>
-              <div className="w-px bg-white/10" />
+              <div className="w-px bg-muted/10" />
               <Tooltip>
                 <TooltipTrigger asChild>
                   <div className="cursor-help">
-                    <p className="text-xs text-neutral-500">Órgão</p>
+                    <p className="text-xs text-muted-foreground">Órgão</p>
                     <p className={cn("text-base font-bold tabular-nums", scoreColor(operationalScore))}>
                       {operationalScore}
                     </p>
@@ -409,7 +409,7 @@ export function OrganConsolidatedScoreCard({
           )}
 
           {/* Rationale */}
-          <p className="mt-3 text-sm text-neutral-500 leading-relaxed">
+          <p className="mt-3 text-sm text-muted-foreground leading-relaxed">
             {rationale}
           </p>
         </div>
@@ -417,18 +417,18 @@ export function OrganConsolidatedScoreCard({
         {/* ── Signals (expandível) ── */}
         <button
           onClick={() => setExpanded((e) => !e)}
-          className="w-full border-t border-neutral-200/30 px-5 py-3 flex items-center justify-between text-xs text-neutral-500 hover:bg-neutral-50 transition-colors cursor-pointer"
+          className="w-full border-t border-border/30 px-5 py-3 flex items-center justify-between text-xs text-muted-foreground hover:bg-muted transition-colors cursor-pointer"
         >
           <span>Pistas de fontes públicas oficiais (Tesouro, governo federal e tribunais).</span>
           <span>{expanded ? "▲ Ocultar" : "▼ Detalhes"}</span>
         </button>
 
         {expanded && (
-          <div className="border-t border-neutral-200/30 divide-y divide-white/5">
+          <div className="border-t border-border/30 divide-y divide-white/5">
             {/* Fiscal signals */}
             {fiscalSignals.length > 0 ? (
               <div className="p-5 space-y-4">
-                <p className="text-xs font-semibold uppercase tracking-widest text-neutral-500">
+                <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
                   Saúde financeira da cidade ou estado
                 </p>
                 {fiscalSignals.map((sig) => (
@@ -437,7 +437,7 @@ export function OrganConsolidatedScoreCard({
               </div>
             ) : (
               <div className="p-5">
-                <p className="text-xs text-neutral-500/60 italic">
+                <p className="text-xs text-muted-foreground/60 italic">
                   Dados fiscais municipais não aplicáveis para este órgão (federal/estadual).
                 </p>
               </div>
@@ -446,7 +446,7 @@ export function OrganConsolidatedScoreCard({
             {/* Operational signals */}
             {operationalSignals.length > 0 && (
               <div className="p-5 space-y-4">
-                <p className="text-xs font-semibold uppercase tracking-widest text-neutral-500">
+                <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
                   Conduta do órgão em compras
                 </p>
                 {operationalSignals.map((sig) => (
@@ -458,7 +458,7 @@ export function OrganConsolidatedScoreCard({
             {/* Missing sources notice */}
             {signalsUsed < signalsTotal && (
               <div className="px-5 py-3">
-                <p className="text-xs text-neutral-500/60 italic">
+                <p className="text-xs text-muted-foreground/60 italic">
                   Sem dados públicos de:{" "}
                   {signals
                     .map((s) => s.label)
@@ -490,7 +490,7 @@ function SignalRow({ signal }: { signal: ScoreSignal }) {
             </span>
             <div className="flex-1 text-left min-w-0">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-neutral-900 truncate flex items-center gap-1">
+                <span className="text-xs font-medium text-foreground truncate flex items-center gap-1">
                   {signal.label}
                   {explanation && (
                     <button
@@ -502,7 +502,7 @@ function SignalRow({ signal }: { signal: ScoreSignal }) {
                         "text-xs px-1.5 py-0.5 rounded-full border transition-colors shrink-0",
                         showExplanation
                           ? "bg-primary/10 border-blue-500/40 text-primary"
-                          : "bg-neutral-50 border-neutral-200 text-neutral-500 hover:bg-white/10"
+                          : "bg-muted border-border text-muted-foreground hover:bg-muted/10"
                       )}
                     >
                       ? info
@@ -514,7 +514,7 @@ function SignalRow({ signal }: { signal: ScoreSignal }) {
                 </span>
               </div>
               {signal.detail && (
-                <p className="text-xs text-neutral-500 leading-relaxed mt-0.5">
+                <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
                   {signal.detail}
                 </p>
               )}
@@ -522,16 +522,16 @@ function SignalRow({ signal }: { signal: ScoreSignal }) {
           </div>
         </TooltipTrigger>
         {explanation && (
-          <TooltipContent side="right" className="max-w-xs bg-white border-neutral-200">
-            <p className="text-xs text-neutral-500 leading-relaxed">{explanation}</p>
+          <TooltipContent side="right" className="max-w-xs bg-background border-border">
+            <p className="text-xs text-muted-foreground leading-relaxed">{explanation}</p>
           </TooltipContent>
         )}
       </Tooltip>
 
       {/* Explicação expandida visível */}
       {showExplanation && explanation && (
-        <div className="ml-5 mt-2 p-2 rounded-lg bg-neutral-50 border border-neutral-200/30">
-          <p className="text-xs text-neutral-500 leading-relaxed">
+        <div className="ml-5 mt-2 p-2 rounded-lg bg-muted border border-border/30">
+          <p className="text-xs text-muted-foreground leading-relaxed">
             {explanation}
           </p>
         </div>
@@ -539,7 +539,7 @@ function SignalRow({ signal }: { signal: ScoreSignal }) {
 
       {/* Bar chart para signals com barPct */}
       {signal.barPct != null && (
-        <div className="ml-5 mt-1 h-1.5 w-40 rounded-full bg-neutral-50 overflow-hidden">
+        <div className="ml-5 mt-1 h-1.5 w-40 rounded-full bg-muted overflow-hidden">
           <div
             className={cn("h-full rounded-full transition-all", toneBarColor(signal.tone))}
             style={{ width: `${Math.min(signal.barPct, 100)}%` }}
@@ -553,10 +553,10 @@ function SignalRow({ signal }: { signal: ScoreSignal }) {
           {signal.history.map((h, i) => (
             <div key={h.period} className="flex flex-col items-center gap-0.5">
               <div
-                className={cn("w-4 rounded-sm bg-white/10 relative group/history", toneBg(signal.tone).split(" ")[0])}
+                className={cn("w-4 rounded-sm bg-muted/10 relative group/history", toneBg(signal.tone).split(" ")[0])}
                 style={{ height: `${Math.max((h.value / 100) * 24, 3)}px` }}
               >
-                <div className="absolute -top-5 left-1/2 -translate-x-1/2 bg-black/90 text-neutral-900 text-xs px-1 py-0.5 rounded whitespace-nowrap opacity-0 group-hover/history:opacity-100 transition-opacity pointer-events-none z-10">
+                <div className="absolute -top-5 left-1/2 -translate-x-1/2 bg-black/90 text-foreground text-xs px-1 py-0.5 rounded whitespace-nowrap opacity-0 group-hover/history:opacity-100 transition-opacity pointer-events-none z-10">
                   {h.period}: {h.label}
                 </div>
               </div>

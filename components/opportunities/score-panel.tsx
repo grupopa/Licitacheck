@@ -55,9 +55,9 @@ export function ScorePanel({ opportunityId, className }: ScorePanelProps) {
 
   if (loading) {
     return (
-      <div className={`animate-pulse rounded-2xl border border-border bg-white p-5 ${className ?? ""}`}>
-        <div className="h-4 w-32 rounded bg-white/10" />
-        <div className="mt-3 h-8 w-20 rounded bg-white/10" />
+      <div className={`animate-pulse rounded-2xl border border-border bg-background p-5 ${className ?? ""}`}>
+        <div className="h-4 w-32 rounded bg-muted/10" />
+        <div className="mt-3 h-8 w-20 rounded bg-muted/10" />
         <div className="mt-4 space-y-2">
           <div className="h-3 w-full rounded bg-muted" />
           <div className="h-3 w-3/4 rounded bg-muted" />
