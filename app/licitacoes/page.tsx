@@ -42,7 +42,7 @@ export default function LicitacoesIndexPage() {
                   <li key={uf.sigla}>
                     <Link
                       href={`/licitacoes/${uf.sigla.toLowerCase()}` as Route}
-                      className="block rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-slate-300 transition-colors hover:border-white/20 hover:bg-white/[0.06]"
+                      className="block rounded-lg border border-white/10 bg-background/[0.03] px-3 py-2 text-sm text-slate-300 transition-colors hover:border-white/20 hover:bg-background/[0.06]"
                     >
                       {uf.nome} <span className="text-slate-500">({uf.sigla})</span>
                     </Link>
@@ -58,7 +58,7 @@ export default function LicitacoesIndexPage() {
                   <li key={setor.slug}>
                     <Link
                       href={`/licitacoes/setor/${setor.slug}` as Route}
-                      className="block rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-slate-300 transition-colors hover:border-white/20 hover:bg-white/[0.06]"
+                      className="block rounded-lg border border-white/10 bg-background/[0.03] px-3 py-2 text-sm text-slate-300 transition-colors hover:border-white/20 hover:bg-background/[0.06]"
                     >
                       <span aria-hidden className="mr-1">{setor.icone}</span>
                       {setor.nome}

@@ -90,7 +90,7 @@ export default async function PropostasListPage() {
             return (
               <article
                 key={p.id}
-                className="flex flex-col gap-4 rounded-xl border border-border bg-white p-5 shadow-sm transition hover:border-primary/30 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-4 rounded-xl border border-border bg-background p-5 shadow-sm transition hover:border-primary/30 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">

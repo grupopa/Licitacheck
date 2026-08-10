@@ -263,7 +263,7 @@ export default async function EnterpriseLandingPageV3() {
   }
 
   return (
-    <div className="min-h-screen bg-white text-foreground overflow-x-hidden">
+    <div className="min-h-screen bg-background text-foreground overflow-x-hidden">
       <EnterpriseHeader />
 
       <main>
@@ -293,7 +293,7 @@ export default async function EnterpriseLandingPageV3() {
               <Button
                 asChild
                 size="lg"
-                className="h-12 px-8 text-sm font-semibold bg-white text-brand-800 hover:bg-neutral-100 rounded-lg"
+                className="h-12 px-8 text-sm font-semibold bg-background text-brand-800 hover:bg-neutral-100 rounded-lg"
               >
                 <Link href={primaryCtaHref}>
                   {primaryCtaLabel}
@@ -354,10 +354,10 @@ export default async function EnterpriseLandingPageV3() {
 
 
         {/* ── CAPABILITIES ── */}
-        <section id="demo" className="px-4 py-28 sm:px-6 lg:px-8 border-t border-neutral-100 bg-white">
+        <section id="demo" className="px-4 py-28 sm:px-6 lg:px-8 border-t border-neutral-100 bg-background">
           <div className="mx-auto max-w-7xl">
             <div className="mb-16 max-w-2xl">
-              <p className="text-sm font-medium text-neutral-400 mb-3 tracking-wide">Módulos da Plataforma</p>
+              <p className="text-sm font-medium text-muted-foreground mb-3 tracking-wide">Módulos da Plataforma</p>
               <h2 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight">
                 Tudo que sua operação precisa em um só lugar.
               </h2>
@@ -418,7 +418,7 @@ export default async function EnterpriseLandingPageV3() {
             </div>
 
             <div className="mt-12 text-center">
-              <a href={primaryCtaHref} className="inline-flex h-11 items-center justify-center rounded-lg bg-white text-brand-800 px-6 text-sm font-medium hover:bg-neutral-100 transition-colors">
+              <a href={primaryCtaHref} className="inline-flex h-11 items-center justify-center rounded-lg bg-background text-brand-800 px-6 text-sm font-medium hover:bg-neutral-100 transition-colors">
                 Analisar Primeira Licitação
                 <ArrowRight className="ml-2 h-4 w-4" />
               </a>
@@ -428,7 +428,7 @@ export default async function EnterpriseLandingPageV3() {
         <section id="depoimentos" className="px-4 py-28 sm:px-6 lg:px-8 bg-muted">
           <div className="mx-auto max-w-7xl">
             <div className="max-w-2xl mb-16">
-              <p className="text-sm font-medium text-neutral-400 mb-3 tracking-wide">Resultados comprovados</p>
+              <p className="text-sm font-medium text-muted-foreground mb-3 tracking-wide">Resultados comprovados</p>
               <h2 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight">
                 Quem usa, ganha mais.
               </h2>
@@ -445,7 +445,7 @@ export default async function EnterpriseLandingPageV3() {
                 return (
                 <blockquote
                   key={t.name}
-                  className="bg-white rounded-xl border border-border p-6 flex flex-col"
+                  className="bg-background rounded-xl border border-border p-6 flex flex-col"
                 >
                   <div className="flex items-start justify-between mb-4">
                     <Quote className="h-5 w-5 text-brand-300 shrink-0" />
@@ -474,7 +474,7 @@ export default async function EnterpriseLandingPageV3() {
         </section>
 
         {/* ── PREÇOS ── */}
-        <section id="precos" className="px-4 py-20 sm:px-6 lg:px-8 bg-white">
+        <section id="precos" className="px-4 py-20 sm:px-6 lg:px-8 bg-background">
           <div className="mx-auto max-w-7xl">
             <div className="max-w-2xl mb-12">
               <p className="text-sm font-medium text-muted-foreground mb-2">Planos e preços</p>
@@ -499,7 +499,7 @@ export default async function EnterpriseLandingPageV3() {
                       "relative rounded-xl border p-6",
                       isPro
                         ? "border-neutral-900 bg-muted ring-1 ring-neutral-200"
-                        : "border-border bg-white"
+                        : "border-border bg-background"
                     )}
                   >
                     {isPro && (
@@ -526,23 +526,23 @@ export default async function EnterpriseLandingPageV3() {
                     <ul className="space-y-2.5 mb-6">
                       {plan.analysesPerMonth && plan.analysesPerMonth > 0 && (
                         <li className="flex items-center gap-2 text-sm text-foreground">
-                          <CheckCircle2 className="h-4 w-4 text-neutral-400 shrink-0" />
+                          <CheckCircle2 className="h-4 w-4 text-muted-foreground shrink-0" />
                           {plan.analysesPerMonth} análises/mês
                         </li>
                       )}
                       <li className="flex items-center gap-2 text-sm text-foreground">
-                        <CheckCircle2 className="h-4 w-4 text-neutral-400 shrink-0" />
+                        <CheckCircle2 className="h-4 w-4 text-muted-foreground shrink-0" />
                         Radar de oportunidades
                       </li>
                       {plan.aiEnabled && (
                         <li className="flex items-center gap-2 text-sm text-foreground">
-                          <CheckCircle2 className="h-4 w-4 text-neutral-400 shrink-0" />
+                          <CheckCircle2 className="h-4 w-4 text-muted-foreground shrink-0" />
                           Análise com IA
                         </li>
                       )}
                       {plan.teamSeats && plan.teamSeats > 1 && (
                         <li className="flex items-center gap-2 text-sm text-foreground">
-                          <CheckCircle2 className="h-4 w-4 text-neutral-400 shrink-0" />
+                          <CheckCircle2 className="h-4 w-4 text-muted-foreground shrink-0" />
                           {plan.teamSeats} usuários
                         </li>
                       )}
@@ -556,7 +556,7 @@ export default async function EnterpriseLandingPageV3() {
                           ? "bg-neutral-900 hover:bg-neutral-700 text-white"
                           : isFree
                           ? "bg-neutral-900 hover:bg-neutral-800 text-white"
-                          : "border border-neutral-300 bg-white hover:bg-muted text-foreground"
+                          : "border border-neutral-300 bg-background hover:bg-muted text-foreground"
                       )}
                     >
                       <Link href={isFree ? "/register" : `/pricing#${plan.key}`}>
@@ -578,7 +578,7 @@ export default async function EnterpriseLandingPageV3() {
         <section id="seguranca" className="px-4 py-28 sm:px-6 lg:px-8 bg-muted">
           <div className="mx-auto max-w-7xl">
             <div className="max-w-2xl mb-16">
-              <p className="text-sm font-medium text-neutral-400 mb-3 tracking-wide">Segurança e Compliance</p>
+              <p className="text-sm font-medium text-muted-foreground mb-3 tracking-wide">Segurança e Compliance</p>
               <h2 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight">
                 Seus dados protegidos com rigor.
               </h2>
@@ -591,7 +591,7 @@ export default async function EnterpriseLandingPageV3() {
                 { icon: Globe, title: "Servidores BR", desc: "Infraestrutura em São Paulo (GRU)" },
                 { icon: Headphones, title: "Suporte Direto", desc: "Time dedicado via WhatsApp e email" },
               ].map((item) => (
-                <div key={item.title} className="bg-white p-7">
+                <div key={item.title} className="bg-background p-7">
                   <item.icon className="h-5 w-5 text-foreground mb-4" />
                   <h3 className="text-sm font-semibold text-foreground mb-1.5">{item.title}</h3>
                   <p className="text-sm text-muted-foreground leading-relaxed">{item.desc}</p>
@@ -602,7 +602,7 @@ export default async function EnterpriseLandingPageV3() {
         </section>
 
         {/* ── FAQ ── */}
-        <section className="px-4 py-20 sm:px-6 lg:px-8 bg-white">
+        <section className="px-4 py-20 sm:px-6 lg:px-8 bg-background">
           <div className="mx-auto max-w-3xl">
             <div className="mb-12">
               <p className="text-sm font-medium text-muted-foreground mb-2">FAQ</p>
@@ -619,7 +619,7 @@ export default async function EnterpriseLandingPageV3() {
                 >
                   <summary className="flex items-center justify-between cursor-pointer list-none text-[15px] font-medium text-foreground select-none">
                     <span>{faq.q}</span>
-                    <ChevronRight className="h-4 w-4 text-neutral-400 transition-transform group-open:rotate-90 shrink-0 ml-4" />
+                    <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-90 shrink-0 ml-4" />
                   </summary>
                   <p className="mt-3 text-sm text-neutral-600 leading-relaxed pr-8">
                     {faq.a}
@@ -646,7 +646,7 @@ export default async function EnterpriseLandingPageV3() {
               <Button
                 asChild
                 size="lg"
-                className="h-12 px-8 text-sm font-semibold bg-white text-brand-800 hover:bg-neutral-100 rounded-lg"
+                className="h-12 px-8 text-sm font-semibold bg-background text-brand-800 hover:bg-neutral-100 rounded-lg"
               >
                 <Link href={primaryCtaHref}>
                   {primaryCtaLabel}

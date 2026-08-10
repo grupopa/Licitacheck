@@ -29,7 +29,7 @@ export default async function AdminMfaPage({
 
   return (
     <main className="flex min-h-screen items-center justify-center p-4 bg-muted">
-      <div className="w-full max-w-md space-y-8 rounded-xl border bg-white p-6 shadow-sm sm:p-10">
+      <div className="w-full max-w-md space-y-8 rounded-xl border bg-background p-6 shadow-sm sm:p-10">
         <div className="flex flex-col items-center justify-center space-y-4 text-center">
           <LicitacheckLogo className="h-8" />
           <div className="space-y-2">

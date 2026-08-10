@@ -819,9 +819,19 @@ export async function requireCurrentUserForApi(request: Request) {
 }
 
 export async function requireFastCurrentUserForApi(request: Request) {
-  const session = await findFastApiUserFromToken(
-    getCookieValue(request.headers.get("cookie"), AUTH_COOKIE_NAME)
-  );
+  // Support both cookie-based auth (web) and Bearer token auth (mobile)
+  const authHeader = request.headers.get("authorization");
+  let token: string | null = null;
+
+  if (authHeader?.toLowerCase().startsWith("bearer ")) {
+    token = authHeader.slice(7).trim() || null;
+  }
+
+  if (!token) {
+    token = getCookieValue(request.headers.get("cookie"), AUTH_COOKIE_NAME);
+  }
+
+  const session = await findFastApiUserFromToken(token);
 
   if (!session) {
     throw new AppError({

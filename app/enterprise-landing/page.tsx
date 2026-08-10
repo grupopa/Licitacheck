@@ -309,7 +309,7 @@ export default async function EnterpriseLandingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-white text-slate-900">
+    <div className="min-h-screen bg-background text-slate-900">
       <EnterpriseHeader />
 
       <main>
@@ -389,14 +389,14 @@ export default async function EnterpriseLandingPage() {
 
             {/* Mockup visual */}
             <div className="mt-16 max-w-5xl mx-auto">
-              <div className="relative rounded-2xl bg-white p-6 shadow-xl overflow-hidden">
+              <div className="relative rounded-2xl bg-background p-6 shadow-xl overflow-hidden">
                 {/* Animated background */}
                 <div className="absolute inset-0 bg-gradient-to-br from-blue-50 via-cyan-50 to-blue-100 opacity-50"></div>
 
                 <div className="relative flex flex-col lg:flex-row gap-8 items-center">
                   {/* Mockup do dashboard */}
                   <div className="flex-1">
-                    <div className="bg-white/95 backdrop-blur-sm rounded-xl p-6 h-80 relative overflow-hidden shadow-lg border border-blue-100">
+                    <div className="bg-background/95 backdrop-blur-sm rounded-xl p-6 h-80 relative overflow-hidden shadow-lg border border-blue-100">
                       {/* Header */}
                       <div className="flex items-center justify-between mb-4 pb-3 border-b border-gray-100">
                         <div className="flex items-center gap-2">
@@ -448,7 +448,7 @@ export default async function EnterpriseLandingPage() {
 
                   {/* Card de oportunidade */}
                   <div className="flex-1">
-                    <div className="bg-white border border-blue-200 rounded-2xl p-6 shadow-md hover:shadow-xl transition-shadow duration-200">
+                    <div className="bg-background border border-blue-200 rounded-2xl p-6 shadow-md hover:shadow-xl transition-shadow duration-200">
                       <div className="flex items-center justify-between mb-4">
                         <div className="flex items-center gap-2">
                           <Badge className="bg-green-100 text-green-800 border-green-200 animate-pulse">
@@ -520,7 +520,7 @@ export default async function EnterpriseLandingPage() {
                 <div
                   key={index}
                   className={cn(
-                    "bg-white rounded-2xl border border-slate-200 p-8 hover:shadow-xl transition-all duration-200",
+                    "bg-background rounded-2xl border border-slate-200 p-8 hover:shadow-xl transition-all duration-200",
                     testimonial.featured ? "lg:col-span-3" : "lg:col-span-2"
                   )}
                 >
@@ -567,7 +567,7 @@ export default async function EnterpriseLandingPage() {
         </section>
 
         {/* ── 2. O PROBLEMA ── */}
-        <section className="px-4 py-20 sm:px-6 lg:px-8 bg-white">
+        <section className="px-4 py-20 sm:px-6 lg:px-8 bg-background">
           <div className="mx-auto max-w-7xl">
             <div className="text-center mb-16">
               <p className="text-sm font-semibold uppercase tracking-wider text-blue-600">
@@ -585,7 +585,7 @@ export default async function EnterpriseLandingPage() {
               {painPoints.map((item, index) => (
                 <div
                   key={item.title}
-                  className="group relative bg-white border border-slate-200 rounded-2xl p-6 hover:border-blue-200 hover:shadow-lg transition-all duration-200"
+                  className="group relative bg-background border border-slate-200 rounded-2xl p-6 hover:border-blue-200 hover:shadow-lg transition-all duration-200"
                 >
                   <div className="mb-4"><item.icon className="h-8 w-8 text-blue-600" /></div>
                   <h3 className="text-lg font-semibold text-slate-900 mb-2">
@@ -625,7 +625,7 @@ export default async function EnterpriseLandingPage() {
               {modules.map((mod) => (
                 <div
                   key={mod.label}
-                  className="group bg-white border border-slate-200 rounded-2xl p-6 hover:border-blue-200 hover:shadow-lg transition-all duration-200 cursor-pointer"
+                  className="group bg-background border border-slate-200 rounded-2xl p-6 hover:border-blue-200 hover:shadow-lg transition-all duration-200 cursor-pointer"
                 >
                   <div className="mb-4"><mod.icon className="h-7 w-7 text-blue-600" /></div>
                   <h3 className="text-lg font-semibold text-slate-900 mb-2">
@@ -641,7 +641,7 @@ export default async function EnterpriseLandingPage() {
         </section>
 
         {/* ── 4. FLUXO ── */}
-        <section className="px-4 py-20 sm:px-6 lg:px-8 bg-white">
+        <section className="px-4 py-20 sm:px-6 lg:px-8 bg-background">
           <div className="mx-auto max-w-7xl">
             <div className="text-center mb-16">
               <p className="text-sm font-semibold uppercase tracking-wider text-blue-600">
@@ -658,7 +658,7 @@ export default async function EnterpriseLandingPage() {
             <div className="grid gap-8 sm:grid-cols-3">
               {steps.map((step) => (
                 <div key={step.number} className="relative">
-                  <div className="bg-white border border-slate-200 rounded-2xl p-8 hover:shadow-md transition-all duration-200">
+                  <div className="bg-background border border-slate-200 rounded-2xl p-8 hover:shadow-md transition-all duration-200">
                     <div className="flex items-center justify-center w-16 h-16 bg-blue-600 text-white rounded-full text-xl font-bold mb-6 mx-auto">
                       {step.number}
                     </div>
@@ -690,7 +690,7 @@ export default async function EnterpriseLandingPage() {
               </p>
             </div>
 
-            <div className="bg-white rounded-2xl shadow-xl p-8">
+            <div className="bg-background rounded-2xl shadow-xl p-8">
               <div className="grid gap-8 lg:grid-cols-2">
                 {/* Card principal */}
                 <div className="border border-slate-200 rounded-2xl p-6">
@@ -815,7 +815,7 @@ export default async function EnterpriseLandingPage() {
         </section>
 
         {/* ── 6. ANTES E DEPOIS ── */}
-        <section className="px-4 py-20 sm:px-6 lg:px-8 bg-white">
+        <section className="px-4 py-20 sm:px-6 lg:px-8 bg-background">
           <div className="mx-auto max-w-7xl">
             <div className="text-center mb-16">
               <p className="text-sm font-semibold uppercase tracking-wider text-blue-600">
@@ -909,25 +909,25 @@ export default async function EnterpriseLandingPage() {
             {/* Certificações e Parcerias */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 mb-16">
               <div className="text-center">
-                <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center mx-auto mb-3 shadow-sm border border-gray-200">
+                <div className="w-16 h-16 bg-background rounded-full flex items-center justify-center mx-auto mb-3 shadow-sm border border-gray-200">
                   <span className="text-xs font-bold text-gray-700">LGPD</span>
                 </div>
                 <p className="text-sm font-semibold text-gray-900">Dados Seguros</p>
               </div>
               <div className="text-center">
-                <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center mx-auto mb-3 shadow-sm border border-gray-200">
+                <div className="w-16 h-16 bg-background rounded-full flex items-center justify-center mx-auto mb-3 shadow-sm border border-gray-200">
                   <span className="text-xs font-bold text-gray-700">HTTPS</span>
                 </div>
                 <p className="text-sm font-semibold text-gray-900">Conexão Segura</p>
               </div>
               <div className="text-center">
-                <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center mx-auto mb-3 shadow-sm border border-gray-200">
+                <div className="w-16 h-16 bg-background rounded-full flex items-center justify-center mx-auto mb-3 shadow-sm border border-gray-200">
                   <span className="text-xs font-bold text-gray-700 leading-tight text-center">+20<br/>Portais</span>
                 </div>
                 <p className="text-sm font-semibold text-gray-900">Cobertura Nacional</p>
               </div>
               <div className="text-center">
-                <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center mx-auto mb-3 shadow-sm border border-gray-200">
+                <div className="w-16 h-16 bg-background rounded-full flex items-center justify-center mx-auto mb-3 shadow-sm border border-gray-200">
                   <span className="text-xs font-bold text-gray-700">24/7</span>
                 </div>
                 <p className="text-sm font-semibold text-gray-900">Suporte Contínuo</p>
@@ -942,7 +942,7 @@ export default async function EnterpriseLandingPage() {
                 Controle para sua empresa decidir melhor. Não promessa mágica.
               </h2>
 
-              <div className="mt-12 bg-white rounded-2xl shadow-lg p-8">
+              <div className="mt-12 bg-background rounded-2xl shadow-lg p-8">
                 <div className="grid gap-6 md:grid-cols-2">
                   <div className="flex items-start gap-3">
                     <svg className="h-6 w-6 text-blue-600 mt-1 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1021,7 +1021,7 @@ export default async function EnterpriseLandingPage() {
         </section>
 
         {/* ── 8. PLANOS ── */}
-        <section id="precos" className="px-4 py-20 sm:px-6 lg:px-8 bg-white">
+        <section id="precos" className="px-4 py-20 sm:px-6 lg:px-8 bg-background">
           <div className="mx-auto max-w-7xl">
             <div className="text-center mb-16">
               <p className="text-sm font-semibold uppercase tracking-wider text-blue-600">
@@ -1172,7 +1172,7 @@ export default async function EnterpriseLandingPage() {
               {faqs.map((faq, index) => (
                 <div
                   key={faq.question}
-                  className="bg-white rounded-2xl border border-slate-200 p-6 hover:shadow-md transition-shadow"
+                  className="bg-background rounded-2xl border border-slate-200 p-6 hover:shadow-md transition-shadow"
                 >
                   <h3 className="text-lg font-semibold text-slate-900 mb-3">
                     {faq.question}
@@ -1190,7 +1190,7 @@ export default async function EnterpriseLandingPage() {
         <section className="px-4 py-20 sm:px-6 lg:px-8 bg-gradient-to-br from-blue-600 to-cyan-600 text-white">
           <div className="mx-auto max-w-4xl text-center">
             {/* Urgência */}
-            <div className="inline-flex items-center gap-2 bg-white/20 backdrop-blur-sm rounded-full px-4 py-2 mb-6">
+            <div className="inline-flex items-center gap-2 bg-background/20 backdrop-blur-sm rounded-full px-4 py-2 mb-6">
               <svg className="h-5 w-5 animate-pulse" fill="currentColor" viewBox="0 0 20 20">
                 <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clipRule="evenodd" />
               </svg>
@@ -1208,7 +1208,7 @@ export default async function EnterpriseLandingPage() {
               <Button
                 asChild
                 size="lg"
-                className="h-12 gap-2 bg-white text-blue-600 hover:bg-blue-50 shadow-lg hover:shadow-xl transition-all duration-200 px-8 text-lg font-semibold"
+                className="h-12 gap-2 bg-background text-blue-600 hover:bg-blue-50 shadow-lg hover:shadow-xl transition-all duration-200 px-8 text-lg font-semibold"
               >
                 <Link href={primaryCtaHref}>
                   {primaryCtaLabel}
@@ -1221,7 +1221,7 @@ export default async function EnterpriseLandingPage() {
                 asChild
                 size="lg"
                 variant="outline"
-                className="h-12 border-white text-white hover:bg-white/10 px-8"
+                className="h-12 border-white text-white hover:bg-background/10 px-8"
               >
                 <a href={publicWhatsappUrl} target="_blank" rel="noreferrer">
                   Falar no WhatsApp {publicWhatsappDisplay}

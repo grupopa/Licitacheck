@@ -66,7 +66,7 @@ export default async function ContactPage({ searchParams }: ContactPageProps) {
               </div>
             </div>
 
-            <div className="rounded-[14px] border border-border bg-white p-5 text-slate-200 shadow-[0_28px_70px_-48px_rgba(0,0,0,0.8)] sm:p-6">
+            <div className="rounded-[14px] border border-border bg-background p-5 text-slate-200 shadow-[0_28px_70px_-48px_rgba(0,0,0,0.8)] sm:p-6">
               <div className="mb-6">
                 <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-400">
                   Formulário
@@ -132,7 +132,7 @@ export default async function ContactPage({ searchParams }: ContactPageProps) {
                     asChild
                     type="button"
                     variant="outline"
-                    className="h-12 border border-white/15 bg-transparent px-7 text-slate-300 hover:bg-white/5"
+                    className="h-12 border border-white/15 bg-transparent px-7 text-slate-300 hover:bg-background/5"
                   >
                     <a href={publicWhatsappUrl} target="_blank" rel="noreferrer">
                       Chamar no WhatsApp

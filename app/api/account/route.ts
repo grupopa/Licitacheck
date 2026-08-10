@@ -54,6 +54,37 @@ function hasSameCnpjList(left: string[], right: string[]) {
   return left.every((value, index) => value === right[index]);
 }
 
+export async function GET(request: Request) {
+  try {
+    const currentUser = await requireCurrentUserForApi(request);
+
+    return NextResponse.json(
+      {
+        id: currentUser.id,
+        name: currentUser.name,
+        email: currentUser.email,
+        phone: currentUser.phone ?? null,
+        companyName: currentUser.companyName ?? null,
+        jobTitle: currentUser.jobTitle ?? null,
+        planName: currentUser.subscription.plan.name,
+        planKey: currentUser.subscription.plan.key,
+        isAdmin: currentUser.role === "ADMIN",
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store",
+        },
+      }
+    );
+  } catch (error) {
+    return handleApiRouteError({
+      error,
+      route: "GET /api/account",
+      fallbackMessage: "Falha ao obter dados do usuário.",
+    });
+  }
+}
+
 export async function PATCH(request: Request) {
   try {
     const currentUser = await requireCurrentUserForApi(request);

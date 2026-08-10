@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 const ManualEditalDebugConsole = dynamicImport(
   () => import("@/components/admin/manual-edital-debug-console").then((mod) => mod.ManualEditalDebugConsole),
   {
-    loading: () => <div className="h-72 animate-pulse rounded-2xl border border-border bg-white" />
+    loading: () => <div className="h-72 animate-pulse rounded-2xl border border-border bg-background" />
   }
 );
 

@@ -58,7 +58,7 @@ function InicioSkeleton() {
   return (
     <div>
       <div className="space-y-6">
-        <div className="rounded-2xl border border-border bg-white p-6">
+        <div className="rounded-2xl border border-border bg-background p-6">
           <Skeleton className="h-4 w-20" />
           <Skeleton className="mt-4 h-9 w-full max-w-2xl" />
           <Skeleton className="mt-3 h-5 w-full max-w-xl" />

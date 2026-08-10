@@ -20,7 +20,7 @@ export default async function VerifyEmailPendingPage({
       subtitle="Enviamos um link de ativação para liberar o acesso ao painel operacional."
     >
       <div className="space-y-4">
-        <div className="rounded-lg border border-emerald-200 bg-white/90 p-4 text-sm leading-6 text-muted-foreground shadow-sm">
+        <div className="rounded-lg border border-emerald-200 bg-background/90 p-4 text-sm leading-6 text-muted-foreground shadow-sm">
           <p className="font-semibold text-foreground">Cadastro criado.</p>
           <p className="mt-1">Enviamos um link de ativação para seu e-mail.</p>
           <p className="mt-2">
