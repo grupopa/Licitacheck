@@ -41,11 +41,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         ok: result.ok,
+        partial: result.partial,
         steps: result.steps.map((s) => ({
           source: s.source,
           ok: s.ok,
           message: s.message,
         })),
+        indexStatus: {
+          totalRows: result.status.totalRows,
+          isFresh: result.status.isFresh,
+          lastSuccessAt: result.status.lastSuccessAt,
+        },
         latencyMs: Date.now() - startedAt,
       },
       {

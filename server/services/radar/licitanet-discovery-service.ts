@@ -60,6 +60,8 @@ type LicitanetOpportunityCandidate = {
   sourceUrl: string;
   rawText: string;
   confidence: OpportunityConfidence;
+  city?: string | null;
+  uf?: string | null;
 };
 
 export async function searchLicitanetOpportunities(
@@ -244,6 +246,7 @@ function parseLicitanetBlock(block: string, page: number, index: number): Licita
   const publicationDate = parseBrazilianDate(extractAfterLabel(compact, "Publicação"));
   const openingDate = parseBrazilianDate(extractAfterLabel(compact, "Início da Sessão"));
   const status = extractAfterLabel(compact, "Status", 80);
+  const { city, uf } = extractCityFromText(compact);
   const confidence: OpportunityConfidence = agency && objectSummary && openingDate ? "HIGH" : "MEDIUM";
   const sourceUrl = `${licitanetBaseUrl}/processos/${page}`;
   const id = buildLicitanetId({
@@ -270,7 +273,9 @@ function parseLicitanetBlock(block: string, page: number, index: number): Licita
     status: sanitizeShortText(status, 120),
     sourceUrl,
     rawText: compact.slice(0, 5000),
-    confidence
+    confidence,
+    city,
+    uf
   };
 }
 
@@ -408,6 +413,9 @@ function buildLicitanetOpportunityData(candidate: LicitanetOpportunityCandidate,
     ].filter(Boolean).join(" "))?.slice(0, 2600) ?? null,
     agency: candidate.agency ?? "Órgão não informado",
     agencyNormalized: normalizeAgencyName(candidate.agency),
+    city: candidate.city,
+    cityNormalized: normalizeSearchText(candidate.city ?? null),
+    uf: candidate.uf,
     modalidadeNome: candidate.modality,
     modalidadeNormalized: normalizeModalityName(candidate.modality),
     situacaoCompraNome: candidate.status,
@@ -436,6 +444,29 @@ function htmlToText(html: string) {
 function extractModality(text: string) {
   const match = text.match(/\b(PREG[AÃ]O\s+ELETR[ÔO]NICO|PREG[AÃ]O\s+PRESENCIAL|CONCORR[ÊE]NCIA(?:\s+P[ÚU]BLICA)?|DISPENSA\s+ELETR[ÔO]NICA|DISPENSA|INEXIGIBILIDADE|LEIL[AÃ]O\s+ELETR[ÔO]NICO|CREDENCIAMENTO(?:\s+(?:ONLINE|PRESENCIAL))?)\b/i);
   return sanitizeShortText(match?.[1] ?? null, 120);
+}
+
+// ponytail: greedy match for city names in procurement object text.
+// Relies on Brazilian city names ending with common suffixes — acceptable
+// false-negative rate for portal text where city appears in "no Município de X"
+// or "no/a Cidade de X" patterns. UF extracted from the matched city.
+function extractCityFromText(text: string): { city: string | null; uf: string | null } {
+  // Match "no Município de João Pinheiro" / "na Cidade de Belo Horizonte" / "no/a Cidade"
+  const cidadeMatch = text.match(/(?:no?|n[ao])\s+(?:Munic[ií]pio|Munic\.|Cidade|M\.)\s+(?:de\s+)?([A-ZÀ-Ü][A-Za-zÀ-ÖØ-öø-ÿ\s]{2,50}?)(?:[,\/]?\s*(?:MG|SP|RJ|ES|MG|BA|PE|CE|PR|RS|SC|GO|MS|MT|AM|PA|AP|RO|RR|AC|AL|SE|PB|RN|PI|MA|DF|TO))?/i);
+  if (cidadeMatch) {
+    const city = sanitizeShortText(cidadeMatch[1]?.trim() ?? null, 160);
+    if (city) {
+      // Try to extract UF from surrounding context
+      const ufMatch = text.match(/(?:no?|n[ao]\s+(?:Munic[ií]pio|Munic\.|Cidade|M\.)\s+[A-Za-zÀ-ÖØ-öø-ÿ\s]{2,50}?,?\s*)(MG|SP|RJ|ES|BA|PE|CE|PR|RS|SC|GO|MS|MT|AM|PA|AP|RO|RR|AC|AL|SE|PB|RN|PI|MA|DF|TO)\b/i);
+      return { city, uf: ufMatch?.[1] ?? null };
+    }
+  }
+  // Fallback: "no Município de X/MG"
+  const slashMatch = text.match(/(?:no?|n[ao])\s+(?:Munic[ií]pio|Munic\.|Cidade|M\.)\s+(?:de\s+)?([A-ZÀ-Ü][A-Za-zÀ-ÖØ-öø-ÿ\s]{2,30}?)\/([A-Z]{2})\b/i);
+  if (slashMatch) {
+    return { city: sanitizeShortText(slashMatch[1]?.trim() ?? null, 160), uf: slashMatch[2] ?? null };
+  }
+  return { city: null, uf: null };
 }
 
 function extractProcurementNumber(text: string, modality: string | null) {
