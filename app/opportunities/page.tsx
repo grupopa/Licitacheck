@@ -1,5 +1,6 @@
 import { OpportunityPipelineWorkspace } from "@/components/opportunities/opportunity-pipeline-workspace";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 import { WorkspacePage } from "@/components/workspace/ops-components";
 import { sanitizeOpportunityDisplayName } from "@/lib/opportunity-display";
 import { resolveOpportunityDisplaySessionDate } from "@/lib/opportunity-date-display";
@@ -64,6 +65,12 @@ export default async function OpportunitiesPage() {
 
   return (
     <WorkspacePage className="max-w-[1760px] 2xl:max-w-[1880px]">
+      <Breadcrumb
+        items={[
+          { label: "Minhas Licitações", href: "/opportunities" }
+        ]}
+        className="mb-3"
+      />
       <OpportunityPipelineWorkspace initialItems={boardItems} />
     </WorkspacePage>
   );
