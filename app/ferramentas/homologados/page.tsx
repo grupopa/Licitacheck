@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowLeft, Lock } from "lucide-react";
 
 import { ToolHomologatedProcesses } from "@/components/opportunities/tool-homologated-processes";
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 import { WorkspaceHeader, WorkspacePage } from "@/components/workspace/ops-components";
 import { Button } from "@/components/ui/button";
 import { getToolSuiteFeatureRequirement, normalizeAppPlanKey } from "@/lib/tool-suite-access";
@@ -17,6 +18,13 @@ export default async function HomologatedProcessesToolPage() {
 
   return (
     <WorkspacePage>
+      <Breadcrumb
+        items={[
+          { label: "Ferramentas", href: "/ferramentas" },
+          { label: "Processos Homologados" }
+        ]}
+        className="mb-3"
+      />
       <WorkspaceHeader
         eyebrow="Ferramentas"
         title="Busca de preços praticados e atas homologadas"
