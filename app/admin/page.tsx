@@ -2,6 +2,7 @@ import type { Route } from "next";
 import Link from "next/link";
 
 import { AdminMetricCard } from "@/components/workspace/ops-components";
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 
 import { formatCurrencyBRL } from "@/lib/format";
 import { getAdminOperationalAlerts } from "@/server/admin/admin-operational-alerts-service";
@@ -27,6 +28,7 @@ export default async function AdminPage() {
 
   return (
     <section className="admin-page">
+      <Breadcrumb items={[{ label: "Admin", href: "/admin" }]} className="mb-3" />
       <div className="admin-header-panel">
         <p className="panel-label">Executive overview</p>
         <h1 className="mt-2 font-semibold text-foreground">Dashboard administrativo</h1>
