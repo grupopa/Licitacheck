@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, Calendar, DollarSign, Package } from "lucide-react";
+import { Building2, Calendar, DollarSign, Package, ArrowRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
@@ -22,6 +22,18 @@ interface PostWinCaseCardProps {
   postWinCase: PostWinCase;
   isSelected: boolean;
   onClick: () => void;
+}
+
+function resolveNextAction(postWinCase: PostWinCase): string | null {
+  const hasInstrument = (postWinCase._count?.instruments || 0) > 0;
+  const hasItems = (postWinCase._count?.executionItems || 0) > 0;
+  const hasOrders = (postWinCase._count?.supplyOrders || 0) > 0;
+
+  if (!hasInstrument) return "Cadastrar instrumento";
+  if (!hasItems) return "Registrar itens de execução";
+  if (!hasOrders) return "Emitir supply order";
+  if (postWinCase.status === "DRAFT") return "Ativar caso";
+  return null;
 }
 
 export function PostWinCaseCard({
@@ -120,6 +132,16 @@ export function PostWinCaseCard({
           {postWinCase._count?.supplyOrders || 0} OS
         </span>
       </div>
+
+      {/* Próxima ação — workflow-aware */}
+      {resolveNextAction(postWinCase) ? (
+        <div className="mt-3 flex items-center justify-between rounded-lg border border-primary/20 bg-primary/5 px-3 py-2">
+          <span className="text-xs font-medium text-primary">
+            {resolveNextAction(postWinCase)}
+          </span>
+          <ArrowRight className="h-3.5 w-3.5 text-primary" />
+        </div>
+      ) : null}
     </button>
   );
 }
