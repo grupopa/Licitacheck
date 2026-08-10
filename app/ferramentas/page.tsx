@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import { WorkspacePage } from "@/components/workspace/ops-components";
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 import {
   getToolSuiteFeatureRequirement,
   normalizeAppPlanKey,
@@ -142,6 +143,12 @@ export default async function FerramentasPage() {
     <WorkspacePage className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50">
       <div className="mx-auto max-w-5xl space-y-8 px-4 py-2">
         <div className="space-y-1">
+        <Breadcrumb
+          items={[
+            { label: "Ferramentas", href: "/ferramentas" }
+          ]}
+          className="mb-3"
+        />
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             Ferramentas
           </h1>
