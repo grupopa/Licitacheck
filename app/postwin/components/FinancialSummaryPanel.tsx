@@ -113,7 +113,7 @@ export function FinancialSummaryPanel({ postWinCaseId }: FinancialSummaryPanelPr
             <TrendingUp className="h-3 w-3" />
             Faturado
           </div>
-          <div className="mt-1 text-lg font-semibold">
+          <div className="mt-1 text-lg font-semibold tabular-nums">
             {formatCurrency(data.invoicedRevenueCents)}
           </div>
         </div>
@@ -122,7 +122,7 @@ export function FinancialSummaryPanel({ postWinCaseId }: FinancialSummaryPanelPr
             <CheckCircle2 className="h-3 w-3" />
             Recebido
           </div>
-          <div className="mt-1 text-lg font-semibold text-success">
+          <div className="mt-1 text-lg font-semibold tabular-nums text-success">
             {formatCurrency(data.receivedRevenueCents)}
           </div>
         </div>
@@ -131,7 +131,7 @@ export function FinancialSummaryPanel({ postWinCaseId }: FinancialSummaryPanelPr
             <Clock className="h-3 w-3" />
             A receber
           </div>
-          <div className="mt-1 text-lg font-semibold">
+          <div className="mt-1 text-lg font-semibold tabular-nums">
             {formatCurrency(data.pendingPaymentCents)}
           </div>
         </div>
@@ -140,7 +140,7 @@ export function FinancialSummaryPanel({ postWinCaseId }: FinancialSummaryPanelPr
             <AlertCircle className="h-3 w-3" />
             Vencido
           </div>
-          <div className="mt-1 text-lg font-semibold text-destructive">
+          <div className="mt-1 text-lg font-semibold tabular-nums text-destructive">
             {formatCurrency(data.overdueCents)}
           </div>
         </div>
@@ -152,17 +152,17 @@ export function FinancialSummaryPanel({ postWinCaseId }: FinancialSummaryPanelPr
         <div className="flex items-end justify-between">
           <div>
             <div className="text-xs text-muted-foreground">Prevista</div>
-            <div className="text-xl font-semibold">{data.estimatedMarginPercent.toFixed(1)}%</div>
+            <div className="text-xl font-semibold tabular-nums">{data.estimatedMarginPercent.toFixed(1)}%</div>
           </div>
           <div className="text-center">
             <div className="text-xs text-muted-foreground">Real</div>
-            <div className={`text-2xl font-bold ${marginColor}`}>
+            <div className={`text-2xl font-bold tabular-nums ${marginColor}`}>
               {data.actualMarginPercent.toFixed(1)}%
             </div>
           </div>
           <div className="text-right">
             <div className="text-xs text-muted-foreground">Diferença</div>
-            <div className={`text-xl font-semibold ${data.marginDiffPercent >= 0 ? "text-success" : "text-destructive"}`}>
+            <div className={`text-xl font-semibold tabular-nums ${data.marginDiffPercent >= 0 ? "text-success" : "text-destructive"}`}>
               {formatPercent(data.marginDiffPercent)}
             </div>
           </div>
@@ -188,9 +188,9 @@ export function FinancialSummaryPanel({ postWinCaseId }: FinancialSummaryPanelPr
                   </div>
                 </div>
                 <div className="text-right">
-                  <div className="font-medium">{formatCurrency(rec.totalCents)}</div>
+                  <div className="font-medium tabular-nums">{formatCurrency(rec.totalCents)}</div>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-muted-foreground">
+                    <span className="text-xs text-muted-foreground tabular-nums">
                       Recebido: {formatCurrency(rec.paidCents)}
                     </span>
                     {rec.isOverdue && (

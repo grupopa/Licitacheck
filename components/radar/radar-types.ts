@@ -201,6 +201,7 @@ export type RadarBusinessProfile = {
   avoidedKeywords?: string[];
   locationCity?: string | null;
   locationUf?: string | null;
+  proximityKm?: number | null;
   warning?: string | null;
   lastCnpjSyncAt?: string | null;
 };
@@ -219,6 +220,7 @@ export type RadarMagicResponse = {
     total: number;
     count: number;
   };
+  proximityKm?: number | null;
 };
 
 export type FilterMode =

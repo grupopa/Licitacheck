@@ -117,7 +117,18 @@
       "Bash(ssh root@77.37.68.189 \"cat /etc/nginx/sites-enabled/licitacheck.conf 2>/dev/null || cat /etc/nginx/conf.d/licitacheck.conf 2>/dev/null || grep -r 'proxy_pass.*3000' /etc/nginx/\")",
       "Bash(ssh root@77.37.68.189 \"curl -s -o /dev/null -w 'HTTP %{http_code} | %{time_total}s' --max-time 10 http://127.0.0.1:3000/api/health\")",
       "Bash(ssh root@77.37.68.189 \"systemctl status licitacheck | head -15\")",
-      "Bash(find /Users/cristianoneto/Documents/projetos/Licitacheck -type f \\\\\\( -name \"*.ts\" -o -name \"*.tsx\" -o -name \"*.js\" -o -name \"*.jsx\" -o -name \"*.svelte\" -o -name \"*.vue\" \\\\\\) -not -path \"*/node_modules/*\" -not -path \"*/.next/*\" -not -path \"*/dist/*\" 2>/dev/null | head -100)"
+      "Bash(find /Users/cristianoneto/Documents/projetos/Licitacheck -type f \\\\\\( -name \"*.ts\" -o -name \"*.tsx\" -o -name \"*.js\" -o -name \"*.jsx\" -o -name \"*.svelte\" -o -name \"*.vue\" \\\\\\) -not -path \"*/node_modules/*\" -not -path \"*/.next/*\" -not -path \"*/dist/*\" 2>/dev/null | head -100)",
+      "Bash(grep -n \"formatCurrencyBRL\\\\|formatNumber\\\\|R\\\\$\" app/postwin/components/FinancialSummaryPanel.tsx)",
+      "Bash(grep -n \"BRL\\\\|currency\\\\|R\\\\$\\\\|valor\\\\|Valor\" app/postwin/components/FinancialSummaryPanel.tsx)",
+      "Bash(grep -n \"currency\\\\|formatBRL\\\\|cents\\\\|valor\\\\|R\\\\$\\\\|font-semibold\" app/postwin/components/DeliveryList.tsx)",
+      "Bash(grep -n \"BRL\\\\|R\\\\$\\\\|cents\\\\|currency\\\\|toLocaleString\\\\|formatNumber\" app/postwin/components/ExecutionSummary.tsx)",
+      "Bash(grep -n \"BRL\\\\|R\\\\$\\\\|toLocaleString\\\\|cents\\\\|currency\\\\|font-bold\\\\|font-semibold\\\\|text-xl\\\\|text-2xl\" app/postwin/components/ExecutionSummaryV2.tsx)",
+      "Bash(grep -n \"stats\\\\s*:\\\\s*$\\\\|RadarSearchStats\\\\|export type\\\\|export interface\" /Users/cristianoneto/Documents/projetos/Licitacheck/server/services/radar/radar-server-types.ts)",
+      "WebFetch(domain:pncp.gov.br)",
+      "Bash(nc -z localhost 5432)",
+      "Bash(PGPASSWORD=postgres psql -h localhost -U postgres -d licitacheck -c \"SELECT \\\\\"numeroControlePncp\\\\\", uf, city, \\\\\"dataPublicacaoPncp\\\\\", \\\\\"dataEncerramentoProposta\\\\\", source, \\\\\"createdAt\\\\\", \\\\\"queryTextNormalized\\\\\" IS NOT NULL AS has_text FROM \\\\\"RadarOpportunityIndex\\\\\" WHERE \\\\\"numeroControlePncp\\\\\" = '16930299000113-1-000163/2026' LIMIT 1;\")",
+      "Bash(PGPASSWORD=postgres psql -h localhost -U postgres -d postgres -l)",
+      "Bash(PGPASSWORD=\"\" psql -h localhost -U cristianoneto -d licitacheck -c \"SELECT current_user, current_database\\(\\);\")"
     ]
   }
 }

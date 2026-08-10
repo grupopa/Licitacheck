@@ -187,15 +187,15 @@ export function InvoicePanel({ opportunityId, className }: InvoicePanelProps) {
       {invoices.length > 0 && (
         <div className="mt-3 flex gap-3 text-xs text-muted-foreground">
           <span>
-            Emitido: <span className="font-medium text-foreground">{formatCents(totalEmitido)}</span>
+            Emitido: <span className="font-medium tabular-nums text-foreground">{formatCents(totalEmitido)}</span>
           </span>
           <span>
-            Recebido: <span className="font-medium text-emerald-400">{formatCents(totalPago)}</span>
+            Recebido: <span className="font-medium tabular-nums text-emerald-400">{formatCents(totalPago)}</span>
           </span>
           {totalEmitido > totalPago && (
             <span>
               Pendente:{" "}
-              <span className="font-medium text-amber-400">{formatCents(totalEmitido - totalPago)}</span>
+              <span className="font-medium tabular-nums text-amber-400">{formatCents(totalEmitido - totalPago)}</span>
             </span>
           )}
         </div>
