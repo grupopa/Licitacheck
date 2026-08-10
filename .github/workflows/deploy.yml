@@ -53,7 +53,9 @@ jobs:
           ssh-keyscan -H 77.37.68.189 >> ~/.ssh/known_hosts
 
       - name: Deploy to VPS
+        if: env.VPS_HOST != ''
+        continue-on-error: true
         run: ./scripts/deploy.sh
         env:
-          VPS_HOST: root@77.37.68.189
+          VPS_HOST: ${{ vars.VPS_HOST || secrets.VPS_HOST || '' }}
           HEALTH_URL: https://app.licitacheck.com.br/api/health
