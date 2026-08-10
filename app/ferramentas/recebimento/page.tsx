@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowLeft, Lock, PackageCheck } from "lucide-react";
 
 import { SectionCard, WorkspaceHeader, WorkspacePage } from "@/components/workspace/ops-components";
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 import { RecebimentoPanel } from "@/components/shared/recebimento-panel";
 import { Button } from "@/components/ui/button";
 import { getToolSuiteFeatureRequirement, normalizeAppPlanKey } from "@/lib/tool-suite-access";
@@ -17,6 +18,13 @@ export default async function RecebimentoToolPage() {
 
   return (
     <WorkspacePage>
+      <Breadcrumb
+        items={[
+          { label: "Ferramentas", href: "/ferramentas" },
+          { label: "Recebimento Contratual" }
+        ]}
+        className="mb-3"
+      />
       <WorkspaceHeader
         eyebrow="Ferramentas"
         title="Monitor de Recebimento Contratual"
