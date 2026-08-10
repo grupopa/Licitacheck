@@ -104,7 +104,7 @@ function QuickLink({ href, label }: { href: string; label: string }) {
   return (
     <Link
       href={href as Route}
-      className="inline-flex rounded-xl border border-border/80 bg-white px-4 py-2 text-sm font-medium text-foreground shadow-sm transition hover:border-primary/35 hover:text-primary"
+      className="inline-flex rounded-xl border border-border/80 bg-background px-4 py-2 text-sm font-medium text-foreground shadow-sm transition hover:border-primary/35 hover:text-primary"
     >
       {label}
     </Link>

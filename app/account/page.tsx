@@ -228,7 +228,7 @@ export default async function AccountPage() {
 
 function InfoBlock({ icon: Icon, label, value }: { icon: typeof ShieldCheck; label: string; value: string }) {
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-border bg-white p-3">
+    <div className="flex items-center gap-3 rounded-lg border border-border bg-background p-3">
       <span className="icon-tile">
         <Icon className="h-4 w-4" />
       </span>

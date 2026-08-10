@@ -34,7 +34,7 @@ export default async function AdminMonetizationPage() {
         <AdminMetricCard label="Trials ativos" value={String(monetization.trials)} />
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-border/80 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-2xl border border-border/80 bg-background shadow-sm">
         <table className="w-full border-collapse">
           <thead className="bg-muted">
             <tr className="text-left text-xs uppercase tracking-[0.14em] text-muted-foreground">

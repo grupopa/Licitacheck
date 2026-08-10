@@ -28,7 +28,7 @@ export default async function AdminLogsPage() {
         </p>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-border/80 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-2xl border border-border/80 bg-background shadow-sm">
         <table className="w-full border-collapse">
           <thead className="bg-slate-50/90">
             <tr className="text-left text-xs uppercase tracking-[0.14em] text-muted-foreground">

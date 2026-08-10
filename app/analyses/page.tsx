@@ -55,7 +55,7 @@ export default async function AnalysesPage() {
         >
           <div className="subtle-card border-dashed px-5 py-5">
             <div className="flex items-start gap-3">
-              <span className="icon-tile border-border/80 bg-white text-muted-foreground">
+              <span className="icon-tile border-border/80 bg-background text-muted-foreground">
                 <Lock className="h-4 w-4" />
               </span>
               <div>

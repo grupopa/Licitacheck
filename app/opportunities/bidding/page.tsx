@@ -21,11 +21,11 @@ export const dynamic = "force-dynamic";
 // TODO: Recriar OpportunityBidAutomationStatus e OpportunityBiddingModule
 
 function BidAutomationPlaceholder() {
-  return <div className="h-28 animate-pulse rounded-2xl border border-border bg-white" />;
+  return <div className="h-28 animate-pulse rounded-2xl border border-border bg-background" />;
 }
 
 function BiddingModulePlaceholder() {
-  return <div className="h-64 animate-pulse rounded-2xl border border-border bg-white" />;
+  return <div className="h-64 animate-pulse rounded-2xl border border-border bg-background" />;
 }
 
 export default async function OpportunityBiddingPage() {
@@ -52,7 +52,7 @@ export default async function OpportunityBiddingPage() {
         >
           <div className="rounded-xl border border-dashed border-border bg-muted px-5 py-5">
             <div className="flex items-start gap-3">
-              <span className="rounded-lg border border-border bg-white p-2 text-muted-foreground">
+              <span className="rounded-lg border border-border bg-background p-2 text-muted-foreground">
                 <Lock className="h-4 w-4" />
               </span>
               <div>
