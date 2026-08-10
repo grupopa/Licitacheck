@@ -1,5 +1,6 @@
 import dynamicImport from "next/dynamic";
 
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 import { WorkspacePage } from "@/components/workspace/ops-components";
 import { requireCurrentUser } from "@/server/auth/session";
 
@@ -17,6 +18,12 @@ export default async function RadarPage() {
 
   return (
     <WorkspacePage className="max-w-[1720px] 2xl:max-w-[1820px]">
+      <Breadcrumb
+        items={[
+          { label: "Oportunidades", href: "/radar" }
+        ]}
+        className="mb-3"
+      />
       <RadarOpportunitiesPanel />
     </WorkspacePage>
   );
