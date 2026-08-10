@@ -393,7 +393,7 @@ export async function getRadarOpportunityByControl(
         `https://pncp.gov.br/api/consulta/v1/orgaos/${parsedControl.cnpj}/compras/${parsedControl.ano}/${parsedControl.sequencial}`,
         {
           provider: "pncp-radar",
-          timeoutMs: 10_000
+          timeoutMs: 30_000
         }
       ).catch((error) => {
         radarLogger.warn("PNCP detail endpoint failed for radar detail page. Will try fallbacks.", {

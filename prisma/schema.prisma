@@ -494,7 +494,8 @@ model User {
    monitoringEvents              MonitoringEvent[]
    monitoringLogs                MonitoringLog[]
    radarSearchAlerts             RadarSearchAlert[]
-  officialGazetteMonitors       OfficialGazetteMonitor[]
+   officialGazetteMonitors       OfficialGazetteMonitor[]
+   devicePushTokens              DevicePushToken[]
 }
 
 model OAuthAccount {
@@ -2667,4 +2668,19 @@ model ExternalIntegration {
   @@unique([userId, provider])
   @@index([userId])
   @@index([provider])
+}
+
+model DevicePushToken {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token      String   @unique
+  platform   String   // "ios" | "android"
+  deviceName String?
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([userId])
+  @@index([isActive])
 }

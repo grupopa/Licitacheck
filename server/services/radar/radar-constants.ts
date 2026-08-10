@@ -46,7 +46,7 @@ export const radarImportMaxDocumentsWhenPrefetched = 6;
 // Detail page settings
 export const radarDetailMaxItemResultsLookups = 6;
 export const radarDetailItemResultsBatchSize = 4;
-export const radarDetailItemsTimeoutMs = 15_000;
+export const radarDetailItemsTimeoutMs = 30_000;
 export const radarDetailFilesTimeoutMs = 15_000;
 export const radarDetailItemResultsTimeoutMs = 10_000;
 
