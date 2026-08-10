@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trading Bot - Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Inter', sans-serif; background: #0b0e17; color: #fff; overflow: hidden; }
+    .grid { display: grid; grid-template-columns: 280px 1fr 280px; grid-template-rows: 50px 1fr 45px; gap: 10px; padding: 10px; height: 100vh; }
+    .top { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; background: #121626; border-radius: 12px; }
+    .top h1 { font-size: 1.2em; color: #00ff88; }
+    .top .live { display: flex; align-items: center; gap: 8px; color: #00ff88; font-size: 0.85em; }
+    .top .live::before { content: ''; width: 8px; height: 8px; background: #00ff88; border-radius: 50%; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+    .card { background: #121626; border-radius: 12px; padding: 16px; border: 1px solid #1e2433; }
+    .left { display: flex; flex-direction: column; gap: 10px; }
+    .right { display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+    .center { display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+    .price-big { font-size: 2.4em; font-weight: 800; }
+    .price-chg { display: inline-block; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 0.9em; margin-top: 6px; }
+    .price-chg.up { background: #00ff8822; color: #00ff88; }
+    .price-chg.down { background: #ff444422; color: #ff4444; }
+    .chart-box { flex: 1; min-height: 0; }
+    .chart-box canvas { width: 100% !important; height: 100% !important; }
+    .score-box { text-align: center; padding: 10px; }
+    .score-ring { width: 100px; height: 100px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto; position: relative; background: conic-gradient(#00ff88 0deg, #ffaa00 120deg, #ff4444 240deg, #00ff88 360deg); }
+    .score-inner { width: 85px; height: 85px; background: #121626; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .score-num { font-size: 2em; font-weight: 800; }
+    .score-sub { font-size: 0.7em; color: #5a6478; }
+    .decision { display: inline-block; padding: 8px 20px; border-radius: 8px; font-weight: 700; font-size: 0.95em; margin-top: 10px; }
+    .dec-buy { background: #00ff88; color: #000; }
+    .dec-sell { background: #ff4444; color: #fff; }
+    .dec-wait { background: #ffaa00; color: #000; }
+    .ind { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: #0b0e17; border-radius: 8px; margin-bottom: 6px; }
+    .ind-name { font-size: 0.75em; color: #5a6478; }
+    .ind-val { font-size: 1em; font-weight: 700; }
+    .ind-sig { font-size: 0.65em; padding: 3px 8px; border-radius: 4px; font-weight: 700; }
+    .sig-buy { background: #00ff8822; color: #00ff88; }
+    .sig-sell { background: #ff444422; color: #ff4444; }
+    .sig-neut { background: #5a647822; color: #5a6478; }
+    .trade-list { max-height: 200px; overflow-y: auto; }
+    .trade-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 8px; background: #0b0e17; border-radius: 6px; margin-bottom: 4px; font-size: 0.75em; }
+    .trade-row .t-side { padding: 2px 6px; border-radius: 3px; font-weight: 700; font-size: 0.85em; }
+    .trade-row .t-side.buy { background: #00ff8822; color: #00ff88; }
+    .trade-row .t-side.sell { background: #ff444422; color: #ff4444; }
+    .trade-row .t-price { font-weight: 700; }
+    .trade-row .t-time { color: #5a6478; font-size: 0.85em; }
+    .trade-row .t-qty { color: #8892a4; }
+    .trade-row .t-profit { font-weight: 700; }
+    .trade-row .t-profit.pos { color: #00ff88; }
+    .trade-row .t-profit.neg { color: #ff4444; }
+    .pos { text-align: center; padding: 15px; }
+    .pos-icon { font-size: 2em; }
+    .pos-text { font-size: 1.2em; font-weight: 700; margin: 6px 0; }
+    .pos-profit { font-size: 1.5em; font-weight: 800; padding: 8px; background: #0b0e17; border-radius: 8px; margin-top: 8px; }
+    .pos-profit.pos { color: #00ff88; }
+    .pos-profit.neg { color: #ff4444; }
+    .cap { text-align: center; padding: 10px; }
+    .cap-label { font-size: 0.7em; color: #5a6478; }
+    .cap-val { font-size: 1.8em; font-weight: 800; color: #00ff88; }
+    .bottom { grid-column: 1 / -1; display: flex; gap: 8px; }
+    .stat { flex: 1; background: #121626; border-radius: 10px; padding: 8px 14px; display: flex; align-items: center; gap: 10px; }
+    .stat-label { font-size: 0.65em; color: #5a6478; text-transform: uppercase; }
+    .stat-val { font-size: 1em; font-weight: 700; }
+    .info-bar { grid-column: 1 / -1; background: #121626; border-radius: 10px; padding: 8px 20px; display: flex; justify-content: space-between; font-size: 0.8em; }
+    .info-item span { font-weight: 700; margin-left: 6px; }
+  </style>
+</head>
+<body>
+  <div class="grid">
+    <div class="top">
+      <h1>TRADING BOT</h1>
+      <div class="live" id="status">CONECTANDO...</div>
+      <div id="clock" style="color:#5a6478;font-variant-numeric:tabular-nums;">00:00:00</div>
+    </div>
+
+    <div class="left">
+      <div class="card" style="flex:1;">
+        <div style="font-size:0.7em;color:#5a6478;margin-bottom:8px;">BITCOIN (BTC/USDT)</div>
+        <div class="price-big" id="price">$--</div>
+        <div class="price-chg up" id="change">0.00%</div>
+        <div style="height:50px;margin-top:10px;"><canvas id="miniChart"></canvas></div>
+      </div>
+      <div class="card pos">
+        <div class="pos-icon" id="posIcon">$</div>
+        <div class="pos-text" id="posText">AGUARDANDO</div>
+        <div style="font-size:0.75em;color:#5a6478;" id="posDetail">Sem posicao</div>
+        <div class="pos-profit pos" id="profit">+0.00%</div>
+      </div>
+    </div>
+
+    <div class="center">
+      <div class="card chart-box">
+        <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+          <span style="font-size:0.7em;color:#5a6478;">GRAFICO 24H</span>
+          <span style="font-size:0.65em;background:#00ff8822;color:#00ff88;padding:2px 8px;border-radius:4px;">1H</span>
+        </div>
+        <canvas id="priceChart"></canvas>
+      </div>
+      <div class="card score-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <span style="font-size:0.7em;color:#5a6478;">ANALISE DO BOT</span>
+          <span style="font-size:0.6em;padding:3px 8px;border-radius:4px;background:#5a647822;color:#5a6478;" id="trendBadge">--</span>
+        </div>
+        <div class="score-ring">
+          <div class="score-inner">
+            <div class="score-num" id="score">0</div>
+            <div class="score-sub">/ 12</div>
+          </div>
+        </div>
+        <div class="decision dec-wait" id="decision">AGUARDAR</div>
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="card" style="flex:1;">
+        <div style="font-size:0.7em;color:#5a6478;margin-bottom:10px;">INDICADORES</div>
+        <div class="ind"><div><div class="ind-name">RSI (14)</div><div class="ind-val" id="rsi14">--</div></div><div class="ind-sig sig-neut" id="rsi14s">--</div></div>
+        <div class="ind"><div><div class="ind-name">RSI (15m)</div><div class="ind-val" id="rsi15m">--</div></div><div class="ind-sig sig-neut" id="rsi15ms">--</div></div>
+        <div class="ind"><div><div class="ind-name">MACD</div><div class="ind-val" id="macd">--</div></div><div class="ind-sig sig-neut" id="macds">--</div></div>
+        <div class="ind"><div><div class="ind-name">SMA 20</div><div class="ind-val" id="sma20">--</div></div><div class="ind-sig sig-neut" id="sma20s">--</div></div>
+        <div class="ind"><div><div class="ind-name">EMA 9/21</div><div class="ind-val" id="ema">--</div></div><div class="ind-sig sig-neut" id="emas">--</div></div>
+      </div>
+      <div class="card cap">
+        <div class="cap-label">SALDO BTC</div>
+        <div class="cap-val" id="btcBal" style="color:#ffaa00;">--</div>
+      </div>
+      <div class="card" style="flex:1;">
+        <div style="font-size:0.7em;color:#5a6478;margin-bottom:8px;">ULTIMOS TRADES</div>
+        <div class="trade-list" id="tradeList">
+          <div style="color:#5a6478;font-size:0.7em;text-align:center;padding:10px;">Carregando...</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="info-bar">
+      <div class="info-item">Tendencia:<span id="trend" style="color:#ffaa00;">--</span></div>
+      <div class="info-item">Suporte:<span id="sup">--</span></div>
+      <div class="info-item">Resistencia:<span id="res">--</span></div>
+      <div class="info-item">Alvo Compra:<span id="buyT" style="color:#00ff88;">--</span></div>
+      <div class="info-item">Alvo Venda:<span id="sellT" style="color:#ff4444;">--</span></div>
+    </div>
+
+    <div class="bottom">
+      <div class="stat"><div><div class="stat-label">Volume 24h</div><div class="stat-val" id="vol">--</div></div></div>
+      <div class="stat"><div><div class="stat-label">Variacao 24h</div><div class="stat-val" id="var24">--</div></div></div>
+      <div class="stat"><div><div class="stat-label">Min / Max</div><div class="stat-val" id="minmax">--</div></div></div>
+    </div>
+  </div>
+
+  <script>
+    var chart, mini, hist = [], labels = [], last = 0;
+
+    function initCharts() {
+      var ctx = document.getElementById('priceChart').getContext('2d');
+      var g = ctx.createLinearGradient(0,0,0,300);
+      g.addColorStop(0,'rgba(0,255,136,0.2)'); g.addColorStop(1,'rgba(0,255,136,0)');
+      chart = new Chart(ctx, {type:'line',data:{labels:[],datasets:[{data:[],borderColor:'#00ff88',backgroundColor:g,fill:true,tension:0.3,pointRadius:0,borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:300},plugins:{legend:{display:false}},scales:{x:{display:false},y:{position:'right',grid:{color:'#1e2433'},ticks:{color:'#5a6478',font:{size:10},callback:function(v){return '$'+v.toLocaleString()}}}}}});
+      
+      var ctx2 = document.getElementById('miniChart').getContext('2d');
+      mini = new Chart(ctx2, {type:'line',data:{labels:[],datasets:[{data:[],borderColor:'#00ff88',borderWidth:1.5,fill:false,tension:0.4,pointRadius:0}]},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false}},scales:{x:{display:false},y:{display:false}}}});
+    }
+
+    function sma(p,n){var s=0;for(var i=p.length-n;i<p.length;i++)s+=p[i];return s/n;}
+    function ema(p,n){var k=2/(n+1),e=p[p.length-1];for(var i=p.length-2;i>=0;i--)e=p[i]*k+e*(1-k);return e;}
+    function rsi(p,n){var g=0,l=0;for(var i=p.length-n;i<p.length;i++){var d=p[i]-p[i-1];if(d>0)g+=d;else l-=d;}return l===0?100:100-(100/(1+g/l));}
+    function macd(p){return ema(p,12)-ema(p,26);}
+    function fmt(t){var d=new Date(t);return d.getHours().toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0');}
+
+    function sig(id,v,lo,hi){var e=document.getElementById(id);if(v<lo){e.textContent='COMPRA';e.className='ind-sig sig-buy';}else if(v>hi){e.textContent='VENDA';e.className='ind-sig sig-sell';}else{e.textContent='NEUTRO';e.className='ind-sig sig-neut';}}
+
+    async function update() {
+      try {
+        var r1 = await fetch('https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1h&limit=48');
+        var k1 = await r1.json();
+        var r2 = await fetch('https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=15m&limit=100');
+        var k2 = await r2.json();
+        var r3 = await fetch('https://api.binance.com/api/v3/ticker/24hr?symbol=BTCUSDT');
+        var tk = await r3.json();
+
+        var closes = k1.map(function(k){return parseFloat(k[4]);});
+        var times = k1.map(function(k){return fmt(k[0]);});
+        var closes15 = k2.map(function(k){return parseFloat(k[4]);});
+        var p = closes[closes.length-1];
+
+        var s20 = sma(closes,20), e9 = ema(closes,9), e21 = ema(closes,21);
+        var r = rsi(closes,14), m = macd(closes), r15 = rsi(closes15,14);
+
+        var sc = 0;
+        if(p<s20)sc++;else sc--;
+        if(e9>e21)sc++;else sc--;
+        if(r<30)sc+=3;else if(r<40)sc+=2;else if(r>70)sc-=3;else if(r>60)sc-=1;
+        if(m>0)sc++;else sc--;
+
+        // Update price
+        document.getElementById('price').textContent='$'+p.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+        if(last>0){var ch=((p-last)/last*100).toFixed(2);var ce=document.getElementById('change');ce.textContent=(ch>=0?'+':'')+ch+'%';ce.className='price-chg '+(ch>=0?'up':'down');}
+        last=p;
+
+        // Update charts
+        hist.push(p);labels.push('');
+        if(hist.length>48){hist.shift();labels.shift();}
+        chart.data.labels=labels;chart.data.datasets[0].data=hist;chart.update('none');
+        mini.data.labels=labels;mini.data.datasets[0].data=hist;mini.update('none');
+
+        // Score
+        document.getElementById('score').textContent=sc;
+        var db=document.getElementById('decision');
+        if(sc>=4){db.textContent='COMPRAR';db.className='decision dec-buy';}
+        else if(sc<=-4){db.textContent='VENDER';db.className='decision dec-sell';}
+        else{db.textContent='AGUARDAR';db.className='decision dec-wait';}
+        
+        var tb=document.getElementById('trendBadge');
+        if(sc>=2){tb.textContent='BULLISH';tb.style.background='#00ff8822';tb.style.color='#00ff88';}
+        else if(sc<=-2){tb.textContent='BEARISH';tb.style.background='#ff444422';tb.style.color='#ff4444';}
+        else{tb.textContent='NEUTRO';tb.style.background='#5a647822';tb.style.color='#5a6478';}
+
+        // Indicators
+        document.getElementById('rsi14').textContent=r.toFixed(1);sig('rsi14s',r,30,70);
+        document.getElementById('rsi15m').textContent=r15.toFixed(1);sig('rsi15ms',r15,35,65);
+        document.getElementById('macd').textContent=m.toFixed(0);
+        var ms=document.getElementById('macds');if(m>0){ms.textContent='BULLISH';ms.className='ind-sig sig-buy';}else{ms.textContent='BEARISH';ms.className='ind-sig sig-sell';}
+        document.getElementById('sma20').textContent='$'+s20.toFixed(0);
+        var ss=document.getElementById('sma20s');if(p<s20){ss.textContent='ABAIXO';ss.className='ind-sig sig-buy';}else{ss.textContent='ACIMA';ss.className='ind-sig sig-sell';}
+        document.getElementById('ema').textContent='$'+e9.toFixed(0)+'/'+e21.toFixed(0);
+        var es=document.getElementById('emas');if(e9>e21){es.textContent='BULLISH';es.className='ind-sig sig-buy';}else{es.textContent='BEARISH';es.className='ind-sig sig-sell';}
+
+        // Info bar
+        var sup=Math.min.apply(null,closes.slice(-24)),res=Math.max.apply(null,closes.slice(-24));
+        document.getElementById('trend').textContent=sc>=2?'ALTA':sc<=-2?'BAIXA':'LATERAL';
+        document.getElementById('trend').style.color=sc>=2?'#00ff88':sc<=-2?'#ff4444':'#ffaa00';
+        document.getElementById('sup').textContent='$'+sup.toFixed(0);
+        document.getElementById('res').textContent='$'+res.toFixed(0);
+        document.getElementById('buyT').textContent='$'+(p*0.985).toFixed(0);
+        document.getElementById('sellT').textContent='$'+(p*1.025).toFixed(0);
+
+        // Stats
+        document.getElementById('vol').textContent='$'+(parseFloat(tk.quoteVolume)/1e9).toFixed(1)+'B';
+        var ch24=parseFloat(tk.priceChangePercent);
+        var v24=document.getElementById('var24');v24.textContent=(ch24>=0?'+':'')+ch24.toFixed(2)+'%';v24.style.color=ch24>=0?'#00ff88':'#ff4444';
+        document.getElementById('minmax').textContent='$'+parseFloat(tk.lowPrice).toLocaleString()+' / $'+parseFloat(tk.highPrice).toLocaleString();
+
+        document.getElementById('status').textContent='AO VIVO';
+        document.getElementById('clock').textContent=new Date().toLocaleTimeString('pt-BR',{hour12:false});
+      } catch(e) { console.error('Update error:',e); }
+    }
+
+    setInterval(function(){document.getElementById('clock').textContent=new Date().toLocaleTimeString('pt-BR',{hour12:false});},1000);
+    initCharts();
+    update();
+    setInterval(update,8000);
+
+    async function updateAccount() {
+      try {
+        var r = await fetch('/api/account');
+        var d = await r.json();
+        if (d.balances) {
+          d.balances.forEach(function(b) {
+            var free = parseFloat(b.free);
+            var locked = parseFloat(b.locked);
+            var total = free + locked;
+            if (b.asset === 'USDT') {
+              document.getElementById('usdtBal').textContent='$'+total.toFixed(2);
+            }
+            if (b.asset === 'BTC') {
+              document.getElementById('btcBal').textContent=total.toFixed(8)+' BTC';
+            }
+          });
+        }
+      } catch(e) { console.error('Account error:',e); }
+    }
+
+    async function updateTrades() {
+      try {
+        var r = await fetch('/api/trades');
+        var d = await r.json();
+        var el = document.getElementById('tradeList');
+        if (!d.trades || d.trades.length === 0) {
+          el.innerHTML = '<div style="color:#5a6478;font-size:0.7em;text-align:center;padding:10px;">Nenhum trade</div>';
+          return;
+        }
+        var html = '';
+        d.trades.slice().reverse().forEach(function(t) {
+          var isBuy = !t.isBuyer;
+          var side = t.isBuyer ? 'VENDA' : 'COMPRA';
+          var sideClass = t.isBuyer ? 'sell' : 'buy';
+          var time = new Date(t.time).toLocaleString('pt-BR',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'});
+          html += '<div class="trade-row">';
+          html += '<span class="t-side '+sideClass+'">'+side+'</span>';
+          html += '<span class="t-price">$'+parseFloat(t.price).toFixed(2)+'</span>';
+          html += '<span class="t-qty">'+parseFloat(t.qty).toFixed(5)+' BTC</span>';
+          html += '<span class="t-time">'+time+'</span>';
+          html += '</div>';
+        });
+        el.innerHTML = html;
+      } catch(e) { console.error('Trades error:',e); }
+    }
+
+    async function updateOrders() {
+      try {
+        var r = await fetch('/api/orders');
+        var d = await r.json();
+        var el = document.getElementById('posText');
+        var detail = document.getElementById('posDetail');
+        var icon = document.getElementById('posIcon');
+        var profit = document.getElementById('profit');
+        if (d.orders && d.orders.length > 0) {
+          var o = d.orders[0];
+          icon.textContent = o.side === 'BUY' ? '🟢' : '🔴';
+          el.textContent = o.side + ' ' + parseFloat(o.origQty).toFixed(5) + ' BTC';
+          detail.textContent = 'Alvo: $' + parseFloat(o.price).toFixed(2) + ' | Limite (GTC)';
+          profit.textContent = 'AGUARDANDO FILL';
+          profit.className = 'pos-profit';
+          profit.style.color = '#ffaa00';
+        } else {
+          icon.textContent = '$';
+          el.textContent = 'AGUARDANDO';
+          detail.textContent = 'Sem ordens abertas';
+        }
+      } catch(e) { console.error('Orders error:',e); }
+    }
+
+    updateAccount();
+    updateTrades();
+    updateOrders();
+    setInterval(updateAccount, 15000);
+    setInterval(updateTrades, 30000);
+    setInterval(updateOrders, 15000);
+    console.log('Dashboard started!');
+  </script>
+</body>
+</html>

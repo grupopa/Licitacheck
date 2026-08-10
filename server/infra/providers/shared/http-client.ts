@@ -59,51 +59,105 @@ export async function fetchJson<T>(
     timeoutMs?: number;
     provider?: string;
     silentStatusCodes?: number[];
+    retryAttempts?: number;
+    retryBackoffMs?: number;
+    retryBackoffMaxMs?: number;
   }
 ): Promise<T> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => {
-    controller.abort();
-  }, init?.timeoutMs ?? serverEnv.PROCUREMENT_HTTP_TIMEOUT_MS);
+  const retryAttempts = init?.retryAttempts ?? 3;
+  const retryBackoffMs = init?.retryBackoffMs ?? 1_000;
+  const retryBackoffMaxMs = init?.retryBackoffMaxMs ?? 10_000;
 
-  try {
-    const response = await fetch(url, {
-      ...init,
-      cache: "no-store",
-      signal: controller.signal
-    });
+  let lastError: Error | null = null;
 
-    if (!response.ok) {
-      const body = await response.text().catch(() => "");
-      const retryAfterMs = parseRetryAfterMs(response.headers.get("retry-after"));
-      const shouldLog = !(init?.silentStatusCodes ?? []).includes(response.status);
+  for (let attempt = 0; attempt <= retryAttempts; attempt++) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => {
+      controller.abort();
+    }, init?.timeoutMs ?? serverEnv.PROCUREMENT_HTTP_TIMEOUT_MS);
 
-      if (shouldLog) {
-        httpLogger.warn("Official provider request returned a non-success status.", {
+    try {
+      const response = await fetch(url, {
+        ...init,
+        cache: "no-store",
+        signal: controller.signal
+      });
+
+      if (!response.ok) {
+        const body = await response.text().catch(() => "");
+        const retryAfterMs = parseRetryAfterMs(response.headers.get("retry-after"));
+        const shouldLog = !(init?.silentStatusCodes ?? []).includes(response.status);
+
+        // Retry on 429 (rate limit) or 5xx errors
+        const isRetryableStatus = response.status === 429 || (response.status >= 500 && response.status < 600);
+
+        if (shouldLog) {
+          httpLogger.warn("Official provider request returned a non-success status.", {
+            provider: init?.provider,
+            url,
+            status: response.status,
+            body: body.slice(0, 300),
+            retryAfterMs
+          });
+        }
+
+        // Retry on rate limit or server errors
+        if (isRetryableStatus && attempt < retryAttempts) {
+          const backoffMs = Math.min(
+            retryBackoffMs * Math.pow(2, attempt) + Math.random() * 1000,
+            retryBackoffMaxMs
+          );
+          httpLogger.info("Retrying request after backoff.", {
+            provider: init?.provider,
+            url,
+            status: response.status,
+            attempt: attempt + 1,
+            backoffMs
+          });
+          await new Promise(resolve => setTimeout(resolve, backoffMs));
+          continue;
+        }
+
+        throw new HttpProviderError({
+          message: `HTTP ${response.status}`,
           provider: init?.provider,
-          url,
           status: response.status,
-          body: body.slice(0, 300),
+          url,
+          responseBodySnippet: body.slice(0, 300),
           retryAfterMs
         });
       }
 
-      throw new HttpProviderError({
-        message: `HTTP ${response.status}`,
-        provider: init?.provider,
-        status: response.status,
-        url,
-        responseBodySnippet: body.slice(0, 300),
-        retryAfterMs
-      });
-    }
+      const text = await response.text();
+      if (!text || !text.trim()) {
+        return ([] as unknown as T);
+      }
+      return JSON.parse(text) as T;
+    } catch (error: unknown) {
+      lastError = error instanceof Error ? error : new Error(String(error));
 
-    const text = await response.text();
-    if (!text || !text.trim()) {
-      return ([] as unknown as T);
+      // Retry on network errors
+      if (attempt < retryAttempts) {
+        const backoffMs = Math.min(
+          retryBackoffMs * Math.pow(2, attempt) + Math.random() * 1000,
+          retryBackoffMaxMs
+        );
+        httpLogger.info("Retrying request after error.", {
+          provider: init?.provider,
+          url,
+          attempt: attempt + 1,
+          backoffMs,
+          error: error instanceof Error ? error.message : String(error)
+        });
+        await new Promise(resolve => setTimeout(resolve, backoffMs));
+        continue;
+      }
+
+      throw error;
+    } finally {
+      clearTimeout(timeout);
     }
-    return JSON.parse(text) as T;
-  } finally {
-    clearTimeout(timeout);
   }
+
+  throw lastError ?? new Error("fetchJson failed after retries");
 }

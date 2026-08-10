@@ -103,7 +103,20 @@
       "Bash(ssh root@77.37.68.189 \"pkill -f 'next build' 2>/dev/null; sleep 2\")",
       "Bash(ssh root@77.37.68.189 \"ls -la /opt/licitacheck/.next/ 2>&1 | head -15\")",
       "Bash(ssh root@77.37.68.189 \"grep -n 'validEnrichedResponseItems' /opt/licitacheck/app/api/radar/opportunities/route.ts 2>/dev/null | head -10\")",
-      "Bash(ssh root@77.37.68.189 \"systemctl restart licitacheck && sleep 5 && systemctl status licitacheck --no-pager | head -15\")"
+      "Bash(ssh root@77.37.68.189 \"systemctl restart licitacheck && sleep 5 && systemctl status licitacheck --no-pager | head -15\")",
+      "Bash(awk -F'\\(' '{print $1}')",
+      "Bash(gh run *)",
+      "Bash(npx eslint *)",
+      "Bash(ssh root@77.37.68.189 \"cd /root/licitacheck && ls -la .next/BUILD_ID 2>/dev/null\")",
+      "Bash(ssh root@77.37.68.189 \"cd /opt/licitacheck && npx prisma generate 2>&1 | tail -3\")",
+      "Bash(ssh root@77.37.68.189 \"ps aux | grep -E 'next|node|npm' | grep -v grep | head -5\")",
+      "Bash(ssh root@77.37.68.189 \"systemctl restart licitacheck && sleep 3 && systemctl status licitacheck | head -10\")",
+      "Bash(ssh root@77.37.68.189 \"journalctl -u licitacheck --no-pager -n 20\")",
+      "Bash(ssh root@77.37.68.189 \"sleep 3 && curl -s -o /dev/null -w 'HTTP %{http_code} | %{time_total}s' --max-time 10 https://app.licitacheck.com.br/api/health\")",
+      "Bash(ssh root@77.37.68.189 \"nginx -t && systemctl status nginx | head -10\")",
+      "Bash(ssh root@77.37.68.189 \"cat /etc/nginx/sites-enabled/licitacheck.conf 2>/dev/null || cat /etc/nginx/conf.d/licitacheck.conf 2>/dev/null || grep -r 'proxy_pass.*3000' /etc/nginx/\")",
+      "Bash(ssh root@77.37.68.189 \"curl -s -o /dev/null -w 'HTTP %{http_code} | %{time_total}s' --max-time 10 http://127.0.0.1:3000/api/health\")",
+      "Bash(ssh root@77.37.68.189 \"systemctl status licitacheck | head -15\")"
     ]
   }
 }
