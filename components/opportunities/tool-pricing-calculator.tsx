@@ -765,7 +765,7 @@ function Metric({
         <Icon className={`h-4 w-4 ${toneClass}`} />
         <p className="panel-label">{label}</p>
       </div>
-      <p className={`mt-2 text-lg font-semibold ${toneClass}`}>{value}</p>
+      <p className={`mt-2 text-lg font-semibold tabular-nums ${toneClass}`}>{value}</p>
     </div>
   );
 }
@@ -785,7 +785,7 @@ function MiniInfo({ label, value }: { label: string; value: string }) {
       <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
         {label}
       </p>
-      <p className="mt-1 text-sm font-semibold text-foreground">{value}</p>
+      <p className="mt-1 text-sm font-semibold tabular-nums text-foreground">{value}</p>
     </div>
   );
 }

@@ -7,16 +7,17 @@ import {
   getCronHealthSnapshot,
 } from "@/server/infra/security/cron-auth";
 import { prisma } from "@/server/infra/database/db";
+import { syncRadarSources } from "@/server/services/radar/radar-sync-orchestrator";
 
 export const dynamic = "force-dynamic";
 
 const routeLogger = logger.child({
   scope: "api",
-  route: "GET /api/cron/radar-sync-health",
+  route: "GET|POST /api/cron/radar-sync-health",
 });
 
 const SYNC_STATE_KEY = "radar-sync";
-const STALE_RUNNING_THRESHOLD_MS = 30 * 60 * 1000; // 30 minutos
+const STALE_THRESHOLD_MS = 2 * 60 * 60 * 1000; // 2 horas → dados desatualizados
 const AUTO_UNSTUCK_THRESHOLD_MS = 60 * 60 * 1000; // 1 hora (mais conservador)
 
 export async function GET(request: NextRequest) {

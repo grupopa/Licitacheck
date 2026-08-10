@@ -533,7 +533,7 @@ export function OpportunityPipelineBoard({
                     <span className="text-sm font-medium text-foreground">
                       {stage.title}
                     </span>
-                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
                       {stageItems.length}
                     </span>
                   </div>
@@ -802,7 +802,7 @@ function ListRow({
           </span>
         ) : null}
         {value ? (
-          <span className="font-semibold text-blue-600">
+          <span className="font-semibold tabular-nums text-blue-600">
             {formatCurrencyBRL(value)}
           </span>
         ) : null}
@@ -884,7 +884,7 @@ function DetailDrawer({
               <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 Valor estimado
               </dt>
-              <dd className="mt-1 text-sm font-semibold text-foreground">
+              <dd className="mt-1 text-sm font-semibold tabular-nums text-foreground">
                 {value ? formatCurrencyBRL(value) : "Não informado"}
               </dd>
             </div>

@@ -128,7 +128,21 @@
       "Bash(nc -z localhost 5432)",
       "Bash(PGPASSWORD=postgres psql -h localhost -U postgres -d licitacheck -c \"SELECT \\\\\"numeroControlePncp\\\\\", uf, city, \\\\\"dataPublicacaoPncp\\\\\", \\\\\"dataEncerramentoProposta\\\\\", source, \\\\\"createdAt\\\\\", \\\\\"queryTextNormalized\\\\\" IS NOT NULL AS has_text FROM \\\\\"RadarOpportunityIndex\\\\\" WHERE \\\\\"numeroControlePncp\\\\\" = '16930299000113-1-000163/2026' LIMIT 1;\")",
       "Bash(PGPASSWORD=postgres psql -h localhost -U postgres -d postgres -l)",
-      "Bash(PGPASSWORD=\"\" psql -h localhost -U cristianoneto -d licitacheck -c \"SELECT current_user, current_database\\(\\);\")"
+      "Bash(PGPASSWORD=\"\" psql -h localhost -U cristianoneto -d licitacheck -c \"SELECT current_user, current_database\\(\\);\")",
+      "Bash(PGPASSWORD=\"npg_9DC6WroYcxpE\" psql \"postgresql://neondb_owner:npg_9DC6WroYcxpE@ep-floral-flower-ac5gjvo5-pooler.sa-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require\" -c \"SELECT \\\\\"numeroControlePncp\\\\\", uf, city, \\\\\"dataPublicacaoPncp\\\\\", \\\\\"dataEncerramentoProposta\\\\\", source, \\\\\"createdAt\\\\\" FROM \\\\\"RadarOpportunityIndex\\\\\" WHERE \\\\\"numeroControlePncp\\\\\" = '16930299000113-1-000163/2026' LIMIT 1;\")",
+      "Bash(PGPASSWORD=\"npg_9DC6WroYcxpE\" psql \"postgresql://neondb_owner:npg_9DC6WroYcxpE@ep-floral-flower-ac5gjvo5-pooler.sa-east-1.aws.neon.tech/neondb?sslmode=require\" -c \"SELECT \\\\\"numeroControlePncp\\\\\", uf, city, \\\\\"dataPublicacaoPncp\\\\\", \\\\\"dataEncerramentoProposta\\\\\", source, \\\\\"createdAt\\\\\" FROM \\\\\"RadarOpportunityIndex\\\\\" WHERE \\\\\"numeroControlePncp\\\\\" = '16930299000113-1-000163/2026' LIMIT 1;\")",
+      "Bash(psql -h localhost -U cristianoneto -d licitacheck -c \"SELECT count\\(*\\) FROM \\\\\"RadarOpportunityIndex\\\\\";\")",
+      "Bash(psql -h localhost -U cristianoneto -d licitacheck -c \"SELECT \\\\\"numeroControlePncp\\\\\", uf, city, \\\\\"dataPublicacaoPncp\\\\\", \\\\\"dataEncerramentoProposta\\\\\", source, \\\\\"createdAt\\\\\" FROM \\\\\"RadarOpportunityIndex\\\\\" WHERE \\\\\"numeroControlePncp\\\\\" = '16930299000113-1-000163/2026' LIMIT 1;\")",
+      "Bash(psql -h localhost -U cristianoneto -d licitacheck -c \"SELECT count\\(*\\) FROM \\\\\"RadarOpportunityIndex\\\\\" WHERE uf='MG' AND \\\\\"cityNormalized\\\\\" LIKE '%joao pinheiro%';\")",
+      "Bash(psql -h localhost -U cristianoneto -d licitacheck -c \"SELECT MAX\\(\\\\\"createdAt\\\\\"\\) as latest, MIN\\(\\\\\"createdAt\\\\\"\\) as oldest, MAX\\(\\\\\"dataEncerramentoProposta\\\\\"\\) as latest_encerramento FROM \\\\\"RadarOpportunityIndex\\\\\";\")",
+      "Bash(psql -h localhost -U cristianoneto -d licitacheck -c \"SELECT uf, count\\(*\\) FROM \\\\\"RadarOpportunityIndex\\\\\" GROUP BY uf ORDER BY count DESC LIMIT 10;\")",
+      "Bash(curl -s -o /tmp/radar.json \"http://localhost:3000/api/cron/radar-sync\" -H \"Content-Type: application/json\" -X POST -d '{\"force\":false,\"maxPages\":3}')",
+      "Bash(curl -s -H \"X-Cron-Secret: 2264d6205055d6034d5a804d68bc37bb4dcfefb7a26707969dcbd0c3d7baf92a\" -H \"Content-Type: application/json\" -X POST \"http://localhost:3000/api/cron/radar-sync\" -d '{\"force\":true,\"maxPages\":50}')",
+      "Bash(tail -50 /tmp/dev-server.log 2>&1 | head -30 || true)",
+      "Bash(curl -s \"https://pncp.gov.br/api/consulta/v1/compras?uf=MG&modalidadeId=6&dataInicial=20260720&dataFinal=20260803&pagina=1\" -H \"Accept: application/json\")",
+      "Bash(curl -sv \"https://pncp.gov.br/api/consulta/v1/compras?uf=MG&modalidadeId=6&dataInicial=20260720&dataFinal=20260803&pagina=1\" -H \"Accept: application/json\")",
+      "Bash(curl -s \"https://pncp.gov.br/api/consulta/v1/contratacoes/publicacao?dataFinal=20260810&pagina=1&tamanhoPagina=50&codigoModalidadeContratacao=6&dataInicial=20260701&uf=MG\" -H \"Accept: application/json\")",
+      "Bash(curl -s \"https://pncp.gov.br/api/consulta/v1/contratacoes/publicacao?dataFinal=20260810&pagina=1&tamanhoPagina=50&codigoModalidadeContratacao=6&dataInicial=20260729&uf=MG\" -H \"Accept: application/json\")"
     ]
   }
 }
