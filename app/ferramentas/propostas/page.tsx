@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { NewStandaloneProposalButton } from "@/components/proposals/new-standalone-proposal-button";
 import { WorkspaceHeader, WorkspacePage } from "@/components/workspace/ops-components";
@@ -41,6 +42,13 @@ export default async function PropostasListPage() {
 
   return (
     <WorkspacePage>
+      <Breadcrumb
+        items={[
+          { label: "Ferramentas", href: "/ferramentas" },
+          { label: "Propostas" }
+        ]}
+        className="mb-3"
+      />
       <WorkspaceHeader
         eyebrow="Propostas"
         title="Minhas Propostas"
