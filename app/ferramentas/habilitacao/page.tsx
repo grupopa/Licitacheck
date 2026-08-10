@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
 import { QualificationCenter } from "@/components/analyses/qualification-center";
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { WorkspaceHeader, WorkspacePage } from "@/components/workspace/ops-components";
 import { requireCurrentUser } from "@/server/auth/session";
@@ -18,6 +19,13 @@ export default async function QualificationToolsPage() {
 
   return (
     <WorkspacePage>
+      <Breadcrumb
+        items={[
+          { label: "Ferramentas", href: "/ferramentas" },
+          { label: "Habilitação" }
+        ]}
+        className="mb-3"
+      />
       <WorkspaceHeader
         eyebrow="Habilitação"
         title="Centro de certidões e documentos"
