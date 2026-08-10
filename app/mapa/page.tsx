@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Lock } from "lucide-react";
 
 import { RadarMapPanel } from "@/components/map/radar-map-panel";
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 import { Button } from "@/components/ui/button";
 import {
   SectionCard,
@@ -61,6 +62,12 @@ export default async function MapaPage() {
 
   return (
     <WorkspacePage className="max-w-[1720px] 2xl:max-w-[1820px]">
+      <Breadcrumb
+        items={[
+          { label: "Mapa de licitações", href: "/mapa" }
+        ]}
+        className="mb-3"
+      />
       <RadarMapPanel />
     </WorkspacePage>
   );
