@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/select";
 import { SectionCard } from "@/components/workspace/ops-components";
 
-interface Delivery {
+export interface Delivery {
   id: string;
   deliveryNumber: string;
   mode: string;

@@ -46,10 +46,6 @@ export function FinancialSummaryPanel({ postWinCaseId }: FinancialSummaryPanelPr
   const [data, setData] = useState<FinancialSummary | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetchFinancialSummary();
-  }, [postWinCaseId]);
-
   async function fetchFinancialSummary() {
     setLoading(true);
     try {
@@ -64,6 +60,10 @@ export function FinancialSummaryPanel({ postWinCaseId }: FinancialSummaryPanelPr
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    fetchFinancialSummary();
+  }, [postWinCaseId]);
 
   function formatCurrency(cents: number): string {
     return new Intl.NumberFormat("pt-BR", {
