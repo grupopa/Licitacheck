@@ -151,10 +151,6 @@ async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages
   const endDateReference = new Date(startedAt);
   endDateReference.setDate(endDateReference.getDate() + resolveRadarOpenLookaheadDays());
   const endDate = formatPncpDate(endDateReference);
-  // Janela de publicação para endpoint publicacao: últimos 7 dias até HOJE.
-  // publicacao usa dataPublicacaoPncp, então dataFinal não pode ser futuro.
-  const publicacaoEndDateReference = new Date(startedAt);
-  const publicacaoEndDate = formatPncpDate(publicacaoEndDateReference);
   const startDateReference = new Date(startedAt);
   startDateReference.setDate(startDateReference.getDate() - resolveRadarSyncRecentDays());
   const startDate = formatPncpDate(startDateReference);
@@ -179,17 +175,18 @@ async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages
     }
   });
 
-  // Fetch one page for a specific UF and modality using publicacao endpoint
-  // (permite dataInicial/dataFinal para pegar últimos 7 dias com publicação recente).
+  // Fetch one page for a specific UF and modality using proposta endpoint
+  // (pega TODAS oportunidades abertas — proposta em andamento — independente
+  // de data de publicação; ideal para radar que precisa覆盖率 total).
   const fetchPage = async (uf: string, page: number, modalityId: number) => {
     return fetchRadarListingPageWithRetry({
-      mode: "publicacao",
-      somenteAbertas: false,
+      mode: "proposta",
+      somenteAbertas: true,
       uf,
       modalityId,
       cityIbgeCode: null,
       startDate: startDate,
-      endDate: publicacaoEndDate,
+      endDate: endDate,
       page,
       pageSize: radarIndexSyncPageSize,
       codigoModoDisputa: null,
