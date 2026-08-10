@@ -974,7 +974,8 @@ export function resolveModalityIdsFromText(text: string | null | undefined): num
 }
 
 function resolveRadarOnlyOpenFlag(input: RadarSearchInput) {
-  return input.somenteAbertas === true;
+  // Default: only open (encerramento futuro). Só mostra encerradas se explicitamente false.
+  return input.somenteAbertas !== false;
 }
 
 function resolveRadarRequestModalityScopes(
