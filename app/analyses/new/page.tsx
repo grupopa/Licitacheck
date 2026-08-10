@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { NewAnalysisWizard } from "@/components/analyses/new-analysis-wizard";
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 import { Button } from "@/components/ui/button";
 import {
   SectionCard,
@@ -21,6 +22,13 @@ export default async function NewAnalysisPage() {
 
     return (
       <WorkspacePage>
+        <Breadcrumb
+          items={[
+            { label: "Análises de concorrentes", href: "/analyses" },
+            { label: "Nova análise" }
+          ]}
+          className="mb-3"
+        />
         <WorkspaceHeader
           eyebrow="Concorrente"
           title="Analisar concorrente"
@@ -54,6 +62,13 @@ export default async function NewAnalysisPage() {
 
   return (
     <WorkspacePage>
+      <Breadcrumb
+        items={[
+          { label: "Análises de concorrentes", href: "/analyses" },
+          { label: "Nova análise" }
+        ]}
+        className="mb-3"
+      />
       <WorkspaceHeader
         eyebrow="Concorrente"
         title="Analisar concorrente"

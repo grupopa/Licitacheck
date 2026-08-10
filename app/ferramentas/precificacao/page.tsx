@@ -8,6 +8,7 @@ import {
   type PricingReferenceItem
 } from "@/components/opportunities/tool-pricing-calculator";
 import { WorkspaceHeader, WorkspacePage } from "@/components/workspace/ops-components";
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { getToolSuiteFeatureRequirement, normalizeAppPlanKey } from "@/lib/tool-suite-access";
 import {
@@ -50,6 +51,13 @@ export default async function PricingToolPage({
 
   return (
     <WorkspacePage className="max-w-[1760px] 2xl:max-w-[1880px]">
+      <Breadcrumb
+        items={[
+          { label: "Ferramentas", href: "/ferramentas" },
+          { label: "Precificação automática" }
+        ]}
+        className="mb-3"
+      />
       <WorkspaceHeader
         eyebrow="Ferramentas"
         title="Precificação automática"
