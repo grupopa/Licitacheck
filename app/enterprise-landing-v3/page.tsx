@@ -293,7 +293,7 @@ export default async function EnterpriseLandingPageV3() {
               <Button
                 asChild
                 size="lg"
-                className="h-12 px-8 text-sm font-semibold bg-background text-brand-800 hover:bg-neutral-100 rounded-lg"
+                className="h-12 px-8 text-sm font-semibold bg-background text-brand-800 hover:bg-muted rounded-lg"
               >
                 <Link href={primaryCtaHref}>
                   {primaryCtaLabel}
@@ -354,7 +354,7 @@ export default async function EnterpriseLandingPageV3() {
 
 
         {/* ── CAPABILITIES ── */}
-        <section id="demo" className="px-4 py-28 sm:px-6 lg:px-8 border-t border-neutral-100 bg-background">
+        <section id="demo" className="px-4 py-28 sm:px-6 lg:px-8 border-t border-border bg-background">
           <div className="mx-auto max-w-7xl">
             <div className="mb-16 max-w-2xl">
               <p className="text-sm font-medium text-muted-foreground mb-3 tracking-wide">Módulos da Plataforma</p>
@@ -363,16 +363,16 @@ export default async function EnterpriseLandingPageV3() {
               </h2>
             </div>
 
-            <div className="divide-y divide-neutral-100">
+            <div className="divide-y divide-border">
               {capabilities.map((cap) => (
                 <div key={cap.title} className="grid sm:grid-cols-[280px_1fr] gap-6 sm:gap-16 py-10 first:pt-0 last:pb-0">
                   <div>
                     <h3 className="text-base font-semibold text-foreground">{cap.title}</h3>
                   </div>
                   <div>
-                    <p className="text-[15px] text-neutral-600 leading-relaxed">{cap.description}</p>
+                    <p className="text-[15px] text-muted-foreground leading-relaxed">{cap.description}</p>
                     <div className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-foreground">
-                      <span className="h-3 w-3 rounded-full bg-neutral-900"></span>
+                      <span className="h-3 w-3 rounded-full bg-muted"></span>
                       {cap.highlight}
                     </div>
                   </div>
@@ -418,7 +418,7 @@ export default async function EnterpriseLandingPageV3() {
             </div>
 
             <div className="mt-12 text-center">
-              <a href={primaryCtaHref} className="inline-flex h-11 items-center justify-center rounded-lg bg-background text-brand-800 px-6 text-sm font-medium hover:bg-neutral-100 transition-colors">
+              <a href={primaryCtaHref} className="inline-flex h-11 items-center justify-center rounded-lg bg-background text-brand-800 px-6 text-sm font-medium hover:bg-muted transition-colors">
                 Analisar Primeira Licitação
                 <ArrowRight className="ml-2 h-4 w-4" />
               </a>
@@ -432,7 +432,7 @@ export default async function EnterpriseLandingPageV3() {
               <h2 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight">
                 Quem usa, ganha mais.
               </h2>
-              <p className="mt-4 text-base text-neutral-600 leading-relaxed">
+              <p className="mt-4 text-base text-muted-foreground leading-relaxed">
                 Empresas que adotaram o LicitaCheck como centro operacional de licitações viram resultados nos primeiros 30 dias.
               </p>
             </div>
@@ -457,7 +457,7 @@ export default async function EnterpriseLandingPageV3() {
                   <p className="text-foreground leading-relaxed text-[15px] flex-1">
                     &ldquo;{t.content}&rdquo;
                   </p>
-                  <footer className="mt-5 pt-4 border-t border-neutral-100 flex items-center gap-3">
+                  <footer className="mt-5 pt-4 border-t border-border flex items-center gap-3">
                     <div className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-semibold shrink-0 ${colors[colorIdx]}`}>
                       {initials}
                     </div>
@@ -481,7 +481,7 @@ export default async function EnterpriseLandingPageV3() {
               <h2 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight">
         Invista menos do que custa perder uma licitação.
               </h2>
-              <p className="mt-3 text-base text-neutral-600">
+              <p className="mt-3 text-base text-muted-foreground">
                 Teste grátis por 7 dias. Depois, escolha o plano ideal para sua operação.
               </p>
             </div>
@@ -498,12 +498,12 @@ export default async function EnterpriseLandingPageV3() {
                     className={cn(
                       "relative rounded-xl border p-6",
                       isPro
-                        ? "border-neutral-900 bg-muted ring-1 ring-neutral-200"
+                        ? "border-border bg-muted ring-1 ring-border"
                         : "border-border bg-background"
                     )}
                   >
                     {isPro && (
-                      <span className="absolute -top-3 left-4 bg-neutral-900 text-white px-3 py-0.5 rounded-md text-xs font-medium">
+                      <span className="absolute -top-3 left-4 bg-muted text-white px-3 py-0.5 rounded-md text-xs font-medium">
                         Mais escolhido
                       </span>
                     )}
@@ -553,10 +553,10 @@ export default async function EnterpriseLandingPageV3() {
                       className={cn(
                         "w-full h-10 rounded-lg text-sm font-medium",
                         isPro
-                          ? "bg-neutral-900 hover:bg-neutral-700 text-white"
+                          ? "bg-muted hover:bg-muted text-white"
                           : isFree
-                          ? "bg-neutral-900 hover:bg-neutral-800 text-white"
-                          : "border border-neutral-300 bg-background hover:bg-muted text-foreground"
+                          ? "bg-muted hover:bg-muted text-white"
+                          : "border border-border bg-background hover:bg-muted text-foreground"
                       )}
                     >
                       <Link href={isFree ? "/register" : `/pricing#${plan.key}`}>
@@ -584,7 +584,7 @@ export default async function EnterpriseLandingPageV3() {
               </h2>
             </div>
 
-            <div className="grid sm:grid-cols-4 gap-px bg-neutral-200 rounded-xl overflow-hidden border border-border">
+            <div className="grid sm:grid-cols-4 gap-px bg-muted rounded-xl overflow-hidden border border-border">
               {[
                 { icon: Lock, title: "LGPD", desc: "Dados tratados conforme a legislação brasileira" },
                 { icon: Shield, title: "Criptografia", desc: "Comunicação e dados criptografados" },
@@ -611,7 +611,7 @@ export default async function EnterpriseLandingPageV3() {
               </h2>
             </div>
 
-            <div className="divide-y divide-neutral-200 border-t border-border">
+            <div className="divide-y divide-border border-t border-border">
               {faqs.map((faq) => (
                 <details
                   key={faq.q}
@@ -621,7 +621,7 @@ export default async function EnterpriseLandingPageV3() {
                     <span>{faq.q}</span>
                     <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-90 shrink-0 ml-4" />
                   </summary>
-                  <p className="mt-3 text-sm text-neutral-600 leading-relaxed pr-8">
+                  <p className="mt-3 text-sm text-muted-foreground leading-relaxed pr-8">
                     {faq.a}
                   </p>
                 </details>
@@ -646,7 +646,7 @@ export default async function EnterpriseLandingPageV3() {
               <Button
                 asChild
                 size="lg"
-                className="h-12 px-8 text-sm font-semibold bg-background text-brand-800 hover:bg-neutral-100 rounded-lg"
+                className="h-12 px-8 text-sm font-semibold bg-background text-brand-800 hover:bg-muted rounded-lg"
               >
                 <Link href={primaryCtaHref}>
                   {primaryCtaLabel}

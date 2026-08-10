@@ -23,14 +23,14 @@ export default async function SettingsLayout({
           <nav className="space-y-1">
             <Link
               href="/settings"
-              className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-neutral-600 hover:bg-neutral-100 hover:text-foreground transition-colors"
+              className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
             >
               <LayoutGrid className="h-4 w-4" />
               Perfil Financeiro
             </Link>
             <Link
               href="/settings/matching"
-              className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-neutral-600 hover:bg-neutral-100 hover:text-foreground transition-colors"
+              className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
             >
               <Target className="h-4 w-4" />
               Matching do Radar

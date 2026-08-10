@@ -183,7 +183,7 @@ function ContactOption({
       href={href}
       target={external ? "_blank" : undefined}
       rel={external ? "noreferrer" : undefined}
-      className="flex items-center gap-3 rounded-[10px] border border-white/10 bg-muted p-4 transition hover:bg-neutral-100/70 hover:border-white/15"
+      className="flex items-center gap-3 rounded-[10px] border border-white/10 bg-muted p-4 transition hover:bg-muted/70 hover:border-white/15"
     >
       <div className="flex h-10 w-10 items-center justify-center rounded-[8px] bg-amber-500 text-slate-950 transition hover:bg-amber-400">
         <Icon className="h-5 w-5" />
