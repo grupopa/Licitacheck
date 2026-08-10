@@ -7,6 +7,7 @@
  */
 
 import { requireCurrentUser } from "@/server/auth/session";
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 import { OrgProfilePage } from "@/components/radar/org-profile-page";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +21,18 @@ export default async function OrgaoPage({
   const { cnpj } = await params;
   const limpo = cnpj.replace(/\D/g, "");
 
-  return <OrgProfilePage cnpj={limpo} />;
+  return (
+    <>
+      <Breadcrumb
+        items={[
+          { label: "Radar", href: "/radar" },
+          { label: "Perfil do órgão" }
+        ]}
+        className="mb-3"
+      />
+      <OrgProfilePage cnpj={limpo} />
+    </>
+  );
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ cnpj: string }> }) {
