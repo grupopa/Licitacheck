@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowLeft, Lock } from "lucide-react";
 
 import { SniperLicenseManager } from "@/components/sniper/sniper-license-manager";
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 import { WorkspaceHeader, WorkspacePage } from "@/components/workspace/ops-components";
 import { Button } from "@/components/ui/button";
 import { getToolSuiteFeatureRequirement, normalizeAppPlanKey } from "@/lib/tool-suite-access";
@@ -21,6 +22,13 @@ export default async function DisputasLancesPage() {
 
   return (
     <WorkspacePage className="mx-auto max-w-4xl">
+      <Breadcrumb
+        items={[
+          { label: "Ferramentas", href: "/ferramentas" },
+          { label: "Automação de Disputa" }
+        ]}
+        className="mb-3"
+      />
       <WorkspaceHeader
         eyebrow="Ferramentas"
         title="Automação de Disputa"
