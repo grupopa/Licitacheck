@@ -21,7 +21,7 @@ import { ExecutionSummary } from "./components/ExecutionSummary";
 import { ExecutionSummaryV2 } from "./components/ExecutionSummaryV2";
 import { InstrumentList } from "./components/InstrumentList";
 import { SupplyOrderForm } from "./components/SupplyOrderForm";
-import { DeliveryList } from "./components/DeliveryList";
+import { DeliveryList, type Delivery } from "./components/DeliveryList";
 import { FinancialSummaryPanel } from "./components/FinancialSummaryPanel";
 
 interface PostWinCase {
@@ -73,11 +73,7 @@ export function PostWinWorkspace() {
   const [selectedCase, setSelectedCase] = useState<PostWinCase | null>(null);
   const [loading, setLoading] = useState(true);
   const [showSupplyOrderForm, setShowSupplyOrderForm] = useState(false);
-  const [deliveries, setDeliveries] = useState<any[]>([]);
-
-  useEffect(() => {
-    fetchCases();
-  }, []);
+  const [deliveries, setDeliveries] = useState<Delivery[]>([]);
 
   async function fetchCases() {
     try {
@@ -96,6 +92,10 @@ export function PostWinWorkspace() {
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    fetchCases();
+  }, []);
 
   async function fetchCaseDetails(caseId: string) {
     try {

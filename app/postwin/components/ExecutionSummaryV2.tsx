@@ -52,10 +52,6 @@ export function ExecutionSummaryV2({ postWinCaseId, formatCurrency }: ExecutionS
   const [data, setData] = useState<ExecutionData | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetchExecutionSummary();
-  }, [postWinCaseId]);
-
   async function fetchExecutionSummary() {
     setLoading(true);
     try {
@@ -70,6 +66,10 @@ export function ExecutionSummaryV2({ postWinCaseId, formatCurrency }: ExecutionS
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    fetchExecutionSummary();
+  }, [postWinCaseId]);
 
   if (loading) {
     return (
