@@ -479,7 +479,7 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
                   </p>
                   {liveGuardrails.stopLossCents != null ? (
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Stop-loss atual: {formatCurrencyBRL(liveGuardrails.stopLossCents)}
+                      Stop-loss atual: <span className="tabular-nums text-foreground">{formatCurrencyBRL(liveGuardrails.stopLossCents)}</span>
                     </p>
                   ) : null}
                   <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
@@ -554,19 +554,19 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
                 <tbody>
                   {simulationRounds.map((round) => (
                     <tr key={round.round} className="border-t border-border">
-                      <td className="px-3 py-2 font-medium text-card-foreground">
+                      <td className="px-3 py-2 font-medium tabular-nums text-card-foreground">
                         {round.round}
                       </td>
-                      <td className="px-3 py-2 text-muted-foreground">
+                      <td className="px-3 py-2 tabular-nums text-muted-foreground">
                         {formatCurrencyBRL(round.yourBidCents)}
                       </td>
-                      <td className="px-3 py-2 text-muted-foreground">
+                      <td className="px-3 py-2 tabular-nums text-muted-foreground">
                         {formatCurrencyBRL(round.simulatedBestCompetitorBidCents)}
                       </td>
-                      <td className="px-3 py-2 text-muted-foreground">
+                      <td className="px-3 py-2 tabular-nums text-muted-foreground">
                         {formatCurrencyBRL(round.marginToFloorCents)}
                       </td>
-                      <td className="px-3 py-2 text-muted-foreground">
+                      <td className="px-3 py-2 tabular-nums text-muted-foreground">
                         {round.estimatedWinRate}%
                       </td>
                     </tr>
@@ -602,7 +602,7 @@ function MiniStat({ label, value }: { label: string; value: string }) {
       <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
         {label}
       </p>
-      <p className="mt-1 text-sm font-semibold text-card-foreground">{value}</p>
+      <p className="mt-1 text-sm font-semibold tabular-nums text-card-foreground">{value}</p>
     </div>
   );
 }
