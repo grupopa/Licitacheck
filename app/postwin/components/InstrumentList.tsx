@@ -189,7 +189,7 @@ export function InstrumentList({ postWinCaseId, instruments }: InstrumentListPro
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
                       {instrument.valueCents && (
-                        <span className="text-success font-medium">
+                        <span className="text-success font-medium tabular-nums">
                           {formatCurrency(instrument.valueCents)}
                         </span>
                       )}

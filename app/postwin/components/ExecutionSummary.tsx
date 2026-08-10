@@ -90,7 +90,7 @@ export function ExecutionSummary({
                 <Package className="h-4 w-4" />
                 Total contratado
               </div>
-              <p className="mt-1 text-xl font-semibold text-foreground">
+              <p className="mt-1 text-xl font-semibold tabular-nums text-foreground">
                 {totalAwarded.toLocaleString("pt-BR")}
               </p>
             </div>
@@ -99,7 +99,7 @@ export function ExecutionSummary({
                 <CheckCircle2 className="h-4 w-4" />
                 Entregue
               </div>
-              <p className="mt-1 text-xl font-semibold text-success">
+              <p className="mt-1 text-xl font-semibold tabular-nums text-success">
                 {totalDelivered.toLocaleString("pt-BR")}
               </p>
             </div>
@@ -108,7 +108,7 @@ export function ExecutionSummary({
                 <Clock className="h-4 w-4" />
                 Disponível
               </div>
-              <p className="mt-1 text-xl font-semibold text-primary">
+              <p className="mt-1 text-xl font-semibold tabular-nums text-primary">
                 {(totalAwarded - totalDelivered).toLocaleString("pt-BR")}
               </p>
             </div>
@@ -186,14 +186,14 @@ export function ExecutionSummary({
                       <td className="px-3 py-2.5 text-right text-muted-foreground">
                         {item.unit || "-"}
                       </td>
-                      <td className="px-3 py-2.5 text-right font-medium text-foreground">
+                      <td className="px-3 py-2.5 text-right font-medium tabular-nums text-foreground">
                         {(item.awardedQuantity || 0).toLocaleString("pt-BR")}
                       </td>
-                      <td className="px-3 py-2.5 text-right text-success">
+                      <td className="px-3 py-2.5 text-right tabular-nums text-success">
                         {(item.deliveredQuantity || 0).toLocaleString("pt-BR")}
                       </td>
                       <td
-                        className={`px-3 py-2.5 text-right font-semibold ${
+                        className={`px-3 py-2.5 text-right font-semibold tabular-nums ${
                           available > 0 ? "text-primary" : "text-muted-foreground"
                         }`}
                       >

@@ -12,6 +12,7 @@ import {
   Bookmark,
   Building2,
   CalendarDays,
+  Sparkles,
   ChevronDown,
   Clock,
   Download,
@@ -240,6 +241,7 @@ export function RadarOpportunitiesPanel() {
   const [profileName, setProfileName] = useState("");
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [savedProfiles, setSavedProfiles] = useState<SavedProfile[]>([]);
+  const [withoutKeywordsTotal, setWithoutKeywordsTotal] = useState<number | null>(null);
   const [showDashboard, setShowDashboard] = useState(false);
   const [compareItems, setCompareItems] = useState<string[]>([]);
   const [showCompareModal, setShowCompareModal] = useState(false);
@@ -1213,6 +1215,7 @@ export function RadarOpportunitiesPanel() {
     setNotice(null);
     setAiSearchSummary(null);
     setAiSearchSignals([]);
+    setWithoutKeywordsTotal(null);
     bgFetchAbortRef.current?.abort();
     setBgFetchProgress(null);
 
@@ -1336,7 +1339,7 @@ export function RadarOpportunitiesPanel() {
 
         // When profile keywords return 0 results, fall back to general results
         // so the radar is never empty on load (keywords remain invisible).
-        if (mode === "preferencias" && snapshot.query && payload.total === 0) {
+        if (mode === "preferencias" && snapshot.query) {
           const fallbackParams = new URLSearchParams(params);
           fallbackParams.delete("query");
           // OTIMIZAÇÃO: Usar rota AI Lab em vez da rota pesada
@@ -1346,8 +1349,12 @@ export function RadarOpportunitiesPanel() {
           );
           if (fallbackResult.ok) {
             const fallbackPayload = (await fallbackResult.json()) as RadarSearchResponse;
-            if (fallbackPayload.total > 0) {
+            if (payload.total === 0 && fallbackPayload.total > 0) {
               payload = fallbackPayload;
+            } else if (payload.total > 0) {
+              // Track the broader count so the UI can show a hint that
+              // CNPJ-based keywords are filtering out opportunities.
+              setWithoutKeywordsTotal(fallbackPayload.total);
             }
           }
         }
@@ -1927,12 +1934,25 @@ export function RadarOpportunitiesPanel() {
             businessProfileUf={businessProfile?.locationUf}
             preferencesUfs={preferences.ufs}
             preferencesCity={preferences.city}
-            distanceFromReferenceKm={undefined}
+            distanceFromReferenceKm={businessProfile?.proximityKm ?? undefined}
             onClearLocation={() => {
               setPreferences((prev) => ({ ...prev, ufs: [], city: "" }));
               persistPreferencesLocally({ ...preferences, ufs: [], city: "" });
             }}
           />
+
+          {filterMode === "preferencias" &&
+          withoutKeywordsTotal !== null &&
+          withoutKeywordsTotal > response.total ? (
+            <div className="flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50/95 px-4 py-2 text-amber-950 shadow-sm">
+              <Sparkles className="h-4 w-4 shrink-0 text-amber-600" />
+              <span className="text-sm">
+                Filtro por palavras-chave do CNAE está ocultando{" "}
+                <strong>{withoutKeywordsTotal - response.total}</strong> oportunidade(s).
+                Total sem filtro de palavras-chave: {withoutKeywordsTotal}.
+              </span>
+            </div>
+          ) : null}
 
           {activeFilters.length > 0 ? (
             <ActiveFilterChips

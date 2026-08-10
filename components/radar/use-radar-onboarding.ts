@@ -60,7 +60,10 @@ export function useRadarOnboarding(
         }
 
         if (payload.businessProfile) {
-          setBusinessProfile(payload.businessProfile);
+          setBusinessProfile({
+            ...payload.businessProfile,
+            proximityKm: payload.proximityKm ?? payload.businessProfile.proximityKm ?? null
+          });
         }
 
         if (payload.ok) {

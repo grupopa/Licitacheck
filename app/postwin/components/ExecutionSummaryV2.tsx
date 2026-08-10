@@ -126,7 +126,7 @@ export function ExecutionSummaryV2({ postWinCaseId, formatCurrency }: ExecutionS
             <TrendingUp className="h-3 w-3" />
             Adjudicado
           </div>
-          <div className="mt-1 text-lg font-semibold">
+          <div className="mt-1 text-lg font-semibold tabular-nums">
             {totalAwarded.toLocaleString("pt-BR", { maximumFractionDigits: 4 })}
           </div>
         </div>
@@ -135,7 +135,7 @@ export function ExecutionSummaryV2({ postWinCaseId, formatCurrency }: ExecutionS
             <ShoppingCart className="h-3 w-3" />
             Comprado
           </div>
-          <div className="mt-1 text-lg font-semibold">
+          <div className="mt-1 text-lg font-semibold tabular-nums">
             {totalPurchased.toLocaleString("pt-BR", { maximumFractionDigits: 4 })}
           </div>
         </div>
@@ -144,7 +144,7 @@ export function ExecutionSummaryV2({ postWinCaseId, formatCurrency }: ExecutionS
             <Package className="h-3 w-3" />
             Recebido
           </div>
-          <div className="mt-1 text-lg font-semibold">
+          <div className="mt-1 text-lg font-semibold tabular-nums">
             {totalReceived.toLocaleString("pt-BR", { maximumFractionDigits: 4 })}
           </div>
         </div>
@@ -153,7 +153,7 @@ export function ExecutionSummaryV2({ postWinCaseId, formatCurrency }: ExecutionS
             <Truck className="h-3 w-3" />
             Entregue
           </div>
-          <div className="mt-1 text-lg font-semibold">
+          <div className="mt-1 text-lg font-semibold tabular-nums">
             {totalDelivered.toLocaleString("pt-BR", { maximumFractionDigits: 4 })}
           </div>
         </div>
@@ -162,7 +162,7 @@ export function ExecutionSummaryV2({ postWinCaseId, formatCurrency }: ExecutionS
             <CheckCircle2 className="h-3 w-3" />
             Aceito
           </div>
-          <div className="mt-1 text-lg font-semibold text-success">
+          <div className="mt-1 text-lg font-semibold tabular-nums text-success">
             {totalAccepted.toLocaleString("pt-BR", { maximumFractionDigits: 4 })}
           </div>
         </div>
@@ -171,7 +171,7 @@ export function ExecutionSummaryV2({ postWinCaseId, formatCurrency }: ExecutionS
             <AlertCircle className="h-3 w-3" />
             Pendente
           </div>
-          <div className="mt-1 text-lg font-semibold text-warning">
+          <div className="mt-1 text-lg font-semibold tabular-nums text-warning">
             {(totalAwarded - totalAccepted).toLocaleString("pt-BR", { maximumFractionDigits: 4 })}
           </div>
         </div>
@@ -255,22 +255,22 @@ export function ExecutionSummaryV2({ postWinCaseId, formatCurrency }: ExecutionS
                     <span className="ml-1 text-muted-foreground">({item.unit})</span>
                   )}
                 </td>
-                <td className="py-2 text-right">
+                <td className="py-2 text-right tabular-nums">
                   {item.awardedQuantity.toLocaleString("pt-BR", { maximumFractionDigits: 4 })}
                 </td>
-                <td className="py-2 text-right">
+                <td className="py-2 text-right tabular-nums">
                   {item.purchasedQuantity.toLocaleString("pt-BR", { maximumFractionDigits: 4 })}
                 </td>
-                <td className="py-2 text-right">
+                <td className="py-2 text-right tabular-nums">
                   {item.receivedQuantity.toLocaleString("pt-BR", { maximumFractionDigits: 4 })}
                 </td>
-                <td className="py-2 text-right">
+                <td className="py-2 text-right tabular-nums">
                   {item.deliveredQuantity.toLocaleString("pt-BR", { maximumFractionDigits: 4 })}
                 </td>
-                <td className="py-2 text-right font-medium text-success">
+                <td className="py-2 text-right font-medium tabular-nums text-success">
                   {item.acceptedQuantity.toLocaleString("pt-BR", { maximumFractionDigits: 4 })}
                 </td>
-                <td className="py-2 text-right text-warning">
+                <td className="py-2 text-right tabular-nums text-warning">
                   {(item.awardedQuantity - item.acceptedQuantity).toLocaleString("pt-BR", { maximumFractionDigits: 4 })}
                 </td>
                 <td className="py-2 text-center">
@@ -331,7 +331,7 @@ export function ExecutionSummaryV2({ postWinCaseId, formatCurrency }: ExecutionS
                       className="flex items-center justify-between text-muted-foreground"
                     >
                       <span>{item.description}</span>
-                      <span>
+                      <span className="tabular-nums">
                         Solicitado: {item.requestedQuantity.toLocaleString("pt-BR", { maximumFractionDigits: 4 })} |{" "}
                         Entregue: {item.deliveredQuantity.toLocaleString("pt-BR", { maximumFractionDigits: 4 })} |{" "}
                         <span className="text-success">
