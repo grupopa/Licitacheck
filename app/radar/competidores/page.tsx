@@ -1,4 +1,5 @@
 import { CompetitorIntelligence } from "@/components/radar/competitor-intelligence";
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 
 export const metadata = {
   title: "Inteligência de Concorrentes | LicitaCheck",
@@ -8,6 +9,13 @@ export const metadata = {
 export default function CompetidoresPage() {
   return (
     <div className="container mx-auto px-4 py-8 max-w-5xl">
+      <Breadcrumb
+        items={[
+          { label: "Radar", href: "/radar" },
+          { label: "Concorrentes" }
+        ]}
+        className="mb-6"
+      />
       <div className="mb-6">
         <h1 className="text-2xl font-bold">🔍 Inteligência de Concorrentes</h1>
         <p className="text-sm text-muted-foreground mt-1">
