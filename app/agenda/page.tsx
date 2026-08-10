@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
 import { CentroOperacionalLazy } from "@/components/agenda/centro-operacional-lazy";
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 import { sanitizeOpportunityDisplayName } from "@/lib/opportunity-display";
 import { resolveOpportunityDisplaySessionDate, resolveEffectiveEventDate } from "@/lib/opportunity-date-display";
 import {
@@ -55,5 +56,10 @@ export default async function AgendaPage() {
     };
   });
 
-  return <CentroOperacionalLazy pipelineItems={pipelineItems} />;
+  return (
+    <>
+      <Breadcrumb items={[{ label: "Centro operacional", href: "/agenda" }]} className="mb-3" />
+      <CentroOperacionalLazy pipelineItems={pipelineItems} />
+    </>
+  );
 }

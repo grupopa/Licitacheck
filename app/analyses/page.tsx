@@ -5,6 +5,7 @@ import { ArrowRight, Lock, Search, ShieldAlert, ShieldCheck } from "lucide-react
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
 import { EmptyState } from "@/components/shared/empty-state";
 import { StatusBadge } from "@/components/shared/status-badge";
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 import {
   MetricCard,
   SectionCard,
@@ -85,6 +86,7 @@ export default async function AnalysesPage() {
 
   return (
     <WorkspacePage>
+      <Breadcrumb items={[{ label: "Análises de concorrentes", href: "/analyses" }]} className="mb-3" />
       <WorkspaceHeader
         eyebrow="Avaliar"
         title="Análises de concorrentes"

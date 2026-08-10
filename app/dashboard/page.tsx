@@ -2,6 +2,7 @@ import { Suspense } from "react";
 
 import { ExecutiveDashboard } from "@/components/dashboard/executive-dashboard";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireCurrentUser } from "@/server/auth/session";
 import { getExecutiveDashboardSnapshot } from "@/server/services/executive-dashboard-service";
@@ -25,7 +26,7 @@ async function DashboardContent({ userId, userName }: { userId: string; userName
     return <DatabaseUnavailableState />;
   }
 
-  return <ExecutiveDashboard userName={userName} snapshot={snapshot} />;
+  return <><Breadcrumb items={[{ label: "Dashboard executivo", href: "/dashboard" }]} className="mb-3" /><ExecutiveDashboard userName={userName} snapshot={snapshot} /></>;
 }
 
 function DashboardSkeleton() {
