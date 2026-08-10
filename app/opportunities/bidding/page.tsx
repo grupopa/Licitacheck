@@ -4,6 +4,7 @@ import { Gavel, Lock, Plus } from "lucide-react";
 
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
 import { EmptyState } from "@/components/shared/empty-state";
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 import {
   SectionCard,
   WorkspaceHeader,
@@ -102,6 +103,13 @@ export default async function OpportunityBiddingPage() {
 
   return (
     <WorkspacePage>
+      <Breadcrumb
+        items={[
+          { label: "Minhas Licitações", href: "/opportunities" },
+          { label: "Lance automático" }
+        ]}
+        className="mb-3"
+      />
       <WorkspaceHeader
         eyebrow="Ferramentas de pregão"
         title="Lance automático com guardrails"

@@ -1,4 +1,5 @@
 import { NewOpportunityWizard } from "@/components/opportunities/new-opportunity-wizard";
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 import {
   SectionCard,
   WorkspaceHeader,
@@ -11,6 +12,13 @@ export default async function NewOpportunityPage() {
 
   return (
     <WorkspacePage>
+      <Breadcrumb
+        items={[
+          { label: "Minhas Licitações", href: "/opportunities" },
+          { label: "Nova análise" }
+        ]}
+        className="mb-3"
+      />
       <WorkspaceHeader
         eyebrow="Nova análise"
         title="Analisar novo edital"

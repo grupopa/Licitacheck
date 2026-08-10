@@ -1,6 +1,7 @@
 import { ShieldCheck } from "lucide-react";
 
 import { SectionCard, WorkspacePage } from "@/components/workspace/ops-components";
+import { Breadcrumb } from "@/components/navigation/breadcrumb";
 import { TcuBatchPanel } from "@/components/shared/tcu-batch-panel";
 import { requireCurrentUser } from "@/server/auth/session";
 
@@ -11,6 +12,13 @@ export default async function CertidoesTcuPage() {
 
   return (
     <WorkspacePage>
+      <Breadcrumb
+        items={[
+          { label: "Ferramentas", href: "/ferramentas" },
+          { label: "Certidões TCU em massa" }
+        ]}
+        className="mb-3"
+      />
       <SectionCard
         title="Certidões TCU em Massa"
         subtitle="Consulte TCU, CEIS e CNEP para múltiplos CNPJs de uma vez. Ideal para verificar fornecedores concorrentes ou validar habilitação em lote."
