@@ -11,12 +11,12 @@ export default function AnalysesLoading() {
       {/* Metric cards skeleton */}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {Array.from({ length: 4 }).map((_, index) => (
-          <div key={index} className="h-24 animate-pulse rounded-2xl border border-border bg-neutral-100" />
+          <div key={index} className="h-24 animate-pulse rounded-2xl border border-border bg-muted" />
         ))}
       </div>
 
       {/* List skeleton */}
-      <div className="rounded-2xl border border-border bg-neutral-100 p-5">
+      <div className="rounded-2xl border border-border bg-muted p-5">
         <div className="h-5 w-40 animate-pulse rounded bg-muted" />
         <div className="mt-4 space-y-3">
           {Array.from({ length: 5 }).map((_, index) => (

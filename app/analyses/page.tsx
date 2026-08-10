@@ -169,7 +169,7 @@ export default async function AnalysesPage() {
                         Consolidada
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-border bg-neutral-100 px-2.5 py-1 text-xs font-semibold text-muted-foreground">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">
                         <ShieldAlert className="h-3.5 w-3.5" />
                         Em andamento
                       </span>

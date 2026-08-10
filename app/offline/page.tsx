@@ -4,7 +4,7 @@ export default function OfflinePage() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-muted px-4 text-center">
       <div className="max-w-md space-y-4">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-neutral-100">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-muted">
           <svg
             className="h-8 w-8 text-muted-foreground"
             fill="none"
