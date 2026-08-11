@@ -38,6 +38,7 @@ export type RadarOpportunityFitContext = {
   preferredUfs: string[];
   preferredCity: string | null;
   preferredModalities: string[];
+  preferenceSegments: string[];
   hasSignals: boolean;
 };
 
@@ -50,6 +51,7 @@ export type RadarOpportunityFitInput = {
   openingAt?: string | Date | null;
   estimatedValue?: number | null;
   distanceFromReferenceKm?: number | null;
+  opportunitySegments?: string[] | null;
 };
 
 export type RadarOpportunityFitTier = "HIGH" | "MEDIUM" | "LOW";
@@ -155,6 +157,7 @@ export function buildRadarOpportunityFitContext(input: {
   ufs?: string[] | null;
   city?: string | null;
   modalities?: string[] | null;
+  cnaeSegments?: string[] | null;
 }) {
   const preferenceKeywords = extractRadarFitTokens(input.preferenceKeywords);
   const preferenceKeywordPhrases = extractRadarKeywordPhrases(input.preferenceKeywords);
@@ -184,7 +187,8 @@ export function buildRadarOpportunityFitContext(input: {
     keywords.length > 0 ||
     preferredUfs.length > 0 ||
     preferredCity.length > 0 ||
-    preferredModalities.length > 0;
+    preferredModalities.length > 0 ||
+    (input.cnaeSegments ?? []).length > 0;
 
   return {
     keywords,
@@ -195,6 +199,7 @@ export function buildRadarOpportunityFitContext(input: {
     preferredUfs,
     preferredCity: preferredCity || null,
     preferredModalities,
+    preferenceSegments: uniqueByNormalized((input.cnaeSegments ?? []).map((value) => value.toLowerCase())),
     hasSignals
   } satisfies RadarOpportunityFitContext;
 }
@@ -295,6 +300,21 @@ export function evaluateRadarOpportunityFit(
   if (normalizedModality && context.preferredModalities.includes(normalizedModality)) {
     score += 18;
     reasons.push("Modalidade alinhada com as preferencias salvas.");
+  }
+
+  // Segmentos: o RadarOpportunityIndex já vem tagueado. Match entre segmentos
+  // da oportunidade e segmentos do perfil = sinal forte, independente de keyword.
+  const opportunitySegments = (input.opportunitySegments ?? []).map((value) => value.toLowerCase());
+  if (opportunitySegments.length > 0 && context.preferenceSegments.length > 0) {
+    const opportunitySet = new Set(opportunitySegments);
+    const matchedSegments = context.preferenceSegments.filter((segment) => opportunitySet.has(segment));
+    if (matchedSegments.length > 0) {
+      const segmentScore = Math.min(40, matchedSegments.length * 14);
+      score += segmentScore;
+      reasons.push(
+        `Segmento(s) do perfil encontrado(s): ${matchedSegments.slice(0, 3).join(", ")}`
+      );
+    }
   }
 
   const normalizedUf = (input.uf ?? "").trim().toUpperCase();

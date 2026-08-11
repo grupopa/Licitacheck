@@ -91,6 +91,7 @@ export type RadarPersonalizableOpportunityBase = {
   openingAt: string | null;
   estimatedValue?: number | null;
   distanceFromReferenceKm?: number | null;
+  segments?: string[] | null;
 };
 
 export type RadarPersonalizedOpportunityFields = {
@@ -614,7 +615,11 @@ export async function resolveRadarPersonalizationContext(
     ],
     ufs: preference?.ufs ?? [],
     city: preference?.city ?? null,
-    modalities: preference?.modalities ?? []
+    modalities: preference?.modalities ?? [],
+    cnaeSegments: [
+      ...(businessLocationSnapshot?.cnaeSegments ?? []),
+      ...validAdditionalBusinessSnapshots.flatMap((snapshot) => snapshot.cnaeSegments)
+    ]
   });
   const daysBack = clampInt(preference?.daysBack, 1, 365, 7);
 
@@ -676,7 +681,8 @@ export function applyRadarPersonalizationToOpportunities<
             city: item.city,
             openingAt: item.openingAt,
             estimatedValue: item.estimatedValue ?? null,
-            distanceFromReferenceKm: distance
+            distanceFromReferenceKm: distance,
+            opportunitySegments: item.segments ?? null
           },
           context.fitContext
         )

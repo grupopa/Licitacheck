@@ -183,7 +183,28 @@
       "Bash(npx prisma *)",
       "Bash(npx vitest *)",
       "Bash(npx tsx -e ' *)",
-      "Bash(ls /Users/cristianoneto/.claude/projects/-Users-cristianoneto-Documents-projetos-Licitacheck/memory/ 2>/dev/null)"
+      "Bash(ls /Users/cristianoneto/.claude/projects/-Users-cristianoneto-Documents-projetos-Licitacheck/memory/ 2>/dev/null)",
+      "Bash(ssh root@77.37.68.189 'CRON_SECRET='\\\\''2264d6205055d6034d5a804d68bc37bb4dcfefb7a26707969dcbd0c3d7baf92a'\\\\'' nohup bash -c '\\\\''curl -s -X POST http://localhost:3000/api/cron/radar-sync -H \"Content-Type: application/json\" -H \"x-cron-secret: $CRON_SECRET\" -d \"{\\\\\"force\\\\\": true}\" > /tmp/sync-segments.log 2>&1'\\\\'' &')",
+      "Bash(ssh root@77.37.68.189 \"ls -la /tmp/sync-segments.log; ps aux | grep 'radar-sync' | grep -v grep | head -3\")",
+      "Bash(ssh root@77.37.68.189 \"cat /tmp/sync-segments.log; echo '---'; ps aux | grep '781440' | grep -v grep | wc -l\")",
+      "Bash(ssh root@77.37.68.189 'journalctl -u licitacheck --since \"2 minutes ago\" --no-pager 2>&1')",
+      "Bash(ssh root@77.37.68.189 *)",
+      "Bash(cat > *)",
+      "Bash(scp /tmp/backfill-segments.ts root@77.37.68.189:/tmp/backfill-segments.ts)",
+      "Bash(curl -s \"https://radar.licitacheck.com.br/api/radar/opportunities?page=1&pageSize=3&somenteAbertas=true\")",
+      "Bash(curl -s --max-time 10 \"http://radar.licitacheck.com.br/api/radar/opportunities?page=1&pageSize=3&somenteAbertas=true\")",
+      "Bash(curl -sv --max-time 15 \"https://radar.licitacheck.com.br/api/health\")",
+      "Bash(curl -sv --max-time 10 \"http://77.37.68.189:3000/api/health\")",
+      "Bash(/bin/bash -c 'cd /Users/cristianoneto/Documents/projetos/Licitacheck && npx tsc --noEmit 2>&1 | head -30')",
+      "Bash(/bin/bash -c 'cd /Users/cristianoneto/Documents/projetos/Licitacheck && git add app/api/radar/preferences/route.ts && git commit -m \"fix: return cnaeSegments in GET /api/radar/preferences so frontend can filter radar by segment\"')",
+      "Bash(/bin/bash -c 'cd /Users/cristianoneto/Documents/projetos/Licitacheck && git push')",
+      "Bash(/bin/bash -c 'ssh root@162.240.72.72 \"cd /opt/licitacheck && git pull && npm run build 2>&1 | tail -5\"')",
+      "Bash(ssh root@162.240.72.72 \"cd /opt/licitacheck && git pull && npm run build 2>&1 | tail -8\")",
+      "Bash(ssh -p 2222 root@162.240.72.72 \"cd /opt/licitacheck && git pull && npm run build 2>&1 | tail -8\")",
+      "Bash(ssh -p 2222 root@77.37.68.189 \"cd /opt/licitacheck && git pull && npm run build 2>&1 | tail -8\")",
+      "Bash(ls -la /Users/cristianoneto/Downloads/mabus.com.br.har /Users/cristianoneto/Downloads/1mabus.com.br.har 2>&1)",
+      "Bash(/usr/bin/python3 -c ' *)",
+      "Bash(/bin/bash -c 'cd /Users/cristianoneto/Documents/projetos/Licitacheck && npx tsc --noEmit 2>&1')"
     ]
   }
 }
