@@ -17,7 +17,7 @@ import { searchRadarOpportunities } from "@/server/services/radar/radar-opportun
 const RADAR_DEFAULT_DAYS_BACK = 30;
 // ponytail: hard-coded proximity radius for CNPJ-derived location filter.
 // Bump to env var once we expose multi-radius to the user (e.g. 50/150/300 km).
-const RADAR_PROXIMITY_KM = 150;
+const RADAR_PROXIMITY_KM = 200;
 
 function normalizeMagicDaysBack(value: unknown) {
   if (value === "" || value == null) {
