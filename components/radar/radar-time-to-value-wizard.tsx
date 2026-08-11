@@ -46,6 +46,7 @@ type WizardBusinessProfile = {
   primaryCnaeDescription: string | null;
   secondaryCnaeDescriptions: string[];
   keywordHints: string[];
+  cnaeSegments: string[];
   locationCity?: string | null;
   locationUf?: string | null;
   warning?: string | null;
@@ -470,6 +471,10 @@ export function RadarTimeToValueWizard({
       if (savedPreferences.city.trim()) searchParams.set("city", savedPreferences.city.trim());
       for (const uf of savedPreferences.ufs) searchParams.append("uf", uf);
       for (const modality of savedPreferences.modalities) searchParams.append("modality", modality);
+      // Segmentos derivados dos CNAEs do perfil. Filtro upstream no /api/radar/opportunities.
+      for (const segment of businessProfile?.cnaeSegments ?? []) {
+        searchParams.append("cnaeSegments", segment);
+      }
 
       const previewResponse = await fetch(`/api/radar/opportunities?${searchParams.toString()}`, {
         method: "GET"
