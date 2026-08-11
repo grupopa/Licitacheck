@@ -23,6 +23,7 @@ export type RadarSearchInput = {
   daysBack: number;
   page: number;
   pageSize: number;
+  cnaeSegments?: string[];
 };
 
 export type PncpSearchResponse = {

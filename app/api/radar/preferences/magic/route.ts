@@ -159,10 +159,12 @@ export async function POST(request: Request) {
           tradeName: snapshot.tradeName,
           primaryCnaeCode: snapshot.primaryCnaeCode,
           primaryCnaeDescription: snapshot.primaryCnaeDescription,
+          secondaryCnaeCodes: snapshot.secondaryCnaeCodes,
           secondaryCnaeDescriptions: snapshot.secondaryCnaeDescriptions,
           locationCity: snapshot.locationCity,
           locationUf: snapshot.locationUf,
           keywordHints: snapshot.keywordHints,
+          cnaeSegments: snapshot.cnaeSegments,
           warning: snapshot.warning
         },
         preview: {

@@ -177,7 +177,9 @@
       "Bash(ssh root@77.37.68.189 \"su - postgres -c 'psql -d licitacheck -t -c \\\\\"SELECT status, message, \\\\\"lastSuccessAt\\\\\" FROM \\\\\"RadarSyncState\\\\\" WHERE key = '\\\\''radar-sync'\\\\'';\\\\\"'\")",
       "Bash(ssh root@77.37.68.189 \"su - postgres -c 'psql -d licitacheck -c \\\\\"\\\\\\\\\\\\\\\\dt' 2>&1 | grep -i radar'\")",
       "Bash(ssh root@77.37.68.189 'su postgres -c \"psql -d licitacheck -c \\\\\\\\dt\" 2>&1')",
-      "Bash(grep -v \":0$\")"
+      "Bash(grep -v \":0$\")",
+      "Bash(curl -s -o /dev/null -w \"Health: %{http_code}\\\\n\" https://app.licitacheck.com.br/api/health)",
+      "Bash(grep -l \"formatCurrency\\\\|R\\\\$\\\\|cents\\\\|font-semibold\" components/admin/admin-finance-operations-manager.tsx)"
     ]
   }
 }

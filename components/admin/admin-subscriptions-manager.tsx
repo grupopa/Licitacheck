@@ -232,7 +232,7 @@ export function AdminSubscriptionsManager({
                               </option>
                             ))}
                           </select>
-                          <p className="mt-1 text-xs text-muted-foreground">
+                          <p className="mt-1 text-xs tabular-nums text-muted-foreground">
                             {selectedPlan?.name ?? row.plan.name} ·{" "}
                             {formatCurrencyBRL(
                               selectedPlan?.priceMonthlyCents ?? row.plan.priceMonthlyCents

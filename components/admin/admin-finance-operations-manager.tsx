@@ -207,7 +207,7 @@ export function AdminFinanceOperationsManager({
                     </td>
                     <td className="px-4 py-3">
                       <p className="text-sm text-card-foreground">{row.planKey}</p>
-                      <p className="text-xs text-muted-foreground">{formatCurrencyBRL(row.amountCents)}</p>
+                      <p className="text-xs tabular-nums text-muted-foreground">{formatCurrencyBRL(row.amountCents)}</p>
                       <p className="text-xs text-muted-foreground">{formatBillingCycle(row.billingCycle)}</p>
                       <p className="text-xs text-muted-foreground">Criado: {formatDateTime(row.createdAt)}</p>
                     </td>

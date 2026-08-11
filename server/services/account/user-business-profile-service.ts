@@ -5,6 +5,7 @@ import { logger } from "@/server/infra/logging/logger";
 import type { OperationalCapacity, UserCommercialProfile } from "@/server/services/business-intelligence/types";
 import { generateProfileEmbedding } from "@/server/services/embeddings/profile-embedding-pipeline";
 import { fetchJson, isHttpProviderError } from "@/server/infra/providers/shared/http-client";
+import { resolveSegmentsFromCnaes } from "@/server/services/account/cnae-segment-catalog";
 
 const businessProfileLogger = logger.child({
   scope: "user-business-profile-service"
@@ -85,6 +86,7 @@ export type BusinessProfileSnapshot = {
   secondaryCnaeCodes: string[];
   secondaryCnaeDescriptions: string[];
   keywordHints: string[];
+  cnaeSegments: string[];
   locationCity: string | null;
   locationUf: string | null;
   warning: string | null;
@@ -396,6 +398,11 @@ async function resolveBusinessProfileSnapshotFresh(
   const locationCity = sanitizeText(cnpjWsProfile?.city) ?? sanitizeText(brasilApiProfile?.city) ?? null;
   const locationUf = sanitizeUf(cnpjWsProfile?.uf) ?? sanitizeUf(brasilApiProfile?.uf) ?? null;
 
+  const cnaeSegments = resolveSegmentsFromCnaes([
+    primaryCnaeCode,
+    ...secondaryCnaeCodes
+  ]);
+
   const warning =
     primaryCnaeCode || primaryCnaeDescription
       ? null
@@ -410,6 +417,7 @@ async function resolveBusinessProfileSnapshotFresh(
     secondaryCnaeCodes,
     secondaryCnaeDescriptions,
     keywordHints,
+    cnaeSegments,
     locationCity,
     locationUf,
     warning

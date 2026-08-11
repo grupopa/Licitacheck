@@ -592,6 +592,35 @@ export async function searchRadarOpportunitiesFromIndex(
     });
   }
 
+  // Filtro upstream por segmentos de CNAE do perfil.
+  // Quando o usuário tem perfil cadastrado, filtra por segmentos compatíveis
+  // com os CNAEs (principal + secundários) ao invés de depender só de keywords.
+  // Combina em OR com keywords de query explícita para não restringir demais.
+  if (input.cnaeSegments && input.cnaeSegments.length > 0) {
+    const segmentsClause = {
+      segments: { hasSome: input.cnaeSegments }
+    };
+    if (queryGroups.length > 0) {
+      // Envolve os filtros de keyword existentes em OR com segments
+      const keywordIdx = whereClauses.findIndex(
+        (c) =>
+          c !== null &&
+          typeof c === "object" &&
+          ("OR" in c || "AND" in c)
+      );
+      if (keywordIdx >= 0) {
+        const keywordClauses = whereClauses.splice(keywordIdx);
+        whereClauses.push({
+          OR: [...keywordClauses, segmentsClause]
+        });
+      } else {
+        whereClauses.push(segmentsClause);
+      }
+    } else {
+      whereClauses.push(segmentsClause);
+    }
+  }
+
   // Resolve 200km radius IBGE codes when a city filter is active.
   // Try the single known UF first; if multiple UFs are selected, try each in turn.
   const ufCandidates =
