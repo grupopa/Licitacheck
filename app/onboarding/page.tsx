@@ -8,6 +8,7 @@ import {
 import { requireCurrentUser } from "@/server/auth/session";
 import { getInternalContent } from "@/server/admin/internal-content-service";
 import { prisma } from "@/server/infra/database/db";
+import { resolveSegmentsFromCnaes } from "@/server/services/account/cnae-segment-catalog";
 import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +33,7 @@ export default async function OnboardingPage() {
         tradeName: true,
         primaryCnaeCode: true,
         primaryCnaeDescription: true,
+        secondaryCnaeCodes: true,
         secondaryCnaeDescriptions: true,
         keywordHints: true
       }
@@ -49,6 +51,13 @@ export default async function OnboardingPage() {
       }
     })
   ]);
+
+  const initialCnaeSegments = businessProfile
+    ? resolveSegmentsFromCnaes([
+        businessProfile.primaryCnaeCode,
+        ...businessProfile.secondaryCnaeCodes
+      ])
+    : [];
 
   return (
     <WorkspacePage>
@@ -73,7 +82,8 @@ export default async function OnboardingPage() {
                   primaryCnaeCode: businessProfile.primaryCnaeCode,
                   primaryCnaeDescription: businessProfile.primaryCnaeDescription,
                   secondaryCnaeDescriptions: businessProfile.secondaryCnaeDescriptions,
-                  keywordHints: businessProfile.keywordHints
+                  keywordHints: businessProfile.keywordHints,
+                  cnaeSegments: initialCnaeSegments
                 }
               : null
           }
