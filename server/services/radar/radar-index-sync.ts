@@ -12,6 +12,7 @@ import {
   normalizeModalityName,
   normalizeSearchText
 } from "@/server/services/radar/opportunity-normalization";
+import { detectSegmentsInText } from "@/server/services/account/cnae-segment-catalog";
 import { generateRadarEmbeddingsBatch } from "@/server/services/embeddings/radar-embedding-pipeline";
 import {
   formatPncpDate,
@@ -445,6 +446,7 @@ function mapPncpItemToRadarIndexRecord(
       nextEnrichmentAttemptAt: null,
       lastEnrichmentDurationMs: null,
       objetoCompra: sanitizeLongText(item.objetoCompra ?? null, 5000),
+      segments: detectSegmentsInText(item.objetoCompra),
       queryTextNormalized: normalizeLooseText(queryText)?.slice(0, 4000) ?? null,
       agency,
       agencyNormalized: normalizeAgencyName(agency),

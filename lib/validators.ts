@@ -771,7 +771,11 @@ export const radarSearchSchema = z.object({
   closingSoon: z.boolean().default(false),
   daysBack: z.coerce.number().int().min(1).max(365).default(45),
   page: z.coerce.number().int().min(1).max(500).default(1),
-  pageSize: z.coerce.number().int().min(6).max(100).default(12)
+  pageSize: z.coerce.number().int().min(6).max(100).default(12),
+  cnaeSegments: z
+    .array(z.string().trim().min(2).max(60).regex(/^[a-z0-9_]+$/i, "Segmento inválido."))
+    .max(40)
+    .optional()
 });
 
 export const radarPreferencesSchema = z.object({

@@ -1271,6 +1271,14 @@ export function RadarOpportunitiesPanel() {
       }
     }
 
+    // Segmentos derivados dos CNAEs do perfil (principal + secundários).
+    // Filtro upstream no backend: match por segmento de procurement.
+    if (mode === "preferencias" && businessProfile?.cnaeSegments && businessProfile.cnaeSegments.length > 0) {
+      for (const segment of businessProfile.cnaeSegments) {
+        params.append("cnaeSegments", segment);
+      }
+    }
+
     if (snapshot.selectedCatalog) {
       params.set("catalogType", snapshot.selectedCatalog.type);
       params.set("catalogCode", String(snapshot.selectedCatalog.code));

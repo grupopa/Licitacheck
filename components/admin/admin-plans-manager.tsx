@@ -199,7 +199,7 @@ export function AdminPlansManager({ initialPlans }: { initialPlans: AdminPlanRow
               />
             </div>
 
-            <p className="mt-3 text-xs text-muted-foreground">
+            <p className="mt-3 text-xs tabular-nums text-muted-foreground">
               {row.key === "ENTERPRISE"
                 ? "Valor atual: Sob consulta"
                 : `Valor atual: ${formatCurrencyBRL(row.priceMonthlyCents)}`}

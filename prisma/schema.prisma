@@ -1067,6 +1067,7 @@ model RadarOpportunityIndex {
   id                                 String                       @id @default(cuid())
   numeroControlePncp                 String                       @unique
   embedding                          Unsupported("vector(1536)")?
+  segments                           String[]                     @default([])
   source                             OpportunitySource            @default(PNCP)
   confidence                         OpportunityConfidence        @default(HIGH)
   anoCompra                          Int?
@@ -1166,6 +1167,7 @@ model RadarOpportunityIndex {
   @@index([possibleDuplicateOf])
   @@index([duplicateCandidate])
   @@index([portalStatus, sourceCapturedAt])
+  @@index([segments])
   @@index([portalSourceName])
   @@index([normalizedItemCount])
   @@index([normalizedItemsQuality])

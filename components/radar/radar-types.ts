@@ -194,8 +194,10 @@ export type RadarBusinessProfile = {
   tradeName: string | null;
   primaryCnaeCode: string | null;
   primaryCnaeDescription: string | null;
+  secondaryCnaeCodes?: string[];
   secondaryCnaeDescriptions: string[];
   keywordHints: string[];
+  cnaeSegments?: string[];
   areasOfExpertise?: string[];
   averageTicketValueCents?: number | null;
   avoidedKeywords?: string[];
