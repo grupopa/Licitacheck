@@ -32,6 +32,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 type WizardPreferences = {
   keywords: string;
+  cnaeSegments: string[];
   ufs: string[];
   modalities: string[];
   city: string;
@@ -123,6 +124,9 @@ const RADAR_KEYWORDS_MAX_LENGTH = 600;
 function normalizePreferences(input: Partial<WizardPreferences> | null | undefined): WizardPreferences {
   return {
     keywords: String(input?.keywords ?? "").trim().slice(0, RADAR_KEYWORDS_MAX_LENGTH),
+    cnaeSegments: Array.isArray(input?.cnaeSegments)
+      ? input.cnaeSegments.map((value) => String(value).trim().toLowerCase()).filter(Boolean).slice(0, 40)
+      : [],
     ufs: Array.isArray(input?.ufs)
       ? input.ufs.map((value) => value.trim().toUpperCase()).filter(Boolean).slice(0, 27)
       : [],
@@ -704,7 +708,7 @@ export function RadarTimeToValueWizard({
             </div>
           )}
 
-          {/* Step 1: Keywords */}
+          {/* Step 1: Segmentos derivados do CNAE */}
           {stepIndex === 1 && (
             <div className="space-y-4">
               {businessProfile && (
@@ -725,29 +729,82 @@ export function RadarTimeToValueWizard({
                 </div>
               )}
 
-              <div className="space-y-2">
-                <Label htmlFor="wizard-keywords" className="text-base font-semibold">
-                  Palavras-chave do seu negócio
-                </Label>
-                <Textarea
-                  id="wizard-keywords"
-                  placeholder="Ex.: software, terceirização, manutenção de equipamentos, suprimentos para informática"
-                  value={preferences.keywords}
-                  onChange={(event) =>
-                    setPreferences((current) => ({
-                      ...current,
-                      keywords: event.target.value
-                    }))
-                  }
-                  disabled={stepIndex < 1 || isSearching}
-                  rows={4}
-                  maxLength={RADAR_KEYWORDS_MAX_LENGTH}
-                  className="text-base"
-                />
-                <div className="flex items-center justify-between text-xs text-gray-500">
-                  <span>💡 Separe por vírgula para melhor precisão</span>
-                  <span>{preferences.keywords.length}/{RADAR_KEYWORDS_MAX_LENGTH}</span>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <Label className="text-base font-semibold">
+                    Segmentos de atuação
+                  </Label>
+                  <span className="text-xs text-gray-500">
+                    {preferences.cnaeSegments.length} ativos
+                  </span>
                 </div>
+                <p className="text-sm text-gray-500">
+                  Derivados dos CNAEs (principal + secundários). Ative os
+                  segmentos que sua empresa atende — o Radar filtra e ranqueia
+                  licitações compatíveis com base neles.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {(businessProfile?.cnaeSegments ?? []).map((segment) => {
+                    const normalized = segment.toLowerCase();
+                    const active = preferences.cnaeSegments.includes(normalized);
+                    return (
+                      <button
+                        key={segment}
+                        type="button"
+                        onClick={() => {
+                          setPreferences((current) => {
+                            const exists = current.cnaeSegments.includes(normalized);
+                            return {
+                              ...current,
+                              cnaeSegments: exists
+                                ? current.cnaeSegments.filter((s) => s !== normalized)
+                                : [...current.cnaeSegments, normalized]
+                            };
+                          });
+                        }}
+                        className={cn(
+                          "rounded-full border px-3 py-1.5 text-sm transition",
+                          active
+                            ? "border-emerald-500 bg-emerald-100 text-emerald-800"
+                            : "border-gray-300 bg-white text-gray-600 hover:border-emerald-300"
+                        )}
+                      >
+                        {active ? "✓ " : ""}
+                        {segment.replace(/_/g, " ")}
+                      </button>
+                    );
+                  })}
+                  {(businessProfile?.cnaeSegments ?? []).length === 0 && (
+                    <p className="text-sm text-gray-500">
+                      Nenhum segmento identificado pros CNAEs cadastrados.
+                    </p>
+                  )}
+                </div>
+                <details className="text-xs text-gray-500">
+                  <summary className="cursor-pointer">
+                    💡 Quer palavras-chave livres também?
+                  </summary>
+                  <div className="mt-2 space-y-1">
+                    <Textarea
+                      id="wizard-keywords"
+                      placeholder="engenharia, mineracao, pocos, ..."
+                      value={preferences.keywords}
+                      onChange={(event) =>
+                        setPreferences((current) => ({
+                          ...current,
+                          keywords: event.target.value
+                        }))
+                      }
+                      rows={2}
+                      maxLength={RADAR_KEYWORDS_MAX_LENGTH}
+                      className="text-sm font-mono"
+                    />
+                    <div className="flex items-center justify-between">
+                      <span>Separe por vírgula</span>
+                      <span>{preferences.keywords.length}/{RADAR_KEYWORDS_MAX_LENGTH}</span>
+                    </div>
+                  </div>
+                </details>
               </div>
             </div>
           )}

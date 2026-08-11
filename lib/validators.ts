@@ -798,6 +798,11 @@ export const radarPreferencesSchema = z.object({
         .regex(/^[A-Z]{2}$/, "UF inválida.")
     )
     .max(27),
+  cnaeSegments: z
+    .array(z.string().trim().min(2).max(60).regex(/^[a-z0-9_]+$/, "Segmento inválido."))
+    .max(40)
+    .optional()
+    .default([]),
   modalities: z.array(z.string().trim().min(2).max(120)).max(20),
   city: z.preprocess(
     (value) => {

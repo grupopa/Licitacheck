@@ -553,6 +553,7 @@ export async function resolveRadarPersonalizationContext(
       },
       select: {
         keywords: true,
+        cnaeSegments: true,
         ufs: true,
         city: true,
         modalities: true,

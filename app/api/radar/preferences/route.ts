@@ -61,6 +61,7 @@ export async function GET(request: Request) {
       {
         preferences: {
           keywords: preference?.keywords ?? "",
+          cnaeSegments: preference?.cnaeSegments ?? [],
           ufs: preference?.ufs ?? [],
           modalities: preference?.modalities ?? [],
           city: preference?.city ?? "",

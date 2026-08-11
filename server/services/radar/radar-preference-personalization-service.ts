@@ -97,9 +97,14 @@ export function buildRadarPreferencesFromBusinessProfile(input: {
 }) {
   const existing = input.existingPreferences ?? null;
   const snapshots = [input.snapshot, ...(input.additionalSnapshots ?? [])];
+  // Prefere segmentos canônicos (curtos, organizados) sobre keywords concatenadas
+  // das descrições de CNAE. User pode editar/refinar manualmente.
+  const segmentKeywords = unique(
+    snapshots.flatMap((snapshot) => snapshot.cnaeSegments ?? [])
+  );
   const mergedKeywords = unique([
     ...extractKeywordTokens(existing?.keywords ?? ""),
-    ...snapshots.flatMap((snapshot) => snapshot.keywordHints)
+    ...segmentKeywords
   ]).slice(0, RADAR_KEYWORDS_MAX_ITEMS);
   const keywords = joinKeywordsWithinLimit(mergedKeywords);
 
@@ -124,8 +129,13 @@ export function buildRadarPreferencesFromBusinessProfile(input: {
       : buildDefaultModalities();
   const recommendedDaysBack = normalizeDaysBack(input.daysBack ?? existing?.daysBack ?? 7);
 
+  const recommendedSegments = unique(
+    snapshots.flatMap((snapshot) => snapshot.cnaeSegments ?? [])
+  ).slice(0, 40);
+
   return radarPreferencesSchema.parse({
     keywords,
+    cnaeSegments: recommendedSegments,
     ufs: recommendedUfs,
     modalities: recommendedModalities,
     city: recommendedCity,
@@ -144,6 +154,7 @@ export async function saveRadarPreferencesForUser(input: {
     },
     update: {
       keywords: preferences.keywords || null,
+      cnaeSegments: preferences.cnaeSegments ?? [],
       ufs: preferences.ufs,
       modalities: preferences.modalities,
       city: preferences.city || null,
@@ -152,6 +163,7 @@ export async function saveRadarPreferencesForUser(input: {
     create: {
       userId,
       keywords: preferences.keywords || null,
+      cnaeSegments: preferences.cnaeSegments ?? [],
       ufs: preferences.ufs,
       modalities: preferences.modalities,
       city: preferences.city || null,
