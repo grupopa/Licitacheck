@@ -1014,6 +1014,14 @@ export async function GET(request: Request) {
         .map((value) => value.trim())
         .filter(Boolean)
     ];
+    const rawCnaeSegments = [
+      ...searchParams.getAll("cnaeSegments"),
+      ...(searchParams.get("cnaeSegments") ?? "")
+        .split(",")
+        .map((value) => value.trim())
+        .filter(Boolean)
+    ];
+    const dedupedCnaeSegments = Array.from(new Set(rawCnaeSegments));
 
     const payload = radarSearchSchema.parse({
       query: searchParams.get("query") ?? undefined,
@@ -1036,6 +1044,7 @@ export async function GET(request: Request) {
           .flatMap((value) => value.split(","))
           .map((value) => value.trim())
           .filter(Boolean),
+      cnaeSegments: dedupedCnaeSegments.length > 0 ? dedupedCnaeSegments : undefined,
       somenteAbertas: parseBooleanQuery(searchParams.get("somenteAbertas")),
       closingSoon: parseBooleanQuery(searchParams.get("closingSoon")) ?? false,
       daysBack: searchParams.get("daysBack") ?? String(RADAR_DEFAULT_DAYS_BACK),

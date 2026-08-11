@@ -179,7 +179,11 @@
       "Bash(ssh root@77.37.68.189 'su postgres -c \"psql -d licitacheck -c \\\\\\\\dt\" 2>&1')",
       "Bash(grep -v \":0$\")",
       "Bash(curl -s -o /dev/null -w \"Health: %{http_code}\\\\n\" https://app.licitacheck.com.br/api/health)",
-      "Bash(grep -l \"formatCurrency\\\\|R\\\\$\\\\|cents\\\\|font-semibold\" components/admin/admin-finance-operations-manager.tsx)"
+      "Bash(grep -l \"formatCurrency\\\\|R\\\\$\\\\|cents\\\\|font-semibold\" components/admin/admin-finance-operations-manager.tsx)",
+      "Bash(npx prisma *)",
+      "Bash(npx vitest *)",
+      "Bash(npx tsx -e ' *)",
+      "Bash(ls /Users/cristianoneto/.claude/projects/-Users-cristianoneto-Documents-projetos-Licitacheck/memory/ 2>/dev/null)"
     ]
   }
 }
