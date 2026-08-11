@@ -4,6 +4,7 @@ import { radarPreferencesSchema } from "@/lib/validators";
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { prisma } from "@/server/infra/database/db";
 import { handleApiRouteError } from "@/server/http/api-response";
+import { resolveSegmentsFromCnaes } from "@/server/services/account/cnae-segment-catalog";
 
 function unique(values: string[]) {
   const seen = new Set<string>();
@@ -45,6 +46,7 @@ export async function GET(request: Request) {
           tradeName: true,
           primaryCnaeCode: true,
           primaryCnaeDescription: true,
+          secondaryCnaeCodes: true,
           secondaryCnaeDescriptions: true,
           keywordHints: true,
           areasOfExpertise: true,
@@ -72,9 +74,14 @@ export async function GET(request: Request) {
               tradeName: businessProfile.tradeName,
               primaryCnaeCode: businessProfile.primaryCnaeCode,
               primaryCnaeDescription: businessProfile.primaryCnaeDescription,
+              secondaryCnaeCodes: businessProfile.secondaryCnaeCodes,
               secondaryCnaeDescriptions: businessProfile.secondaryCnaeDescriptions,
               keywordHints: businessProfile.keywordHints,
               areasOfExpertise: businessProfile.areasOfExpertise,
+              cnaeSegments: resolveSegmentsFromCnaes([
+                businessProfile.primaryCnaeCode,
+                ...businessProfile.secondaryCnaeCodes
+              ]),
               averageTicketValueCents: businessProfile.averageTicketValueCents,
               avoidedKeywords: businessProfile.avoidedKeywords,
               lastCnpjSyncAt: businessProfile.lastCnpjSyncAt
