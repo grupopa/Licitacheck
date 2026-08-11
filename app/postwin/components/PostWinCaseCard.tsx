@@ -36,6 +36,27 @@ function resolveNextAction(postWinCase: PostWinCase): string | null {
   return null;
 }
 
+function resolveProgressStage(postWinCase: PostWinCase): {
+  index: number;
+  total: number;
+  label: string;
+} {
+  const hasInstrument = (postWinCase._count?.instruments || 0) > 0;
+  const hasItems = (postWinCase._count?.executionItems || 0) > 0;
+  const hasOrders = (postWinCase._count?.supplyOrders || 0) > 0;
+
+  const stages = [
+    { label: "Ganho", done: true },
+    { label: "Instrumento", done: hasInstrument },
+    { label: "Itens", done: hasItems },
+    { label: "Ordem", done: hasOrders }
+  ];
+  const next = stages.findIndex((stage) => !stage.done);
+  const index = next === -1 ? stages.length - 1 : next;
+  const label = stages[index]?.label ?? "Concluído";
+  return { index, total: stages.length - 1, label };
+}
+
 export function PostWinCaseCard({
   postWinCase,
   isSelected,
@@ -142,6 +163,32 @@ export function PostWinCaseCard({
           <ArrowRight className="h-3.5 w-3.5 text-primary" />
         </div>
       ) : null}
+
+      {/* Progress stepper discreto: Ganho → Instrumento → Itens → Ordem */}
+      {(() => {
+        const stage = resolveProgressStage(postWinCase);
+        return (
+          <div className="mt-3 flex items-center gap-1.5">
+            {[0, 1, 2, 3].map((i) => {
+              const done = i <= stage.index;
+              const current = i === stage.index && stage.index < stage.total;
+              return (
+                <div
+                  key={i}
+                  className={`h-1 flex-1 rounded-full transition-colors ${
+                    done
+                      ? current
+                        ? "bg-primary"
+                        : "bg-success/70"
+                      : "bg-border"
+                  }`}
+                  aria-label={`Etapa ${i + 1}: ${["Ganho", "Instrumento", "Itens", "Ordem"][i]}`}
+                />
+              );
+            })}
+          </div>
+        );
+      })()}
     </button>
   );
 }
