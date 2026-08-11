@@ -11,6 +11,7 @@ VPS_HOST="${VPS_HOST:-root@77.37.68.189}"
 VPS_DIR="/opt/licitacheck"
 LOCAL_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 HEALTH_URL="${HEALTH_URL:-https://app.licitacheck.com.br/api/health}"
+SSH_OPTS="-o StrictHostKeyChecking=accept-new -o ConnectTimeout=30"
 HEALTH_TIMEOUT=30
 MAX_HEALTH_RETRIES=8
 DEPLOY_ID=$(date +%Y%m%d_%H%M%S)
@@ -29,6 +30,7 @@ log ""
 # =============================================================================
 log "[1/7] Syncing files..."
 rsync -avz --ignore-errors \
+  -e "ssh $SSH_OPTS" \
   --exclude='node_modules' \
   --exclude='.next' \
   --exclude='.git' \
@@ -60,14 +62,14 @@ log "Files synced."
 # STEP 2: Install dependencies
 # =============================================================================
 log "[2/7] Installing dependencies..."
-ssh "$VPS_HOST" "cd $VPS_DIR && npm ci --no-audit --no-fund --legacy-peer-deps 2>&1 | tail -5"
+ssh $SSH_OPTS "$VPS_HOST" "cd $VPS_DIR && npm ci --no-audit --no-fund --legacy-peer-deps 2>&1 | tail -5"
 log "Dependencies installed."
 
 # =============================================================================
 # STEP 3: Prisma Migrate Deploy
 # =============================================================================
 log "[3/7] Running Prisma migrations..."
-ssh "$VPS_HOST" "cd $VPS_DIR && npx prisma migrate deploy 2>&1" || {
+ssh $SSH_OPTS "$VPS_HOST" "cd $VPS_DIR && npx prisma migrate deploy 2>&1" || {
   log "AVISO: Prisma migrate deploy falhou. Verifique se há migrations pendentes."
   log "Continuando com o deploy (migrations devem ser aplicadas manualmente se necessário)."
 }
@@ -77,7 +79,7 @@ log "Prisma migrations done."
 # STEP 4: Build
 # =============================================================================
 log "[4/7] Building..."
-ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=10 "$VPS_HOST" "cd $VPS_DIR && rm -rf .next && npm run build 2>&1 | tail -10" || {
+ssh $SSH_OPTS -o ServerAliveInterval=30 -o ServerAliveCountMax=10 "$VPS_HOST" "cd $VPS_DIR && rm -rf .next && npm run build 2>&1 | tail -10" || {
   log "ERRO: Build falhou."
   exit 1
 }
@@ -87,7 +89,7 @@ log "Build complete."
 # STEP 5: Backup current state + restart
 # =============================================================================
 log "[5/7] Backing up current state + restarting..."
-ssh "$VPS_HOST" "cd $VPS_DIR && \
+ssh $SSH_OPTS "$VPS_HOST" "cd $VPS_DIR && \
   BACKUP_DIR=\"$VPS_DIR/.deploy-backup/$DEPLOY_ID\" && \
   mkdir -p \"\$BACKUP_DIR\" && \
   cp -r .next \"\$BACKUP_DIR/\" 2>/dev/null || true && \
@@ -122,7 +124,7 @@ done
 # =============================================================================
 if [ "$HEALTH_OK" = "false" ]; then
   log "[7/7] HEALTH CHECK FAILED — Rolling back..."
-  ssh "$VPS_HOST" "cd $VPS_DIR && \
+  ssh $SSH_OPTS "$VPS_HOST" "cd $VPS_DIR && \
     BACKUP_DIR=\"$VPS_DIR/.deploy-backup/$DEPLOY_ID\" && \
     if [ -d \"\$BACKUP_DIR/.next\" ]; then \
       cp -r \"\$BACKUP_DIR/.next\" .next && \

@@ -50,7 +50,7 @@ jobs:
       - name: Add VPS to known hosts
         run: |
           mkdir -p ~/.ssh
-          ssh-keyscan -H 77.37.68.189 >> ~/.ssh/known_hosts
+          ssh-keyscan -T 10 -H 77.37.68.189 >> ~/.ssh/known_hosts 2>/dev/null || true
 
       - name: Deploy to VPS
         if: env.VPS_HOST != ''
