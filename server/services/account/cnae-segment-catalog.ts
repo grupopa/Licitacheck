@@ -30,27 +30,33 @@ export const SEGMENT_TERMS: Record<string, string[]> = {
     "aquifero", "aquiferos", "sondagem", "sondagem geologica", "sonda",
     "rotativa", "rotopneumática", "rotopneumatica", "hidraulica",
     "reabilitacao de poco", "limpeza de poco", "manutencao de poco",
-    "instalacao de poco", "captacao de agua", "outorga"
+    "instalacao de poco", "captacao de agua", "outorga",
+    "agua bruta", "abastecimento de agua"
   ],
   meio_ambiente: [
     "meio ambiente", "ambiental", "licenciamento ambiental", "eia",
     "rima", "estudo de impacto ambiental", "iaa", "licenca ambiental",
     "licenca previa", "licenca de instalacao", "licenca de operacao",
-    "monitoramento ambiental", "gestao ambiental", "residu os",
-    "residuos solidos", "aterro sanitario", "reciclagem", "coleta seletiva",
-    "compostagem", "esgoto", "efluente", "eta", "ete", "saneamento",
-    "agua potavel", "tratamento de agua", "tratamento de esgoto",
+    "monitoramento ambiental", "gestao ambiental", "residuos",
+    "residuos solidos", "aterro sanitario", "aterro controlado",
+    "reciclagem", "coleta seletiva", "compos tagem", "compostagem",
+    "esgoto", "efluente", "eta", "ete", "saneamento",
+    "agua potavel", "agua para consumo humano",
+    "tratamento de agua", "tratamento de esgoto",
     "flora", "fauna", "desmatamento", "reflorestamento", "arvores",
-    "arvore", "compensacao ambiental"
+    "arvore", "compensacao ambiental",
+    "manejo florestal", "manejo ambiental", "inventario florestal"
   ],
   engenharia: [
     "engenharia", "engenheiro", "projeto tecnico", "projetos tecnicos",
     "projeto executivo", "projeto basico", "anteprojeto", "as built",
     "fiscalizacao", "gerenciamento de obra", "gerenciamento de obras",
     "direcao de obra", "direcao de obras", "coordenacao de obra",
-    "mao de obra", "mao-de-obra", "canteiro de obra", "construcao",
-    "construcao civil", "edificacao", "reforma", "ampliacao",
-    "manutencao predial", "manutencao predial", "instalacao predial"
+    "canteiro de obra", "construcao", "construcao civil",
+    "edificacao", "edificacoes", "reforma", "ampliacao",
+    "manutencao predial", "instalacao predial",
+    "pavimentacao", "pavimentar", "asfaltica", "asfaltico",
+    "reforma predial", "recuperacao estrutural", "reforco estrutural"
   ],
   geotecnia_topografia: [
     "geotecnia", "geotecnico", "topografia", "topografico", "topografo",
@@ -96,7 +102,10 @@ export const SEGMENT_TERMS: Record<string, string[]> = {
     "maquinario", "ferramenta", "ferramentas", "aparelho",
     "aparelhos", "instrumento", "instrumentos", "dispositivo",
     "dispositivos", "pecas", "componente", "componentes",
-    "reparo", "manutencao", "assistencia tecnica"
+    "reparo", "manutencao", "assistencia tecnica",
+    "locacao de", "aluguel de", "locacao temporaria",
+    "carregadeira", "retroescavadeira", "escavadeira", "trator",
+    "pá carregadeira", "pa carregadeira"
   ],
   comercial_atacado: [
     "atacado", "atacadista", "distribuidor", "distribuicao",
@@ -123,9 +132,13 @@ export const SEGMENT_TERMS: Record<string, string[]> = {
     "graduacao", "pos graduacao", "aula"
   ],
   limpeza: [
-    "limpeza", "limpar", "higienizacao", "higienizar", "faxina",
-    "conserto", "conservacao", "conservar", "jardinagem", "grama",
-    "dedetizacao", "desratizacao", "praga", "pragas", "sanitizacao"
+    "limpeza", "limpar", "limpo", "faxina", "faxineiro",
+    "higienizacao", "higienizar", "higienizacao terminal",
+    "assepcia", "asseptico", "desinfeccao terminal",
+    "sanitizacao", "sanitizar",
+    "conserto", "conservacao predial", "conservar", "jardinagem", "grama",
+    "dedetizacao", "desratizacao", "praga", "pragas", "exterminar pragas",
+    "capina", "roçagem", "rocagem", "varrição", "varricao"
   ],
   vigilancia_seguranca: [
     "vigilancia", "vigia", "seguranca patrimonial", "seguranca eletronica",
@@ -224,6 +237,21 @@ function normalizeForMatch(value: string): string {
 }
 
 /**
+ * Match tolerante: usa word boundaries para termos curtos (evita que
+ * "programa" case com "grama") e substring para termos longos (>=10 chars
+ * onde boundary é raro: "agua subterranea", "estudo de impacto ambiental").
+ */
+function termMatches(normalizedText: string, normalizedTerm: string): boolean {
+  if (normalizedTerm.length < 10) {
+    // Word boundary para termos curtos
+    const escaped = normalizedTerm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const regex = new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`);
+    return regex.test(normalizedText);
+  }
+  return normalizedText.includes(normalizedTerm);
+}
+
+/**
  * Resolve segmentos a partir de um código CNAE.
  * Aceita formatos: "71.12-0-00", "7112000", "7112", "71".
  */
@@ -267,7 +295,7 @@ export function detectSegmentsInText(text: string | null | undefined): string[] 
   for (const [segment, terms] of Object.entries(SEGMENT_TERMS)) {
     for (const term of terms) {
       const normalizedTerm = normalizeForMatch(term);
-      if (normalizedTerm.length >= 4 && normalized.includes(normalizedTerm)) {
+      if (normalizedTerm.length >= 4 && termMatches(normalized, normalizedTerm)) {
         matched.add(segment);
         break;
       }
