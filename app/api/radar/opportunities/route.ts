@@ -52,6 +52,35 @@ import {
 } from "@/server/services/catalog/catalog-inference-service";
 import { checkRateLimit, getClientIdentifier, rateLimitResponse } from "@/server/infra/security/api-rate-limit";
 
+// Cache leve de "user tem CNPJ cadastrado" pra usar como fallback quando
+// `resolveRadarPersonalizationContext` é skipada por timeout (800ms).
+// Sem isso, `personalizationContext=null` zera `hasProfileSignals` e
+// `buildRadarOpportunityDecision` retorna SEM_PERFIL — confiança 0 mesmo
+// pra usuário com perfil completo.
+const userHasBusinessProfileCache = new Map<string, { value: boolean; expiresAt: number }>();
+const USER_HAS_BUSINESS_PROFILE_CACHE_TTL_MS = 60_000;
+
+async function resolveUserHasBusinessProfile(userId: string): Promise<boolean> {
+  const cached = userHasBusinessProfileCache.get(userId);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.value;
+  }
+  try {
+    const profile = await prisma.userBusinessProfile.findUnique({
+      where: { userId },
+      select: { cnpj: true }
+    });
+    const has = Boolean(profile?.cnpj);
+    userHasBusinessProfileCache.set(userId, {
+      value: has,
+      expiresAt: Date.now() + USER_HAS_BUSINESS_PROFILE_CACHE_TTL_MS
+    });
+    return has;
+  } catch {
+    return false;
+  }
+}
+
 function parseBooleanQuery(value: string | null) {
   if (value == null) {
     return undefined;
@@ -1420,6 +1449,13 @@ export async function GET(request: Request) {
       ? applyRadarPersonalizationToOpportunities(rankedItems, personalizationContext)
       : rankedItems;
 
+    // Resolve fallback do "user tem CNPJ" via cache — usado quando
+    // personalizationContext=null (skip por timeout). Sem isso, decisions
+    // retornam SEM_PERFIL e confiança zera pra usuário legítimo.
+    const userHasBusinessProfileFromCache = personalizationContext
+      ? personalizationContext.hasBusinessProfile
+      : await resolveUserHasBusinessProfile(user.id);
+
     // Enriquece cada item com decisão, fit, catálogo etc.
     // Quando há selectedCatalog, cada item pode fazer uma query externa ao PNCP
     // (resolveCatalogEvidenceWithPncpItems). Para evitar N+1 ilimitado, processamos
@@ -1450,8 +1486,12 @@ export async function GET(request: Request) {
         openingAt: item.openingAt,
         // Apenas um CNPJ cadastrado habilita análise real de aderência.
         // Preferências de busca (keywords/UF) não são perfil de negócio.
+        // Fallback: quando personalization skipou por timeout, personalizationContext=null
+        // e hasBusinessProfile vira false. Usa cache direto de UserBusinessProfile pra
+        // não zerar a confiança de usuário legítimo.
         hasProfileSignals:
-          (personalizationContext?.hasBusinessProfile ?? false) || vectorFitScore !== null
+          (personalizationContext?.hasBusinessProfile ?? userHasBusinessProfileFromCache) ||
+          vectorFitScore !== null
       });
       const enrichment = enrichRadarOpportunity({
         agency: item.agency,
