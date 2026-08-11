@@ -176,7 +176,8 @@
       "Bash(ssh root@77.37.68.189 \"su - postgres -c 'psql -d licitacheck -t -c \\\\\"SELECT status, message, lastSuccessAt FROM \\\\\\\\\\\\\"RadarSyncState\\\\\\\\\\\\\" WHERE key = '\\\\''radar-sync'\\\\'';\\\\\"'\")",
       "Bash(ssh root@77.37.68.189 \"su - postgres -c 'psql -d licitacheck -t -c \\\\\"SELECT status, message, \\\\\"lastSuccessAt\\\\\" FROM \\\\\"RadarSyncState\\\\\" WHERE key = '\\\\''radar-sync'\\\\'';\\\\\"'\")",
       "Bash(ssh root@77.37.68.189 \"su - postgres -c 'psql -d licitacheck -c \\\\\"\\\\\\\\\\\\\\\\dt' 2>&1 | grep -i radar'\")",
-      "Bash(ssh root@77.37.68.189 'su postgres -c \"psql -d licitacheck -c \\\\\\\\dt\" 2>&1')"
+      "Bash(ssh root@77.37.68.189 'su postgres -c \"psql -d licitacheck -c \\\\\\\\dt\" 2>&1')",
+      "Bash(grep -v \":0$\")"
     ]
   }
 }

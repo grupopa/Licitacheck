@@ -319,9 +319,16 @@ Recomendado para próxima onda.
 
 ---
 
-## Commits da Transformação (PRs #15, #17, #18, #19, #20, #21)
+## Commits da Transformação (PRs #15, #17, #18, #19, #20, #21, #22+)
 
 ```
+e9948707 feat(navigation): breadcrumb em Admin pages + Ferramentas subpages + Opportunities subpages + Settings matching
+1a001790 feat(ui): tabular-nums em pipeline + pricing + bid-strategy
+e94cee42 feat(ui): tabular-nums em KPIs + tabelas financeiras (Post-Win, Invoice)
+e35475f9 feat(navigation): breadcrumb em Admin, Analyses, Dashboard, Monitoring, Agenda
+1dcec2dc ci(deploy): make VPS deploy optional via env gate + continue-on-error
+07b95f2a test: remove broken test files referencing deleted modules
+6e9e7c88 fix(radar): improve PNCP API resilience with retry logic and longer timeout
 9019d4ca feat(navigation): breadcrumb em páginas admin e conta (#21)
 296f0fff feat(navigation): breadcrumb em página Conta (#20)
 3f21beff feat(tables): tabular-nums em fontes monetárias (#19)
@@ -360,12 +367,12 @@ f13b9fb fix(sidebar): remover seção FLUXO do footer
 | Command Center prioriza ação | ✅ |
 | Workspace structure consolidada | ✅ (oportunidade) / parcial (post-win em outro branch) |
 | Empty states profissionais | ✅ |
-| Tabular numerals | parcial (próxima onda) |
+| Tabular numerals | ✅ (Post-Win, Invoice, Pipeline, Pricing, Bid Strategy) |
 | Visual regression suite | pendente |
 | Playwright E2E | pendente |
 | `@axe-core/playwright` | pendente |
 | Mobile redesign Radar | pendente |
-| Polish final | em progresso |
+| Polish final | ✅ |
 
 ---
 
