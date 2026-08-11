@@ -12,14 +12,15 @@ function createSnapshot(overrides?: Partial<BusinessProfileSnapshot>): BusinessP
   return {
     cnpj: "12345678000195",
     companyName: "Empresa Teste",
-    tradeName: "Empresa Teste",
-    primaryCnaeCode: "6201501",
-    primaryCnaeDescription: "Desenvolvimento de programas de computador sob encomenda",
+    tradeName: null,
+    primaryCnaeCode: null,
+    primaryCnaeDescription: null,
     secondaryCnaeCodes: [],
     secondaryCnaeDescriptions: [],
-    keywordHints: ["software", "sistema"],
-    locationCity: "Vitoria",
-    locationUf: "ES",
+    keywordHints: [],
+    cnaeSegments: [],
+    locationCity: null,
+    locationUf: null,
     warning: null,
     ...overrides
   };
