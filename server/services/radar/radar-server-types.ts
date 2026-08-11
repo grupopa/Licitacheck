@@ -205,6 +205,7 @@ export type RadarOpportunity = {
   profileFitScore?: number | null;
   profileFitTier?: "HIGH" | "MEDIUM" | "LOW" | null;
   profileFitReasons?: string[] | null;
+  segments?: string[] | null;
   modality: string | null;
   objectRaw: string | null;
   objectClean: string;

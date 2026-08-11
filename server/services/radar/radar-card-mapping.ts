@@ -324,6 +324,7 @@ export function mapIndexedOpportunityToRadarCard(item: {
   situacaoCompraNome: string | null;
   linkSistemaOrigem: string | null;
   linkProcessoEletronico: string | null;
+  segments?: string[] | null;
 }) {
   const normalizedObject = normalizeOpportunityObject(item.objetoCompra ?? item.sourceRawText ?? "", {
     modality: item.modalidadeNome,
@@ -353,6 +354,7 @@ export function mapIndexedOpportunityToRadarCard(item: {
     agency: item.agency ?? "Orgao nao informado",
     uf: item.uf,
     city: item.city,
+    segments: item.segments ?? null,
     modality: item.modalidadeNome,
     objectRaw: normalizedObject.raw || null,
     objectClean: normalizedObject.clean,
