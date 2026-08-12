@@ -400,7 +400,7 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
             <label className="mt-7 flex items-center gap-2 text-sm text-muted-foreground">
               <input
                 type="checkbox"
-                className="h-4 w-4 accent-slate-900"
+                className="h-4 w-4 accent-primary"
                 checked={isEnabled}
                 onChange={(event) => setIsEnabled(event.target.checked)}
               />

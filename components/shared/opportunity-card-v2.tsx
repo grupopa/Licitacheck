@@ -286,7 +286,7 @@ const decisionTones: Record<string, { border: string; bg: string }> = {
   },
   "Fora do perfil": {
     border: "border-border",
-    bg: "bg-slate-400/10",
+    bg: "bg-muted",
   },
   Monitorar: {
     border: "border-sky-200",
@@ -302,7 +302,7 @@ const scoreTones: Record<string, string> = {
   "Alta prioridade":
     "bg-emerald-500/20 text-emerald-700 border-emerald-200",
   "Fora do perfil":
-    "bg-muted text-muted-foreground border-slate-500/30",
+    "bg-muted text-muted-foreground border-border/40",
   Monitorar: "bg-sky-500/20 text-sky-700 border-sky-500/30",
   "Sem perfil cadastrado":
     "bg-muted text-muted-foreground border-border",

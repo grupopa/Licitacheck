@@ -100,14 +100,14 @@ const DECISION_STAGE_ACCENT: Record<DecisionStageId, string> = {
   EM_ANALISE: "border-l-amber-400",
   DECIDIR: "border-l-blue-400",
   PARTICIPANDO: "border-l-emerald-400",
-  FINALIZADAS: "border-l-slate-500",
+  FINALIZADAS: "border-l-muted-foreground/40",
 };
 
 const DECISION_STAGE_BADGE: Record<DecisionStageId, string> = {
   EM_ANALISE: "bg-amber-50 text-amber-700",
   DECIDIR: "bg-blue-100 text-blue-900",
   PARTICIPANDO: "bg-emerald-50 text-emerald-700",
-  FINALIZADAS: "bg-slate-400/10 text-muted-foreground",
+  FINALIZADAS: "bg-muted text-muted-foreground",
 };
 
 const TERMINAL_STAGES = new Set(["GANHA", "DESCARTADA", "PERDIDA", "FAILED", "RESULTADO_LICITACAO", "FINALIZADA", "HOMOLOGADA", "CONTRATADA"]);

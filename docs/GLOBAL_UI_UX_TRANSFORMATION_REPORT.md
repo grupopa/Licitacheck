@@ -322,6 +322,9 @@ Recomendado para próxima onda.
 ## Commits da Transformação (PRs #15, #17, #18, #19, #20, #21, #22+)
 
 ```
+a7b1dc97 fix(tests): align BusinessProfileSnapshot factory with actual nullable types
+cfd253d7 feat(ui): tabular-nums em admin finance + plans + subscriptions
+2894599d feat(postwin): progress stepper visual no card + report polish final
 e9948707 feat(navigation): breadcrumb em Admin pages + Ferramentas subpages + Opportunities subpages + Settings matching
 1a001790 feat(ui): tabular-nums em pipeline + pricing + bid-strategy
 e94cee42 feat(ui): tabular-nums em KPIs + tabelas financeiras (Post-Win, Invoice)
@@ -373,6 +376,14 @@ f13b9fb fix(sidebar): remover seção FLUXO do footer
 | `@axe-core/playwright` | pendente |
 | Mobile redesign Radar | pendente |
 | Polish final | ✅ |
+| Tokens residuais `slate-/gray-` em admin/operacional | ✅ (commit pending) |
+| Loading state `border-slate-200` (admin) | ✅ (commit pending) |
+| `accent-slate-900` em switches | ✅ (commit pending) |
+| `border-slate-500/*` em status neutro | ✅ (commit pending) |
+| `divide-gray-100` em recebimento | ✅ (commit pending) |
+| Separator `bg-slate-200` (ui internals) | ✅ (commit pending) |
+| Acessibilidade `role="status" aria-live="polite"` em whatsapp-qr-scanner | ✅ (commit pending) |
+| SVG inline substituído por Lucide em whatsapp-qr-scanner | ✅ (commit pending) |
 
 ---
 

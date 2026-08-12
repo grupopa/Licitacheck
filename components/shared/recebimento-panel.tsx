@@ -343,7 +343,7 @@ function RecebimentoCard({ recebimento }: { recebimento: ResultadoRecebimento })
         <p className="border-b border-border px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           Checklist de verificação
         </p>
-        <ul className="divide-y divide-gray-100">
+        <ul className="divide-y divide-border">
           {recebimento.checklist.map((item, i) => {
             const urgencia = URGENCIA_CONFIG[item.urgencia];
             return (

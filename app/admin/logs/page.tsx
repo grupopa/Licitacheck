@@ -30,7 +30,7 @@ export default async function AdminLogsPage() {
 
       <div className="overflow-hidden rounded-2xl border border-border/80 bg-background shadow-sm">
         <table className="w-full border-collapse">
-          <thead className="bg-slate-50/90">
+          <thead className="bg-muted/90">
             <tr className="text-left text-xs uppercase tracking-[0.14em] text-muted-foreground">
               <th className="px-4 py-3">Quando</th>
               <th className="px-4 py-3">Admin</th>

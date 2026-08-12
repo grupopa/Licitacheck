@@ -27,7 +27,7 @@ function getProgressColor(progress: number): string {
   if (progress >= 100) return "bg-emerald-500";
   if (progress >= 80) return "bg-blue-500";
   if (progress >= 50) return "bg-amber-500";
-  return "bg-slate-400";
+  return "bg-muted-foreground/40";
 }
 
 export function ContractProgressBar({ currentStage, className }: ContractProgressBarProps) {
