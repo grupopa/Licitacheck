@@ -39,6 +39,8 @@ export function EnterpriseFooter() {
             <nav className="mt-4 space-y-2">
               {[
                 { href: "/#demo", label: "Produto" },
+                { href: "/solucoes", label: "Soluções para licitações" },
+                { href: "/licitacoes", label: "Licitações públicas" },
                 { href: "/#funcionalidades", label: "Como funciona" },
                 { href: "/#precos", label: "Planos" },
               ].map((item) => (
@@ -95,3 +97,4 @@ export function EnterpriseFooter() {
     </footer>
   );
 }
+

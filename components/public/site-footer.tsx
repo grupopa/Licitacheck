@@ -33,6 +33,8 @@ export function SiteFooter() {
         <div className="grid gap-2 sm:grid-cols-2">
           {[
             { href: "/pricing", label: "Preços" },
+            { href: "/solucoes", label: "Soluções" },
+            { href: "/licitacoes", label: "Licitações públicas" },
             { href: "/login", label: "Entrar" },
             { href: "/register", label: "Criar conta" },
             { href: "/termos-de-uso", label: "Termos de uso" },
@@ -69,3 +71,4 @@ export function SiteFooter() {
 }
 
 export default SiteFooter;
+
