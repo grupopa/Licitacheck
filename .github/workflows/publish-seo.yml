@@ -1,0 +1,32 @@
+name: Publish LicitaCheck SEO
+on:
+  push:
+    branches: [ops/verificar-publicacao-seo]
+    paths: ['.github/workflows/publish-seo.yml']
+concurrency:
+  group: licitacheck-seo-production
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish staged SEO release with rollback
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          set -eu
+          test -n "$SSH_KEY"
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H 77.37.68.189 >> ~/.ssh/known_hosts 2>/dev/null
+          tar -cf /tmp/seo.tar app/solucoes lib/solucoes-publicas.ts
+          scp -q /tmp/seo.tar "root@77.37.68.189:/tmp/licitacheck-seo-$GITHUB_RUN_ID.tar"
+          if ssh -o BatchMode=yes root@77.37.68.189 "bash -s -- $GITHUB_RUN_ID" < scripts/deploy-seo-staged.sh >/dev/null 2>&1; then
+            echo "SEO release published and health check passed."
+          else
+            echo "SEO release failed or was rolled back. No internal production metadata logged."
+            exit 1
+          fi
