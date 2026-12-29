@@ -1,0 +1,33 @@
+name: Verificar páginas públicas
+on:
+  push:
+    branches: [ops/verificar-publicacao]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - name: Conferir páginas públicas
+        shell: bash
+        run: |
+          check() {
+            local url="$1"
+            local code
+            code=$(curl -LsS --max-time 25 -o /tmp/page -w '%{http_code}' "$url" || true)
+            echo "$code $url"
+            if [ "$code" = "200" ]; then
+              grep -oE '<title[^>]*>[^<]*' /tmp/page | head -1 || true
+            fi
+            [ "$code" = "200" ]
+          }
+          check https://altaterraengenharia.com.br/servicos/outorga-de-agua || true
+          for i in $(seq 1 55); do
+            if check https://www.licitacheck.com.br/solucoes/software-de-licitacoes; then
+              check https://www.licitacheck.com.br/solucoes/analise-de-editais-com-ia || true
+              check https://www.licitacheck.com.br/solucoes/busca-de-licitacoes-pncp || true
+              check https://www.licitacheck.com.br/solucoes/gestao-de-licitacoes || true
+              exit 0
+            fi
+            sleep 60
+          done
+          exit 1
