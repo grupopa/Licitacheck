@@ -1,0 +1,20 @@
+name: Inspect LicitaCheck process status
+on:
+  push:
+    branches: [ops/verificar-publicacao-seo]
+    paths: ['.github/workflows/inspect-production.yml']
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check authorized LicitaCheck process status
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          set -eu
+          test -n "$SSH_KEY"
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H 77.37.68.189 >> ~/.ssh/known_hosts 2>/dev/null
+          ssh -o BatchMode=yes root@77.37.68.189 'systemctl is-active licitacheck 2>/dev/null || true; pm2 jlist 2>/dev/null | node -e '\''let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{try{let p=JSON.parse(s).filter(x=>x.name==="licitacheck");console.log("LicitaCheck PM2:",p.length?p.map(x=>x.pm2_env.status).join(","):"not found")}catch{console.log("PM2 status unavailable")}})'\'''
