@@ -43,6 +43,7 @@ jobs:
       - name: Setup SSH
         run: |
           mkdir -p ~/.ssh
+          test -n "${{ secrets.VPS_SSH_KEY }}" || { echo "VPS_SSH_KEY ausente"; exit 1; }
           echo "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/id_rsa
           chmod 600 ~/.ssh/id_rsa
           ssh-keygen -y -f ~/.ssh/id_rsa > /dev/null 2>&1 || true
@@ -53,9 +54,7 @@ jobs:
           ssh-keyscan -H 77.37.68.189 >> ~/.ssh/known_hosts
 
       - name: Deploy to VPS
-        if: env.VPS_HOST != ''
-        continue-on-error: true
         run: ./scripts/deploy.sh
         env:
-          VPS_HOST: ${{ vars.VPS_HOST || secrets.VPS_HOST || '' }}
-          HEALTH_URL: https://app.licitacheck.com.br/api/health
+          VPS_HOST: ${{ vars.VPS_HOST || secrets.VPS_HOST || 'root@77.37.68.189' }}
+          HEALTH_URL_BASE: https://app.licitacheck.com.br
