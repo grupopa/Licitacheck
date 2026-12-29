@@ -1,0 +1,18 @@
+name: Diagnóstico de produção
+on:
+  push:
+    branches: [ops/diagnostico-vps-publicacao]
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspecionar VPS sem alterações
+        env:
+          KEY: ${{ secrets.VPS_SSH_KEY }}
+          HOST: ${{ vars.VPS_HOST || secrets.VPS_HOST || 'root@77.37.68.189' }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H 77.37.68.189 >> ~/.ssh/known_hosts
+          ssh -o BatchMode=yes "$HOST" 'echo "SERVICOS"; systemctl list-units --type=service --all --no-pager | grep -Ei "licit|next|nginx|caddy|pm2|node" || true; echo "UNIT FILES"; systemctl list-unit-files --type=service --no-pager | grep -Ei "licit|next|pm2|node" || true; echo "PROCESSOS"; ps -eo pid,comm,rss | grep -E "node|next|pm2|nginx" || true; echo "MEMORIA"; free -m; echo "BUILD"; ls -ld /opt/licitacheck/.next /opt/licitacheck/.next/BUILD_ID /opt/licitacheck/.next.bak* 2>/dev/null || true; echo "PM2"; if command -v pm2 >/dev/null; then pm2 list --no-color; fi; echo "PORTAS"; ss -ltn | head -30'
