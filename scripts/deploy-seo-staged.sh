@@ -7,6 +7,7 @@ stage="/opt/licitacheck-seo-stage-$id"
 bundle="/tmp/licitacheck-seo-$id.tar"
 backup="$live/.deploy-backup/seo-$id"
 changed=0
+stage_created=0
 cleanup() {
   rc=$?
   if (( rc != 0 && changed )); then
@@ -30,7 +31,7 @@ PY
     fi
     pm2 restart licitacheck >/dev/null 2>&1
   fi
-  rm -rf "$stage"
+  if (( stage_created )); then rm -rf "$stage"; fi
   rm -f "$bundle"
   exit "$rc"
 }
@@ -40,6 +41,7 @@ cwd=$(pm2 jlist | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.std
 [[ "$(realpath "$cwd")" == "$(realpath "$live")" ]]
 [[ ! -e "$stage" && ! -e "$backup" ]]
 mkdir "$stage"
+stage_created=1
 rsync -a --exclude='/.next' --exclude='/node_modules' --exclude='/.git' --exclude='/.deploy-backup' --exclude='/logs' "$live/" "$stage/"
 ln -s "$live/node_modules" "$stage/node_modules"
 tar -xf "$bundle" -C "$stage"
@@ -76,7 +78,7 @@ avail=$(awk '/MemAvailable:/ {print int($2/1024)}' /proc/meminfo)
 limit=$(( (avail-900)*70/100 ))
 (( limit <= 4096 )) || limit=4096
 npm_path=$(command -v npm)
-systemd-run --wait --collect --quiet -p "MemoryMax=$limitM" -p MemorySwapMax=0 --working-directory="$stage" /usr/bin/env "NODE_OPTIONS=--max-old-space-size=$((limit*70/100))" NEXT_TELEMETRY_DISABLED=1 ALLOW_BUILD_WITHOUT_DATABASE_URL=true "$npm_path" run build
+systemd-run --wait --collect --quiet -p "MemoryMax=$((limit))M" -p MemorySwapMax=0 --working-directory="$stage" /usr/bin/env "NODE_OPTIONS=--max-old-space-size=$((limit*70/100))" NEXT_TELEMETRY_DISABLED=1 ALLOW_BUILD_WITHOUT_DATABASE_URL=true "$npm_path" run build
 [[ -f "$stage/.next/BUILD_ID" ]]
 mkdir -p "$backup"
 python3 - "$live" "$stage" "$backup" <<'PY'
@@ -101,7 +103,7 @@ healthy=0
 for attempt in $(seq 1 12); do
   sleep 5
   if curl -fsSL --max-time 15 https://www.licitacheck.com.br/ >/dev/null 2>&1 &&
-     curl -fsSL --max-time 15 https://www.licitacheck.com.br/solucoes 2>/dev/null | grep -q 'Soluções do LicitaCheck'; then
+     curl -fsSL --max-time 15 https://www.licitacheck.com.br/solucoes 2>/dev/null | grep -F 'Soluções do LicitaCheck' >/dev/null; then
     healthy=1; break
   fi
 done
