@@ -23,14 +23,15 @@ const ERROR_MESSAGES: Record<string, string> = {
   "server-error": "Ocorreu um erro ao processar o cancelamento. Tente novamente mais tarde."
 };
 
-export default function UnsubscribePage({
+export default async function UnsubscribePage({
   searchParams
 }: {
-  searchParams: { success?: string; error?: string; mode?: string };
+  searchParams: Promise<{ success?: string; error?: string; mode?: string }>;
 }) {
-  const isSuccess = searchParams.success === "1";
-  const error = searchParams.error;
-  const mode = searchParams.mode ?? "all";
+  const params = await searchParams;
+  const isSuccess = params.success === "1";
+  const error = params.error;
+  const mode = params.mode ?? "all";
   const modeLabel = MODE_LABELS[mode] ?? "notificações de oportunidades";
 
   return (
